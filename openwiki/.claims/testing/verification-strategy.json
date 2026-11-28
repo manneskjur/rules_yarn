@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:7f6139fb4882606799e73c311840eabbed3d4428618badccc194c6c12271fdde",
+  "pageVersion": "sha256:e4bcffc431a3491f46d7d060279e4f2200a440c8b87db9f5b742042ff5143964",
   "claims": [
     {
       "id": "claim_80120293013247f8b2a4c96dba175e61",
@@ -133,8 +133,12 @@
       "statement": "tests/bcr is a second consumer module, kept minimal and lockfile-free, because it is what the registry presubmit runs under several Bazel versions rather than a place to re-run the repository's suite.",
       "evidence": [
         {
-          "resource": "repo://.bcr/presubmit.yml",
-          "version": "repo-file-v1:sha256:e19d4ec88852496132642fd885f548dac4a011811a8c863af92d48f8923a1440"
+          "resource": "repo://.bcr/presubmit.yml#L1-L2",
+          "version": "repo-lines-v1:sha256:212e29bd01e9c8e94db7acfcfbfe81f11532ccc2357ff169f4930069315acf77:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjI0MjgzZmVhZjljMmU4MWU0Njk4YWI5Y2ZkZThkMWQ2NjkzYTA4ZmU5ZWQxOWQ0NDAwMGNjN2I5MjA0MDM0MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjU4MmYwZGE0NzM1ZWQ0YTc0Zjk1YjhjYTZjZTQyYTBiMzhhOWEwMzlhNjkwNDc3MTZhODA4NDY5NDI4YjA0MiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTcwYzEyMWU1NTkxNTdkMjE2MmFiZTYzNzM5ZTgzY2JjYjYyY2VkZjRkY2ViYTAwYjg4ODI2NDZhOGJmMTZlYSJ9"
+        },
+        {
+          "resource": "repo://.bcr/presubmit.yml#L9-L10",
+          "version": "repo-lines-v1:sha256:d5e46551d2318984dcbdbe79fdf77416e08d26200a0c5a8464ffbaa8c1babe72:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzc3ZDYxZTRhZDE2MDBjZTkyNDE3NGM2ZDc1ZTg4NWRiOWQ0YzA3ZDc3MGJlNTVkZjE2MDE5OGE2ZDdmYmU3NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzUxOGU4ZTUxYjMwZGY0M2Q3NWEyMjNlOTIzZTgzYjUzNGNlMTljNjljZGI5MDQ2ZjJjOTYxMGIxMTJkZjcwMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmEyZGIyMDg5NzNmYjQxMDNkOTI4NjBkYzY1YmNmZTZlNmJjNjMzNWQwMWM2ZDBmNWZkYTYwM2IyZDFhM2Q3OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDkzYjVlMzQyYWI3ZWU5ZTk3MTU1YjFmY2QyZDFiNDViMzA4MGFmOTgyM2U3Zjc4NGQ1MTJiY2NmMTg5ZjQwYyJ9"
         },
         {
           "resource": "repo://tests/bcr/.bazelrc",
@@ -467,6 +471,6 @@
   ],
   "verification": {
     "by": "openwiki/0.5.1",
-    "at": "2026-11-19T19:35:30.372Z"
+    "at": "2026-11-28T19:02:08.499Z"
   }
 }

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:35fe64e6b1d0f3d6490b32007118505f736df4a843139295bd7587b7083ebaf7",
+  "pageVersion": "sha256:de48e8ae1adfca7fe96acc9acf6252fcba1618ce69a00aba207020d71d6f3e90",
   "claims": [
     {
       "id": "claim_f94f369481c3466db1302dc475650602",
@@ -93,8 +93,8 @@
       "statement": "tests/bcr keeps no lockfile and sets --lockfile_mode=off, because the registry presubmit resolves it under several Bazel versions and a lock written by one fails under another.",
       "evidence": [
         {
-          "resource": "repo://.bcr/presubmit.yml",
-          "version": "repo-file-v1:sha256:e19d4ec88852496132642fd885f548dac4a011811a8c863af92d48f8923a1440"
+          "resource": "repo://.bcr/presubmit.yml#L9-L10",
+          "version": "repo-lines-v1:sha256:d5e46551d2318984dcbdbe79fdf77416e08d26200a0c5a8464ffbaa8c1babe72:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzc3ZDYxZTRhZDE2MDBjZTkyNDE3NGM2ZDc1ZTg4NWRiOWQ0YzA3ZDc3MGJlNTVkZjE2MDE5OGE2ZDdmYmU3NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzUxOGU4ZTUxYjMwZGY0M2Q3NWEyMjNlOTIzZTgzYjUzNGNlMTljNjljZGI5MDQ2ZjJjOTYxMGIxMTJkZjcwMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmEyZGIyMDg5NzNmYjQxMDNkOTI4NjBkYzY1YmNmZTZlNmJjNjMzNWQwMWM2ZDBmNWZkYTYwM2IyZDFhM2Q3OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDkzYjVlMzQyYWI3ZWU5ZTk3MTU1YjFmY2QyZDFiNDViMzA4MGFmOTgyM2U3Zjc4NGQ1MTJiY2NmMTg5ZjQwYyJ9"
         },
         {
           "resource": "repo://tests/bcr/.bazelrc",
@@ -195,6 +195,6 @@
   ],
   "verification": {
     "by": "openwiki/0.5.1",
-    "at": "2026-11-19T19:30:32.552Z"
+    "at": "2026-11-28T19:02:08.499Z"
   }
 }

@@ -44,10 +44,10 @@ sources:
     resource: repo://tests/bcr/MODULE.bazel
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-11-19T10:17:13.013Z" }
+generated: { by: "claude-code", at: "2026-11-28T19:02:08.499Z" }
 verified:
   - by: openwiki/0.5.1
-    at: 2026-11-19T18:45:24.702Z
+    at: 2026-11-28T19:02:08.499Z
 ---
 
 # Releasing and publishing
@@ -200,6 +200,12 @@ lockfile, resolving from scratch every time.
 The matrix is Linux and macOS, the platforms this ruleset claims, across
 Bazel 8.x and 9.x — the declared floor and the line it is developed on. Both
 were run against `tests/bcr` before being written down.
+
+The platforms are named as Bazel CI names them — `debian13`, `ubuntu2404` and
+`macos` — and the comment above the list says where those names come from:
+`PLATFORMS` in Bazel CI's `bazelci.py`, none of them in that file's
+`EOL_PLATFORMS` at the commit it names. A platform Bazel CI retires has to be
+replaced here, because each release's entry is a copy of this file.
 
 It is deliberately small. The presubmit's job is to show the published module
 works as a dependency, not to re-run this repository's suite, and a test

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:d43a27ae442f6fdde88b6455be12e6912e9121ed9452bece923fb65d65d1313e",
+  "pageVersion": "sha256:4b2142ec432bd360583c39607815d0c55b88fa4a755391774a79770e87d838b2",
   "claims": [
     {
       "id": "claim_4937ff2c7dfc4c0bb7a1f0824afbd578",
@@ -84,7 +84,7 @@
         },
         {
           "resource": "repo://.bcr/presubmit.yml",
-          "version": "repo-file-v1:sha256:e19d4ec88852496132642fd885f548dac4a011811a8c863af92d48f8923a1440"
+          "version": "repo-file-v1:sha256:8fd0d26cdfb609bdc8a9d6076622b46b62dac37cdb0b0bfe9a30c2cc26694920"
         },
         {
           "resource": "repo://.bcr/source.template.json",
@@ -112,7 +112,7 @@
       "evidence": [
         {
           "resource": "repo://.bcr/presubmit.yml",
-          "version": "repo-file-v1:sha256:e19d4ec88852496132642fd885f548dac4a011811a8c863af92d48f8923a1440"
+          "version": "repo-file-v1:sha256:8fd0d26cdfb609bdc8a9d6076622b46b62dac37cdb0b0bfe9a30c2cc26694920"
         },
         {
           "resource": "repo://tests/bcr/MODULE.bazel",
@@ -291,10 +291,20 @@
           "version": "repo-lines-v1:sha256:d5fc7fb7ea067bdd1e0a318b6a0c26210db132667fa4134cc14045f3a2abe3a3:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU5ZDgwMTU0ZWQ0MmZjNWM3NzliMTMzMTU3OGI1OGI4OWM4MDFlYWNlNzRmMjRjZDQ4ZWI0YTIzNTc5NDBhOTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEwYmEyMGQzYzY3NjQ4MDUxZGI1YzRhMmNjMjM3NDgwODNiMDUzYjhhZjZiMmYwYjQ1OTVkMDJmZTc2OGE0NTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI3ZDE5MmVhYmZhNGU1MTQzOTMzNGJjMWEwMDNmNWY2YWNkOTBkZDEzMDQ1ZDFmNzQwYWFkYWUyNzMyYjUyZmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ0YjQ5OWZlMWM5NDM1MzliNGE3YmYxNTFhMTVhYzUwZjViMjliYmQ3YTAxNzM2MzJjM2U2ZTc1OTRjZWE2YmYifQ"
         }
       ]
+    },
+    {
+      "id": "claim_3b3aef3d55c44ef59b411cfd55e6aa68",
+      "statement": "presubmit.yml names its platforms as Bazel CI does — debian13, ubuntu2404 and macos — and its comment records that they come from PLATFORMS in Bazel CI's bazelci.py and that none is in that file's EOL_PLATFORMS at the commit it names.",
+      "evidence": [
+        {
+          "resource": "repo://.bcr/presubmit.yml#L4-L8",
+          "version": "repo-lines-v1:sha256:d05987e7660884fccd891f72691859b75662a37563c36fd892f905b0589ed16f:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDJiYzdkMmQwMGVlYWFjMWJhMDIzNjBkMzA2MTkyYzFhZjUwOTlhNmNhMTJlYzJlNDU4NDcyYmYzZmVhMTIzYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTBjYzQ3NmEwNWUwYzEwMzYyNTY2ZDhlYzM2NDAxZTE5Y2RiOTFlMWM3MWY5NjQzZjEzYmMzYzRhYjc0OGJjMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWQ5MGZmNTE2ZjRlMjk4NjljZGY1YWRlNGQ2YTc4YzY2OTA2NDNiNGU5YjhlZWM1M2Q0NjA2ODhhMzZlNmRhZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMGQyNGViNThkOGU3NmIyN2M5MDFiZDMzYjIyOTgxMDE0ZWVmNWI3M2FmYTQwMWUxNDlkOWZiYTA3NTBjY2JmMiJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.5.1",
-    "at": "2026-11-19T18:45:24.702Z"
+    "at": "2026-11-28T19:02:08.499Z"
   }
 }
