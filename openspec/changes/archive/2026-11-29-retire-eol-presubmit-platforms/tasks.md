@@ -152,11 +152,35 @@
 
 ## 4. The registry entry, after this repository's commit
 
-- [ ] 4.1 #11941's `modules/parkrevil_rules_yarn/0.2.0/presubmit.yml` becomes
+- [x] 4.1 #11941's `modules/parkrevil_rules_yarn/0.2.0/presubmit.yml` becomes
   the committed `.bcr/presubmit.yml`, in one commit on the PR's branch.
   Verified:
   - `git hash-object` of the branch's file equals that of the committed file;
   - the PR's checks pass on that commit, apart from `buildkite/bcr-presubmit`,
     which waits for a maintainer.
-- [ ] 4.2 The review comment gets a reply naming that commit. Verified: the
+  - 2026-11-29, after commit `e3172ab`.
+    - **First attempt.** The contents API added `3d1a6c9` on top of the PR's
+      `7a17b02`. Two checks failed on it.
+      - `cla/google` failed because the commit carried a `Co-Authored-By`
+        trailer for `noreply@anthropic.com`, which has no CLA.
+      - `check-file-sync` failed because the branch predated BCR `main`'s
+        latest `tools/bcr_validation.py` (`4e10001`).
+    - **The fix.** One commit was built on BCR `main` (`1d72634`).
+      - It is `d21bcb8`, with the six files of `7a17b02`, whose
+        `presubmit.yml` is now this commit's.
+      - It has `7a17b02`'s message and author (the GitHub noreply address),
+        and no trailer.
+      - The force update of the branch to it was refused to the agent, so
+        the maintainer ran it.
+    - **The result.**
+      - The PR has one commit, `d21bcb8`.
+      - Its `presubmit.yml` is blob `0ac1549`, as is `e3172ab:.bcr/presubmit.yml`.
+      - `cla/google`, `check-file-sync`, `pre-commit`,
+        `generate_module_diff`, `dismiss_approvals`, `notify_maintainers` and
+        `buildkite/bazel-central-registry/pr` pass.
+      - `buildkite/bcr-presubmit` is pending.
+- [x] 4.2 The review comment gets a reply naming that commit. Verified: the
   reply is on the thread.
+  - 2026-11-29: a reply under bazel-io's comment (discussion_r4728470645).
+    It was first written naming `3d1a6c9`, then edited to name `d21bcb8`
+    once the branch was rebuilt.
