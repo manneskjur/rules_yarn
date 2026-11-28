@@ -175,5 +175,55 @@ edit as this change makes.
     - `bazelci.py`'s runner, which adds its own flags, is not run;
     - the `macos` task cannot run on this Linux host. This change leaves
       that platform as it was.
+    - Correction, 2026-11-29, in `correct-eol-presubmit-records`: the list
+      above is incomplete.
+      - **The settings `bazelci.py` passes the plugin** (3489-3506 at
+        f906efa). The replay also differs in these:
+        - **The network.** The replay uses Docker's default network, not
+          `"network": "host"` (3493).
+        - **The environment.**
+          - CI passes five variables from the agent through `environment`
+            (3491, built at 3476): `ANDROID_HOME`, `ANDROID_NDK_HOME`,
+            `BUILDKITE_ARTIFACT_UPLOAD_DESTINATION`, `CHECKOUT_DURATION_S`
+            and `CHECKOUT_END_TIME`.
+          - A sixth, `GOOGLE_APPLICATION_CREDENTIALS`, is added only in the
+            `bazel-trusted` organisation (3477-3479, 55). The registry's
+            pipeline is `bazel/bcr-presubmit` (825), so it is not added
+            there.
+          - It forwards the pipeline's variables through
+            `propagate-environment` (3495; the plugin's `hooks/command:258-264`
+            and `README.md:176-178` at v3.8.0).
+          - The replay passes none of these. It sets `REGISTRY_TGZ_B64`, and
+            inside sets `HOME`, `USER` and `USE_BAZEL_VERSION`.
+        - **The mounts.** No run mounts any of the eight volumes
+          (3498-3505).
+          - In the two runs as Bazel CI runs them, the user's `/etc/passwd`
+            and `/etc/group` entries come from the image instead. On
+            `debian13`, `useradd` in the launcher makes them. On
+            `ubuntu2404`, they are the image's own `ubuntu` user.
+          - The no-passwd run, also on `debian13`, has no entry. It shows
+            that the passwd entry matters. Nothing here shows whether the
+            other mounts do.
+        - **The uid and gid.** `propagate-uid-gid` starts the container as
+          the agent's uid and gid (3496; `hooks/command:172-173`).
+          - The two runs as Bazel CI runs them start the container as root
+            and drop to uid 1000 with `runuser`.
+          - The no-passwd run passes `-u 1000:1000` to `docker run`, as the
+            plugin passes `-u`.
+          - The agent's uid is not recorded, so whether it is 1000 is not
+            known.
+      - **The plugin's own defaults** (`hooks/command` at v3.8.0). `--init`
+        matches. These differ:
+        - **The terminal.** The plugin passes `-it` (69, 92-95), where the
+          replay passes `-i`.
+        - **The checkout.** The plugin mounts the checkout at `/workdir` and
+          sets `--workdir` to it (114-120, 150-152). The replay mounts
+          nothing and keeps the image's working directory.
+        - **The agent.** The plugin mounts the `buildkite-agent` binary and
+          passes `BUILDKITE_JOB_ID`, `BUILDKITE_BUILD_ID` and
+          `BUILDKITE_AGENT_ACCESS_TOKEN` (71, 217-235). The replay does
+          neither.
+        - **The shell.** The plugin runs the command under `/bin/sh -e -c`
+          (366-372). The replay runs `bash -c`.
   - `buildkite/bcr-presubmit` on #11941 is the real run. It starts once a
     registry maintainer lets it.

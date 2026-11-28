@@ -119,6 +119,17 @@
     - `README.md`'s "Tested configuration" names "Linux x86_64" only.
     - Under Bazel 8.x, a test running a `yarn_binary` fails for a user with
       no passwd entry (1.2).
+      - Correction, 2026-11-29, in `correct-eol-presubmit-records`: the
+        failure was measured under 8.9.0 only. The rest rests on source.
+        - **Every 8.x release.** That is all 19, from 8.0.0 to 8.9.0, among
+          them the 13 from the 8.3.0 floor on.
+          `tools/test/test-setup.sh:66` sets `HOME`, and no line exports it.
+        - **9.0.0 and later.** 9.0.0 adds `export HOME` at line 67.
+        - **So:** the failure is expected, but not measured, on every 8.x
+          release the module accepts. On 9.x it is not expected, because
+          9.x exports `HOME`. That is not measured either: the no-passwd
+          run stopped at 8.9.0's failure and never ran `bazel test` under
+          9.x. It did run `bazel vendor` under 9.3.3.
     - `publish-to-bcr`'s template and the registry's documentation examples
       name retired platforms.
 
