@@ -39,7 +39,7 @@ const crypto = require("node:crypto");
 function rcFilename() {
   return `.rules-yarn-${crypto.randomBytes(16).toString("hex")}.yml`;
 }
-const LAYOUT_VERSION = 4;
+const LAYOUT_VERSION = 5;
 
 // nodeUtils.getLibc in Yarn 4.18.0: Linux only; the ldd header first, then
 // the shared objects the process report lists.
@@ -396,7 +396,7 @@ async function install(config) {
       packages,
       links: layout.links,
       bins: layout.bins,
-      workspaceLinks: layout.workspaceLinks,
+      projectLinks: layout.projectLinks,
       dependencies: layout.dependencies,
       scopes: layout.scopes,
       architectures: loaded.architectures,

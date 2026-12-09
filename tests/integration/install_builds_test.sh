@@ -56,6 +56,14 @@ printf -- '--- a/main.c\n+++ b/main.c\n@@ -1 +1,2 @@\n int main(void) { return 0
 printf '\nexports_files(["patches/native.patch"])\n' >>"$ws/BUILD.bazel"
 edit "$ws/MODULE.bazel" "(s) => s.replace('    yarnrc = \"//:.yarnrc.yml\",\n', '    yarnrc = \"//:.yarnrc.yml\",\n    patches = [\"//:patches/native.patch\"],\n')"
 project '"native": "patch:native@npm%3A1.0.0#~/patches/native.patch", "native-user": "1.0.0", "left": "1.0.0", "native-broken": "1.0.0", "native-unbound": "1.0.0", "native-aix-user": "1.0.0"'
+# Workspace w depends on native-user too, so that its own target is one that
+# holds a built package.
+edit "$ws/package.json" "(s) => s.replace('\"dependencies\"', '\"workspaces\": [\"packages/w\"],\n  \"dependencies\"')"
+mkdir -p "$ws/packages/w" || die "creating workspace w failed"
+printf '{"name": "w", "version": "1.0.0", "dependencies": {"native-user": "1.0.0"}}\n' >"$ws/packages/w/package.json"
+printf '\nexports_files(["packages/w/package.json"])\n\nfilegroup(\n    name = "sources",\n    srcs = ["package.json"] + glob(["packages/**"]),\n    visibility = ["//visibility:public"],\n)\n' >>"$ws/BUILD.bazel"
+edit "$ws/MODULE.bazel" "(s) => s.replace('    yarnrc = \"//:.yarnrc.yml\",\n', '    yarnrc = \"//:.yarnrc.yml\",\n    workspaces = [\"//:packages/w/package.json\"],\n    sources = \"//:sources\",\n')"
+grep -qF '"workspaces": ["packages/w"]' "$ws/package.json" && grep -qF 'sources = "//:sources",' "$ws/MODULE.bazel" || die "adding workspace w failed"
 lock && pin || fail_with "$last_log" "locking and pinning the project failed"
 
 echo "# nothing named"
@@ -145,15 +153,20 @@ $patched
 record $? "The patched version is the one built"
 
 loads() { [ "$("$node" -p "require(process.argv[1])" "$(built)/$1" 2>&1)" = "built native@$2" ] || { echo "requiring $1 did not give native@$2"; return 1; }; }
+# Each target, on its own, holds a native store directory and no unbuilt one.
 holds() {
-  b cquery --output=files "@npm//:node_modules + @npm//:node_modules/native + @npm//:node_modules/native-user" >"$work/files.log" 2>"$work/build.log" \
-    || { cat "$work/build.log"; return 1; }
-  grep -q '/node_modules/.store/native-' "$work/files.log" && ! grep -q '/_rules_yarn/' "$work/files.log" || { cat "$work/files.log"; return 1; }
+  local target
+  for target in @npm//:node_modules @npm//:node_modules/native @npm//:node_modules/native-user @npm//:packages/w/workspace; do
+    b cquery --output=files "$target" >"$work/files.log" 2>"$work/build.log" || { cat "$work/build.log"; return 1; }
+    grep -q '/node_modules/.store/native-' "$work/files.log" && ! grep -q '/_rules_yarn/' "$work/files.log" \
+      || { echo "$target:"; cat "$work/files.log"; return 1; }
+  done
 }
 loads native 1.0.0 && loads native-user 2.0.0 \
   && { b build @npm//:node_modules/native-user >"$work/build.log" 2>&1 || { cat "$work/build.log"; false; }; } \
+  && { b build @npm//:packages/w/workspace >"$work/build.log" 2>&1 || { cat "$work/build.log"; false; }; } \
   && loads native-user 2.0.0 && holds
-record $? "Every target holds the built package: the root's link, a dependent's link, and the dependent's own target, none of them the unbuilt one"
+record $? "Every target holds the built package: the root's link, a dependent's link, the dependent's own target and a workspace's target, none of them the unbuilt one"
 
 builds '["native", "native-broken"]'
 ! build && log_has "building native-broken@1.0.0: node-gyp failed" && log_has "asks the build to fail"

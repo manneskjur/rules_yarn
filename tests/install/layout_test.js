@@ -21,13 +21,13 @@ const noManifest = () => ({});
 test("every link Yarn writes for a project with patched and platform packages", () => {
   const layout = deriveLayout(packageMap("esbuild_typescript"), noManifest);
   assert.deepEqual(sortLinks(layout.links), sortLinks(golden("esbuild_typescript")));
-  assert.deepEqual(layout.workspaceLinks, []);
+  assert.deepEqual(layout.projectLinks, []);
 });
 
 test("every link Yarn writes for workspaces with a peer dependency, workspace links held apart", () => {
   const layout = deriveLayout(packageMap("workspaces_peers"), noManifest);
   const all = golden("workspaces_peers");
-  assert.deepEqual(sortLinks(layout.workspaceLinks), [{path: "packages/a/node_modules/b", target: "../../b", workspace: "packages/b"}]);
+  assert.deepEqual(sortLinks(layout.projectLinks), [{path: "packages/a/node_modules/b", target: "../../b", directory: "packages/b"}]);
   assert.deepEqual(sortLinks(layout.links), sortLinks(all.filter((l) => l.path !== "packages/a/node_modules/b")));
 });
 
@@ -204,4 +204,16 @@ test("a dependency name that is not `name` or `@scope/name` is refused", () => {
     const map = {packages: {".": {dependencies: {[name]: ".store/a-npm-1.0.0-0000000000/package"}}, ".store/a-npm-1.0.0-0000000000/package": {dependencies: {}}}};
     assert.throws(() => deriveLayout(map, noManifest), /is not a package name/, name);
   }
+});
+
+test("links to a workspace and to a link: directory are project links, as Yarn writes them", () => {
+  const layout = deriveLayout(packageMap("links"), noManifest);
+  assert.deepEqual(sortLinks(layout.projectLinks), [
+    {path: "node_modules/rootplain", target: "../vendor/plain", directory: "vendor/plain"},
+    {path: "packages/backend/node_modules/app", target: "../../app", directory: "packages/app"},
+    {path: "packages/backend/node_modules/plain", target: "../../../vendor/plain", directory: "vendor/plain"},
+  ]);
+  assert.deepEqual(sortLinks(layout.projectLinks).map(({path: p, target}) => ({path: p, target})), sortLinks(golden("links")));
+  assert.deepEqual(layout.links, []);
+  assert.equal(layout.workspaceLinks, undefined);
 });

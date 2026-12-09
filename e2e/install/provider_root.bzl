@@ -10,9 +10,10 @@ def _provider_root_impl(ctx):
         executable = node,
         arguments = [
             "-e",
-            "require('fs').writeFileSync(process.argv[2], require(require('path').resolve(process.argv[1], 'is-number/package.json')).version)",
+            "require('fs').writeFileSync(process.argv[2], require(require('path').resolve(process.argv[1], process.argv[3], 'package.json')).version)",
             info.root,
             out.path,
+            ctx.attr.package,
         ],
         inputs = info.files,
         outputs = [out],
@@ -22,6 +23,9 @@ def _provider_root_impl(ctx):
 
 provider_root = rule(
     implementation = _provider_root_impl,
-    attrs = {"node_modules": attr.label(providers = [YarnNodeModulesInfo])},
+    attrs = {
+        "node_modules": attr.label(providers = [YarnNodeModulesInfo]),
+        "package": attr.string(default = "is-number"),
+    },
     toolchains = ["@rules_nodejs//nodejs:toolchain_type"],
 )

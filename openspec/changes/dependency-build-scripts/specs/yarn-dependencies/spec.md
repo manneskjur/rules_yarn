@@ -2,7 +2,7 @@
 
 ### Requirement: Native builds
 
-On Linux, installation SHALL build the native module of each package the install declaration names for building, by running that package's locked node-gyp in an action whose Python, make, C/C++ toolchain and Node.js headers all come from Bazel, and SHALL NOT run the package's own lifecycle scripts. The built package SHALL replace the package's store directory for every target that holds it, and SHALL keep what gyp produced in `build/Release` without its object files, dependency files or Makefiles. A named package that is not installed, is a workspace, has no locked `node-gyp` dependency, has no `binding.gyp`, or has a lifecycle script other than none, `node-gyp rebuild` or `prebuild-install || node-gyp rebuild` (with `--release` the only node-gyp flag) SHALL be refused, naming it and the reason. Naming a package for building SHALL fail on any target platform other than Linux. With no package named, the install SHALL resolve no C/C++ or Python toolchain.
+On Linux, installation SHALL build the native module of each package the install declaration names for building, by running that package's locked node-gyp in an action whose Python, make, C/C++ toolchain and Node.js headers all come from Bazel, and SHALL NOT run the package's own lifecycle scripts. The built package SHALL replace the package's store directory for every target that holds it, and SHALL keep what gyp produced in `build/Release` without its object files, dependency files or Makefiles. A named package that is not installed, is a workspace or a `link:` directory, has no locked `node-gyp` dependency, has no `binding.gyp`, or has a lifecycle script other than none, `node-gyp rebuild` or `prebuild-install || node-gyp rebuild` (with `--release` the only node-gyp flag) SHALL be refused, naming it and the reason. Naming a package for building SHALL fail on any target platform other than Linux. With no package named, the install SHALL resolve no C/C++ or Python toolchain.
 
 #### Scenario: Named package builds
 - **WHEN** the install names `better-sqlite3` for building on Linux, with a C/C++ toolchain registered
@@ -41,5 +41,5 @@ On Linux, installation SHALL build the native module of each package the install
 - **THEN** analysis fails, naming the package and the platform
 
 #### Scenario: Named package that cannot be built
-- **WHEN** a name given for building matches no installed package, or a workspace, or a package without a locked `node-gyp`, without `binding.gyp`, or with a lifecycle script that does more than node-gyp
+- **WHEN** a name given for building matches no installed package, or a workspace, or a `link:` directory, or a package without a locked `node-gyp`, without `binding.gyp`, or with a lifecycle script that does more than node-gyp
 - **THEN** fetching fails, naming the package and the reason

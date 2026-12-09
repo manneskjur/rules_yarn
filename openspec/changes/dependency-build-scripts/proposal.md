@@ -8,7 +8,7 @@ Fifteen other packages of that project have install scripts, and none needs to r
 
 - `yarn.install` gains `build`, a list of package names. Each named package's store directory is the output of an action that runs `node-gyp rebuild --release` in a copy of the package, with the node-gyp the lockfile gives that package, the Node.js toolchain's headers, Python from `rules_python`, GNU make from the `make` module, and the registered C/C++ toolchain. The package's own install script is not run. Linux only: elsewhere, naming a package fails.
 - The store directory keeps the built module (`build/Release/*.node`) and drops the build's intermediates.
-- A named package that is not installed, is a workspace, has no `node-gyp` dependency in the lockfile, has no `binding.gyp`, or has a lifecycle script that does more than node-gyp is refused, naming it and the reason.
+- A named package that is not installed, is a workspace or a `link:` directory, has no `node-gyp` dependency in the lockfile, has no `binding.gyp`, or has a lifecycle script that does more than node-gyp is refused, naming it and the reason.
 - With `build` empty the generated `BUILD` uses today's rule unchanged, so no C/C++ or Python toolchain is resolved or fetched; a second rule, with those toolchains mandatory, is used only when something is named.
 
 ## Capabilities
