@@ -33,6 +33,10 @@ consumer_setup "$@"
 
 host_os=$("$node" -p process.platform)
 host_cpu=$("$node" -p process.arch)
+# The host's libc as the fetch's refusal hint gives it: none on macOS, where
+# Yarn's `current` gives none too; `current` elsewhere.
+host_libc='["current"]'
+[ "$host_os" = darwin ] && host_libc='[]'
 
 # The project, in proj/: workspace `app`, the one named for production,
 # depends on workspace `lib` and on `vendor/greeting` through `link:`, on
@@ -62,14 +66,14 @@ diff --git a/index.js b/index.js
 PATCH
 printf 'exports_files(glob(["**/package.json"]) + [".yarnrc.yml", "pins.json", "yarn.lock", "patches/left.patch"])\n' >"$p/BUILD.bazel"
 
-# The install names the host's system and CPU, and glibc.
+# The install names the host's system, CPU and libc.
 edit "$ws/MODULE.bazel" "(s) => s
   .replace('lockfile = \"//:yarn.lock\"', 'lockfile = \"//proj:yarn.lock\"')
   .replace('package_json = \"//:package.json\"', 'package_json = \"//proj:package.json\"')
   .replace('pins = \"//:pins.json\"', 'pins = \"//proj:pins.json\"')
   .replace('yarnrc = \"//:.yarnrc.yml\",', 'yarnrc = \"//proj:.yarnrc.yml\",\n    workspaces = [\"//proj:packages/app/package.json\", \"//proj:packages/lib/package.json\", \"//proj:packages/other/package.json\"],\n    patches = [\"//proj:patches/left.patch\"],\n    production = [\"packages/app\"],')"
 grep -qF 'production = ["packages/app"]' "$ws/MODULE.bazel" || die "pointing the install at proj/ failed"
-host_architectures="{\"os\": [\"$host_os\"], \"cpu\": [\"$host_cpu\"], \"libc\": [\"glibc\"]}"
+host_architectures="{\"os\": [\"$host_os\"], \"cpu\": [\"$host_cpu\"], \"libc\": $host_libc}"
 architectures "$host_architectures"
 
 # The consumer's view of a production target, and of production.bzl:
@@ -221,7 +225,7 @@ truth() {
   rm -rf "$t" && mkdir -p "$t" || return 1
   (cd "$p" && cp -R package.json yarn.lock patches packages vendor "$t/") || return 1
   find "$t/packages" -name '*.js' -delete
-  { cat "$ws/.yarnrc.yml"; printf '\nnodeLinker: node-modules\nenableScripts: false\nsupportedArchitectures:\n  os: ["%s"]\n  cpu: ["%s"]\n  libc: ["glibc"]\n' "$host_os" "$host_cpu"; } >"$t/.yarnrc.yml"
+  { cat "$ws/.yarnrc.yml"; printf '\nnodeLinker: node-modules\nenableScripts: false\nsupportedArchitectures:\n  os: ["%s"]\n  cpu: ["%s"]\n  libc: %s\n' "$host_os" "$host_cpu" "$host_libc"; } >"$t/.yarnrc.yml"
   last_log="$work/truth.log"
   b run //:yarn -- --cwd "$t" workspaces focus app --production >"$last_log" 2>&1
 }

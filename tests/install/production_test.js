@@ -183,7 +183,9 @@ test("a patched package and its unpatched original are different targets", () =>
 });
 
 test("a nested location is left out of its parent's files, and a node_modules the package ships is compared", () => {
-  const parent = {...pkg("p", "1.0.0"), "node_modules/own/index.js": "shipped\n"};
+  // Yarn empties a package's own root node_modules (below), so a shipped one
+  // that reaches Yarn's tree is deeper in the package.
+  const parent = {...pkg("p", "1.0.0"), "test/node_modules/own/index.js": "shipped\n"};
   const p = project({
     state: {...WORKSPACE_STATE, "p@npm:1.0.0": ["node_modules/p"], "q@npm:1.0.0": ["node_modules/p/node_modules/q"]},
     files: {...WORKSPACES, ...under("node_modules/p", parent), ...under("node_modules/p/node_modules/q", pkg("q", "1.0.0"))},
@@ -193,8 +195,8 @@ test("a nested location is left out of its parent's files, and a node_modules th
     },
   });
   assert.deepEqual(derive(p).errors, []);
-  fs.writeFileSync(path.join(p.root, "node_modules/p/node_modules/own/index.js"), "changed\n");
-  assert.match(derive(p).errors.join("\n"), /node_modules\/p .*p@npm:1\.0\.0.*node_modules\/own\/index\.js/);
+  fs.writeFileSync(path.join(p.root, "node_modules/p/test/node_modules/own/index.js"), "changed\n");
+  assert.match(derive(p).errors.join("\n"), /node_modules\/p .*p@npm:1\.0\.0.*test\/node_modules\/own\/index\.js/);
 });
 
 test("files that differ, or an executable bit that is not a bin target's, fail naming the package and file", () => {
@@ -282,6 +284,9 @@ test("production with supported_architectures missing os, cpu or libc is refused
     delete architectures[missing];
     const errors = refusals({architectures}).errors.join("\n");
     assert.match(errors, new RegExp(`\`supported_architectures\` does not name \`${missing}\``));
+    // Each says what to name: the host's value, or, for libc, no libc.
+    assert.match(errors, /\["current"\]/);
+    if (missing === "libc") assert.match(errors, /`\[\]` where no libc applies, as on macOS/);
   }
   assert.deepEqual(refusals({architectures: {os: ["linux"]}, production: []}).errors, []);
   // Naming the host is a choice, and allowed.
@@ -351,4 +356,18 @@ test("a location without a readable package.json fails naming it", () => {
     install: {files: store("x-npm-1.0.0-a", {"index.js": "x\n"}), locators: {"node_modules/.store/x-npm-1.0.0-a/package": "x@npm:1.0.0"}},
   });
   assert.match(derive(p).errors.join("\n"), /node_modules\/x\/package\.json cannot be read/);
+});
+
+test("a directory in a node_modules directory that is neither a location, a scope nor .bin fails naming it, and is not walked", () => {
+  const files = pkg("x", "1.0.0");
+  const p = project({
+    state: {...WORKSPACE_STATE, "x@npm:1.0.0": ["node_modules/x"]},
+    files: {...WORKSPACES, ...under("node_modules/x", files), "node_modules/.cache/hidden": {link: "../x/index.js"}, "node_modules/@s/.bin/odd": {link: "../../x/index.js"}},
+    install: {files: store("x-npm-1.0.0-a", files), locators: {"node_modules/.store/x-npm-1.0.0-a/package": "x@npm:1.0.0"}},
+  });
+  const got = derive(p);
+  const errors = got.errors.join("\n");
+  assert.match(errors, /node_modules\/\.cache is a directory Yarn's node-modules linker does not write/);
+  assert.match(errors, /node_modules\/@s\/\.bin is a directory Yarn's node-modules linker does not write/);
+  assert.ok(!Object.keys(got.links || {}).some((l) => l.includes(".cache") || l.includes("@s/.bin")), JSON.stringify(got.links));
 });

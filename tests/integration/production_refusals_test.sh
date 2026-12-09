@@ -27,7 +27,11 @@ source "${RUNFILES_DIR:-/dev/null}/$f" 2>/dev/null || \
 source "$(rlocation _main/tests/integration/consumer.sh)" || { echo >&2 "cannot find consumer.sh"; exit 2; }
 consumer_setup "$@"
 
-host_architectures="{\"os\": [\"$("$node" -p process.platform)\"], \"cpu\": [\"$("$node" -p process.arch)\"], \"libc\": [\"glibc\"]}"
+# The host's libc as the refusal hint gives it: none on macOS, `current`
+# elsewhere.
+host_libc='["current"]'
+[ "$("$node" -p process.platform)" = darwin ] && host_libc='[]'
+host_architectures="{\"os\": [\"$("$node" -p process.platform)\"], \"cpu\": [\"$("$node" -p process.arch)\"], \"libc\": $host_libc}"
 
 # The project, in proj/: workspace `a`, named for production, depends on
 # workspace `b` and on `left`.
@@ -105,7 +109,7 @@ record $? "Architectures not named: fetching fails naming both attributes"
 restore
 
 architectures "{\"os\": [\"$("$node" -p process.platform)\"], \"cpu\": [\"$("$node" -p process.arch)\"]}"
-! production && log_has '`supported_architectures` does not name `libc`, which Yarn then takes as the host'"'"'s'
+! production && log_has '`supported_architectures` does not name `libc`, which Yarn then takes as the host'"'"'s' && log_has 'or `[]` where no libc applies'
 record $? "Architectures partly named: without libc, which Yarn would take as the host's, fetching fails naming it"
 restore
 
