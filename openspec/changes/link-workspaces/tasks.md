@@ -131,8 +131,8 @@
   - 2026-12-09: `actions.declare_file` (a file under a directory artifact
     cannot be declared, Bazel 9.2.0), `actions.declare_symlink` with
     `actions.symlink(target_path = ...)` for Yarn's relative targets (an
-    unresolved symlink, allowed by default since Bazel 7,
-    `--allow_unresolved_symlinks`), `Label.repo_name` rather than the
+    unresolved symlink; at 9.2.0 no option gates it — `bazel help build
+    --long` lists no `allow_unresolved_symlinks` — and the tests build them), `Label.repo_name` rather than the
     deprecated `workspace_name` (Label.java at 8.3.0), and
     `ctx.actions.run(toolchain = ...)` for the Node.js toolchain's copy
     action. Green in `e2e/install` and the integration test above.
