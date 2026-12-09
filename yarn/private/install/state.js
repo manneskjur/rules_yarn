@@ -112,15 +112,19 @@ function stringsContaining(value, needle) {
   return stringsMatching(value, (s) => s.includes(needle));
 }
 
-// Whether `text` names the absolute path `dir` anywhere in it by whole
-// segments, as `relocate` replaces it: `dir` followed by the end or `/`, so
-// `/r/out_dev` does not name `/r/out`. What precedes it is not looked at: a
-// path after `file:`, `=` or `-I` names it, and so, conservatively, does
-// `/x/r/out`.
+// Whether `text` names the absolute path `dir` anywhere in it. A match is
+// taken as the path unless the next character could continue its last
+// segment (a letter, a digit, `.`, `_` or `-`): `/r/out_dev` and `/r/out-2`
+// are other directories, but `/r/out/x`, `/r/out:/usr/bin`, `"/r/out"`,
+// `/r/out,x` and `/r/out\0` all name it, so a doubtful case is refused rather
+// than kept. What precedes it is not looked at: a path after `file:`, `=` or
+// `-I` names it, and so, conservatively, does `/x/r/out`. `relocate` replaces
+// only a whole string or a prefix followed by `/`; any other naming is left
+// for this check to refuse.
 function namesPath(text, dir) {
   for (let i = text.indexOf(dir); i !== -1; i = text.indexOf(dir, i + 1)) {
     const after = text[i + dir.length];
-    if (after === undefined || after === "/") return true;
+    if (after === undefined || !/[A-Za-z0-9._-]/.test(after)) return true;
   }
   return false;
 }

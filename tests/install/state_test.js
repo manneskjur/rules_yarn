@@ -127,8 +127,14 @@ test("a path is named by whole segments: a sibling whose name starts the same is
   const siblings = v8.serialize({p: "/r/out_dev/x", r: "-I/r/out-2/z"});
   assert.doesNotThrow(() => state.keepState(siblings, ["/r/out/work/project"], ["/r/out"]));
   assert.doesNotThrow(() => state.keepState(v8.serialize({q: "/r/proj_dev/y"}), ["/r/proj"], ["/o"]));
-  for (const p of ["file:/r/out", "-I/r/out/include"]) {
-    assert.throws(() => state.keepState(v8.serialize({p}), ["/r/out/work/project"], ["/r/out"]), /names the install's own directory/, p);
+  assert.doesNotThrow(() => state.keepState(v8.serialize({q: "/r/proj-2/y", r: "/r/proj.old"}), ["/r/proj"], ["/o"]));
+  // Anything after the path but a character that continues a name segment
+  // ends it: a separator of a search path, a quote, a comma, a NUL.
+  for (const p of ["file:/r/out", "-I/r/out/include", "/r/out:/usr/bin", '"/r/out"', "/r/out,x", "/r/out\0", "/r/out", "/r/out x"]) {
+    assert.throws(() => state.keepState(v8.serialize({p}), ["/r/out/work/project"], ["/r/out"]), /names the install's own directory/, JSON.stringify(p));
+  }
+  for (const p of ["/r/proj:/x", '"/r/proj"', "/r/proj,x", "/r/proj\0", "file:/r/proj"]) {
+    assert.throws(() => state.keepState(v8.serialize({p}), ["/r/proj"], ["/o"]), /names the project's path other than as the start of a path/, JSON.stringify(p));
   }
 });
 
