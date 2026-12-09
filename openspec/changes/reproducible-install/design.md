@@ -65,6 +65,8 @@ Yarn fills a missing key with `current`, and `current` is the host's OS, CPU and
 - **Refuse an implicit architecture.** Every install becomes reproducible, but every module using the fork, or upstream rules_yarn's interface, has to add `supported_architectures`; installs that exist only to run tools on the developer's host gain a declaration that says nothing.
 - **Leave it non-reproducible there (chosen).** The default stays the host's, as upstream and the existing "Architectures" requirement say, and costs what it costs today. A project opts into the cache by stating its architectures, which a project building images for another platform must do anyway.
 
+It matches production closures (production-closure, tasks.md 4.4), which already require all three keys for the same reason and allow `current` as a stated choice; the install's own reproducibility only adds that `current` is not a fixed value.
+
 Upstream compatibility decides it: the attribute's meaning and default are unchanged, and nothing that fetches today fails. A failed install is not reproducible either, so a fixed failure (for example a registry outage) is not cached.
 
 ### The host is in the key
