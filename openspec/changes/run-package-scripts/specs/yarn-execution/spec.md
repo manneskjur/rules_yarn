@@ -28,9 +28,9 @@ The ruleset SHALL run a workspace's own `package.json` script, as an action whos
 - **WHEN** a root script runs `tsc` with an `include` over two workspaces, one importing the other through its workspace dependency
 - **THEN** it passes, with no file seen twice
 
-#### Scenario: Missing snapshot fails
-- **WHEN** a test runs a script whose Jest test calls `toMatchSnapshot` with no snapshot committed
-- **THEN** the test fails
+#### Scenario: CI set by default
+- **WHEN** a test runs a script that exits non-zero unless `CI` is `true`, once by default and once with `ci = False`
+- **THEN** the first passes and the second fails
 
 #### Scenario: Host configuration ignored
 - **WHEN** a `.yarnrc.yml` above the project and one in the host's home set a registry and a plugin, and the host's environment sets `YARN_ENABLE_NETWORK=1` and `COREPACK_ROOT`
