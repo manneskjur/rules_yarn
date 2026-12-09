@@ -76,7 +76,7 @@
     packages, which differ by host, are left out of the listing. The
     comparison of `:node_modules` with and without `sources` moves to 2.4,
     where one consumer can be installed both ways.
-- [ ] 2.4 Integration scenarios (`tests/integration`):
+- [x] 2.4 Integration scenarios (`tests/integration`):
   - two workspaces depending on each other: each target requires the other;
   - a workspace's target with no `sources` fails, naming `sources`;
   - a source outside the project, in another repository, under
@@ -91,6 +91,26 @@
     not reach it runs no copy action (checked from the execution log).
 
   Each runs in a fresh output base and is verified red for its stated reason.
+  - 2026-12-09: `tests/integration/install_workspaces_test`, 16/16 green.
+    The project is in `proj/` so that a file can be outside it; Yarn 4.18.0
+    locks it with `--cwd`. Two sources on one path are a genrule's output
+    taken in the target and the exec configuration, the one way a filegroup
+    can give two files one short path. First run: the "only what it reaches"
+    case expected `vendor/greeting` absent from `c`'s target, but a `link:`
+    directory that is not a workspace is the root's (design, "Each workspace
+    is a target"), so the assertion was wrong, not the rule; it was dropped.
+    Red, against three mutations of the rule, each restored afterwards:
+    - workspace targets not `manual`, no project links, every source and link
+      error dropped, every part the whole tree: 11 red, each on its own
+      assertion (wildcard, cycle, linked directory, only-what-it-reaches,
+      edit, the four outside-the-project cases, two on one path, empty link);
+    - only the root left out of each workspace's reach: exactly "root files"
+      and "only what it reaches" red;
+    - `:node_modules` given no links when `sources` is set: "whole tree
+      unchanged" red (the mutation also broke analysis, so the other reds of
+      that run are not counted).
+    "No sources names sources" was red against the stub in 2.3's run; the
+    visibility case asserts Bazel's own error, which no change here removes.
 
 ## 3. Implementation
 
@@ -102,13 +122,21 @@
 - [x] 3.2 `extensions.bzl`: `sources` on `yarn.install`, documented;
   `repository.bzl` writes it, each project link, the workspace directories,
   and a `yarn_workspace` per workspace into the generated `BUILD`.
-- [ ] 3.3 `node_modules.bzl`: a `yarn_project` rule, separate from
+- [x] 3.3 `node_modules.bzl`: a `yarn_project` rule, separate from
   `yarn_node_modules`, with a copy action per workspace run by the Node.js
   toolchain, a symlink artifact per project link, each workspace's part
   (the root's included) computed once with a visited set, and the analysis
   errors the spec names; workspace targets tagged `manual`.
   Cite the Bazel documentation used.
-- [ ] 3.4 `yarn/providers.bzl` documents `files` and `root` for a
+  - 2026-12-09: `actions.declare_file` (a file under a directory artifact
+    cannot be declared, Bazel 9.2.0), `actions.declare_symlink` with
+    `actions.symlink(target_path = ...)` for Yarn's relative targets (an
+    unresolved symlink, allowed by default since Bazel 7,
+    `--allow_unresolved_symlinks`), `Label.repo_name` rather than the
+    deprecated `workspace_name` (Label.java at 8.3.0), and
+    `ctx.actions.run(toolchain = ...)` for the Node.js toolchain's copy
+    action. Green in `e2e/install` and the integration test above.
+- [x] 3.4 `yarn/providers.bzl` documents `files` and `root` for a
   workspace's target. The README describes `sources`, the workspace targets,
   `link:` and the limits in the design, and drops "linking workspaces to each
   other" from what is not supported.
