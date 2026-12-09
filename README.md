@@ -312,11 +312,14 @@ What a run does:
   `TESTBRIDGE_TEST_ONLY` (`--test_filter`), `TEST_RUN_NUMBER`,
   `TEST_RANDOM_SEED`, `TEST_TARGET`, `TEST_SIZE`, `TEST_TIMEOUT` and
   `BAZEL_TEST`. Not passed on: `TEST_SRCDIR`, `JAVA_RUNFILES`,
-  `TEST_WORKSPACE` and `PWD`, which name the runfiles tree, where the script
-  does not run; `TEST_TMPDIR`, which holds the run's scratch space, whose own
-  temporary folder is `TMPDIR`; `HOME`, `PATH`, `TZ` and `LANG`, which the
-  run sets; and the host's `USER`, `LOGNAME`, `SHLVL`, `LD_LIBRARY_PATH`,
-  `LANGUAGE` and `LC_*`. `--test_env` variables are not passed on either:
+  `TEST_WORKSPACE`, `TEST_BINARY` and `TEST_UNUSED_RUNFILES_LOG_FILE` (the
+  last two beyond the Encyclopedia, which Bazel 9.2.0 sets), which name the
+  runfiles tree, where the script does not run; `TEST_TMPDIR`, which holds
+  the run's scratch space, whose own temporary folder is `TMPDIR`; `HOME`,
+  `PATH`, `TZ`, `LANG` and `PWD`, which the run or Yarn sets; and the
+  host's `USER`, `LOGNAME`, `SHLVL`, `LD_LIBRARY_PATH`, `LANGUAGE` and
+  `LC_*`. The integration test checks that every protocol variable Bazel
+  sets in a test is one of these, passed on or not. `--test_env` variables are not passed on either:
   Bazel puts them in the test's environment as it does the host's, and the
   run cannot tell them apart; `env` is the way to add one. `env` adds
   variables, but not those the run, Yarn or the test protocol sets.
@@ -336,9 +339,11 @@ a copied source or on another extra input (a `yarn.lock` inside an extra
 directory fails the run, naming it: Yarn takes the nearest directory holding
 a `yarn.lock` as the project root); and an `env` variable the run, Yarn or
 the test protocol sets: `BERRY_BIN_FOLDER`, `CI`, `HOME`, `INIT_CWD`,
-`LANG`, `NODE_OPTIONS`, `PROJECT_CWD`, `TMPDIR`, `TZ`, `BAZEL_TEST`,
-`JAVA_RUNFILES`, `TESTBRIDGE_TEST_ONLY`, `XML_OUTPUT_FILE` and every
-`TEST_*` variable of the protocol, and every name starting `COREPACK_`,
+`LANG`, `NODE_OPTIONS`, `PROJECT_CWD`, `PWD` (Yarn sets it for every
+command), `SHLVL` (the host's `/bin/sh` sets it running Yarn's `node` and
+`yarn` shims), `TMPDIR`, `TZ`, `BAZEL_TEST`, `JAVA_RUNFILES`,
+`TESTBRIDGE_TEST_ONLY`, `XML_OUTPUT_FILE` and every `TEST_*` variable
+above, passed on or not, and every name starting `COREPACK_`,
 `XDG_` or `npm_` (Yarn's `npm_package_*`, `npm_lifecycle_event`,
 `npm_execpath`, `npm_node_execpath` and `npm_config_user_agent`), as
 written, so `NPM_TOKEN` is allowed; and `PATH` and every name starting
@@ -371,8 +376,9 @@ What it does not isolate, and known limits:
   path, a build tool's cache key) differs on every run too.
 - Yarn's install state is Yarn's internal format, not an API: what the run
   relies on is kept per Yarn version, and a test checks each supported
-  version's entry against a state that version's own bundle writes; a Yarn
-  that changes it breaks the run until the ruleset follows.
+  version's entry against a state that version's own bundle writes. Only
+  4.18.0 is supported, so that check has run against one bundle. A Yarn that
+  changes the format breaks the run until the ruleset follows.
 
 ## Public API
 
