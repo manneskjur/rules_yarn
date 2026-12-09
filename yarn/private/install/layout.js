@@ -178,4 +178,4 @@ function deriveLayout(packageMap, readManifest) {
   };
 }
 
-module.exports = {deriveLayout};
+module.exports = {deriveLayout, TARGET_NAME};

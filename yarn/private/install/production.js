@@ -1,0 +1,264 @@
+"use strict";
+// Derives a production target's layout from the tree Yarn's node-modules
+// linker wrote for `yarn workspaces focus <workspace> --production`, and
+// matches each package in it to the install's own artifact for it.
+//
+// Yarn writes two records beside that tree: `node_modules/.yarn-state.yml`,
+// each locator with the locations it is installed at, and
+// `node_modules/.package-map.json`, keyed by the same locations (relative to
+// `node_modules`) but without locators. The first is read, because only it
+// names locators, which distinguish a patched package from its original and
+// map a package to the install's; the second must agree with it. Both are
+// Yarn's internal records: a format other than the one read here is refused,
+// not guessed at.
+//
+// For each package location it gives the path under the project root, the
+// package's name and version, its locator, the install target that holds its
+// files, and the files Yarn's tree has with the owner execute bit set. The
+// install's store directory for the same locator, its virtual part removed,
+// must hold the same files with the same bytes and the same execute bits,
+// except files a `.bin` link of the production tree points at, which Yarn's
+// linker makes executable. Every link Yarn wrote is given with its target,
+// which must stay in the project and lead to a package location or to a
+// workspace or `link:` directory; the directories they lead to that are not
+// package locations are given too, for the consumer to place.
+//
+// design.md, "Locators, from Yarn's two records" and "File modes are
+// provider data, from Yarn's tree", is the account of each choice.
+
+const crypto = require("node:crypto");
+const fs = require("node:fs");
+const path = require("node:path").posix;
+const {parseSyml} = require("./syml.js");
+const {TARGET_NAME} = require("./layout.js");
+
+const byBytes = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+// `.yarn-state.yml` as Yarn 4.18.0's NodeModulesLinker writes it
+// (`__metadata: {version: 1, nmMode}`, then each locator with `locations`),
+// read by the parser Yarn reads it with. The root's location, the empty
+// string, is the project itself and is left out.
+function parseYarnState(text, yaml) {
+  const doc = parseSyml(text, yaml, ".yarn-state.yml");
+  const meta = doc.__metadata;
+  if (!meta || typeof meta !== "object") throw new Error(".yarn-state.yml has no __metadata, so its format is not one this ruleset reads");
+  if (meta.version !== "1") throw new Error(`.yarn-state.yml has __metadata.version ${meta.version}, and only version 1 is read`);
+  if (meta.nmMode !== "classic") throw new Error(`.yarn-state.yml has nmMode ${meta.nmMode}, and only classic is read`);
+  const locations = [];
+  for (const [locator, entry] of Object.entries(doc)) {
+    if (locator === "__metadata") continue;
+    if (!entry || typeof entry !== "object" || !Array.isArray(entry.locations)) {
+      throw new Error(`.yarn-state.yml gives ${locator} no list of locations`);
+    }
+    for (const location of entry.locations) {
+      if (typeof location !== "string") throw new Error(`.yarn-state.yml gives ${locator} a location that is not a string`);
+      if (location !== "") locations.push({locator, path: location});
+    }
+  }
+  return {locations: locations.sort((a, b) => byBytes(a.path, b.path))};
+}
+
+// A locator without its virtual part: Yarn writes a package resolved with
+// peers as `<ident>@virtual:<hash>#<range>` (structUtils.virtualizeDescriptor
+// in 4.18.0), and the same package without them is `<ident>@<range>`.
+function devirtualize(locator) {
+  return locator.replace(/^((?:@[^/]+\/)?[^@]+)@virtual:[0-9a-f]+#/, "$1@");
+}
+
+// The install target holding a package: named by the package's name and
+// version, for people, and by the devirtualized locator's hash, which alone
+// decides it, so that the name does not move when unrelated changes give the
+// install other virtual instances.
+function storeTarget(name, version, locator) {
+  const hash = crypto.createHash("sha256").update(devirtualize(locator)).digest("hex").slice(0, 12);
+  const target = `store/${name}@${version}-${hash}`;
+  if (!TARGET_NAME.test(target)) throw new Error(`${locator} would give the target ${JSON.stringify(target)}, which is not a valid Bazel target name`);
+  return target;
+}
+
+// Every entry under `dir`, by its path relative to `dir`: a directory as
+// `<path>/`, a file with its SHA-256 and whether its owner may execute it, a
+// link with its target. `skip(relative)` leaves an entry, and all under it,
+// out.
+function listing(dir, skip) {
+  const out = new Map();
+  const walk = (rel) => {
+    for (const name of fs.readdirSync(path.join(dir, rel)).sort(byBytes)) {
+      const r = rel ? `${rel}/${name}` : name;
+      if (skip(r)) continue;
+      const st = fs.lstatSync(path.join(dir, r));
+      if (st.isSymbolicLink()) out.set(r, {kind: "link", target: fs.readlinkSync(path.join(dir, r))});
+      else if (st.isDirectory()) {
+        out.set(`${r}/`, {kind: "dir"});
+        walk(r);
+      } else if (st.isFile()) {
+        out.set(r, {kind: "file", sha: crypto.createHash("sha256").update(fs.readFileSync(path.join(dir, r))).digest("hex"), exec: (st.mode & 0o100) !== 0});
+      } else out.set(r, {kind: "other"});
+    }
+  };
+  walk("");
+  return out;
+}
+
+// Every symlink under each `node_modules` directory of the tree, without
+// following any, by its path under the root.
+function linksUnder(root, dirs) {
+  const out = {};
+  const walk = (rel) => {
+    let names;
+    try {
+      names = fs.readdirSync(path.join(root, rel));
+    } catch {
+      return;
+    }
+    for (const name of names.sort(byBytes)) {
+      const r = `${rel}/${name}`;
+      const st = fs.lstatSync(path.join(root, r));
+      if (st.isSymbolicLink()) out[r] = fs.readlinkSync(path.join(root, r));
+      else if (st.isDirectory()) walk(r);
+    }
+  };
+  for (const dir of dirs) walk(dir === "." ? "node_modules" : `${dir}/node_modules`);
+  return out;
+}
+
+function readManifest(file) {
+  try {
+    const value = JSON.parse(fs.readFileSync(file, "utf8"));
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  } catch {
+    return {};
+  }
+}
+
+// root: the project the production focus ran in. installRoot: the project
+// the install laid out. installLocators: each of the install's store package
+// directories, relative to installRoot, to its locator. workspaces: every
+// workspace's directory, `.` for the root. linkDirectories: every `link:`
+// directory of the project. focus: the focused workspace's directory.
+function deriveProduction({root, installRoot, installLocators, workspaces, linkDirectories, focus, yaml}) {
+  const errors = [];
+  let state;
+  try {
+    state = parseYarnState(fs.readFileSync(path.join(root, "node_modules", ".yarn-state.yml"), "utf8"), yaml);
+  } catch (e) {
+    return {errors: [e.message]};
+  }
+  let map;
+  try {
+    map = JSON.parse(fs.readFileSync(path.join(root, "node_modules", ".package-map.json"), "utf8")).packages;
+  } catch (e) {
+    return {errors: [`.package-map.json of the production tree cannot be read: ${e.message}`]};
+  }
+  const fromMap = Object.keys(map || {}).filter((k) => k !== ".").map((k) => path.normalize(path.join("node_modules", k))).sort(byBytes);
+  const fromState = state.locations.map((l) => l.path);
+  const onlyState = fromState.filter((l) => !fromMap.includes(l));
+  const onlyMap = fromMap.filter((l) => !fromState.includes(l));
+  if (onlyState.length > 0 || onlyMap.length > 0) {
+    return {errors: [`Yarn's .yarn-state.yml and .package-map.json disagree on the production tree's locations: ${[...onlyState, ...onlyMap].join(", ")}`]};
+  }
+  const locations = new Set(fromState);
+
+  // The install's store directories by devirtualized locator: the one that is
+  // not virtual if there is one, else the first in byte order.
+  const byLocator = new Map();
+  for (const [dir, locator] of Object.entries(installLocators).sort(([a], [b]) => byBytes(a, b))) {
+    const base = devirtualize(locator);
+    const virtual = base !== locator;
+    const known = byLocator.get(base);
+    if (!known || (known.virtual && !virtual)) byLocator.set(base, {dir, virtual});
+  }
+
+  const links = linksUnder(root, [".", ...workspaces]);
+  const workspaceSet = new Set(workspaces);
+  const directorySet = new Set([...workspaces, ...linkDirectories]);
+  const binTargets = new Set();
+  const directories = new Set();
+  for (const [link, target] of Object.entries(links)) {
+    const resolved = path.normalize(path.join(path.dirname(link), target));
+    if (resolved === ".." || resolved.startsWith("../") || path.isAbsolute(target)) {
+      errors.push(`the link ${link} points outside the project: ${target}`);
+      continue;
+    }
+    if (locations.has(link) && directorySet.has(resolved)) {
+      directories.add(resolved);
+      continue;
+    }
+    const inLocation = [...locations].some((l) => resolved === l || resolved.startsWith(`${l}/`));
+    const inDirectory = [...directorySet].some((d) => d !== "." && (resolved === d || resolved.startsWith(`${d}/`)));
+    if (!inLocation && !inDirectory) {
+      errors.push(`the link ${link} points at ${resolved}, which is neither a package location nor a workspace or link: directory`);
+      continue;
+    }
+    if (/(^|\/)node_modules\/\.bin\/[^/]+$/.test(link)) binTargets.add(resolved);
+  }
+
+  // A workspace's own bin is linked only if its file exists, which it does
+  // not in the manifests-only copy the focus runs in, and is made executable
+  // in the consumer's files.
+  for (const dir of [focus, ...directories].filter((d) => workspaceSet.has(d)).sort(byBytes)) {
+    if (readManifest(path.join(root, dir, "package.json")).bin !== undefined) {
+      errors.push(`workspace ${dir} declares \`bin\`, which a production target cannot give: its link and mode depend on the workspace's own files`);
+    }
+  }
+
+  const packages = [];
+  const stores = {};
+  for (const {locator, path: location} of state.locations) {
+    const full = path.join(root, location);
+    const st = fs.lstatSync(full);
+    if (st.isSymbolicLink()) continue;
+    const manifest = readManifest(path.join(full, "package.json"));
+    const install = byLocator.get(devirtualize(locator));
+    if (!install) {
+      errors.push(`${locator}, at ${location}, is not a package the install laid out`);
+      continue;
+    }
+    let target;
+    try {
+      target = storeTarget(manifest.name, manifest.version, locator);
+    } catch (e) {
+      errors.push(e.message);
+      continue;
+    }
+    // Yarn's own nested locations, the `.bin` beside them, and the
+    // directories that only hold them are not the package's files.
+    const nested = (r) => locations.has(`${location}/${r}`) || (/(^|\/)node_modules\/\.bin$/.test(r) && [...locations].some((l) => l.startsWith(`${location}/${r.slice(0, -".bin".length)}`)));
+    const mine = listing(full, nested);
+    const theirs = listing(path.join(installRoot, install.dir), () => false);
+    for (const key of [...mine.keys()]) {
+      if (key.endsWith("/") && !theirs.has(key) && ![...mine.keys()].some((k) => k !== key && k.startsWith(key) && !k.endsWith("/"))) mine.delete(key);
+    }
+    const differing = [];
+    for (const key of [...new Set([...mine.keys(), ...theirs.keys()])].sort(byBytes)) {
+      const a = mine.get(key), b = theirs.get(key);
+      if (!a || !b || a.kind !== b.kind || a.sha !== b.sha || a.target !== b.target) {
+        differing.push(key);
+      } else if (a.exec !== b.exec && !(a.exec && binTargets.has(`${location}/${key}`))) {
+        differing.push(`${key} (executable in one, not the other)`);
+      }
+    }
+    if (differing.length > 0) {
+      errors.push(`${location} (${locator}) differs from the install's ${install.dir}: ${differing.slice(0, 10).join(", ")}`);
+      continue;
+    }
+    stores[target] = install.dir;
+    packages.push({
+      path: location,
+      target,
+      name: manifest.name,
+      version: manifest.version,
+      locator,
+      executables: [...mine].filter(([, v]) => v.kind === "file" && v.exec).map(([k]) => k).sort(byBytes),
+    });
+  }
+  return {
+    errors,
+    packages,
+    links: Object.fromEntries(Object.entries(links).sort(([a], [b]) => byBytes(a, b))),
+    directories: [...directories].sort(byBytes),
+    stores: Object.fromEntries(Object.entries(stores).sort(([a], [b]) => byBytes(a, b))),
+  };
+}
+
+module.exports = {parseYarnState, devirtualize, storeTarget, deriveProduction};

@@ -1,0 +1,247 @@
+"use strict";
+// A production target's layout is read from the tree Yarn's node-modules
+// linker wrote for `yarn workspaces focus <workspace> --production`, matched
+// against the install's own packages. The records Yarn writes are read from
+// a run of Yarn 4.18.0 (testdata/hoisted.*: workspace `a` depending on
+// `right@^1.0.0`, workspace `b` and `link:../../vendor/v`; `b` on
+// `right@2.0.0`); the trees are made here, each shaped as that run's was.
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+
+const yaml = require(process.env.JS_YAML);
+const {parseYarnState, devirtualize, storeTarget, deriveProduction} = require("../../yarn/private/install/production.js");
+
+const data = (name) => fs.readFileSync(path.join(__dirname, "testdata", name), "utf8");
+const hash = (locator) => crypto.createHash("sha256").update(locator).digest("hex").slice(0, 12);
+
+// Writes `spec` under `root`: a string is a file's content (mode 644), an
+// object `{link}` a symlink, `{content, mode}` a file with that mode.
+function write(root, spec) {
+  for (const [p, v] of Object.entries(spec)) {
+    const full = path.join(root, p);
+    fs.mkdirSync(path.dirname(full), {recursive: true});
+    if (typeof v === "string") {
+      fs.writeFileSync(full, v);
+      fs.chmodSync(full, 0o644);
+    } else if (v.link !== undefined) {
+      fs.symlinkSync(v.link, full);
+    } else {
+      fs.writeFileSync(full, v.content);
+      fs.chmodSync(full, v.mode);
+    }
+  }
+}
+
+const STATE_HEADER = "__metadata:\n  version: 1\n  nmMode: classic\n\n";
+
+// A production tree and the install it is matched against. `state` lists
+// locator to locations; the package map is made from the same locations
+// unless `map` gives its keys.
+function project({state, files, install = {}, map, header = STATE_HEADER}) {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), "production-test-"));
+  const root = path.join(base, "production");
+  const installRoot = path.join(base, "install");
+  write(root, files);
+  write(installRoot, install.files || {});
+  let text = header;
+  for (const [locator, locations] of Object.entries(state)) {
+    text += `${JSON.stringify(locator)}:\n  locations:\n${locations.map((l) => `    - ${JSON.stringify(l)}\n`).join("")}\n`;
+  }
+  fs.mkdirSync(path.join(root, "node_modules"), {recursive: true});
+  fs.writeFileSync(path.join(root, "node_modules", ".yarn-state.yml"), text);
+  const keys = map || [".", ...Object.values(state).flat().filter((l) => l !== "").map((l) => path.posix.relative("node_modules", l))];
+  fs.writeFileSync(path.join(root, "node_modules", ".package-map.json"), JSON.stringify({packages: Object.fromEntries(keys.map((k) => [k, {url: k, dependencies: {}}]))}));
+  return {root, installRoot, installLocators: install.locators || {}};
+}
+
+const derive = (p, extra = {}) => deriveProduction({
+  root: p.root, installRoot: p.installRoot, installLocators: p.installLocators,
+  workspaces: [".", "packages/a", "packages/b"], linkDirectories: ["vendor/v"], focus: "packages/a", yaml, ...extra,
+});
+
+const pkg = (name, version, extra = {}) => ({"package.json": JSON.stringify({name, version, ...extra}), "index.js": `module.exports = "${name} ${version}";\n`});
+const under = (dir, files) => Object.fromEntries(Object.entries(files).map(([p, v]) => [`${dir}/${p}`, v]));
+const store = (slug, files) => under(`node_modules/.store/${slug}/package`, files);
+const WORKSPACES = {
+  "packages/a/package.json": JSON.stringify({name: "a", version: "1.0.0"}),
+  "packages/b/package.json": JSON.stringify({name: "b", version: "1.0.0"}),
+  "vendor/v/package.json": JSON.stringify({name: "v"}),
+  "node_modules/a": {link: "../packages/a"},
+  "node_modules/b": {link: "../packages/b"},
+  "node_modules/v": {link: "../vendor/v"},
+};
+const WORKSPACE_STATE = {
+  "a@workspace:packages/a": ["node_modules/a"],
+  "b@workspace:packages/b": ["node_modules/b"],
+  "v@link:../../vendor/v::locator=a%40workspace%3Apackages%2Fa": ["node_modules/v"],
+  "root@workspace:.": [""],
+};
+
+test("Yarn's record: every locator with its locations, sorted by path, the root's empty one left out", () => {
+  const state = parseYarnState(data("hoisted.yarn-state.yml"), yaml);
+  assert.deepEqual(state.locations, [
+    {locator: "a@workspace:packages/a", path: "node_modules/a"},
+    {locator: "b@workspace:packages/b", path: "node_modules/b"},
+    {locator: "right@npm:1.0.0", path: "node_modules/right"},
+    {locator: "v@link:../../vendor/v::locator=a%40workspace%3Apackages%2Fa", path: "node_modules/v"},
+    {locator: "right@npm:2.0.0", path: "packages/b/node_modules/right"},
+  ]);
+});
+
+test("Yarn's record of another format is refused", () => {
+  assert.throws(() => parseYarnState(STATE_HEADER.replace("version: 1", "version: 2"), yaml), /\.yarn-state\.yml has __metadata\.version 2/);
+  assert.throws(() => parseYarnState(STATE_HEADER.replace("nmMode: classic", "nmMode: hardlinks-local"), yaml), /nmMode hardlinks-local/);
+  assert.throws(() => parseYarnState("x: 1\n", yaml), /no __metadata/);
+});
+
+test("the package map's locations are the record's: Yarn's own run agrees", () => {
+  const state = parseYarnState(data("hoisted.yarn-state.yml"), yaml);
+  const map = JSON.parse(data("hoisted.package-map.json"));
+  const fromMap = Object.keys(map.packages).filter((k) => k !== ".").map((k) => path.posix.normalize(path.posix.join("node_modules", k))).sort();
+  assert.deepEqual(state.locations.map((l) => l.path).sort(), fromMap);
+});
+
+test("devirtualizing removes only the virtual part", () => {
+  assert.equal(devirtualize("x@virtual:0123abcd#npm:1.0.0"), "x@npm:1.0.0");
+  assert.equal(devirtualize("@s/x@virtual:0123abcd#npm:1.0.0"), "@s/x@npm:1.0.0");
+  assert.equal(devirtualize("x@patch:x@npm%3A1.0.0#./p.patch::version=1.0.0&hash=abc"), "x@patch:x@npm%3A1.0.0#./p.patch::version=1.0.0&hash=abc");
+});
+
+test("a store target is named by name, version and the devirtualized locator's hash", () => {
+  assert.equal(storeTarget("@s/x", "1.0.0", "@s/x@virtual:0123#npm:1.0.0"), `store/@s/x@1.0.0-${hash("@s/x@npm:1.0.0")}`);
+  assert.throws(() => storeTarget("x", "1.0.0 beta", "x@npm:1.0.0 beta"), /not a valid Bazel target name/);
+});
+
+test("a hoisted tree maps to the install's packages, with its links and the directories they point at", () => {
+  const right1 = pkg("right", "1.0.0", {bin: "bin.js"});
+  const p = project({
+    state: {...WORKSPACE_STATE, "right@npm:1.0.0": ["node_modules/right"], "right@npm:2.0.0": ["packages/b/node_modules/right"]},
+    files: {
+      ...WORKSPACES,
+      ...under("node_modules/right", {...right1, "bin.js": {content: "#!/usr/bin/env node\n", mode: 0o755}}),
+      ...under("packages/b/node_modules/right", pkg("right", "2.0.0")),
+      "node_modules/.bin/right": {link: "../right/bin.js"},
+    },
+    install: {
+      files: {...store("right-npm-1.0.0-aaa", {...right1, "bin.js": "#!/usr/bin/env node\n"}), ...store("right-npm-2.0.0-bbb", pkg("right", "2.0.0"))},
+      locators: {"node_modules/.store/right-npm-1.0.0-aaa/package": "right@npm:1.0.0", "node_modules/.store/right-npm-2.0.0-bbb/package": "right@npm:2.0.0"},
+    },
+  });
+  const got = derive(p);
+  assert.deepEqual(got.errors, []);
+  assert.deepEqual(got.packages, [
+    {path: "node_modules/right", target: `store/right@1.0.0-${hash("right@npm:1.0.0")}`, name: "right", version: "1.0.0", locator: "right@npm:1.0.0", executables: ["bin.js"]},
+    {path: "packages/b/node_modules/right", target: `store/right@2.0.0-${hash("right@npm:2.0.0")}`, name: "right", version: "2.0.0", locator: "right@npm:2.0.0", executables: []},
+  ]);
+  assert.deepEqual(got.stores, {
+    [`store/right@1.0.0-${hash("right@npm:1.0.0")}`]: "node_modules/.store/right-npm-1.0.0-aaa/package",
+    [`store/right@2.0.0-${hash("right@npm:2.0.0")}`]: "node_modules/.store/right-npm-2.0.0-bbb/package",
+  });
+  assert.deepEqual(got.links, {"node_modules/.bin/right": "../right/bin.js", "node_modules/a": "../packages/a", "node_modules/b": "../packages/b", "node_modules/v": "../vendor/v"});
+  assert.deepEqual(got.directories, ["packages/a", "packages/b", "vendor/v"]);
+});
+
+test("a virtual instance maps to the install's non-virtual one if there is one, else the first in byte order", () => {
+  const files = pkg("x", "1.0.0");
+  const p = project({
+    state: {...WORKSPACE_STATE, "x@virtual:1111#npm:1.0.0": ["node_modules/x"]},
+    files: {...WORKSPACES, ...under("node_modules/x", files)},
+    install: {
+      files: {...store("x-virtual-b", files), ...store("x-virtual-a", files), ...store("x-npm-1.0.0-c", files)},
+      locators: {"node_modules/.store/x-virtual-b/package": "x@virtual:2222#npm:1.0.0", "node_modules/.store/x-virtual-a/package": "x@virtual:3333#npm:1.0.0", "node_modules/.store/x-npm-1.0.0-c/package": "x@npm:1.0.0"},
+    },
+  });
+  const target = `store/x@1.0.0-${hash("x@npm:1.0.0")}`;
+  assert.deepEqual(derive(p).stores, {[target]: "node_modules/.store/x-npm-1.0.0-c/package"});
+  delete p.installLocators["node_modules/.store/x-npm-1.0.0-c/package"];
+  assert.deepEqual(derive(p).stores, {[target]: "node_modules/.store/x-virtual-a/package"});
+});
+
+test("a patched package and its unpatched original are different targets", () => {
+  const plain = pkg("x", "1.0.0");
+  const patched = {...plain, "index.js": "patched\n"};
+  const patchLocator = "x@patch:x@npm%3A1.0.0#~/p.patch::version=1.0.0&hash=abc";
+  const p = project({
+    state: {...WORKSPACE_STATE, "x@npm:1.0.0": ["node_modules/x"], [patchLocator]: ["packages/b/node_modules/x"]},
+    files: {...WORKSPACES, ...under("node_modules/x", plain), ...under("packages/b/node_modules/x", patched)},
+    install: {
+      files: {...store("x-npm-1.0.0-a", plain), ...store("x-patch-b", patched)},
+      locators: {"node_modules/.store/x-npm-1.0.0-a/package": "x@npm:1.0.0", "node_modules/.store/x-patch-b/package": patchLocator},
+    },
+  });
+  const got = derive(p);
+  assert.deepEqual(got.errors, []);
+  assert.deepEqual(got.packages.map((x) => [x.path, got.stores[x.target]]), [
+    ["node_modules/x", "node_modules/.store/x-npm-1.0.0-a/package"],
+    ["packages/b/node_modules/x", "node_modules/.store/x-patch-b/package"],
+  ]);
+});
+
+test("a nested location is left out of its parent's files, and a node_modules the package ships is compared", () => {
+  const parent = {...pkg("p", "1.0.0"), "node_modules/own/index.js": "shipped\n"};
+  const p = project({
+    state: {...WORKSPACE_STATE, "p@npm:1.0.0": ["node_modules/p"], "q@npm:1.0.0": ["node_modules/p/node_modules/q"]},
+    files: {...WORKSPACES, ...under("node_modules/p", parent), ...under("node_modules/p/node_modules/q", pkg("q", "1.0.0"))},
+    install: {
+      files: {...store("p-npm-1.0.0-a", parent), ...store("q-npm-1.0.0-b", pkg("q", "1.0.0"))},
+      locators: {"node_modules/.store/p-npm-1.0.0-a/package": "p@npm:1.0.0", "node_modules/.store/q-npm-1.0.0-b/package": "q@npm:1.0.0"},
+    },
+  });
+  assert.deepEqual(derive(p).errors, []);
+  fs.writeFileSync(path.join(p.root, "node_modules/p/node_modules/own/index.js"), "changed\n");
+  assert.match(derive(p).errors.join("\n"), /node_modules\/p .*p@npm:1\.0\.0.*node_modules\/own\/index\.js/);
+});
+
+test("files that differ, or an executable bit that is not a bin target's, fail naming the package and file", () => {
+  const files = pkg("x", "1.0.0");
+  const mk = (extra) => project({
+    state: {...WORKSPACE_STATE, "x@npm:1.0.0": ["node_modules/x"]},
+    files: {...WORKSPACES, ...under("node_modules/x", {...files, ...extra})},
+    install: {files: store("x-npm-1.0.0-a", files), locators: {"node_modules/.store/x-npm-1.0.0-a/package": "x@npm:1.0.0"}},
+  });
+  assert.match(derive(mk({"index.js": "other\n"})).errors.join("\n"), /node_modules\/x .*x@npm:1\.0\.0.*index\.js/);
+  assert.match(derive(mk({"extra.js": "x\n"})).errors.join("\n"), /extra\.js/);
+  assert.match(derive(mk({"index.js": {content: files["index.js"], mode: 0o755}})).errors.join("\n"), /index\.js.*executable/);
+});
+
+test("executables are read by the owner execute bit", () => {
+  const files = {...pkg("x", "1.0.0"), "run.sh": {content: "x\n", mode: 0o750}};
+  const p = project({
+    state: {...WORKSPACE_STATE, "x@npm:1.0.0": ["node_modules/x"]},
+    files: {...WORKSPACES, ...under("node_modules/x", files)},
+    install: {files: store("x-npm-1.0.0-a", {...files, "run.sh": {content: "x\n", mode: 0o700}}), locators: {"node_modules/.store/x-npm-1.0.0-a/package": "x@npm:1.0.0"}},
+  });
+  const got = derive(p);
+  assert.deepEqual(got.errors, []);
+  assert.deepEqual(got.packages[0].executables, ["run.sh"]);
+});
+
+test("a locator the install did not lay out fails naming it", () => {
+  const p = project({
+    state: {...WORKSPACE_STATE, "x@npm:1.0.0": ["node_modules/x"]},
+    files: {...WORKSPACES, ...under("node_modules/x", pkg("x", "1.0.0"))},
+  });
+  assert.match(derive(p).errors.join("\n"), /x@npm:1\.0\.0, at node_modules\/x, is not a package the install laid out/);
+});
+
+test("the record and the package map disagreeing fails", () => {
+  const p = project({state: WORKSPACE_STATE, files: WORKSPACES, map: [".", "a", "b"]});
+  assert.match(derive(p).errors.join("\n"), /\.yarn-state\.yml and \.package-map\.json disagree.*node_modules\/v/);
+});
+
+test("a link out of the project, and one to nothing the target accounts for, fail naming the link", () => {
+  const out = project({state: WORKSPACE_STATE, files: {...WORKSPACES, "node_modules/.bin/esc": {link: "../../../elsewhere"}}});
+  assert.match(derive(out).errors.join("\n"), /node_modules\/\.bin\/esc points outside the project/);
+  const stray = project({state: WORKSPACE_STATE, files: {...WORKSPACES, "other/x.js": "x\n", "node_modules/.bin/stray": {link: "../../other/x.js"}}});
+  assert.match(derive(stray).errors.join("\n"), /node_modules\/\.bin\/stray points at other\/x\.js, which is neither a package location nor a workspace or link: directory/);
+});
+
+test("a workspace in the closure that declares bin fails naming it", () => {
+  const p = project({state: WORKSPACE_STATE, files: {...WORKSPACES, "packages/b/package.json": JSON.stringify({name: "b", version: "1.0.0", bin: "cli.js"})}});
+  assert.match(derive(p).errors.join("\n"), /workspace packages\/b declares `bin`/);
+});
