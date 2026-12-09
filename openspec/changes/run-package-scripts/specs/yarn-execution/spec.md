@@ -2,7 +2,7 @@
 
 ### Requirement: Package scripts
 
-The ruleset SHALL run a workspace's own `package.json` script, as an action whose declared outputs are what the script writes at their project paths, or as a test whose status is the script's exit status, through the Yarn the install selected (`yarn run <script> <args>`), in a project root that holds every workspace's `package.json`, copies of the files of every workspace the run's workspace reaches, and the links Yarn writes into the project, with the installed store as its only link out, and no other file the checkout lacks; a test's script SHALL have Bazel's test protocol variables. Its environment SHALL be built from nothing: Yarn's settings fixed by the ruleset, with the network disabled in Yarn and the action tagged `block-network`, home, temporary, cache and global folders inside the action's scratch space, no Yarn configuration but what the run writes and what the install carries, and `CI` set unless the rule says otherwise. Before Yarn runs, the install state SHALL be checked to be readable, to hold the pnpm linker's record, and to match the lockfile. A script the workspace does not have, a rule outside the workspace's directory, a declared output that leaves the workspace, overlaps a source, an extra input or another output, or names `node_modules` or `package.json`, and an environment variable the ruleset fixes SHALL be refused at analysis, naming it.
+The ruleset SHALL run a workspace's own `package.json` script, as an action whose declared outputs are what the script writes at their project paths, or as a test whose status is the script's exit status, through the Yarn the install selected (`yarn run <script> <args>`), in a project root that holds every workspace's `package.json`, copies of the files of every workspace the run's workspace reaches, and the links Yarn writes into the project, with the installed store as its only link out, and no other file the checkout lacks, and no `yarn.lock` but the root's; a test's script SHALL have, when Bazel sets them, the test-specific variables of the Test Encyclopedia's initial conditions that do not name the runfiles tree or the test's temporary directory: `XML_OUTPUT_FILE`, `TEST_UNDECLARED_OUTPUTS_DIR`, `TEST_UNDECLARED_OUTPUTS_ANNOTATIONS_DIR`, `TEST_WARNINGS_OUTPUT_FILE`, `TEST_INFRASTRUCTURE_FAILURE_FILE`, `TEST_LOGSPLITTER_OUTPUT_FILE`, `TEST_PREMATURE_EXIT_FILE`, `TEST_SHARD_INDEX`, `TEST_TOTAL_SHARDS`, `TEST_SHARD_STATUS_FILE`, `TESTBRIDGE_TEST_ONLY`, `TEST_RUN_NUMBER`, `TEST_RANDOM_SEED`, `TEST_TARGET`, `TEST_SIZE`, `TEST_TIMEOUT` and `BAZEL_TEST`. Its environment SHALL be built from nothing: Yarn's settings fixed by the ruleset, with the network disabled in Yarn and the action tagged `block-network`, home, temporary, cache and global folders inside the action's scratch space, no Yarn configuration but what the run writes and what the install carries, and `CI` set unless the rule says otherwise. Before Yarn runs, the install state SHALL be checked to be readable, to hold the pnpm linker's record, and to match the lockfile. A script the workspace does not have, a rule outside the workspace's directory, a declared output that leaves the workspace, overlaps a source, an extra input or another output, or names `node_modules` or `package.json`, and an environment variable the ruleset fixes SHALL be refused at analysis, naming it.
 
 #### Scenario: Script as an action
 - **WHEN** a workspace's script writes a file and a directory and its rule declares both
@@ -40,6 +40,10 @@ The ruleset SHALL run a workspace's own `package.json` script, as an action whos
 - **WHEN** a script run as a test writes to `TEST_UNDECLARED_OUTPUTS_DIR` and needs `XML_OUTPUT_FILE`
 - **THEN** the test passes and keeps what the script wrote
 
+#### Scenario: Sharded and filtered test
+- **WHEN** a script run as a test of two shards with `--test_filter` records `TESTBRIDGE_TEST_ONLY`, `TEST_SHARD_INDEX` and `TEST_TOTAL_SHARDS` and touches `TEST_SHARD_STATUS_FILE`
+- **THEN** each shard passes and recorded the filter, its own index and the shard count
+
 #### Scenario: Host configuration ignored
 - **WHEN** a `.yarnrc.yml` above the project, one in the host's home and one above the output base set a registry and a plugin, and, for a test, `--test_env` sets `YARN_ENABLE_NETWORK=1` and `COREPACK_ROOT`
 - **THEN** the script runs as without them
@@ -53,12 +57,12 @@ The ruleset SHALL run a workspace's own `package.json` script, as an action whos
 - **THEN** the install state the install repository exports is byte-identical
 
 #### Scenario: Refused at analysis
-- **WHEN** the script is not the workspace's, the rule is not in the workspace's directory, a declared output is `../x`, `node_modules/x` or a source's path, an extra input lies on a source or outside the project, or `env` sets `YARN_ENABLE_NETWORK`, `npm_package_name` or `XML_OUTPUT_FILE`
-- **THEN** analysis fails, naming what is wrong
+- **WHEN** the script is not the workspace's, the rule is not in the workspace's directory, a declared output is `../x`, `node_modules/x` or a source's path, an extra input lies on a source or outside the project, or `env` sets `YARN_ENABLE_NETWORK`, `npm_package_name`, `XML_OUTPUT_FILE` or `TESTBRIDGE_TEST_ONLY`
+- **THEN** analysis fails, naming what is wrong, while `env` setting `NPM_TOKEN`, which Yarn neither sets nor reads, is accepted
 
 #### Scenario: Lockfile among sources refused
-- **WHEN** the workspace target's sources include the project's `yarn.lock`
-- **THEN** the install refuses it, so no run sees a lockfile other than the one its state was checked against
+- **WHEN** the workspace target's sources include the project's `yarn.lock` or one in a workspace's directory, or a rule's extra input or declared output is named `yarn.lock`
+- **THEN** the install or analysis refuses each, naming it, so no run sees a lockfile other than the one its state was checked against, nor a second project root
 
 ## MODIFIED Requirements
 

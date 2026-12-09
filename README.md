@@ -301,14 +301,25 @@ What a run does:
   adds nothing: the settings the install carries from `.yarnrc.yml`, one
   directory above the project under a name drawn afresh for each run, and a
   `.yarnrc.yml` in the run's home folder setting `injectEnvironmentFiles` to
-  `[]`, so no `.env.yarn` file is read. A test's script also has the
-  variables of Bazel's test protocol it may honour: `XML_OUTPUT_FILE`,
-  `TEST_UNDECLARED_OUTPUTS_DIR`, `TEST_SHARD_INDEX`, `TEST_TOTAL_SHARDS`,
-  `TEST_SHARD_STATUS_FILE` and `TEST_PREMATURE_EXIT_FILE`, when Bazel sets
-  them. `--test_env` variables are not passed on: Bazel puts them in the
-  test's environment as it does the host's, and the run cannot tell them
-  apart; `env` is the way to add one. `env` adds variables, but not those
-  the run, Yarn or the test protocol sets.
+  `[]`, so no `.env.yarn` file is read. A test's script also has, when
+  Bazel sets them, the variables of Bazel's test protocol (the Test
+  Encyclopedia's "Initial conditions", the same at Bazel 8.3.0 and 9.2.0)
+  that mean something in the project root: `XML_OUTPUT_FILE`,
+  `TEST_UNDECLARED_OUTPUTS_DIR`, `TEST_UNDECLARED_OUTPUTS_ANNOTATIONS_DIR`,
+  `TEST_WARNINGS_OUTPUT_FILE`, `TEST_INFRASTRUCTURE_FAILURE_FILE`,
+  `TEST_LOGSPLITTER_OUTPUT_FILE`, `TEST_PREMATURE_EXIT_FILE`,
+  `TEST_SHARD_INDEX`, `TEST_TOTAL_SHARDS`, `TEST_SHARD_STATUS_FILE`,
+  `TESTBRIDGE_TEST_ONLY` (`--test_filter`), `TEST_RUN_NUMBER`,
+  `TEST_RANDOM_SEED`, `TEST_TARGET`, `TEST_SIZE`, `TEST_TIMEOUT` and
+  `BAZEL_TEST`. Not passed on: `TEST_SRCDIR`, `JAVA_RUNFILES`,
+  `TEST_WORKSPACE` and `PWD`, which name the runfiles tree, where the script
+  does not run; `TEST_TMPDIR`, which holds the run's scratch space, whose own
+  temporary folder is `TMPDIR`; `HOME`, `PATH`, `TZ` and `LANG`, which the
+  run sets; and the host's `USER`, `LOGNAME`, `SHLVL`, `LD_LIBRARY_PATH`,
+  `LANGUAGE` and `LC_*`. `--test_env` variables are not passed on either:
+  Bazel puts them in the test's environment as it does the host's, and the
+  run cannot tell them apart; `env` is the way to add one. `env` adds
+  variables, but not those the run, Yarn or the test protocol sets.
 - **Outputs are copied out** after the script succeeds, files and directories
   alike, keeping their modes. A declared output the script did not write, or
   a symbolic link in one, fails the action.
@@ -318,15 +329,20 @@ Refused at analysis, naming what is wrong: a script the workspace's
 `package.json` does not have, or a name Yarn would resolve elsewhere (a
 binary, another workspace's script); a rule outside the workspace's package;
 a declared output that leaves the workspace or enters a workspace nested in
-it, that names `node_modules` or `package.json`, or that overlaps a copied
-source, an extra input or another output; an extra input outside the project,
-under `node_modules` or `.yarn`, on a copied source or on another extra
-input; and an `env` variable the run, Yarn or the test protocol sets, in any
-case: `BERRY_BIN_FOLDER`, `CI`, `HOME`, `INIT_CWD`, `LANG`, `NODE_OPTIONS`,
-`PATH`, `PROJECT_CWD`, `TMPDIR`, `TZ`, the six test-protocol variables above,
-and every name starting `COREPACK_`, `npm_` (Yarn's `npm_package_*`,
-`npm_lifecycle_event`, `npm_execpath`, `npm_node_execpath` and
-`npm_config_*`), `XDG_` or `YARN_`.
+it, that names `node_modules`, `package.json` or `yarn.lock`, or that
+overlaps a copied source, an extra input or another output; an extra input
+outside the project, under `node_modules` or `.yarn`, named `yarn.lock`, on
+a copied source or on another extra input (a `yarn.lock` inside an extra
+directory fails the run, naming it: Yarn takes the nearest directory holding
+a `yarn.lock` as the project root); and an `env` variable the run, Yarn or
+the test protocol sets: `BERRY_BIN_FOLDER`, `CI`, `HOME`, `INIT_CWD`,
+`LANG`, `NODE_OPTIONS`, `PROJECT_CWD`, `TMPDIR`, `TZ`, `BAZEL_TEST`,
+`JAVA_RUNFILES`, `TESTBRIDGE_TEST_ONLY`, `XML_OUTPUT_FILE` and every
+`TEST_*` variable of the protocol, and every name starting `COREPACK_`,
+`XDG_` or `npm_` (Yarn's `npm_package_*`, `npm_lifecycle_event`,
+`npm_execpath`, `npm_node_execpath` and `npm_config_user_agent`), as
+written, so `NPM_TOKEN` is allowed; and `PATH` and every name starting
+`YARN_`, in any case, as Yarn reads them.
 
 What it does not isolate, and known limits:
 
@@ -353,9 +369,10 @@ What it does not isolate, and known limits:
   sees it as its working directory, `INIT_CWD`, `PROJECT_CWD`, `HOME` and
   `TMPDIR`; an output that embeds one of these (a source map's absolute
   path, a build tool's cache key) differs on every run too.
-- Yarn's install state is Yarn's internal format, not an API: each Yarn
-  version this ruleset supports is tested with it, and a Yarn that changes it
-  breaks the run until the ruleset follows.
+- Yarn's install state is Yarn's internal format, not an API: what the run
+  relies on is kept per Yarn version, and a test checks each supported
+  version's entry against a state that version's own bundle writes; a Yarn
+  that changes it breaks the run until the ruleset follows.
 
 ## Public API
 
@@ -438,8 +455,9 @@ Analysis of `:project`, and so of every workspace's target, fails naming the
 file for a source outside the project's directory, in another repository,
 under a `node_modules` or `.yarn` directory, at a name the install
 repository's root already holds, at the same project path as another source,
-or that is the project's `yarn.lock` (a package-script run's lockfile is the
-one the install read, which its install state was checked against); and
+or that is a `yarn.lock`: the project's (a package-script run's lockfile is
+the one the install read, which its install state was checked against) or
+one below it (Yarn would take its directory as the project root); and
 naming the link for a `link:` directory holding no file among
 `sources`. A source that is a directory fails its copy action, naming it. When the install fails,
 only `:node_modules`, which reports why, and `:pin` exist.
