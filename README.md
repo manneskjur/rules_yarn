@@ -274,8 +274,7 @@ Each package the closures hold also has a target of its own,
 `:store/<name>@<version>-<hash>`, the hash taken from its locator without
 Yarn's virtual part, so that it does not move when unrelated dependencies
 change the install; several locations of one package share it. Building a
-production target builds those packages and nothing else, but for what
-building a package named in `build` takes as inputs.
+production target builds those packages and nothing else.
 
 The same data is in `production.bzl` at the repository's root, for a macro
 that needs it while BUILD files load, such as one writing an image layer's
@@ -298,9 +297,12 @@ The modes are data, not artifact bits: Bazel gives every file of an
 installed package mode 555, so a consumer that wants Yarn's tree applies
 `executables` (and 644 to every other file) as it places the packages.
 
-Fetching fails, naming the cause, when an entry is not a workspace or the
-workspace has no `name`; when `supported_architectures` is not given (name
-`current` to take the host's, which then makes the closure the host's); when
+Fetching fails, naming the cause, when an entry is not a workspace, the
+workspace has no `name`, or an entry is given twice; when
+`supported_architectures` does not name each of `os`, `cpu` and `libc`,
+since Yarn takes a missing one as the host's (name `current` to take the
+host's, which then makes the closure the host's); when a package named in
+`build` is in the closure; when
 `.yarnrc.yml` sets `nmHoistingLimits`, `nmSelfReferences` or `nmMode`, or a
 manifest sets `installConfig`; when a workspace in the closure declares
 `bin`; when the focus asks the registry for anything the install did not
@@ -322,9 +324,8 @@ Known limits:
   the install's artifact is not what Yarn lays out there.
 - Changing `production` runs the whole install again, without downloading.
 - A production target holds every architecture the install names.
-- Building a production target that holds a package named in `build` builds
-  that package's whole install closure, which can be wider than the
-  production closure.
+- A package named in `build` cannot be in a closure: its built files would
+  be checked against no Yarn run.
 - A package at several locations is one artifact placed at each.
 
 ## Running package scripts
@@ -519,7 +520,7 @@ Repository naming and version selection follow Bazel's
 | `patches` | `[]` | Every patch file a `patch:` entry applies, other than Yarn's built-in ones. |
 | `supported_architectures` | host | Yarn's `supportedArchitectures`: lists under `os`, `cpu` and `libc`. |
 | `build` | `[]` | Packages whose native module node-gyp builds, on Linux; see [Native modules](#native-modules). |
-| `production` | `[]` | Workspace directories (`.` for the root) to give a production closure, which requires `supported_architectures`; see [Production closures](#production-closures). |
+| `production` | `[]` | Workspace directories (`.` for the root) to give a production closure, which requires `supported_architectures` to name `os`, `cpu` and `libc`; see [Production closures](#production-closures). |
 | `distribution` | `yarn` | The `yarn.distribution` repository whose Yarn lays the packages out. |
 
 The repository provides `:node_modules`, carrying `YarnNodeModulesInfo` from

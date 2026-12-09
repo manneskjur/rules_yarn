@@ -2,7 +2,7 @@
 
 ### Requirement: Production closures
 
-For each workspace the install declaration names for production (`.` for the root), the install repository SHALL have a target, `:<workspace>/production` (`:production` for the root), whose package locations and links are exactly those that the install's Yarn writes for `yarn workspaces focus <workspace's name> --production`, with the `node-modules` linker, lifecycle scripts disabled and umask 022, on a copy of the project, lockfile and architectures the install used, before any install ran in it. The target SHALL carry `YarnProductionInfo`, giving for each location Yarn installs a package at: its path under the project root, the label of the package's target, the package's name, version and locator, the install's own artifact for that package, and the files whose owner execute bit Yarn's tree has set there; for each link Yarn writes: its path under the project root and its target exactly as Yarn wrote it; and the project directories those links point at that the target does not carry. Each locator a production target holds, without its virtual part, SHALL have a target of the install repository, `:store/<name>@<version>-<first 12 hex digits of the SHA-256 of that locator>`, whose only file is the artifact of one of the install's store directories for it, chosen the same way on every fetch. The install repository SHALL also have `production.bzl`, defining `PRODUCTION`, a dict from each production workspace's directory to a struct of the same packages, links and directories as that target's `YarnProductionInfo`, each package's label written as `Label("//:store/…")` with no repository name; its bytes SHALL NOT depend on the output base or the host's umask; it SHALL be written whatever happens, holding `PRODUCTION = {}` when the install names no production workspace, and failing when loaded, with the install's message, when the install failed. A package named in `build` SHALL be the built one. Building the target SHALL build no package it does not hold, except what building a package named in `build` takes as inputs. Fetching SHALL fail, naming the cause, when: a named directory is not a workspace, or the workspace has no name; `production` is given without `supported_architectures`; the project sets `nmHoistingLimits`, `nmSelfReferences` or `nmMode` in `.yarnrc.yml` or `installConfig` in a manifest; a workspace in the closure declares `bin`; the focus made any request the loopback registry refused, whatever Yarn's exit status; a store target's name is not a valid target name; a location's locator, without its virtual part, is not one the install laid out; a location's files differ from the install's for that locator other than by Yarn making a `.bin` entry's target executable; a link's target leaves the project root, or is neither a location nor a workspace or `link:` directory of the project; or Yarn's record of the layout has an unknown format or disagrees with its package map.
+For each workspace the install declaration names for production (`.` for the root), the install repository SHALL have a target, `:<workspace>/production` (`:production` for the root), whose package locations and links are exactly those that the install's Yarn writes for `yarn workspaces focus <workspace's name> --production`, with the `node-modules` linker, lifecycle scripts disabled and umask 022, on a copy of the project, lockfile and architectures the install used, before any install ran in it. The target SHALL carry `YarnProductionInfo`, giving for each location Yarn installs a package at: its path under the project root, the label of the package's target, the package's name, version and locator, the install's own artifact for that package, and the files whose owner execute bit Yarn's tree has set there; for each link Yarn writes: its path under the project root and its target exactly as Yarn wrote it, for the links in each `node_modules` directory Yarn wrote (its scope and `.bin` directories included), and not for a link among a package's own files; and the project directories those links point at that the target does not carry. Each locator a production target holds, without its virtual part, SHALL have a target of the install repository, `:store/<name>@<version>-<first 12 hex digits of the SHA-256 of that locator>`, whose only file is the artifact of one of the install's store directories for it, chosen the same way on every fetch. The install repository SHALL also have `production.bzl`, defining `PRODUCTION`, a dict from each production workspace's directory to a struct of the same packages, links and directories as that target's `YarnProductionInfo`, each package's label written as `Label("//:store/…")` with no repository name; its bytes SHALL NOT depend on the output base or the host's umask; it SHALL be written whatever happens, holding `PRODUCTION = {}` when the install names no production workspace, and failing when loaded, with the install's message, when the install failed. Building the target SHALL build no package it does not hold. Fetching SHALL fail, naming the cause, when: a named directory is not a workspace, the workspace has no name, or a directory is named twice; `production` is given and `supported_architectures` is not, or does not name each of `os`, `cpu` and `libc`; a package named in `build` is in the closure; the project sets `nmHoistingLimits`, `nmSelfReferences` or `nmMode` in `.yarnrc.yml` or `installConfig` in a manifest; a workspace in the closure declares `bin`; the focus made any request the loopback registry refused, whatever Yarn's exit status; a store target's name is not a valid target name; a location's `package.json` cannot be read; a location's locator, without its virtual part, is not one the install laid out; a location's files differ from the install's for that locator other than by Yarn making a `.bin` entry's target executable; a link's target leaves the project root, or is neither a location nor a workspace or `link:` directory of the project; or Yarn's record of the layout has an unknown format or disagrees with its package map.
 
 #### Scenario: Yarn's selection
 - **WHEN** a workspace's production target is compared with what a separate run of the same Yarn, `yarn workspaces focus <name> --production` with the `node-modules` linker on a copy of the project, writes to disk
@@ -38,11 +38,15 @@ For each workspace the install declaration names for production (`.` for the roo
 
 #### Scenario: No lifecycle scripts
 - **WHEN** a package in the closure has a `postinstall` script that writes a file
-- **THEN** the file is not in that package's artifact
+- **THEN** the file is not in that package's artifact, and a focus that ran the script would fail the location's comparison with the install
 
 #### Scenario: Built package
-- **WHEN** on Linux, a package named in `build` is in the closure, and its closure in the install reaches a package the production closure does not hold
-- **THEN** its location's artifact is the built package, the target does not hold the other package, and requiring the built package from a relocated copy of the production tree succeeds
+- **WHEN** a package named in `build` is in the closure, on any host
+- **THEN** fetching fails naming its location and `build`
+
+#### Scenario: Link a package ships
+- **WHEN** a package in the closure has a link among its own files
+- **THEN** the link is among that package's files, compared with the install's, and not among the target's links
 
 #### Scenario: Relocated
 - **WHEN** a test copies every package of the target to its path under a new directory, applies the executables' modes, creates every link there and copies in the directories the target names
@@ -95,6 +99,18 @@ For each workspace the install declaration names for production (`.` for the roo
 #### Scenario: Architectures not named
 - **WHEN** `production` is given and `supported_architectures` is not
 - **THEN** fetching fails and names both attributes
+
+#### Scenario: Architectures partly named
+- **WHEN** `production` is given and `supported_architectures` names `os` and `cpu` but not `libc`
+- **THEN** fetching fails naming `libc`, which Yarn would take as the host's
+
+#### Scenario: Entry given twice
+- **WHEN** `production` names one workspace twice
+- **THEN** fetching fails naming it, and the install's error targets load
+
+#### Scenario: Location without a readable manifest
+- **WHEN** a location of Yarn's production tree has no readable `package.json`
+- **THEN** fetching fails naming the file
 
 #### Scenario: Workspace with a bin
 - **WHEN** a workspace in the closure declares `bin`

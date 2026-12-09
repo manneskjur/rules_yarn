@@ -90,7 +90,7 @@ The per-location check compares Yarn's production tree with the install's tree f
 - `directories`: the project directories the links point at that the target does not carry, each a workspace in the closure or a `link:` directory. A workspace in the closure that declares `bin` is refused, naming it: Yarn links a workspace's bin only if its file exists, which it does not in the manifests-only copy the focus runs on, and makes it 755, a mode on a file the consumer owns (Evidence). Backstage's workspaces declare none. The consumer places their files; a link whose target is neither a location nor one of these is refused when fetching, as is one whose target leaves the project root.
 - `architectures`, `yarn_version`, `node_version`: as `YarnNodeModulesInfo` has them.
 
-`DefaultInfo.files` holds the `files` artifacts, so building the target builds those packages and, for a package named in `build`, what its build takes as inputs (below), and nothing else. Links are strings because a consumer copying them into an image needs targets, not artifacts, and rules_img's `image_layer` takes symlinks as a `string_dict`.
+`DefaultInfo.files` holds the `files` artifacts, so building the target builds those packages and nothing else. Links are strings because a consumer copying them into an image needs targets, not artifacts, and rules_img's `image_layer` takes symlinks as a `string_dict`.
 
 ### The same data at loading time: `production.bzl`
 
@@ -122,15 +122,15 @@ The file is deterministic: sorted keys and lists, labels without repository name
 
 Focusing one workspace, not the skeleton's `--all` over a reduced project: Yarn's own command for "this workspace's production closure", and on Backstage the same packages at the same locations but one link (`packages/backend/node_modules/app` in the skeleton's `--all`, `node_modules/app` otherwise). The root's `devDependencies` are not in a workspace's closure; `.` focuses the root itself.
 
-### No lifecycle scripts; built packages are the built ones
+### No lifecycle scripts; no built packages
 
-The focus runs with scripts disabled, as the install does. A package named in `build` is, in a production target, the install's built artifact: the same artifact every other target holds, built with Bazel's toolchains on Linux. The per-location check compares Yarn's unbuilt trees, so the built output is what it adds. Since `build` is Linux only and builds for the host, a production target holding a built package exists only on a Linux host building for itself.
+The focus runs with scripts disabled, as the install does. A script the focus ran would change Yarn's tree, and each location is compared byte for byte with the install's unbuilt artifact, so it fails the fetch; the test proves it by running the focus with scripts enabled (tasks.md 4.4).
 
-That artifact's node-gyp action takes as inputs the package's whole store closure in the install (`_build_natives`, `node_modules.bzl`), which can hold packages the production closure does not: a dev-satisfied peer, for one. So building a production target that holds a built package builds those too, though the target does not hold them and an image does not get them. The alternative, building again against the production closure, would make a second artifact of the same package, built against another tree than the one every other target uses. Building once is kept: a node-gyp build's dependencies are its inputs (node-gyp itself, header packages such as `node-addon-api`), and the built package's own files are what the target holds; the Linux test loads the built package from a relocated production tree, which a build that kept a path into its install closure would fail. The fixture has a built package whose install closure reaches a package outside the production closure, and the test checks the target holds the built package and not that one.
+A package named in `build` in the closure is refused, on every host. Its artifact would be the install's built one, the output of node-gyp at the install's store directory, and nothing proves those bytes: the per-location check compares Yarn's unbuilt trees, and no Yarn run here builds. Its virtual instances are also built separately, against the peers each saw, so which instance ships would decide the bytes, and the production tree's peers need not match any of them. Shipping a built package needs the shipped bytes checked against a build in the production layout; until that is specified it is not shipped. Every other package's store target is one of the install's store directories for its devirtualized locator, the non-virtual one if there is one, else the first in byte order: deterministic, and for an unbuilt package every instance holds the same tarball's files, which the per-location check confirms against the chosen one.
 
 ### Architectures are the install's
 
-The focus runs with the install's `supportedArchitectures`: a per-platform package for a platform the install does not name is not in the target. When `production` is given, `supported_architectures` must be given too: an install that leaves it to the host's would give a macOS developer darwin packages in a Linux image without a word, so it is refused, naming both attributes. Naming `current` is allowed, as a choice the consumer made, and makes the closure, and `production.bzl`, depend on the host. Today a macOS host can install for Linux x86-64 by naming it (with its own system and CPU if the same install serves local work), and a production target then holds both platforms' packages wherever the lockfile has per-platform packages. The backend's closure has none of the lockfile's 109 conditional entries, so for this consumer it does not matter yet.
+The focus runs with the install's `supportedArchitectures`: a per-platform package for a platform the install does not name is not in the target. When `production` is given, `supported_architectures` must be given too, naming each of `os`, `cpu` and `libc`: Yarn takes a key that is not given as `current` (`Configuration.getSupportedArchitectures`, and `architectureSet` in `conditions.js`), so an install that leaves any of them to the host's would give a macOS developer darwin packages in a Linux image without a word. It is refused, naming the attribute and the missing key. Naming `current` is allowed, as a choice the consumer made, and makes the closure, and `production.bzl`, depend on the host. Today a macOS host can install for Linux x86-64 by naming it (with its own system and CPU if the same install serves local work), and a production target then holds both platforms' packages wherever the lockfile has per-platform packages. The backend's closure has none of the lockfile's 109 conditional entries, so for this consumer it does not matter yet.
 
 ### Ground truth from a separate Yarn run
 
@@ -141,7 +141,6 @@ The tests' expectation is not the fork's output: an integration test runs the pi
 Risks:
 
 - `.yarn-state.yml` and the install state are Yarn's internal records, not APIs. A changed format is refused by the metadata and agreement checks rather than misread; a change they do not see is caught by the ground-truth comparison when a Yarn version is added.
-- A native package built in the install's pnpm layout and used at a hoisted location: a build that records a path to a dependency at build time would point at a store path that is not in the image. The test loads a built package from a relocated production tree on Linux.
 - Modes are data the consumer must apply. A consumer that copies artifacts and ignores `executables` gets whatever its packer gives (Bazel's 555, rules_img's 0755 default): every file executable, which runs, but is not Yarn's tree.
 - `production.bzl` and `YarnProductionInfo` are two views of one `production.json`; a consumer reading one and a rule reading the other could drift if the generation of either changed alone. The equality test guards that.
 
@@ -153,7 +152,7 @@ Known limits:
 - Changing `production` runs the whole install again, without downloading.
 - A dependency whose production range differs from the range a dev dependency resolved it to in the lockfile cannot have a production target: the focus would resolve it afresh, which the loopback registry refuses. The fix is in the project (align the ranges), not here.
 - A production closure holding a workspace that declares `bin` is refused.
-- Building a production target that holds a built package builds that package's install closure, which can be wider than the production closure.
+- A production closure holding a package named in `build` is refused.
 - A production target holds every architecture the install names, and `production` requires them named.
 - A package at several locations is one artifact placed several times: the image holds its files once per location, as the Dockerfile's does (60 such packages on Backstage).
 - Workspaces' files and `link:` directories are not in the target; `directories` names them. The consumer places its own `package.json` files; the Dockerfile placed the skeleton's packed ones.

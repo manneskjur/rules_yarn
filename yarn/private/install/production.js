@@ -100,9 +100,13 @@ function listing(dir, skip) {
   return out;
 }
 
-// Every symlink under each `node_modules` directory of the tree, without
-// following any, by its path under the root.
-function linksUnder(root, dirs) {
+// The links Yarn's linker wrote, by path under the root, without following
+// any: those in each `node_modules` directory of `dirs`, in its scope and
+// `.bin` directories, and, through each package location, in that
+// location's own `node_modules`. A link inside a package's files is the
+// package's, compared with the install's as one of its files, and is not
+// one of these.
+function linksUnder(root, dirs, locations) {
   const out = {};
   const walk = (rel) => {
     let names;
@@ -115,20 +119,26 @@ function linksUnder(root, dirs) {
       const r = `${rel}/${name}`;
       const st = fs.lstatSync(path.join(root, r));
       if (st.isSymbolicLink()) out[r] = fs.readlinkSync(path.join(root, r));
-      else if (st.isDirectory()) walk(r);
+      else if (!st.isDirectory()) continue;
+      else if (locations.has(r)) walk(`${r}/node_modules`);
+      // A scope or `.bin` directory, which holds links and locations.
+      else walk(r);
     }
   };
   for (const dir of dirs) walk(dir === "." ? "node_modules" : `${dir}/node_modules`);
   return out;
 }
 
-function readManifest(file) {
+// A package.json, which must be a JSON object; throws naming the file.
+function readManifest(root, file) {
+  let value;
   try {
-    const value = JSON.parse(fs.readFileSync(file, "utf8"));
-    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
-  } catch {
-    return {};
+    value = JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
+  } catch (e) {
+    throw new Error(`${file} cannot be read: ${e.message}`);
   }
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`${file} cannot be read: it is not a JSON object`);
+  return value;
 }
 
 // root: the project the production focus ran in. installRoot: the project
@@ -136,7 +146,9 @@ function readManifest(file) {
 // directories, relative to installRoot, to its locator. workspaces: every
 // workspace's directory, `.` for the root. linkDirectories: every `link:`
 // directory of the project. focus: the focused workspace's directory.
-function deriveProduction({root, installRoot, installLocators, workspaces, linkDirectories, focus, yaml}) {
+// build: the names of the packages the install builds.
+function deriveProduction({root, installRoot, installLocators, workspaces, linkDirectories, focus, build, yaml}) {
+  if (!Array.isArray(build)) throw new Error("deriveProduction needs the names of the packages the install builds, as a list");
   const errors = [];
   let state;
   try {
@@ -160,7 +172,11 @@ function deriveProduction({root, installRoot, installLocators, workspaces, linkD
   const locations = new Set(fromState);
 
   // The install's store directories by devirtualized locator: the one that is
-  // not virtual if there is one, else the first in byte order.
+  // not virtual if there is one, else the first in byte order. Which one does
+  // not change what ships: a package that is not built is the same tarball's
+  // files in every virtual instance, and each location is compared with the
+  // chosen one below; a built package, whose instances differ by the peers
+  // their builds saw, is refused.
   const byLocator = new Map();
   for (const [dir, locator] of Object.entries(installLocators).sort(([a], [b]) => byBytes(a, b))) {
     const base = devirtualize(locator);
@@ -169,7 +185,7 @@ function deriveProduction({root, installRoot, installLocators, workspaces, linkD
     if (!known || (known.virtual && !virtual)) byLocator.set(base, {dir, virtual});
   }
 
-  const links = linksUnder(root, [".", ...workspaces]);
+  const links = linksUnder(root, [".", ...workspaces], locations);
   const workspaceSet = new Set(workspaces);
   const directorySet = new Set([...workspaces, ...linkDirectories]);
   const binTargets = new Set();
@@ -197,7 +213,14 @@ function deriveProduction({root, installRoot, installLocators, workspaces, linkD
   // not in the manifests-only copy the focus runs in, and is made executable
   // in the consumer's files.
   for (const dir of [focus, ...directories].filter((d) => workspaceSet.has(d)).sort(byBytes)) {
-    if (readManifest(path.join(root, dir, "package.json")).bin !== undefined) {
+    let manifest;
+    try {
+      manifest = readManifest(root, path.join(dir, "package.json"));
+    } catch (e) {
+      errors.push(e.message);
+      continue;
+    }
+    if (manifest.bin !== undefined) {
       errors.push(`workspace ${dir} declares \`bin\`, which a production target cannot give: its link and mode depend on the workspace's own files`);
     }
   }
@@ -208,7 +231,21 @@ function deriveProduction({root, installRoot, installLocators, workspaces, linkD
     const full = path.join(root, location);
     const st = fs.lstatSync(full);
     if (st.isSymbolicLink()) continue;
-    const manifest = readManifest(path.join(full, "package.json"));
+    let manifest;
+    try {
+      manifest = readManifest(root, path.join(location, "package.json"));
+    } catch (e) {
+      errors.push(e.message);
+      continue;
+    }
+    // A built package's artifact is the output of a build at the install's
+    // store directory, which no Yarn run here is compared with, and its
+    // virtual instances are built against different peers: until the bytes
+    // it ships can be checked, it is not shipped.
+    if (build.includes(manifest.name)) {
+      errors.push(`${location} (${locator}) is named in \`build\`, and a production target cannot hold a built package: its built files would not be checked against any Yarn run`);
+      continue;
+    }
     const install = byLocator.get(devirtualize(locator));
     if (!install) {
       errors.push(`${locator}, at ${location}, is not a package the install laid out`);
@@ -270,6 +307,9 @@ function deriveProduction({root, installRoot, installLocators, workspaces, linkD
 // without saying so.
 const LINKER_SETTINGS = ["nmHoistingLimits", "nmSelfReferences", "nmMode"];
 
+// The keys of `supportedArchitectures`.
+const ARCHITECTURE_KEYS = ["os", "cpu", "libc"];
+
 // What is refused before any Yarn run when `production` is given, and the
 // name each entry's workspace is given to Yarn by. production: the entries,
 // workspace directories (`.` for the root). workspaces: the install's
@@ -282,9 +322,21 @@ function productionRefusals({production, workspaces, architectures, yarnrc, mani
   if (production.length === 0) return {errors, names};
   if (Object.keys(architectures || {}).length === 0) {
     errors.push("`production` is given without `supported_architectures`, which would make the production closure the host's platform packages; name the architectures the production tree is for in `supported_architectures`");
+  } else {
+    // Yarn takes a key that is not given as `current`, the host's.
+    for (const key of ARCHITECTURE_KEYS) {
+      if (!Object.hasOwn(architectures, key)) {
+        errors.push(`\`production\` is given and \`supported_architectures\` does not name \`${key}\`, which Yarn then takes as the host's, so the production closure would depend on the host; name \`os\`, \`cpu\` and \`libc\``);
+      }
+    }
+  }
+  const seen = new Set();
+  for (const entry of production) {
+    if (seen.has(entry)) errors.push(`\`production\` names ${entry} more than once`);
+    seen.add(entry);
   }
   const known = new Set([".", ...workspaces]);
-  for (const entry of production) {
+  for (const entry of [...seen]) {
     if (!known.has(entry)) {
       errors.push(`\`production\` names ${entry}, which is not one of the install's workspaces (\`workspaces\`, or \`.\` for the root)`);
       continue;
@@ -314,4 +366,4 @@ function productionRefusals({production, workspaces, architectures, yarnrc, mani
   return {errors, names};
 }
 
-module.exports = {parseYarnState, devirtualize, storeTarget, deriveProduction, productionRefusals};
+module.exports = {byBytes, parseYarnState, devirtualize, storeTarget, deriveProduction, productionRefusals};

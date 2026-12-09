@@ -215,7 +215,8 @@ def _yarn_install_repository_impl(repository_ctx):
 ]""".format(
             message = repr(message),
             # Each production target too, so that building one reports why.
-            names = repr(["node_modules"] + ["production" if w == "." else w + "/production" for w in attr.production]),
+            # An entry given twice is one of the refusals, so each is named once.
+            names = repr(["node_modules"] + sorted({"production" if w == "." else w + "/production": True for w in attr.production}.keys())),
         ))
         return None
 
@@ -370,7 +371,9 @@ def _production_bzl(production):
     resolves against this repository whatever the consumer calls it, so that
     its bytes depend on neither the output base nor that name.
     """
-    lines = [_GENERATED, "PRODUCTION = {"]
+    if not production["entries"]:
+        return _GENERATED + "PRODUCTION = {}\n"
+    lines = ["PRODUCTION = {"]
     for entry in sorted(production["entries"]):
         value = production["entries"][entry]
         lines.append("    {}: struct(".format(repr(entry)))
@@ -392,9 +395,7 @@ def _production_bzl(production):
         lines.append("        directories = {},".format(repr(value["directories"])))
         lines.append("    ),")
     lines.append("}")
-    if not production["entries"]:
-        lines = [_GENERATED, "PRODUCTION = {}"]
-    return "\n".join(lines) + "\n"
+    return _GENERATED + "\n".join(lines) + "\n"
 
 def _production_targets(production):
     """A `yarn_production` target per production entry."""
