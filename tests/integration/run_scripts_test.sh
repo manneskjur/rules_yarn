@@ -97,7 +97,9 @@ if (process.argv[2] === "check" && (process.env.YARN_ENABLE_NETWORK !== "0" || p
 JS
 cat >"$a/protocol.js" <<'JS'
 // What Bazel's test protocol gives a test: it fails unless the report and
-// undeclared-outputs locations are set, and leaves a file among the latter.
+// undeclared-outputs locations are set, says it supports sharding when
+// sharded (Bazel fails a sharded test that does not), and leaves among its
+// undeclared outputs a file and what it saw of --test_filter and its shard.
 const fs = require("fs"), path = require("path");
 for (const name of ["XML_OUTPUT_FILE", "TEST_UNDECLARED_OUTPUTS_DIR"]) {
   if (!process.env[name]) {
@@ -105,7 +107,11 @@ for (const name of ["XML_OUTPUT_FILE", "TEST_UNDECLARED_OUTPUTS_DIR"]) {
     process.exit(1);
   }
 }
-fs.writeFileSync(path.join(process.env.TEST_UNDECLARED_OUTPUTS_DIR, "from-script.txt"), "undeclared\n");
+if (process.env.TEST_SHARD_STATUS_FILE) fs.writeFileSync(process.env.TEST_SHARD_STATUS_FILE, "");
+const out = process.env.TEST_UNDECLARED_OUTPUTS_DIR;
+fs.writeFileSync(path.join(out, "from-script.txt"), "undeclared\n");
+const {TESTBRIDGE_TEST_ONLY: only = "unset", TEST_SHARD_INDEX: index = "unset", TEST_TOTAL_SHARDS: total = "unset"} = process.env;
+fs.writeFileSync(path.join(out, "seen.txt"), `${only} ${index} ${total}\n`);
 JS
 printf '{"name": "b", "version": "1.0.0"}\n' >"$p/packages/b/package.json"
 printf 'exports.name = "b";\n' >"$p/packages/b/index.js"
@@ -178,10 +184,11 @@ filegroup(
     visibility = ["//visibility:public"],
 )
 
-# The sources with the project's yarn.lock among them, which the install refuses.
+# The sources with the project's yarn.lock among them, and one in a
+# workspace's directory, both of which the install refuses.
 filegroup(
     name = "sources_with_lockfile",
-    srcs = [":sources", "yarn.lock"],
+    srcs = [":sources", "yarn.lock", "//proj/packages/a/lock:yarn.lock"],
     visibility = ["//visibility:public"],
 )
 
@@ -259,6 +266,11 @@ yarn_run_test(name = "host_test", script = "host-check", tags = ["manual"], work
 
 yarn_run_test(name = "protocol_test", script = "protocol", tags = ["manual"], workspace = W)
 
+yarn_run_test(name = "protocol_sharded_test", shard_count = 2, script = "protocol", tags = ["manual"], workspace = W)
+
+# Allowed: a name starting NPM_ that Yarn neither sets nor reads.
+yarn_run_test(name = "npm_token_test", env = {"NPM_TOKEN": "x"}, script = "ci", tags = ["manual"], workspace = W)
+
 # Refused at analysis.
 yarn_run(name = "bad_script", outs = ["x.txt"], script = "hello", tags = ["manual"], workspace = W)
 
@@ -308,12 +320,18 @@ yarn_run(name = "bad_extra_yarn", srcs = [":gen_yarn"], outs = ["x.txt"], script
 genrule(name = "gen_node_modules", outs = ["node_modules/gen.txt"], cmd = "echo x > $@", tags = ["manual"])
 
 yarn_run(name = "bad_extra_node_modules", srcs = [":gen_node_modules"], outs = ["x.txt"], script = "env", tags = ["manual"], workspace = W)
+
+yarn_run(name = "bad_extra_lockfile", srcs = ["//proj/packages/a/lock:yarn.lock"], outs = ["x.txt"], script = "env", tags = ["manual"], workspace = W)
+
+yarn_run(name = "bad_output_lockfile", outs = ["sub/yarn.lock"], script = "env", tags = ["manual"], workspace = W)
 BUILD
 # Every name a script's environment has from the run or from Yarn, in the
 # case Yarn reads or sets it.
 env_names=(npm_config_registry yarn_enable_network XDG_CONFIG_HOME TZ LANG npm_package_name npm_lifecycle_event npm_execpath
   npm_node_execpath INIT_CWD PROJECT_CWD BERRY_BIN_FOLDER XML_OUTPUT_FILE TEST_UNDECLARED_OUTPUTS_DIR TEST_SHARD_INDEX
-  TEST_TOTAL_SHARDS TEST_SHARD_STATUS_FILE TEST_PREMATURE_EXIT_FILE)
+  TEST_TOTAL_SHARDS TEST_SHARD_STATUS_FILE TEST_PREMATURE_EXIT_FILE TESTBRIDGE_TEST_ONLY TEST_RUN_NUMBER TEST_RANDOM_SEED
+  TEST_WARNINGS_OUTPUT_FILE TEST_UNDECLARED_OUTPUTS_ANNOTATIONS_DIR TEST_INFRASTRUCTURE_FAILURE_FILE TEST_SRCDIR TEST_TMPDIR
+  BAZEL_TEST path)
 starlark_list=$(printf '"%s", ' "${env_names[@]}")
 edit "$a/BUILD.bazel" "(s) => s.replace('ENV_NAMES_HERE', '[${starlark_list%, }]')"
 # A source file outside the project, and one in the workspace's directory but
@@ -322,6 +340,10 @@ edit "$a/BUILD.bazel" "(s) => s.replace('ENV_NAMES_HERE', '[${starlark_list%, }]
 for dir in "$ws/elsewhere" "$a/extra"; do
   mkdir -p "$dir" && : >"$dir/x.txt" && printf 'exports_files(["x.txt"])\n' >"$dir/BUILD.bazel" || die "creating $dir failed"
 done
+# A yarn.lock in a workspace's directory, in a package of its own so that no
+# target the install copies holds it unless named.
+mkdir -p "$a/lock" && : >"$a/lock/yarn.lock" && printf 'exports_files(["yarn.lock"])\n' >"$a/lock/BUILD.bazel" \
+  || die "creating $a/lock failed"
 edit "$ws/MODULE.bazel" "(s) => s
   .replace('lockfile = \"//:yarn.lock\"', 'lockfile = \"//proj:yarn.lock\"')
   .replace('package_json = \"//:package.json\"', 'package_json = \"//proj:package.json\"')
@@ -389,6 +411,11 @@ b test --nozip_undeclared_test_outputs //proj/packages/a:protocol_test >"$work/b
   && [ "$(cat "$testlogs/proj/packages/a/protocol_test/test.outputs/from-script.txt")" = undeclared ]
 record $? "Test protocol: a script run as a test has XML_OUTPUT_FILE and TEST_UNDECLARED_OUTPUTS_DIR, and what it leaves in the latter is kept"
 
+shard_seen() { cat "$testlogs/proj/packages/a/protocol_sharded_test/shard_$1_of_2/test.outputs/seen.txt" 2>>"$work/build.log"; }
+b test --nozip_undeclared_test_outputs --test_filter=wanted //proj/packages/a:protocol_sharded_test >"$work/build.log" 2>&1 \
+  && [ "$(shard_seen 1)" = "wanted 0 2" ] && [ "$(shard_seen 2)" = "wanted 1 2" ]
+record $? "Test protocol: a sharded test's script sees --test_filter as TESTBRIDGE_TEST_ONLY and its shard, and says it supports sharding"
+
 ! b build //proj/packages/a:link_out >"$work/build.log" 2>&1 && log_has "packages/a/linked/alias is a symbolic link; an output may not hold one"
 record $? "Link in an output: refused, naming it"
 
@@ -402,11 +429,11 @@ record $? "Script not the workspace's: analysis fails naming the workspace's scr
 record $? "Rule outside the workspace's directory: analysis fails naming the package"
 refused bad_up '`outs` names ../x.txt, which leaves the workspace'
 record $? "Output ../x.txt: analysis fails naming it"
-refused bad_node_modules '`outs` names node_modules/x.txt, which names node_modules or package.json'
+refused bad_node_modules '`outs` names node_modules/x.txt, which names node_modules, package.json or yarn.lock'
 record $? "Output node_modules/x.txt: analysis fails naming it"
 refused bad_source '`outs` names index.js, which overlaps packages/a/index.js'
 record $? "Output at a source's path: analysis fails naming it"
-refused bad_package_json '`out_dirs` names dist/package.json, which names node_modules or package.json'
+refused bad_package_json '`out_dirs` names dist/package.json, which names node_modules, package.json or yarn.lock'
 record $? "Output naming package.json: analysis fails naming it"
 refused bad_overlap '`out_dirs` names o, which overlaps the output o/x.txt'
 record $? "Overlapping outputs: analysis fails naming them"
@@ -422,6 +449,12 @@ each_env_refused() {
 }
 refused bad_env_names '`env` sets' && each_env_refused
 record $? "env setting a name of the run, of Yarn or of Bazel's test protocol, in any case: analysis fails naming each"
+b test //proj/packages/a:npm_token_test >"$work/build.log" 2>&1
+record $? "env setting NPM_TOKEN, which Yarn neither sets nor reads: allowed"
+refused bad_extra_lockfile 'proj/packages/a/lock/yarn.lock is a yarn.lock'
+record $? "Extra input named yarn.lock: analysis fails naming it"
+refused bad_output_lockfile '`outs` names sub/yarn.lock, which names node_modules, package.json or yarn.lock'
+record $? "Output named yarn.lock: analysis fails naming it"
 refused bad_unnormalized '`outs` names , which is not a normalized path' \
   && log_has '`outs` names ./x.txt, which is not a normalized path' && log_has '`outs` names y//z.txt, which is not a normalized path' \
   && log_has '`out_dirs` names ., which is not a normalized path'
@@ -494,7 +527,7 @@ echo "# sources"
 edit "$ws/MODULE.bazel" "(s) => s.replace('sources = \"//proj:sources\"', 'sources = \"//proj:sources_with_lockfile\"')"
 grep -qF '//proj:sources_with_lockfile' "$ws/MODULE.bazel" || die "pointing sources at sources_with_lockfile failed"
 ! b build @npm//:packages/a/workspace >"$work/build.log" 2>&1 \
-  && log_has "proj/yarn.lock is the project's yarn.lock"
-record $? "yarn.lock among sources: refused, naming it, since a run's lockfile is the one the install state was checked against"
+  && log_has "proj/yarn.lock is the project's yarn.lock" && log_has "proj/packages/a/lock/yarn.lock is a yarn.lock below the project's root"
+record $? "yarn.lock among sources, at the root or below: refused, naming each, since a run's lockfile is the one the install state was checked against and Yarn would take a nested one's directory as the project root"
 
 consumer_finish

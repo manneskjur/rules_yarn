@@ -97,11 +97,22 @@ function copyWritable(from, to) {
   fs.chmodSync(to, fs.statSync(from).mode & 0o111 ? 0o755 : 0o644);
 }
 
-function copyTreeWritable(from, to) {
+// Yarn 4.18.0 takes the nearest directory above its working directory that
+// holds a yarn.lock as the project's root (`findProjectCwd`:
+// `if(fe.existsSync(Y.join(a,Or.lockfile)))return a`), so a yarn.lock
+// anywhere but the root would make its directory a project of its own.
+const LOCKFILE = "yarn.lock";
+
+// An extra input, file or directory, copied writable to its project path
+// `relative`; a yarn.lock inside a directory is refused.
+function copyExtra(from, to, relative) {
   const stat = fs.statSync(from);
   if (!stat.isDirectory()) return copyWritable(from, to);
   fs.mkdirSync(to, {recursive: true});
-  for (const name of fs.readdirSync(from)) copyTreeWritable(path.join(from, name), path.join(to, name));
+  for (const name of fs.readdirSync(from)) {
+    if (name === LOCKFILE) throw new RunError(`${relative}/${name} is a yarn.lock inside an extra input; Yarn would take ${relative} as a project root`);
+    copyExtra(path.join(from, name), path.join(to, name), `${relative}/${name}`);
+  }
 }
 
 const STORE = "node_modules/.store/";
@@ -119,10 +130,11 @@ function buildProject({project, entries, manifests, lockfile, store, extras, loc
   fs.mkdirSync(path.join(project, "node_modules"), {recursive: true});
   let reachesStore = false;
   for (const entry of entries) {
-    // The install refuses a yarn.lock among `sources`; one here would
-    // replace the lockfile the install state was checked against.
-    if (entry.relative === "yarn.lock") {
-      throw new RunError("yarn.lock is among the workspace target's files; the project's lockfile is the one the install read, against which its state was checked");
+    // The install refuses a yarn.lock among `sources`: at the root one
+    // would replace the lockfile the install state was checked against, and
+    // elsewhere it would make its directory a project of its own (LOCKFILE).
+    if (path.posix.basename(entry.relative) === LOCKFILE) {
+      throw new RunError(`${entry.relative} is among the workspace target's files; the project's only yarn.lock is the root's, the one the install read and checked its state against`);
     }
     if (entry.kind === "store" || entry.relative.startsWith(STORE)) {
       if (entry.kind !== "store" || !entry.relative.startsWith(STORE)) {
@@ -158,16 +170,48 @@ function buildProject({project, entries, manifests, lockfile, store, extras, loc
     }
   }
   if (reachesStore) fs.symlinkSync(store, path.join(project, "node_modules", ".store"));
-  for (const [relative, file] of extras) copyTreeWritable(file, path.join(project, relative));
+  for (const [relative, file] of extras) {
+    if (path.posix.basename(relative) === LOCKFILE) throw new RunError(`${relative} is a yarn.lock among the extra inputs`);
+    copyExtra(file, path.join(project, relative), relative);
+  }
 }
 
-// The variables Bazel gives a test (Test Encyclopedia, "Initial conditions")
-// that are the script's to honour: where to write its XML report and
-// undeclared outputs, its shard, and the files announcing sharding support and
-// a premature exit. The rules refuse each in `env`. A `--test_env` variable
-// is not among them: Bazel sets it in the test's environment like its own,
-// so the driver cannot tell one from the other.
-const TEST_PROTOCOL = ["XML_OUTPUT_FILE", "TEST_UNDECLARED_OUTPUTS_DIR", "TEST_SHARD_INDEX", "TEST_TOTAL_SHARDS", "TEST_SHARD_STATUS_FILE", "TEST_PREMATURE_EXIT_FILE"];
+// The variables of Bazel's test protocol ("Initial conditions" in the Test
+// Encyclopedia, site/en/reference/test-encyclopedia.md, the same table at
+// Bazel 8.3.0 and 9.2.0) that mean something to a script run in the project
+// root, passed on in a test when Bazel sets them: where to write its XML
+// report, undeclared outputs and their annotations, warnings, an
+// infrastructure failure and a log-splitter log; the file it removes on a
+// clean exit; its shard and the file announcing sharding support;
+// `--test_filter`; the run number and seed of `--runs_per_test`; and the
+// target, size and timeout. Not passed on: TEST_SRCDIR, JAVA_RUNFILES,
+// TEST_WORKSPACE and PWD, which name the runfiles tree, where the script does
+// not run; TEST_TMPDIR, which holds the run's scratch, whose own `tmp` is
+// TMPDIR; HOME, PATH, TZ and LANG, which the run sets itself; and the host's
+// USER, LOGNAME, SHLVL, LD_LIBRARY_PATH, LANGUAGE and LC_*, as the environment
+// is built from nothing. The rules refuse each name of the protocol in `env`.
+// A `--test_env` variable is not passed on either: Bazel sets it in the
+// test's environment as it sets the host's, so the driver cannot tell them
+// apart.
+const TEST_PROTOCOL = [
+  "BAZEL_TEST",
+  "TESTBRIDGE_TEST_ONLY",
+  "TEST_INFRASTRUCTURE_FAILURE_FILE",
+  "TEST_LOGSPLITTER_OUTPUT_FILE",
+  "TEST_PREMATURE_EXIT_FILE",
+  "TEST_RANDOM_SEED",
+  "TEST_RUN_NUMBER",
+  "TEST_SHARD_INDEX",
+  "TEST_SHARD_STATUS_FILE",
+  "TEST_SIZE",
+  "TEST_TARGET",
+  "TEST_TIMEOUT",
+  "TEST_TOTAL_SHARDS",
+  "TEST_UNDECLARED_OUTPUTS_ANNOTATIONS_DIR",
+  "TEST_UNDECLARED_OUTPUTS_DIR",
+  "TEST_WARNINGS_OUTPUT_FILE",
+  "XML_OUTPUT_FILE",
+];
 
 // Yarn's configuration file name for the run: drawn afresh, so that no file
 // above the scratch directory or in a home directory can carry it.
@@ -180,7 +224,8 @@ function rcFilename() {
 // the run's folders in scratch space; `PATH` the Node.js toolchain's
 // directory, then the host's /usr/bin and /bin; and, in a test, the variables
 // of Bazel's test protocol the script may write to or read (TEST_PROTOCOL).
-function runEnvironment({scratch, rcName, statePath, ci, env, mode = "action"}) {
+function runEnvironment({scratch, rcName, statePath, ci, env, mode}) {
+  if (mode !== "action" && mode !== "test") throw new RunError(`runEnvironment needs the run's mode, "action" or "test", not ${JSON.stringify(mode)}`);
   const fixed = {
     PATH: `${path.dirname(process.execPath)}:/usr/bin:/bin`,
     HOME: path.join(scratch, "home"),

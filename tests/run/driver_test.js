@@ -118,7 +118,7 @@ test("the environment holds nothing of the driver's own, the run's settings win,
   process.env.RULES_YARN_TEST_HOST = "host";
   process.env.COREPACK_ROOT = "/host/corepack";
   const scratch = tmp("env");
-  const env = driver.runEnvironment({scratch, rcName: ".rc.yml", statePath: "/s", ci: true, env: {EXTRA: "1", YARN_ENABLE_NETWORK: "1"}});
+  const env = driver.runEnvironment({scratch, rcName: ".rc.yml", statePath: "/s", ci: true, env: {EXTRA: "1", YARN_ENABLE_NETWORK: "1"}, mode: "action"});
   assert.equal(env.RULES_YARN_TEST_HOST, undefined);
   assert.equal(env.COREPACK_ROOT, undefined);
   assert.equal(env.EXTRA, "1");
@@ -129,7 +129,9 @@ test("the environment holds nothing of the driver's own, the run's settings win,
   assert.equal(env.YARN_INSTALL_STATE_PATH, "/s");
   assert.equal(env.PATH, `${path.dirname(process.execPath)}:/usr/bin:/bin`);
   assert.ok(fs.statSync(env.TMPDIR).isDirectory());
-  assert.equal(driver.runEnvironment({scratch, rcName: ".rc.yml", statePath: "/s", ci: false, env: {}}).CI, undefined);
+  assert.equal(driver.runEnvironment({scratch, rcName: ".rc.yml", statePath: "/s", ci: false, env: {}, mode: "action"}).CI, undefined);
+  // The mode is given, never assumed.
+  assert.throws(() => driver.runEnvironment({scratch, rcName: ".rc.yml", statePath: "/s", ci: true, env: {}}), /runEnvironment needs the run's mode/);
 });
 
 test("outputs are copied with their modes; a missing output, one of the wrong kind and a link in one are refused", () => {
@@ -256,19 +258,30 @@ test("the project root holds only what the checkout has, and Yarn reads the run'
   assert.notEqual(seen.env.YARN_RC_FILENAME, ".yarnrc.yml");
 });
 
-// What Bazel's test protocol gives a test (Test Encyclopedia), which a script
-// run as one writes or reads.
-const PROTOCOL = ["XML_OUTPUT_FILE", "TEST_UNDECLARED_OUTPUTS_DIR", "TEST_SHARD_INDEX", "TEST_TOTAL_SHARDS", "TEST_SHARD_STATUS_FILE", "TEST_PREMATURE_EXIT_FILE"];
+// What Bazel's test protocol gives a test ("Initial conditions" of the Test
+// Encyclopedia, the same at Bazel 8.3.0 and 9.2.0) that means something to a
+// script run in the project root.
+const PROTOCOL = [
+  "BAZEL_TEST", "TESTBRIDGE_TEST_ONLY", "TEST_INFRASTRUCTURE_FAILURE_FILE", "TEST_LOGSPLITTER_OUTPUT_FILE", "TEST_PREMATURE_EXIT_FILE",
+  "TEST_RANDOM_SEED", "TEST_RUN_NUMBER", "TEST_SHARD_INDEX", "TEST_SHARD_STATUS_FILE", "TEST_SIZE", "TEST_TARGET", "TEST_TIMEOUT",
+  "TEST_TOTAL_SHARDS", "TEST_UNDECLARED_OUTPUTS_ANNOTATIONS_DIR", "TEST_UNDECLARED_OUTPUTS_DIR", "TEST_WARNINGS_OUTPUT_FILE", "XML_OUTPUT_FILE",
+];
+// And what it gives that names the runfiles tree, where the script does not
+// run, or the test's own temporary directory, which holds the run's scratch.
+const NOT_PASSED = ["JAVA_RUNFILES", "RUNFILES_DIR", "TEST_SRCDIR", "TEST_TMPDIR", "TEST_WORKSPACE"];
 
 test("a test's script is given Bazel's test protocol variables, and an action's is not", () => {
   const saved = {};
-  for (const name of [...PROTOCOL, "RUNFILES_DIR"]) saved[name] = process.env[name];
+  for (const name of [...PROTOCOL, "RUNFILES_DIR", "TEST_SRCDIR", "TEST_WORKSPACE", "JAVA_RUNFILES"]) saved[name] = process.env[name];
   try {
     for (const name of PROTOCOL) process.env[name] = `/protocol/${name}`;
     // Every path of this configuration is absolute, so the runfiles root is /.
     process.env.RUNFILES_DIR = "/";
+    for (const name of ["TEST_SRCDIR", "TEST_WORKSPACE", "JAVA_RUNFILES"]) process.env[name] = `/runfiles/${name}`;
+    assert.equal(driver.TEST_PROTOCOL.slice().sort().join(), PROTOCOL.slice().sort().join());
     const inTest = fakeRun("test");
     for (const name of PROTOCOL) assert.equal(inTest.env[name], `/protocol/${name}`, name);
+    for (const name of NOT_PASSED) assert.equal(inTest.env[name], undefined, name);
     const inAction = fakeRun("action");
     for (const name of PROTOCOL) assert.equal(inAction.env[name], undefined, name);
     // `env` cannot replace them should a name get past the rules.
@@ -280,4 +293,15 @@ test("a test's script is given Bazel's test protocol variables, and an action's 
       else process.env[name] = value;
     }
   }
+});
+
+test("a yarn.lock at any depth, in the listing or inside an extra input, is refused: Yarn would take its directory as the project root", () => {
+  const tree = installTree();
+  write(path.join(tree.root, "packages/a/yarn.lock"), "");
+  tree.listing += JSON.stringify(["file", tree.prefix + "packages/a/yarn.lock", path.join(tree.root, "packages/a/yarn.lock")]) + "\n";
+  assert.throws(() => build(tree), /packages\/a\/yarn\.lock is among the workspace target's files/);
+
+  const extra = tmp("extra");
+  write(path.join(extra, "sub/yarn.lock"), "");
+  assert.throws(() => build(installTree(), {extras: [["packages/a/gen", extra]]}), /packages\/a\/gen\/sub\/yarn\.lock is a yarn\.lock inside an extra input/);
 });

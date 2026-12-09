@@ -9,34 +9,72 @@ visibility(["//yarn/..."])
 NODE_TOOLCHAIN_TYPE = Label("@rules_nodejs//nodejs:toolchain_type")
 
 # The variables a script's environment has from the run, from Yarn or from
-# Bazel's test protocol, which `env` may not set: the driver's own; those
-# Yarn sets when it runs a script (`makeScriptEnv`, `Nb` in the Yarn 4.18.0
-# bundle: INIT_CWD, PROJECT_CWD, BERRY_BIN_FOLDER, npm_execpath,
-# npm_node_execpath, npm_package_*, npm_lifecycle_event,
-# npm_config_user_agent), all under `NPM_` but three; and the test
-# protocol's, which the driver passes on in a test (driver.js, TEST_PROTOCOL). Yarn reads every variable starting `YARN_` or
-# `npm_config_` whatever its case (`key = key.toLowerCase()` before the
-# prefix test in Configuration, Yarn 4.18.0), so names are compared in upper
-# case.
+# Bazel's test protocol, which `env` may not set.
+#
+# Compared as written: the driver's own; those Yarn writes when it runs a
+# script (`makeScriptEnv`, `Nb` in the Yarn 4.18.0 bundle: INIT_CWD,
+# PROJECT_CWD, BERRY_BIN_FOLDER, and npm_execpath, npm_node_execpath,
+# npm_package_*, npm_lifecycle_event and npm_config_user_agent, all lower-case
+# under `npm_`); and the test protocol's, every test-specific name of the
+# Test Encyclopedia's "Initial conditions" (Bazel 8.3.0 and 9.2.0), those the
+# driver passes on (driver.js, TEST_PROTOCOL) and those naming the runfiles
+# tree or the test's temporary directory.
 _FIXED_NAMES = [
+    "BAZEL_TEST",
     "BERRY_BIN_FOLDER",
     "CI",
     "HOME",
     "INIT_CWD",
+    "JAVA_RUNFILES",
     "LANG",
     "NODE_OPTIONS",
-    "PATH",
     "PROJECT_CWD",
+    "TESTBRIDGE_TEST_ONLY",
+    "TEST_INFRASTRUCTURE_FAILURE_FILE",
+    "TEST_LOGSPLITTER_OUTPUT_FILE",
     "TEST_PREMATURE_EXIT_FILE",
+    "TEST_RANDOM_SEED",
+    "TEST_RUN_NUMBER",
     "TEST_SHARD_INDEX",
     "TEST_SHARD_STATUS_FILE",
+    "TEST_SIZE",
+    "TEST_SRCDIR",
+    "TEST_TARGET",
+    "TEST_TIMEOUT",
+    "TEST_TMPDIR",
     "TEST_TOTAL_SHARDS",
+    "TEST_UNDECLARED_OUTPUTS_ANNOTATIONS_DIR",
     "TEST_UNDECLARED_OUTPUTS_DIR",
+    "TEST_WARNINGS_OUTPUT_FILE",
+    "TEST_WORKSPACE",
     "TMPDIR",
     "TZ",
     "XML_OUTPUT_FILE",
 ]
-_FIXED_PREFIXES = ["COREPACK_", "NPM_", "XDG_", "YARN_"]
+_FIXED_PREFIXES = ["COREPACK_", "XDG_", "npm_"]
+
+# Compared in upper case, as Yarn reads or writes them in any case: every
+# variable starting `YARN_` (`kAt` in the Yarn 4.18.0 bundle lower-cases each
+# name before testing for `yarn_`), and `PATH` (`makeScriptEnv` copies any
+# spelling of it to `PATH`).
+_FIXED_NAMES_ANY_CASE = ["PATH"]
+_FIXED_PREFIXES_ANY_CASE = ["YARN_"]
+
+def _fixed(name):
+    """Whether `env` may not set `name`."""
+    upper = name.upper()
+    return (
+        name in _FIXED_NAMES or
+        upper in _FIXED_NAMES_ANY_CASE or
+        bool([p for p in _FIXED_PREFIXES if name.startswith(p)]) or
+        bool([p for p in _FIXED_PREFIXES_ANY_CASE if upper.startswith(p)])
+    )
+
+# Yarn 4.18.0 takes the nearest directory above its working directory that
+# holds a yarn.lock as the project root (`findProjectCwd`:
+# `if(fe.existsSync(Y.join(a,Or.lockfile)))return a`), so the project's only
+# yarn.lock is the root's, from the install.
+_LOCKFILE = "yarn.lock"
 
 def _listing_entry(file):
     """A line of the workspace target's listing: [kind, short path, execution path].
@@ -87,6 +125,8 @@ def _extra_path(file, info):
     segments = relative.split("/")
     if "node_modules" in segments or ".yarn" in segments:
         return None, "{} is under a node_modules or .yarn directory".format(file.short_path)
+    if _LOCKFILE in segments:
+        return None, "{} is a yarn.lock, or under a directory of that name: the project's only yarn.lock is the root's, from the install, and Yarn would take another's directory as the project root".format(file.short_path)
     return relative, None
 
 def _check(ctx, info, extra_files, outputs):
@@ -125,18 +165,19 @@ def _check(ctx, info, extra_files, outputs):
         ))
 
     for name in ctx.attr.env:
-        upper = name.upper()
-        if upper in _FIXED_NAMES or [p for p in _FIXED_PREFIXES if upper.startswith(p)]:
-            errors.append("`env` sets {}, which the run fixes ({}, and every name starting {}){}".format(
+        if _fixed(name):
+            errors.append("`env` sets {}, which the run fixes ({}; {} in any case; every name starting {}; and starting {} in any case){}".format(
                 name,
                 ", ".join(_FIXED_NAMES),
+                ", ".join(_FIXED_NAMES_ANY_CASE),
                 ", ".join(_FIXED_PREFIXES),
-                "; to leave CI unset, say `ci = False`" if upper == "CI" else "",
+                ", ".join(_FIXED_PREFIXES_ANY_CASE),
+                "; to leave CI unset, say `ci = False`" if name == "CI" else "",
             ))
 
     # What the project root holds from the install: copied files, every
     # workspace's package.json and the lockfile.
-    taken = info.sources + info.manifests.keys() + ["yarn.lock"]
+    taken = info.sources + info.manifests.keys() + [_LOCKFILE]
 
     extras = []
     for file in extra_files:
@@ -162,8 +203,8 @@ def _check(ctx, info, extra_files, outputs):
         if "" in segments or "." in segments:
             errors.append("`{}` names {}, which is not a normalized path".format(attribute, path))
             continue
-        if "node_modules" in segments or "package.json" in segments:
-            errors.append("`{}` names {}, which names node_modules or package.json".format(attribute, path))
+        if "node_modules" in segments or "package.json" in segments or _LOCKFILE in segments:
+            errors.append("`{}` names {}, which names node_modules, package.json or yarn.lock".format(attribute, path))
             continue
         relative = ws_prefix + path
         owner = _owner(relative, info.workspaces)
@@ -303,7 +344,7 @@ _COMMON_ATTRS = {
         doc = "Whether `CI` is `true` in the script's environment, as it is by default; `False` leaves it unset.",
     ),
     "env": attr.string_dict(
-        doc = "Variables added to the script's environment, which otherwise holds only what the run sets. Names the run, Yarn or Bazel's test protocol sets are refused, in any case: `BERRY_BIN_FOLDER`, `CI`, `HOME`, `INIT_CWD`, `LANG`, `NODE_OPTIONS`, `PATH`, `PROJECT_CWD`, `TMPDIR`, `TZ`, `XML_OUTPUT_FILE`, `TEST_UNDECLARED_OUTPUTS_DIR`, `TEST_SHARD_INDEX`, `TEST_TOTAL_SHARDS`, `TEST_SHARD_STATUS_FILE`, `TEST_PREMATURE_EXIT_FILE`, and every name starting `COREPACK_`, `npm_`, `XDG_` or `YARN_`.",
+        doc = "Variables added to the script's environment, which otherwise holds only what the run sets. Names the run, Yarn or Bazel's test protocol sets are refused: `BERRY_BIN_FOLDER`, `CI`, `HOME`, `INIT_CWD`, `LANG`, `NODE_OPTIONS`, `PROJECT_CWD`, `TMPDIR`, `TZ`, `BAZEL_TEST`, `JAVA_RUNFILES`, `XML_OUTPUT_FILE`, `TESTBRIDGE_TEST_ONLY` and every `TEST_*` variable of the Test Encyclopedia, and every name starting `COREPACK_`, `XDG_` or `npm_`, as written; `PATH` and every name starting `YARN_`, in any case.",
     ),
     "script": attr.string(
         mandatory = True,
