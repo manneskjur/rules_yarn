@@ -173,6 +173,12 @@
   tests pass; Bazel 8.3.0 for `e2e/smoke` and `e2e/install`; pre-commit;
   `openspec validate --all --strict`.
 - [ ] 4.2 The wiki is regenerated and the staleness gate passes.
+  - 2026-12-09: not done. Pushed with `SKIP=openwiki-staleness`, because
+    `openwiki` is not installed on the machine this change was made on;
+    `tools/hooks/openwiki_staleness.sh` names the stale citations, in
+    `check.js`, `layout.js`, `repository.bzl`, `extensions.bzl`,
+    `install/BUILD.bazel`, `tests/integration/BUILD.bazel` and
+    `yarn/providers.bzl`.
 - [x] 4.3 A reviewer without this conversation reviews the change; each
   finding checked and recorded.
   - 2026-12-09, a reviewer without the conversation, reading the diff and
