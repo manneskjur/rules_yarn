@@ -4,7 +4,10 @@ bzl_library(
     name = "defs",
     srcs = ["defs.bzl"],
     visibility = ["//visibility:public"],
-    deps = ["//yarn/private:yarn_binary"],
+    deps = [
+        "//yarn/private:yarn_binary",
+        "//yarn/private/run",
+    ],
 )
 
 bzl_library(
