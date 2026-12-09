@@ -145,7 +145,7 @@
   `BUILD`, and the files and build time of one workspace's target against
   the whole tree.
   - 2026-12-09, Oja's Backstage (46 workspaces, 842 source files, the
-    `link:../app` entry removed as in the probe on #4301), Bazel 9.2.0 on an
+    `link:../app` entry removed as in the earlier probe), Bazel 9.2.0 on an
     M-series Mac, local disk cache only:
     - Analysis after `shutdown`, three runs each: `:node_modules` 3.0–3.3 s
       with `sources` and 3 s without (2,718 packages, 11,020 targets); a
@@ -165,7 +165,7 @@
     - The root's part dominates a small workspace's: the root's 11 development
       dependencies (the Backstage CLI among them) reach 1,451 packages, which
       every workspace holds. That is the design (Node.js walks up to the
-      root), and the per-package actions of Oja's #4302 inherit it.
+      root), and Oja's planned per-package Jest, tsc and ESLint actions inherit it.
 
 ## 4. Gate
 
