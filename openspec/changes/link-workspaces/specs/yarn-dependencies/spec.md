@@ -2,11 +2,19 @@
 
 ### Requirement: Workspace targets
 
-The root and each workspace SHALL be a target of the install repository, `:workspace` for the root and `:<workspace>/workspace` for a workspace. Each SHALL hold the workspace's copied files, its links and `.bin` entries, everything those links reach, and, for each other workspace or `link:` directory it links, that directory's files and what they reach. Each SHALL carry `YarnNodeModulesInfo` whose root is the workspace's own `node_modules`. Building one SHALL build nothing it does not reach, whatever cycles the workspaces' dependencies form. Without the project's sources, building one SHALL fail and name the attribute that gives them.
+The root and each workspace SHALL be a target of the install repository, `:workspace` for the root and `:<workspace>/workspace` for a workspace. Each SHALL hold the workspace's copied files, its links and `.bin` entries, everything those links reach, for each other workspace or `link:` directory it links that directory's files and what they reach, and, for a workspace other than the root, the root's target's contents. Each SHALL be excluded from the install repository's wildcard patterns. Each SHALL carry `YarnNodeModulesInfo` whose root is the workspace's own `node_modules`. Building one SHALL build nothing it does not reach, whatever cycles the workspaces' dependencies form. Without the project's sources, building one SHALL fail and name the attribute that gives them.
 
 #### Scenario: Only the workspace's closure
 - **WHEN** a test takes one workspace's target as runfiles
-- **THEN** its runfiles hold that workspace's files, the workspaces it links and the installed packages they reach, and no other workspace's files or installed package
+- **THEN** its runfiles hold that workspace's files, the root's, the workspaces it links and the installed packages those reach, and no other workspace's files or installed package
+
+#### Scenario: Only what the workspace reaches is built
+- **WHEN** a build with no outputs yet builds one workspace's target
+- **THEN** no installed package and no workspace's files that target does not hold are built or copied
+
+#### Scenario: Root files
+- **WHEN** a workspace's file requires a package that only the root depends on, or reads a file of the root
+- **THEN** both are found from the workspace's target
 
 #### Scenario: Workspace cycle
 - **WHEN** two workspaces depend on each other and the install is given the project's sources
@@ -18,7 +26,7 @@ The root and each workspace SHALL be a target of the install repository, `:works
 
 #### Scenario: No sources
 - **WHEN** the install is not given the project's sources and a workspace's target is built
-- **THEN** the build fails and names `sources`
+- **THEN** the build fails and names `sources`, and building the install repository's wildcard pattern succeeds as before
 
 ## MODIFIED Requirements
 
@@ -48,6 +56,14 @@ Installation SHALL accept a lockfile written by Yarn 2 or later whose cache key 
 
 #### Scenario: Link outside the project
 - **WHEN** the lockfile holds a `link:` entry whose path, from the workspace that declares it, leaves the project
+- **THEN** fetching fails and names the entry
+
+#### Scenario: Link to its own workspace or an ancestor
+- **WHEN** the lockfile holds a `link:` entry whose path, from the workspace that declares it, is that workspace's directory or one of its ancestors
+- **THEN** fetching fails and names the entry
+
+#### Scenario: Link declared outside a workspace
+- **WHEN** the lockfile holds a `link:` entry whose `locator` is missing or is not a workspace
 - **THEN** fetching fails and names the entry
 
 ### Requirement: Faithful layout as artifacts
@@ -111,5 +127,17 @@ Installation SHALL install the dependencies of every workspace the project decla
 - **THEN** building a target that holds the link fails and names the link and the directory
 
 #### Scenario: Source outside the project
-- **WHEN** a file among the sources is outside the project's directory, in another repository, or under a `node_modules` directory
+- **WHEN** a file among the sources is outside the project's directory, in another repository, or under a `node_modules` or `.yarn` directory
 - **THEN** building a target that holds the sources fails and names the file
+
+#### Scenario: Two sources on one path
+- **WHEN** two files among the sources have the same path relative to the project
+- **THEN** building a target that holds the sources fails and names both
+
+#### Scenario: Sources not visible
+- **WHEN** the sources target is not visible to the install repository
+- **THEN** building a workspace's target fails with Bazel's visibility error naming the sources target
+
+#### Scenario: The whole tree is unchanged
+- **WHEN** the install is given the project's sources
+- **THEN** `:node_modules` and the targets per direct dependency hold exactly what they hold without them
