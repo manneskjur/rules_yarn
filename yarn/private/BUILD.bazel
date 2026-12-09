@@ -6,6 +6,13 @@ exports_files(
     visibility = ["//yarn/private/run:__pkg__"],
 )
 
+# The supported Yarn versions, which the install state's format table in
+# install/state.js is tested against.
+exports_files(
+    ["versions.bzl"],
+    visibility = ["//tests:__subpackages__"],
+)
+
 bzl_library(
     name = "extensions",
     srcs = ["extensions.bzl"],

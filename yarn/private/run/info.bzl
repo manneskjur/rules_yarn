@@ -25,5 +25,6 @@ YarnRunWorkspaceInfo = provider(
         "install_state": "Yarn's install state, as the install kept it (yarn/private/install/state.js).",
         "yarnrc": "The settings the install carries from `.yarnrc.yml`, as the file Yarn reads beneath the run's own.",
         "yarn": "The Yarn entry point the install ran.",
+        "yarn_version": "The version of that Yarn, which selects the install state's format (yarn/private/install/state.js).",
     },
 )

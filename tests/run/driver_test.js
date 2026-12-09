@@ -159,17 +159,17 @@ test("a stale install state stops the run before Yarn starts, saying so", () => 
   fs.writeFileSync(yarnrc, "");
   const listingFile = path.join(dir, "listing.jsonl");
   fs.writeFileSync(listingFile, tree.listing);
-  const writeState = (checksum) => fs.writeFileSync(installState, v8.serialize({lockFileChecksum: checksum, linkersCustomData: new Map([[state.PNPM_LINKER_KEY, {}]])}));
+  const writeState = (checksum) => fs.writeFileSync(installState, v8.serialize({lockFileChecksum: checksum, linkersCustomData: new Map([[state.formatOf("4.18.0").pnpmLinkerKey, {}]])}));
   const config = {
     mode: "action", workspace: "packages/a", script: "s", args: [], env: {}, ci: true, installName: "npm", yarn, lockfile: tree.lockfile,
-    installState, yarnrc, manifests: tree.manifests, listing: listingFile, prefix: tree.prefix, store: null, extras: [], outputs: [], workspaceName: "_main",
+    installState, yarnrc, manifests: tree.manifests, listing: listingFile, prefix: tree.prefix, store: null, extras: [], outputs: [], workspaceName: "_main", yarnVersion: "4.18.0",
   };
-  writeState(state.lockfileChecksum("# another lock\n"));
+  writeState(state.lockfileChecksum("# another lock\n", "4.18.0"));
   assert.throws(() => driver.run(config, []), /the install state does not match yarn\.lock/);
   assert.ok(!fs.existsSync(marker), "Yarn ran");
 
   // The same run with a state for this lockfile does start Yarn.
-  writeState(state.lockfileChecksum("# lock\n"));
+  writeState(state.lockfileChecksum("# lock\n", "4.18.0"));
   assert.equal(driver.run(config, []), 0);
   assert.ok(fs.existsSync(marker), "Yarn did not run");
 });

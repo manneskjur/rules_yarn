@@ -195,6 +195,7 @@ def _config(ctx, info, mode, extras, listing, outputs, locate):
         "workspace": info.workspace,
         "workspaceName": ctx.workspace_name,
         "yarn": locate(info.yarn),
+        "yarnVersion": info.yarn_version,
         "yarnrc": locate(info.yarnrc),
     })
 

@@ -248,7 +248,7 @@ function run(config, extraArgs) {
     const project = path.join(scratch, "project");
     let state;
     try {
-      state = restoreState(kept, lockfileText, project);
+      state = restoreState(kept, lockfileText, project, config.yarnVersion);
     } catch (e) {
       throw new RunError(`${e.message}. Fetch the install again (\`bazel fetch --force @${config.installName}//:all\`)`);
     }

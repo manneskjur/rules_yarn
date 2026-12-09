@@ -9,8 +9,11 @@
 // the install repository's content does not depend on where it was fetched; a
 // run replaces PLACEHOLDER with its own project root.
 //
-// The state is Yarn's internal format, not an API. What this module relies on,
-// in the pinned Yarn 4.18.0 bundle (yarn.js, SHA-256 fb8b1d20…):
+// The state is Yarn's internal format, not an API, so what this module relies
+// on is kept per Yarn version in FORMATS, whose keys are tested to be exactly
+// YARN_VERSIONS in versions.bzl (tests/install/state_test.js); a version
+// missing from it is refused naming it. In the Yarn 4.18.0 bundle (yarn.js,
+// SHA-256 fb8b1d20…):
 //
 // - `Project.restoreInstallState` gunzips the file at `installStatePath` and
 //   `v8.deserialize`s it. When that fails it re-resolves from the lockfile,
@@ -35,11 +38,23 @@ const crypto = require("node:crypto");
 const v8 = require("node:v8");
 
 const PLACEHOLDER = "/__rules_yarn_project__";
-const PNPM_LINKER_KEY = JSON.stringify({name: "PnpmLinker", version: 3});
-const LOCKFILE_CHECKSUM_VERSION = "3";
 
-function lockfileChecksum(text) {
-  return crypto.createHash("sha512").update(LOCKFILE_CHECKSUM_VERSION + text).digest("hex");
+// Per Yarn version: the pnpm linker's `getCustomDataKey` version and the
+// lockfile checksum's version prefix, read from that version's bundle.
+const FORMATS = {
+  "4.18.0": {pnpmLinkerVersion: 3, lockfileChecksumVersion: "3"},
+};
+
+function formatOf(yarnVersion) {
+  if (!Object.hasOwn(FORMATS, yarnVersion)) {
+    throw new Error(`rules_yarn does not know the install state of Yarn ${yarnVersion}; it knows ${Object.keys(FORMATS).join(", ")}`);
+  }
+  const format = FORMATS[yarnVersion];
+  return {...format, pnpmLinkerKey: JSON.stringify({name: "PnpmLinker", version: format.pnpmLinkerVersion})};
+}
+
+function lockfileChecksum(text, yarnVersion) {
+  return crypto.createHash("sha512").update(formatOf(yarnVersion).lockfileChecksumVersion + text).digest("hex");
 }
 
 function isPlainObject(value) {
@@ -95,8 +110,11 @@ function stringsContaining(value, needle, found = []) {
 // The install's side: the state Yarn wrote (already gunzipped) with each of
 // `roots` — the project's path and its real path — replaced by PLACEHOLDER, as
 // `v8.serialize` writes it. A root left anywhere else in a string would make
-// the repository's content depend on where it was fetched, and is refused.
-function keepState(gunzipped, roots) {
+// the repository's content depend on where it was fetched, and is refused;
+// so is any string still naming one of `forbidden` — the install's own
+// directory, which holds the project and Yarn's cache and home — once the
+// roots are replaced, since that path is gone when a run reads the state.
+function keepState(gunzipped, roots, forbidden = []) {
   let state = v8.deserialize(gunzipped);
   for (const root of new Set(roots)) state = relocate(state, root, PLACEHOLDER);
   for (const root of new Set(roots)) {
@@ -105,12 +123,20 @@ function keepState(gunzipped, roots) {
       throw new Error(`Yarn's install state names the project's path other than as the start of a path, so it cannot be kept: ${left.slice(0, 3).map((s) => JSON.stringify(s)).join(", ")}`);
     }
   }
+  for (const dir of new Set(forbidden)) {
+    const left = stringsContaining(state, dir);
+    if (left.length > 0) {
+      throw new Error(`Yarn's install state names the install's own directory ${dir} outside the project, so it cannot be kept: ${left.slice(0, 3).map((s) => JSON.stringify(s)).join(", ")}`);
+    }
+  }
   return v8.serialize(state);
 }
 
 // The run's side: the kept state, checked against the lockfile Yarn will read,
-// with PLACEHOLDER replaced by `root`. Throws naming what is wrong.
-function restoreState(kept, lockfileText, root) {
+// with PLACEHOLDER replaced by `root`, in the format of the install's Yarn
+// version. Throws naming what is wrong.
+function restoreState(kept, lockfileText, root, yarnVersion) {
+  const format = formatOf(yarnVersion);
   let state;
   try {
     state = v8.deserialize(kept);
@@ -118,14 +144,14 @@ function restoreState(kept, lockfileText, root) {
     throw new Error(`the install state cannot be read by this Node.js (${process.version}): ${e.message}`);
   }
   if (!isPlainObject(state)) throw new Error("the install state is not the record Yarn writes");
-  if (!(state.linkersCustomData instanceof Map) || !state.linkersCustomData.has(PNPM_LINKER_KEY)) {
-    throw new Error(`the install state holds no record of Yarn's pnpm linker (${PNPM_LINKER_KEY}), so Yarn could not find any installed package`);
+  if (!(state.linkersCustomData instanceof Map) || !state.linkersCustomData.has(format.pnpmLinkerKey)) {
+    throw new Error(`the install state holds no record of Yarn's pnpm linker (${format.pnpmLinkerKey}), so Yarn could not find any installed package`);
   }
-  const expected = lockfileChecksum(lockfileText);
+  const expected = lockfileChecksum(lockfileText, yarnVersion);
   if (state.lockFileChecksum !== expected) {
     throw new Error(`the install state does not match yarn.lock: it was written for a lockfile whose checksum is ${state.lockFileChecksum}, and this one's is ${expected}; Yarn would resolve the project again and lose the installed layout`);
   }
   return relocate(state, PLACEHOLDER, root);
 }
 
-module.exports = {PLACEHOLDER, PNPM_LINKER_KEY, keepState, lockfileChecksum, relocate, restoreState, stringsContaining};
+module.exports = {FORMATS, PLACEHOLDER, formatOf, keepState, lockfileChecksum, relocate, restoreState, stringsContaining};

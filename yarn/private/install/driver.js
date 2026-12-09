@@ -217,9 +217,15 @@ function yarnEnvironment(work, rcName) {
 }
 
 // The install state Yarn wrote when it laid `project` out, for package-script
-// runs, with the project's path, and its real path, replaced (state.js).
-function keptInstallState(project) {
-  return keepState(zlib.gunzipSync(fs.readFileSync(path.join(project, ".yarn", "install-state.gz"))), [path.resolve(project), fs.realpathSync(project)]);
+// runs, with the project's path, and its real path, replaced, and refused if
+// it still names `out`, the install's own directory, or its real path
+// (state.js).
+function keptInstallState(project, out) {
+  return keepState(
+    zlib.gunzipSync(fs.readFileSync(path.join(project, ".yarn", "install-state.gz"))),
+    [path.resolve(project), fs.realpathSync(project)],
+    [path.resolve(out), fs.realpathSync(out)],
+  );
 }
 
 // The names of a workspace's scripts as Yarn reads them: Manifest.load in
@@ -411,7 +417,7 @@ async function install(config) {
   // Yarn as this install did; and each workspace's script names, which the
   // run's rules check at analysis.
   try {
-    fs.writeFileSync(path.join(config.out, "install_state.bin"), keptInstallState(project));
+    fs.writeFileSync(path.join(config.out, "install_state.bin"), keptInstallState(project, config.out));
   } catch (e) {
     return {errors: [`Yarn's install state cannot be kept for package scripts: ${e.message}`]};
   }
