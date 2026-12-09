@@ -191,11 +191,11 @@ def _check(ctx, info, extra_files, outputs):
     # output's path in the package is its project path.
     package = "/".join([p for p in [info.project, "" if ws == "." else ws] if p])
     if ctx.label.package != package or ctx.label.repo_name != info.project_repo:
-        errors.append("{} runs a script of {}, so it must be in that workspace's package, {}//{}".format(
+        errors.append("{} runs a script of {}, so it must be in that workspace's package, //{}{}".format(
             ctx.label,
             workspace_name,
-            "@@" + info.project_repo if info.project_repo else "",
             package,
+            " in the project's repository, " + info.project_repo if info.project_repo else " in the main repository",
         ))
 
     for name in ctx.attr.env:

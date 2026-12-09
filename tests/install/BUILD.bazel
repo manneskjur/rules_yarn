@@ -350,6 +350,7 @@ sh_test(
     ],
     data = [
         "state_test.js",
+        "//yarn/private:versions.bzl",
         "//yarn/private/install:archive.js",
         "//yarn/private/install:builds.js",
         "//yarn/private/install:check.js",
@@ -363,7 +364,6 @@ sh_test(
         "//yarn/private/install:syml.js",
         "//yarn/private/install:yarnrc.js",
         "@nodejs//:node_bin",
-        "//yarn/private:versions.bzl",
         "@yarn",
         "@yarn_bundles//:BUNDLES",
         "@yarn_bundles//:bundles",

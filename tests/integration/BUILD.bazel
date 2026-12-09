@@ -111,7 +111,10 @@ sh_library(
             "exclusive",
             "manual",
             "requires-network",
-        ] + (["no-sandbox"] if name in ["install_targets_test", "run_scripts_test"] else []),
+        ] + (["no-sandbox"] if name in [
+            "install_targets_test",
+            "run_scripts_test",
+        ] else []),
         deps = [
             ":consumer",
             "@rules_shell//shell/runfiles",
