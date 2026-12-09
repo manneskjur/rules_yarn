@@ -30,6 +30,14 @@ fi
 if [[ "$yarn" != /* ]]; then
   yarn="$PWD/$yarn"
 fi
+# So must the runfiles the library above found, which it exports for an entry
+# point that finds its own files in them (an install's pin target).
+if [[ -n "${RUNFILES_DIR:-}" && "$RUNFILES_DIR" != /* ]]; then
+  export RUNFILES_DIR="$PWD/$RUNFILES_DIR"
+fi
+if [[ -n "${RUNFILES_MANIFEST_FILE:-}" && "$RUNFILES_MANIFEST_FILE" != /* ]]; then
+  export RUNFILES_MANIFEST_FILE="$PWD/$RUNFILES_MANIFEST_FILE"
+fi
 
 # Ignore `yarnPath` in project configuration so that the selected distribution
 # runs, and keep Yarn from sending telemetry.

@@ -177,7 +177,52 @@ def tarball_repository_name(install, resolution):
     safe = "".join([c if c.isalnum() or c in "-._" else "_" for c in resolution.elems()])
     return "{}__{}_{}".format(install, safe, "%x" % (hash(resolution) & 0xffffffff))
 
-def _create_install(module_ctx, name, tag, version):
+def host_of(os_name, os_arch, ldd):
+    """The host as the install repository's `host` attribute names it.
+
+    Its system and CPU as the install repository rule names them, and on Linux
+    its libc as the first step of Yarn 4.18.0's `getLibc` reads it
+    (`nodeUtils.ts`: the header of `/usr/bin/ldd`), `unknown` when that
+    decides nothing; Yarn's second step, Node's process report, cannot run
+    here. The driver checks the value against the host it runs on
+    (`reproducibility` in driver.js).
+
+    Args:
+        os_name: `module_ctx.os.name`.
+        os_arch: `module_ctx.os.arch`.
+        ldd: The text of `/usr/bin/ldd`, or None when it cannot be read.
+
+    Returns:
+        `<os>_<cpu>`, with `_<libc>` on Linux, or None for a host the install
+        does not run on.
+    """
+    name = os_name.lower()
+    os = "linux" if name.startswith("linux") else "darwin" if name.startswith("mac os") else None
+    cpu = {"aarch64": "arm64", "amd64": "amd64", "arm64": "arm64", "x86_64": "amd64"}.get(os_arch.lower())
+    if not os or not cpu:
+        return None
+    if os != "linux":
+        return "{}_{}".format(os, cpu)
+    libc = "unknown"
+    if ldd != None:
+        if "GLIBC" in ldd or "GNU libc" in ldd or "GNU C Library" in ldd:
+            libc = "glibc"
+        elif "musl" in ldd:
+            libc = "musl"
+    return "{}_{}_{}".format(os, cpu, libc)
+
+def _host(module_ctx):
+    ldd = None
+    if module_ctx.os.name.lower().startswith("linux"):
+        path = module_ctx.path("/usr/bin/ldd")
+        if path.exists:
+            ldd = module_ctx.read(path, watch = "no")
+
+    # An unsupported host is refused by the install repository itself, which
+    # names it; the key then holds only that.
+    return host_of(module_ctx.os.name, module_ctx.os.arch, ldd) or "unsupported"
+
+def _create_install(module_ctx, name, tag, version, host):
     # A pin file that is missing, empty or not a pin file yields no tarballs;
     # the install repository then reports why, and its `pin` target, which
     # writes the file, still runs. `watch` (Bazel 8.3.0
@@ -197,6 +242,8 @@ def _create_install(module_ctx, name, tag, version):
     yarn_install_repository(
         name = name,
         build = tag.build,
+        distribution = tag.distribution,
+        host = host,
         cache_version = YARN_CACHE_VERSIONS[version],
         install_name = name,
         lockfile = tag.lockfile,
@@ -222,8 +269,9 @@ def _yarn_impl(module_ctx):
             integrity = YARN_VERSIONS[version],
         )
     installs = select_installs(module_ctx, distributions = distributions)
+    host = _host(module_ctx) if installs else None
     for name, tag in installs.items():
-        _create_install(module_ctx, name, tag, distributions[tag.distribution])
+        _create_install(module_ctx, name, tag, distributions[tag.distribution], host)
     direct, dev = root_repositories(module_ctx, dict(distributions, **installs))
     return module_ctx.extension_metadata(
         root_module_direct_deps = direct,
@@ -318,6 +366,13 @@ yarn = module_extension(
         "distribution": _distribution,
         "install": _install,
     },
-    os_dependent = False,
-    arch_dependent = False,
+    # The install repositories' `host` is the host's. Bazel keeps a
+    # reproducible extension's result in the output base and reuses it at
+    # every server start, keyed by nothing unless it depends on the system or
+    # CPU (8.3.0 BazelLockFileModule.java; 9.2.0
+    # SingleExtensionEvalFunction.java). A libc change under one output base
+    # is not seen: the driver then finds `host` stale and the install is not
+    # reproducible.
+    os_dependent = True,
+    arch_dependent = True,
 )

@@ -66,6 +66,40 @@ function getLibc() {
   return null;
 }
 
+// The host as the install repository's `host` attribute names it: its
+// system and CPU as the repository rule names them, and on Linux its libc,
+// `unknown` when Yarn's reading of it decides nothing. Null for a host the
+// install does not run on.
+function hostOf({platform, arch, libc}) {
+  const os = {darwin: "darwin", linux: "linux"}[platform];
+  const cpu = {arm64: "arm64", x64: "amd64"}[arch];
+  if (!os || !cpu) return null;
+  return os === "linux" ? `${os}_${cpu}_${libc ?? "unknown"}` : `${os}_${cpu}`;
+}
+
+// Whether the install may be kept in Bazel's repository contents cache,
+// whose key holds `host` but nothing else of the host: only when `host` is
+// the host the install ran on (actual: {platform, arch, libc}), and it
+// determines everything `current` in `architectures` resolves to. A libc
+// the extension could not read, `unknown`, is not compared, and leaves the
+// install reproducible only when libc is named without `current`.
+function reproducibility({host, actual, architectures}) {
+  const no = (reason) => ({reproducible: false, reason});
+  const real = hostOf(actual);
+  const m = /^(darwin|linux)_(arm64|amd64)(?:_(glibc|musl|unknown))?$/.exec(host ?? "");
+  if (!m || real === null) return no(`the install's host is given as ${host}, and it ran on ${real}`);
+  const [, os, cpu, libc] = m;
+  const [realOs, realCpu, realLibc] = real.split("_");
+  if (os !== realOs || cpu !== realCpu || (os === "linux") !== (libc !== undefined) || (libc !== undefined && libc !== "unknown" && libc !== realLibc)) {
+    return no(`the install's host is given as ${host}, and it ran on ${real}`);
+  }
+  if (libc === "unknown") {
+    const named = (architectures || {}).libc;
+    if (!Array.isArray(named) || named.includes("current")) return no("the host's libc is not known, and the install leaves libc to the host's");
+  }
+  return {reproducible: true, reason: null};
+}
+
 function readJson(file, what) {
   try {
     return JSON.parse(fs.readFileSync(file, "utf8"));
@@ -536,6 +570,18 @@ function productionLayouts(config, loaded, project, work, layout) {
   return {errors, production: {entries, stores: Object.fromEntries(Object.entries(stores).sort(([a], [b]) => byBytes(a, b)))}};
 }
 
+// An error message without the install's paths, which Yarn's output and some
+// messages hold: the repository's directory, and the output base it is in,
+// each by its path and its real path.
+function withoutPaths(message, out) {
+  const real = (p) => { try { return fs.realpathSync(p); } catch { return p; } };
+  const base = path.dirname(path.dirname(out));
+  const named = [[out, "<install repository>"], [real(out), "<install repository>"], [base, "<output base>"], [real(base), "<output base>"]];
+  let text = String(message);
+  for (const [p, name] of named.sort(([a], [b]) => b.length - a.length)) text = text.split(p).join(name);
+  return text;
+}
+
 async function main() {
   const [mode, configFile] = process.argv.slice(2);
   const config = readJson(configFile, "The driver configuration");
@@ -550,7 +596,7 @@ async function main() {
     } catch (e) {
       result = unexpected(e);
     }
-    writeJson(path.join(config.out, "plan.json"), result);
+    writeJson(path.join(config.out, "plan.json"), {...result, errors: result.errors.map((e) => withoutPaths(e, config.out))});
   } else if (mode === "install") {
     let result;
     try {
@@ -558,8 +604,13 @@ async function main() {
     } catch (e) {
       result = unexpected(e);
     }
-    if (result.errors.length > 0) writeJson(path.join(config.out, "errors.json"), result.errors);
+    if (result.errors.length > 0) writeJson(path.join(config.out, "errors.json"), result.errors.map((e) => withoutPaths(e, config.out)));
     else {
+      writeJson(path.join(config.out, "reproducible.json"), reproducibility({
+        host: config.host,
+        actual: {platform: process.platform, arch: process.arch, libc: getLibc()},
+        architectures: config.architectures,
+      }));
       writeJson(path.join(config.out, "production.json"), result.production);
       writeJson(path.join(config.out, "layout.json"), result.layout);
     }
@@ -575,4 +626,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = {plan, install, getLibc, installSettings, keptInstallState, scriptNames, yarnEnvironment};
+module.exports = {plan, install, getLibc, hostOf, reproducibility, withoutPaths, installSettings, keptInstallState, scriptNames, yarnEnvironment};
