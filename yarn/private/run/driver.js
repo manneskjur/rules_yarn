@@ -2,13 +2,18 @@
 // Runs a workspace's package.json script through the Yarn the install selected,
 // for yarn_run (an action) and yarn_run_test (a test).
 //
-//   node driver.js --action <config.json>
+//   RULES_YARN_RUN_ACTION=<config.json> node driver.js
 //     yarn_run's action: paths in the configuration are execution paths.
 //
-//   node driver.js
-//     yarn_run_test's executable, started by the yarn_binary launcher: the
-//     configuration is the runfiles path in RULES_YARN_RUN_CONFIG, every path
-//     in it a runfiles path, and scratch space is under TEST_TMPDIR.
+//   RULES_YARN_RUN_CONFIG=<runfiles path> node driver.js <args>...
+//     yarn_run_test's executable, started by the yarn_binary launcher: every
+//     path in the configuration is a runfiles path, scratch space is under
+//     TEST_TMPDIR, and the arguments, the test's own, follow the script's.
+//
+// The mode is chosen by which variable is set — yarn_run sets the first in
+// its action's environment, and yarn_run_test the second through
+// RunEnvironmentInfo — and never by an argument, which a test's `args` could
+// supply; it must agree with the configuration's own.
 //
 // Before Yarn starts, the install state is checked against the lockfile
 // (state.js), since Yarn would otherwise silently resolve the project again.
@@ -43,15 +48,27 @@ function locator(mode) {
 }
 
 function readConfig(argv, env) {
-  if (argv[0] === "--action" && argv.length === 2) {
-    return {config: JSON.parse(fs.readFileSync(argv[1], "utf8")), extraArgs: []};
+  const action = env.RULES_YARN_RUN_ACTION;
+  const test = env.RULES_YARN_RUN_CONFIG;
+  if (action && test) throw new RunError("both RULES_YARN_RUN_ACTION and RULES_YARN_RUN_CONFIG are set; the driver runs either yarn_run's action or yarn_run_test, which each set one");
+  if (!action && !test) throw new RunError("neither RULES_YARN_RUN_ACTION nor RULES_YARN_RUN_CONFIG is set; the driver runs only as yarn_run's action or yarn_run_test's executable");
+  let file;
+  let extraArgs;
+  if (action) {
+    if (argv.length > 0) throw new RunError(`yarn_run's action takes no arguments, but was given ${JSON.stringify(argv)}`);
+    file = action;
+    extraArgs = [];
+  } else {
+    const runfiles = env.RUNFILES_DIR;
+    if (!runfiles) throw new RunError("RUNFILES_DIR is not set; yarn_run_test runs under `bazel test`, which sets it");
+    file = path.join(runfiles, test);
+    // The test's own arguments (its `args`, then `--test_arg`s) follow the rule's.
+    extraArgs = argv;
   }
-  const file = env.RULES_YARN_RUN_CONFIG;
-  if (!file) throw new RunError("usage: driver.js --action <config.json>, or as yarn_run_test's executable with RULES_YARN_RUN_CONFIG set");
-  const runfiles = env.RUNFILES_DIR;
-  if (!runfiles) throw new RunError("RUNFILES_DIR is not set; yarn_run_test runs under `bazel test`, which sets it");
-  // Arguments given to the test itself (`--test_arg`) follow the rule's own.
-  return {config: JSON.parse(fs.readFileSync(path.join(runfiles, file), "utf8")), extraArgs: argv};
+  const config = JSON.parse(fs.readFileSync(file, "utf8"));
+  if (action && config.mode !== "action") throw new RunError(`${file} is for a test, not for yarn_run's action`);
+  if (test && config.mode !== "test") throw new RunError(`${file} is for an action, not for a test`);
+  return {config, extraArgs};
 }
 
 // The entries of the workspace target's listing that are part of the project
@@ -87,18 +104,40 @@ function copyTreeWritable(from, to) {
   for (const name of fs.readdirSync(from)) copyTreeWritable(path.join(from, name), path.join(to, name));
 }
 
+const STORE = "node_modules/.store/";
+
 // The project root in scratch space. `entries` is the workspace target's
 // listing, `manifests` every workspace's package.json and `extras` the rule's
-// extra inputs, each by its project path; `store` the installed store
-// packages' directory, or null.
+// extra inputs, each by its project path; `store` the install's store
+// directory, or null when it installed nothing. The store is linked when the
+// listing names installed packages, each of which must be in it.
 function buildProject({project, entries, manifests, lockfile, store, extras, locate, mode, workspaceName}) {
   fs.mkdirSync(project, {recursive: true});
   const manifestPaths = new Map(manifests.map(([relative, file]) => [relative, locate(file)]));
   for (const [relative, file] of manifestPaths) copyWritable(file, path.join(project, relative));
   copyWritable(lockfile, path.join(project, "yarn.lock"));
   fs.mkdirSync(path.join(project, "node_modules"), {recursive: true});
+  let reachesStore = false;
   for (const entry of entries) {
-    if (entry.relative.startsWith("node_modules/.store/")) continue;
+    // The install refuses a yarn.lock among `sources`; one here would
+    // replace the lockfile the install state was checked against.
+    if (entry.relative === "yarn.lock") {
+      throw new RunError("yarn.lock is among the workspace target's files; the project's lockfile is the one the install read, against which its state was checked");
+    }
+    if (entry.kind === "store" || entry.relative.startsWith(STORE)) {
+      if (entry.kind !== "store" || !entry.relative.startsWith(STORE)) {
+        throw new RunError(`${entry.relative} is a ${entry.kind} in the store, or a store entry outside it`);
+      }
+      if (store === null) throw new RunError(`the workspace reaches installed packages, but the install gave no node_modules/.store (${entry.relative})`);
+      const inStore = path.join(store, entry.relative.slice(STORE.length));
+      try {
+        fs.lstatSync(inStore);
+      } catch {
+        throw new RunError(`${entry.relative} is not in the store at ${store}`);
+      }
+      reachesStore = true;
+      continue;
+    }
     const at = mode === "action" ? locate(entry.execPath) : locate(rlocation(entry.shortPath, workspaceName));
     const to = path.join(project, entry.relative);
     if (entry.kind === "link") {
@@ -118,9 +157,17 @@ function buildProject({project, entries, manifests, lockfile, store, extras, loc
       throw new RunError(`${entry.relative} is a ${entry.kind}, which a workspace's target does not hold outside node_modules/.store`);
     }
   }
-  if (store !== null && fs.existsSync(store)) fs.symlinkSync(store, path.join(project, "node_modules", ".store"));
+  if (reachesStore) fs.symlinkSync(store, path.join(project, "node_modules", ".store"));
   for (const [relative, file] of extras) copyTreeWritable(file, path.join(project, relative));
 }
+
+// The variables Bazel gives a test (Test Encyclopedia, "Initial conditions")
+// that are the script's to honour: where to write its XML report and
+// undeclared outputs, its shard, and the files announcing sharding support and
+// a premature exit. The rules refuse each in `env`. A `--test_env` variable
+// is not among them: Bazel sets it in the test's environment like its own,
+// so the driver cannot tell one from the other.
+const TEST_PROTOCOL = ["XML_OUTPUT_FILE", "TEST_UNDECLARED_OUTPUTS_DIR", "TEST_SHARD_INDEX", "TEST_TOTAL_SHARDS", "TEST_SHARD_STATUS_FILE", "TEST_PREMATURE_EXIT_FILE"];
 
 // Yarn's configuration file name for the run: drawn afresh, so that no file
 // above the scratch directory or in a home directory can carry it.
@@ -131,8 +178,9 @@ function rcFilename() {
 // The settings of design.md, "Environment and configuration": Yarn's as
 // `YARN_*` variables, so that a Yarn started anywhere in the run sees them;
 // the run's folders in scratch space; `PATH` the Node.js toolchain's
-// directory, then the host's /usr/bin and /bin.
-function runEnvironment({scratch, rcName, statePath, ci, env}) {
+// directory, then the host's /usr/bin and /bin; and, in a test, the variables
+// of Bazel's test protocol the script may write to or read (TEST_PROTOCOL).
+function runEnvironment({scratch, rcName, statePath, ci, env, mode = "action"}) {
   const fixed = {
     PATH: `${path.dirname(process.execPath)}:/usr/bin:/bin`,
     HOME: path.join(scratch, "home"),
@@ -154,6 +202,9 @@ function runEnvironment({scratch, rcName, statePath, ci, env}) {
     YARN_GLOBAL_FOLDER: path.join(scratch, "global"),
   };
   if (ci) fixed.CI = "true";
+  if (mode === "test") {
+    for (const name of TEST_PROTOCOL) if (process.env[name] !== undefined) fixed[name] = process.env[name];
+  }
   for (const dir of ["home", "tmp", "xdg/config", "xdg/cache", "xdg/data", "xdg/state", "cache", "global"]) {
     fs.mkdirSync(path.join(scratch, dir), {recursive: true});
   }
@@ -267,15 +318,21 @@ function run(config, extraArgs) {
     const statePath = path.join(scratch, "install-state.gz");
     fs.writeFileSync(statePath, zlib.gzipSync(v8.serialize(state)));
 
-    // Yarn reads a file of this name in the project and in every directory
-    // above it: the run's own in the project, and the settings the install
-    // carries one directory up, beneath it, as the install gives them.
-    // `injectEnvironmentFiles` has no environment form for an empty list.
+    // Nothing is added to the project root, which a script sees. Yarn 4.18.0
+    // reads its settings (`Configuration.find`) from every file named
+    // YARN_RC_FILENAME in the working directory and the directories above it,
+    // the nearest winning, and beneath them all from `.yarnrc.yml` in its
+    // home folder (`findFolderRcFile(tC())`, a fixed name, `unshift`ed to
+    // the lowest precedence). The settings the install carries go one
+    // directory above the project, under a name drawn afresh so that no other
+    // file is read; the home folder's file sets `injectEnvironmentFiles`,
+    // which has no environment form for an empty list and which the carried
+    // settings never hold (yarnrc.js).
     const rcName = rcFilename();
     fs.copyFileSync(locate(config.yarnrc), path.join(scratch, rcName));
-    fs.writeFileSync(path.join(project, rcName), "injectEnvironmentFiles: []\n");
 
-    const env = runEnvironment({scratch, rcName, statePath, ci: config.ci, env: config.env});
+    const env = runEnvironment({scratch, rcName, statePath, ci: config.ci, env: config.env, mode});
+    fs.writeFileSync(path.join(env.HOME, ".yarnrc.yml"), "injectEnvironmentFiles: []\n");
     const cwd = config.workspace === "." ? project : path.join(project, config.workspace);
     const result = cp.spawnSync(process.execPath, [locate(config.yarn), "run", config.script, ...config.args, ...extraArgs], {cwd, env, stdio: "inherit"});
     if (result.error) throw new RunError(`Yarn could not be started: ${result.error.message}`);
@@ -305,4 +362,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = {buildProject, copyOutputs, readListing, rlocation, run, runEnvironment, RunError};
+module.exports = {TEST_PROTOCOL, buildProject, copyOutputs, readConfig, readListing, rlocation, run, runEnvironment, RunError};

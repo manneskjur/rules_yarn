@@ -9,6 +9,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const v8 = require("node:v8");
+const zlib = require("node:zlib");
 
 const driver = require("../../yarn/private/run/driver.js");
 const state = require("../../yarn/private/install/state.js");
@@ -51,6 +52,7 @@ function installTree() {
     entry("file", "packages/a/run.sh"),
     entry("link", "packages/a/node_modules/dep"),
     entry("link", "packages/a/node_modules/b"),
+    entry("store", "node_modules/.store/dep-npm-1.0.0-abc/package"),
   ].join("\n") + "\n";
   return {
     root,
@@ -162,7 +164,7 @@ test("a stale install state stops the run before Yarn starts, saying so", () => 
   const writeState = (checksum) => fs.writeFileSync(installState, v8.serialize({lockFileChecksum: checksum, linkersCustomData: new Map([[state.formatOf("4.18.0").pnpmLinkerKey, {}]])}));
   const config = {
     mode: "action", workspace: "packages/a", script: "s", args: [], env: {}, ci: true, installName: "npm", yarn, lockfile: tree.lockfile,
-    installState, yarnrc, manifests: tree.manifests, listing: listingFile, prefix: tree.prefix, store: null, extras: [], outputs: [], workspaceName: "_main", yarnVersion: "4.18.0",
+    installState, yarnrc, manifests: tree.manifests, listing: listingFile, prefix: tree.prefix, store: path.join(tree.root, "node_modules/.store"), extras: [], outputs: [], workspaceName: "_main", yarnVersion: "4.18.0",
   };
   writeState(state.lockfileChecksum("# another lock\n", "4.18.0"));
   assert.throws(() => driver.run(config, []), /the install state does not match yarn\.lock/);
@@ -172,4 +174,110 @@ test("a stale install state stops the run before Yarn starts, saying so", () => 
   writeState(state.lockfileChecksum("# lock\n", "4.18.0"));
   assert.equal(driver.run(config, []), 0);
   assert.ok(fs.existsSync(marker), "Yarn did not run");
+});
+
+test("a yarn.lock among the workspace target's files is refused: the lockfile is the one the install state was checked against", () => {
+  const tree = installTree();
+  write(path.join(tree.root, "yarn.lock.copy"), "# another lock\n");
+  tree.listing += JSON.stringify(["file", tree.prefix + "yarn.lock", path.join(tree.root, "yarn.lock.copy")]) + "\n";
+  assert.throws(() => build(tree), /yarn\.lock is among the workspace target's files/);
+});
+
+test("installed packages the listing names must be in the store, which must be given and exist", () => {
+  const tree = installTree();
+  assert.throws(() => build(tree, {store: null}), /reaches installed packages, but the install gave no node_modules\/\.store/);
+  assert.throws(() => build(tree, {store: path.join(tree.root, "no-store")}), /node_modules\/\.store\/dep-npm-1\.0\.0-abc\/package is not in the store at .*no-store/);
+  tree.listing += JSON.stringify(["file", tree.prefix + "node_modules/.store/x/package/index.js", path.join(tree.root, "x")]) + "\n";
+  assert.throws(() => build(tree), /node_modules\/\.store\/x\/package\/index\.js is a file in the store/);
+
+  // A workspace that reaches no installed package has no store to link.
+  const bare = installTree();
+  bare.listing = bare.listing.split("\n").filter((line) => !line.includes('"store"') && !line.includes("node_modules/dep")).join("\n");
+  const project = build(bare, {store: null});
+  assert.ok(!fs.existsSync(path.join(project, "node_modules/.store")));
+});
+
+test("the mode is chosen by the variable the rule sets, never by arguments a test can be given", () => {
+  const dir = tmp("config");
+  const action = path.join(dir, "action.json");
+  fs.writeFileSync(action, JSON.stringify({mode: "action"}));
+  fs.mkdirSync(path.join(dir, "runfiles/_main"), {recursive: true});
+  fs.writeFileSync(path.join(dir, "runfiles/_main/test.json"), JSON.stringify({mode: "test"}));
+  const testEnv = {RULES_YARN_RUN_CONFIG: "_main/test.json", RUNFILES_DIR: path.join(dir, "runfiles")};
+
+  assert.deepEqual(driver.readConfig([], {RULES_YARN_RUN_ACTION: action}), {config: {mode: "action"}, extraArgs: []});
+  // A test given `--action <file>` as its arguments stays a test, and passes them on to the script.
+  assert.deepEqual(driver.readConfig(["--action", action], testEnv), {config: {mode: "test"}, extraArgs: ["--action", action]});
+  assert.throws(() => driver.readConfig([], {...testEnv, RULES_YARN_RUN_ACTION: action}), /both RULES_YARN_RUN_ACTION and RULES_YARN_RUN_CONFIG are set/);
+  assert.throws(() => driver.readConfig(["--action", action], {}), /neither RULES_YARN_RUN_ACTION nor RULES_YARN_RUN_CONFIG is set/);
+  assert.throws(() => driver.readConfig(["x"], {RULES_YARN_RUN_ACTION: action}), /yarn_run's action takes no arguments/);
+  assert.throws(() => driver.readConfig([], {RULES_YARN_RUN_ACTION: path.join(dir, "runfiles/_main/test.json")}), /is for a test, not for yarn_run's action/);
+  assert.throws(() => driver.readConfig([], {...testEnv, RULES_YARN_RUN_CONFIG: "../action.json"}), /is for an action, not for a test/);
+});
+
+// A run of a fake Yarn that records what it sees: the project root's entries,
+// the home folder's Yarn configuration and its environment.
+function fakeRun(mode, extra = {}) {
+  const tree = installTree();
+  const dir = tmp("seen");
+  const seen = path.join(dir, "seen.json");
+  const yarn = path.join(dir, "yarn.js");
+  fs.writeFileSync(yarn, `const fs = require("fs"), path = require("path");
+const root = path.resolve(process.cwd(), "../..");
+const homeRc = path.join(process.env.HOME, ".yarnrc.yml");
+fs.writeFileSync(${JSON.stringify(seen)}, JSON.stringify({
+  root: fs.readdirSync(root).sort(),
+  scratch: fs.readdirSync(path.dirname(root)).sort(),
+  homeRc: fs.existsSync(homeRc) ? fs.readFileSync(homeRc, "utf8") : null,
+  env: process.env,
+}));
+`);
+  const installState = path.join(dir, "install_state.bin");
+  fs.writeFileSync(installState, v8.serialize({lockFileChecksum: state.lockfileChecksum("# lock\n", "4.18.0"), linkersCustomData: new Map([[state.formatOf("4.18.0").pnpmLinkerKey, {}]])}));
+  const yarnrc = path.join(dir, "yarnrc.yml");
+  fs.writeFileSync(yarnrc, "enableTelemetry: false\n");
+  const listing = path.join(dir, "listing.jsonl");
+  fs.writeFileSync(listing, mode === "action" ? tree.listing : "");
+  const config = {
+    mode, workspace: "packages/a", script: "s", args: [], env: {}, ci: true, installName: "npm", yarn, lockfile: tree.lockfile,
+    installState, yarnrc, manifests: tree.manifests, listing, prefix: tree.prefix, store: mode === "action" ? path.join(tree.root, "node_modules/.store") : null,
+    extras: [], outputs: [], workspaceName: "_main", yarnVersion: "4.18.0", ...extra,
+  };
+  assert.equal(driver.run(config, []), 0);
+  return JSON.parse(fs.readFileSync(seen, "utf8"));
+}
+
+test("the project root holds only what the checkout has, and Yarn reads the run's settings from the home folder", () => {
+  const seen = fakeRun("action");
+  assert.deepEqual(seen.root, ["node_modules", "package.json", "packages", "yarn.lock"]);
+  assert.equal(seen.homeRc, "injectEnvironmentFiles: []\n");
+  // The carried settings are one directory above the project, in scratch space.
+  assert.ok(seen.scratch.includes(seen.env.YARN_RC_FILENAME), seen.scratch.join(", "));
+  assert.notEqual(seen.env.YARN_RC_FILENAME, ".yarnrc.yml");
+});
+
+// What Bazel's test protocol gives a test (Test Encyclopedia), which a script
+// run as one writes or reads.
+const PROTOCOL = ["XML_OUTPUT_FILE", "TEST_UNDECLARED_OUTPUTS_DIR", "TEST_SHARD_INDEX", "TEST_TOTAL_SHARDS", "TEST_SHARD_STATUS_FILE", "TEST_PREMATURE_EXIT_FILE"];
+
+test("a test's script is given Bazel's test protocol variables, and an action's is not", () => {
+  const saved = {};
+  for (const name of [...PROTOCOL, "RUNFILES_DIR"]) saved[name] = process.env[name];
+  try {
+    for (const name of PROTOCOL) process.env[name] = `/protocol/${name}`;
+    // Every path of this configuration is absolute, so the runfiles root is /.
+    process.env.RUNFILES_DIR = "/";
+    const inTest = fakeRun("test");
+    for (const name of PROTOCOL) assert.equal(inTest.env[name], `/protocol/${name}`, name);
+    const inAction = fakeRun("action");
+    for (const name of PROTOCOL) assert.equal(inAction.env[name], undefined, name);
+    // `env` cannot replace them should a name get past the rules.
+    const overridden = fakeRun("test", {env: {XML_OUTPUT_FILE: "/elsewhere"}});
+    assert.equal(overridden.env.XML_OUTPUT_FILE, "/protocol/XML_OUTPUT_FILE");
+  } finally {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
 });

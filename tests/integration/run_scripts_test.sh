@@ -41,7 +41,7 @@ cat >"$p/package.json" <<'JSON'
   "packageManager": "yarn@4.18.0",
   "workspaces": ["packages/*"],
   "dependencies": {"right": "1.0.0"},
-  "scripts": {"root": "echo \"$npm_package_name at the root\" > root-out.txt"}
+  "scripts": {"root": "ls -A > root-ls.txt && yarn config get injectEnvironmentFiles --json > root-inject.txt && echo \"$npm_package_name at the root\" > root-out.txt"}
 }
 JSON
 printf '{"from": "the root"}\n' >"$p/root.json"
@@ -59,7 +59,8 @@ cat >"$a/package.json" <<'JSON'
     "host-check": "node host.js check",
     "fail": "echo failing-output && exit 3",
     "ci": "node -e \"process.exit(process.env.CI === 'true' ? 0 : 1)\"",
-    "link-out": "mkdir linked && ln -s ../index.js linked/alias"
+    "link-out": "mkdir linked && ln -s ../index.js linked/alias",
+    "protocol": "node protocol.js"
   }
 }
 JSON
@@ -93,6 +94,18 @@ const registry = execSync("yarn config get npmRegistryServer", {encoding: "utf8"
 console.log(`YARN_ENABLE_NETWORK=${process.env.YARN_ENABLE_NETWORK} COREPACK_ROOT=${process.env.COREPACK_ROOT ?? "unset"}`);
 console.log(`npmRegistryServer=${registry}`);
 if (process.argv[2] === "check" && (process.env.YARN_ENABLE_NETWORK !== "0" || process.env.COREPACK_ROOT !== undefined || registry.includes("127.0.0.1:9"))) process.exit(1);
+JS
+cat >"$a/protocol.js" <<'JS'
+// What Bazel's test protocol gives a test: it fails unless the report and
+// undeclared-outputs locations are set, and leaves a file among the latter.
+const fs = require("fs"), path = require("path");
+for (const name of ["XML_OUTPUT_FILE", "TEST_UNDECLARED_OUTPUTS_DIR"]) {
+  if (!process.env[name]) {
+    console.log(`${name} is not set`);
+    process.exit(1);
+  }
+}
+fs.writeFileSync(path.join(process.env.TEST_UNDECLARED_OUTPUTS_DIR, "from-script.txt"), "undeclared\n");
 JS
 printf '{"name": "b", "version": "1.0.0"}\n' >"$p/packages/b/package.json"
 printf 'exports.name = "b";\n' >"$p/packages/b/index.js"
@@ -129,6 +142,19 @@ with_state = rule(
         "workspace": attr.label(providers = [YarnRunWorkspaceInfo]),
     },
 )
+
+def _twice_impl(ctx):
+    return [DefaultInfo(files = depset([ctx.file.target, ctx.file.exec]))]
+
+# A generated file built in the target and the exec configuration: two files
+# at one short path.
+twice = rule(
+    implementation = _twice_impl,
+    attrs = {
+        "exec": attr.label(allow_single_file = True, cfg = "exec"),
+        "target": attr.label(allow_single_file = True),
+    },
+)
 BZL
 cat >"$a/stale.js" <<'JS'
 const fs = require("fs"), v8 = require("v8");
@@ -152,10 +178,26 @@ filegroup(
     visibility = ["//visibility:public"],
 )
 
+# The sources with the project's yarn.lock among them, which the install refuses.
+filegroup(
+    name = "sources_with_lockfile",
+    srcs = [":sources", "yarn.lock"],
+    visibility = ["//visibility:public"],
+)
+
 yarn_run(
     name = "root_out",
-    outs = ["root-out.txt"],
+    outs = ["root-out.txt", "root-ls.txt", "root-inject.txt"],
     script = "root",
+    workspace = "@npm//:workspace",
+)
+
+# Refused at analysis: an output inside a nested workspace.
+yarn_run(
+    name = "bad_nested",
+    outs = ["packages/b/x.txt"],
+    script = "root",
+    tags = ["manual"],
     workspace = "@npm//:workspace",
 )
 
@@ -188,7 +230,7 @@ yarn_run(name = "other", outs = ["other.txt"], script = "other", workspace = W)
 
 yarn_run(name = "host", outs = ["host.txt"], script = "host", workspace = W)
 
-load(":stale.bzl", "state_of", "with_state")
+load(":stale.bzl", "state_of", "twice", "with_state")
 
 state_of(name = "state", tags = ["manual"], workspace = W)
 
@@ -215,6 +257,8 @@ yarn_run_test(name = "ci_off_test", ci = False, script = "ci", tags = ["manual"]
 
 yarn_run_test(name = "host_test", script = "host-check", tags = ["manual"], workspace = W)
 
+yarn_run_test(name = "protocol_test", script = "protocol", tags = ["manual"], workspace = W)
+
 # Refused at analysis.
 yarn_run(name = "bad_script", outs = ["x.txt"], script = "hello", tags = ["manual"], workspace = W)
 
@@ -233,7 +277,51 @@ yarn_run(name = "bad_extra", srcs = ["index.js"], outs = ["x.txt"], script = "en
 yarn_run(name = "bad_env", env = {"YARN_ENABLE_NETWORK": "1"}, outs = ["x.txt"], script = "env", tags = ["manual"], workspace = W)
 
 yarn_run(name = "bad_ci_env", env = {"CI": ""}, outs = ["x.txt"], script = "env", tags = ["manual"], workspace = W)
+
+yarn_run(
+    name = "bad_env_names",
+    env = {name: "x" for name in ENV_NAMES_HERE},
+    outs = ["x.txt"],
+    script = "env",
+    tags = ["manual"],
+    workspace = W,
+)
+
+yarn_run(name = "bad_unnormalized", outs = ["", "./x.txt", "y//z.txt"], out_dirs = ["."], script = "env", tags = ["manual"], workspace = W)
+
+genrule(name = "gen_extra", outs = ["gen/extra.txt"], cmd = "echo extra > $@", tags = ["manual"])
+
+yarn_run(name = "bad_out_on_extra", srcs = ["//proj/packages/a/extra:x.txt"], out_dirs = ["extra"], script = "env", tags = ["manual"], workspace = W)
+
+twice(name = "gen_extra_twice", exec = ":gen_extra", tags = ["manual"], target = ":gen_extra")
+
+yarn_run(name = "bad_extras_overlap", srcs = [":gen_extra_twice"], outs = ["x.txt"], script = "env", tags = ["manual"], workspace = W)
+
+yarn_run(name = "bad_extra_repo", srcs = ["@nodejs//:node_bin"], outs = ["x.txt"], script = "env", tags = ["manual"], workspace = W)
+
+yarn_run(name = "bad_extra_outside", srcs = ["//elsewhere:x.txt"], outs = ["x.txt"], script = "env", tags = ["manual"], workspace = W)
+
+genrule(name = "gen_yarn", outs = [".yarn/gen.txt"], cmd = "echo x > $@", tags = ["manual"])
+
+yarn_run(name = "bad_extra_yarn", srcs = [":gen_yarn"], outs = ["x.txt"], script = "env", tags = ["manual"], workspace = W)
+
+genrule(name = "gen_node_modules", outs = ["node_modules/gen.txt"], cmd = "echo x > $@", tags = ["manual"])
+
+yarn_run(name = "bad_extra_node_modules", srcs = [":gen_node_modules"], outs = ["x.txt"], script = "env", tags = ["manual"], workspace = W)
 BUILD
+# Every name a script's environment has from the run or from Yarn, in the
+# case Yarn reads or sets it.
+env_names=(npm_config_registry yarn_enable_network XDG_CONFIG_HOME TZ LANG npm_package_name npm_lifecycle_event npm_execpath
+  npm_node_execpath INIT_CWD PROJECT_CWD BERRY_BIN_FOLDER XML_OUTPUT_FILE TEST_UNDECLARED_OUTPUTS_DIR TEST_SHARD_INDEX
+  TEST_TOTAL_SHARDS TEST_SHARD_STATUS_FILE TEST_PREMATURE_EXIT_FILE)
+starlark_list=$(printf '"%s", ' "${env_names[@]}")
+edit "$a/BUILD.bazel" "(s) => s.replace('ENV_NAMES_HERE', '[${starlark_list%, }]')"
+# A source file outside the project, and one in the workspace's directory but
+# in a package of its own, so in no target the install copies: an output on
+# the latter overlaps only it, not a generated file Bazel itself would refuse.
+for dir in "$ws/elsewhere" "$a/extra"; do
+  mkdir -p "$dir" && : >"$dir/x.txt" && printf 'exports_files(["x.txt"])\n' >"$dir/BUILD.bazel" || die "creating $dir failed"
+done
 edit "$ws/MODULE.bazel" "(s) => s
   .replace('lockfile = \"//:yarn.lock\"', 'lockfile = \"//proj:yarn.lock\"')
   .replace('package_json = \"//:package.json\"', 'package_json = \"//proj:package.json\"')
@@ -276,6 +364,19 @@ record $? "Another workspace through Yarn: a script of a workspace not reached r
 b build //proj:root_out >"$work/build.log" 2>&1 && [ "$(out root-out.txt)" = "scenario at the root" ]
 record $? "Root script: a rule in the root's package runs the root's script"
 
+# Every name in the scratch project root is in the checkout, or is the
+# installed node_modules or the listing the script is writing.
+root_ls_ok() {
+  local name listed
+  listed=$(out root-ls.txt) && [ -n "$listed" ] || return 1
+  while IFS= read -r name; do
+    case "$name" in node_modules | root-ls.txt) continue ;; esac
+    [ -e "$p/$name" ] || { echo "the project root holds $name, which the checkout does not" >>"$work/build.log"; return 1; }
+  done <<<"$listed"
+}
+root_ls_ok && [ "$(out root-inject.txt)" = "[]" ]
+record $? "Project root as checked out: a root script lists no file the checkout lacks, and Yarn reads injectEnvironmentFiles as []"
+
 ! b test //proj/packages/a:fail_test >"$work/build.log" 2>&1 \
   && grep -q '^failing-output$' "$testlogs/proj/packages/a/fail_test/test.log" \
   && grep -qF '`yarn run fail` in packages/a exited with status 3' "$testlogs/proj/packages/a/fail_test/test.log"
@@ -284,6 +385,10 @@ record $? "Script as a test: a script that exits non-zero fails the test, with i
 b test //proj/packages/a:ci_test >"$work/build.log" 2>&1 && ! b test //proj/packages/a:ci_off_test >"$work/build.log" 2>&1
 record $? "CI set by default: a script needing CI=true passes by default and fails with ci = False"
 
+b test --nozip_undeclared_test_outputs //proj/packages/a:protocol_test >"$work/build.log" 2>&1 \
+  && [ "$(cat "$testlogs/proj/packages/a/protocol_test/test.outputs/from-script.txt")" = undeclared ]
+record $? "Test protocol: a script run as a test has XML_OUTPUT_FILE and TEST_UNDECLARED_OUTPUTS_DIR, and what it leaves in the latter is kept"
+
 ! b build //proj/packages/a:link_out >"$work/build.log" 2>&1 && log_has "packages/a/linked/alias is a symbolic link; an output may not hold one"
 record $? "Link in an output: refused, naming it"
 
@@ -291,7 +396,7 @@ echo
 echo "# refused at analysis"
 
 refused() { ! b build "//proj/packages/a:$1" >"$work/build.log" 2>&1 && log_has "$2"; }
-refused bad_script "workspace packages/a has no script hello in its package.json; its scripts are: build, ci, env, fail, host, host-check, link-out, other, resolve"
+refused bad_script "workspace packages/a has no script hello in its package.json; its scripts are: build, ci, env, fail, host, host-check, link-out, other, protocol, resolve"
 record $? "Script not the workspace's: analysis fails naming the workspace's scripts"
 ! b build //proj:misplaced >"$work/build.log" 2>&1 && log_has "so it must be in that workspace's package, //proj/packages/a"
 record $? "Rule outside the workspace's directory: analysis fails naming the package"
@@ -311,6 +416,30 @@ refused bad_env '`env` sets YARN_ENABLE_NETWORK, which the run fixes'
 record $? "env setting YARN_ENABLE_NETWORK: analysis fails naming it"
 refused bad_ci_env '`env` sets CI, which the run fixes' && log_has 'to leave CI unset, say `ci = False`'
 record $? "env setting CI: analysis fails, pointing at ci = False"
+each_env_refused() {
+  local name
+  for name in "${env_names[@]}"; do log_has "\`env\` sets $name, which the run fixes" || { echo "no refusal of $name" >>"$work/build.log"; return 1; }; done
+}
+refused bad_env_names '`env` sets' && each_env_refused
+record $? "env setting a name of the run, of Yarn or of Bazel's test protocol, in any case: analysis fails naming each"
+refused bad_unnormalized '`outs` names , which is not a normalized path' \
+  && log_has '`outs` names ./x.txt, which is not a normalized path' && log_has '`outs` names y//z.txt, which is not a normalized path' \
+  && log_has '`out_dirs` names ., which is not a normalized path'
+record $? "Outputs not normalized (\"\", ., ./x.txt, y//z.txt): analysis fails naming each"
+refused bad_out_on_extra '`out_dirs` names extra, which overlaps the extra input proj/packages/a/extra/x.txt'
+record $? "Output overlapping an extra input: analysis fails naming it"
+refused bad_extras_overlap 'proj/packages/a/gen/extra.txt and proj/packages/a/gen/extra.txt overlap in the project, at packages/a/gen/extra.txt'
+record $? "Two extra inputs at one path: analysis fails naming them"
+refused bad_extra_repo 'is in another repository than the project'
+record $? "Extra input in another repository: analysis fails naming it"
+refused bad_extra_outside 'elsewhere/x.txt is outside the project at //proj'
+record $? "Extra input outside the project: analysis fails naming it"
+refused bad_extra_yarn 'proj/packages/a/.yarn/gen.txt is under a node_modules or .yarn directory'
+record $? "Extra input under .yarn: analysis fails naming it"
+refused bad_extra_node_modules 'proj/packages/a/node_modules/gen.txt is under a node_modules or .yarn directory'
+record $? "Extra input under node_modules: analysis fails naming it"
+! b build //proj:bad_nested >"$work/build.log" 2>&1 && log_has '`outs` names packages/b/x.txt, which is in workspace packages/b, not in the root workspace'
+record $? "Root output inside a nested workspace: analysis fails naming the workspace"
 
 echo
 echo "# the install state"
@@ -341,23 +470,31 @@ before=
 b build //proj/packages/a:host >"$work/build.log" 2>&1 && before=$(out packages/a/host.txt)
 # A .yarnrc.yml above the project, in the host's home, and above the output
 # base, where every action and test runs, each setting a registry and a
-# plugin; and the host's environment setting YARN_ENABLE_NETWORK and
-# COREPACK_ROOT, given to the actions (which take none of it, not using the
-# default shell environment) and to the test, whose driver drops it. Cleaning
-# makes the action run again among the planted files.
+# plugin; and, for the test, `--test_env` setting YARN_ENABLE_NETWORK and
+# COREPACK_ROOT, which the driver does not pass on. Cleaning makes the action
+# run again among the planted files.
 for dir in "$ws" "$work/home" "$work/obase"; do
   printf 'npmRegistryServer: "http://127.0.0.1:9"\nplugins:\n  - path: %s\n' "$work/ancestor/marker_plugin.cjs" >"$dir/.yarnrc.yml"
 done
-host_flags=(--action_env=YARN_ENABLE_NETWORK=1 --action_env=COREPACK_ROOT="$work/corepack" --action_env=HOME="$work/home"
-  --test_env=YARN_ENABLE_NETWORK=1 --test_env=COREPACK_ROOT="$work/corepack" --test_env=HOME="$work/home")
+test_flags=(--test_env=YARN_ENABLE_NETWORK=1 --test_env=COREPACK_ROOT="$work/corepack" --test_env=HOME="$work/home")
 b clean >"$work/clean.log" 2>&1
-b build "${host_flags[@]}" //proj/packages/a:host >"$work/build.log" 2>&1 \
+b build //proj/packages/a:host >"$work/build.log" 2>&1 \
   && [ -n "$before" ] && [ "$(out packages/a/host.txt)" = "$before" ] \
   && grep -qx 'YARN_ENABLE_NETWORK=0 COREPACK_ROOT=unset' <<<"$before" \
   && ! grep -q '127.0.0.1:9' <<<"$before" \
-  && b test "${host_flags[@]}" //proj/packages/a:host_test >"$work/build.log" 2>&1
-record $? "Host configuration ignored: with .yarnrc.yml files setting a registry and a plugin and the host's YARN_ENABLE_NETWORK and COREPACK_ROOT, the script runs as without them"
+  && b test "${test_flags[@]}" //proj/packages/a:host_test >"$work/build.log" 2>&1
+record $? "Host configuration ignored: with .yarnrc.yml files above the project, in the home and above the output base setting a registry and a plugin, an action's script runs as without them; and a test's, given --test_env YARN_ENABLE_NETWORK and COREPACK_ROOT, sees neither"
 [ ! -e "$work/ancestor/plugin-loaded" ]
 record $? "Host configuration ignored: no run loaded the planted plugin"
+
+echo
+echo "# sources"
+
+# Last, since pointing `sources` elsewhere fetches the install again.
+edit "$ws/MODULE.bazel" "(s) => s.replace('sources = \"//proj:sources\"', 'sources = \"//proj:sources_with_lockfile\"')"
+grep -qF '//proj:sources_with_lockfile' "$ws/MODULE.bazel" || die "pointing sources at sources_with_lockfile failed"
+! b build @npm//:packages/a/workspace >"$work/build.log" 2>&1 \
+  && log_has "proj/yarn.lock is the project's yarn.lock"
+record $? "yarn.lock among sources: refused, naming it, since a run's lockfile is the one the install state was checked against"
 
 consumer_finish

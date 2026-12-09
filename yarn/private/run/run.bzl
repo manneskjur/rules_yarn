@@ -8,21 +8,45 @@ visibility(["//yarn/..."])
 # The Node.js toolchain for the execution platform, which runs the action.
 NODE_TOOLCHAIN_TYPE = Label("@rules_nodejs//nodejs:toolchain_type")
 
-# The variables the run's driver sets, which `env` may not: Yarn reads every
-# variable starting `YARN_` or `npm_config_` whatever its case (`key =
-# key.toLowerCase()` before the prefix test in Configuration, Yarn 4.18.0), so
-# names are compared in upper case.
-_FIXED_NAMES = ["CI", "HOME", "LANG", "NODE_OPTIONS", "PATH", "TMPDIR", "TZ"]
-_FIXED_PREFIXES = ["COREPACK_", "NPM_CONFIG_", "XDG_", "YARN_"]
+# The variables a script's environment has from the run, from Yarn or from
+# Bazel's test protocol, which `env` may not set: the driver's own; those
+# Yarn sets when it runs a script (`makeScriptEnv`, `Nb` in the Yarn 4.18.0
+# bundle: INIT_CWD, PROJECT_CWD, BERRY_BIN_FOLDER, npm_execpath,
+# npm_node_execpath, npm_package_*, npm_lifecycle_event,
+# npm_config_user_agent), all under `NPM_` but three; and the test
+# protocol's, which the driver passes on in a test (driver.js, TEST_PROTOCOL). Yarn reads every variable starting `YARN_` or
+# `npm_config_` whatever its case (`key = key.toLowerCase()` before the
+# prefix test in Configuration, Yarn 4.18.0), so names are compared in upper
+# case.
+_FIXED_NAMES = [
+    "BERRY_BIN_FOLDER",
+    "CI",
+    "HOME",
+    "INIT_CWD",
+    "LANG",
+    "NODE_OPTIONS",
+    "PATH",
+    "PROJECT_CWD",
+    "TEST_PREMATURE_EXIT_FILE",
+    "TEST_SHARD_INDEX",
+    "TEST_SHARD_STATUS_FILE",
+    "TEST_TOTAL_SHARDS",
+    "TEST_UNDECLARED_OUTPUTS_DIR",
+    "TMPDIR",
+    "TZ",
+    "XML_OUTPUT_FILE",
+]
+_FIXED_PREFIXES = ["COREPACK_", "NPM_", "XDG_", "YARN_"]
 
 def _listing_entry(file):
     """A line of the workspace target's listing: [kind, short path, execution path].
 
-    The installed packages under `node_modules/.store` are left out: the run
-    reaches them through one link to that directory.
+    An installed package under `node_modules/.store`, and a link there, is of
+    kind `store`: the run reaches the store through one link to it, and checks
+    that each is in it.
     """
     if "/node_modules/.store/" in file.short_path:
-        return None
+        return json.encode(["store", file.short_path, file.path])
 
     # File.is_symlink and File.is_directory reflect the type the file was
     # declared as (FileApi.java, Bazel 8.3.0 and 9.2.0): a link Yarn writes is
@@ -237,7 +261,11 @@ def _yarn_run_impl(ctx):
     ctx.actions.write(config, _config(ctx, info, "action", extras, listing, outputs, lambda file: file.path))
     ctx.actions.run(
         executable = nodeinfo.node,
-        arguments = [ctx.file._driver.path, "--action", config.path],
+        arguments = [ctx.file._driver.path],
+        # The driver's mode is chosen by this variable, never by an argument
+        # (driver.js). Without use_default_shell_env the action's environment
+        # is this alone (StarlarkActionFactoryApi.run, Bazel 9.2.0).
+        env = {"RULES_YARN_RUN_ACTION": config.path},
         inputs = _inputs(ctx, info, extras, config, listing),
         outputs = declared,
         mnemonic = "YarnRun",
@@ -275,7 +303,7 @@ _COMMON_ATTRS = {
         doc = "Whether `CI` is `true` in the script's environment, as it is by default; `False` leaves it unset.",
     ),
     "env": attr.string_dict(
-        doc = "Variables added to the script's environment, which otherwise holds only what the run sets. Names the run sets are refused: `CI`, `HOME`, `LANG`, `NODE_OPTIONS`, `PATH`, `TMPDIR`, `TZ`, and every name starting `COREPACK_`, `npm_config_`, `XDG_` or `YARN_`, in any case.",
+        doc = "Variables added to the script's environment, which otherwise holds only what the run sets. Names the run, Yarn or Bazel's test protocol sets are refused, in any case: `BERRY_BIN_FOLDER`, `CI`, `HOME`, `INIT_CWD`, `LANG`, `NODE_OPTIONS`, `PATH`, `PROJECT_CWD`, `TMPDIR`, `TZ`, `XML_OUTPUT_FILE`, `TEST_UNDECLARED_OUTPUTS_DIR`, `TEST_SHARD_INDEX`, `TEST_TOTAL_SHARDS`, `TEST_SHARD_STATUS_FILE`, `TEST_PREMATURE_EXIT_FILE`, and every name starting `COREPACK_`, `npm_`, `XDG_` or `YARN_`.",
     ),
     "script": attr.string(
         mandatory = True,
