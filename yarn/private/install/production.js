@@ -105,10 +105,13 @@ function listing(dir, skip) {
 // `.bin` directories, and, through each package location, in that
 // location's own `node_modules`. A link inside a package's files is the
 // package's, compared with the install's as one of its files, and is not
-// one of these.
-function linksUnder(root, dirs, locations) {
+// one of these. Any other directory there is not one Yarn's linker writes,
+// and is named in `errors` rather than walked.
+function linksUnder(root, dirs, locations, errors) {
   const out = {};
-  const walk = (rel) => {
+  // kind: "node_modules", which holds scopes, `.bin`, locations and links;
+  // "scope" or "bin", which hold only locations and links.
+  const walk = (rel, kind = "node_modules") => {
     let names;
     try {
       names = fs.readdirSync(path.join(root, rel));
@@ -121,11 +124,12 @@ function linksUnder(root, dirs, locations) {
       if (st.isSymbolicLink()) out[r] = fs.readlinkSync(path.join(root, r));
       else if (!st.isDirectory()) continue;
       else if (locations.has(r)) walk(`${r}/node_modules`);
-      // A scope or `.bin` directory, which holds links and locations.
-      else walk(r);
+      else if (kind === "node_modules" && name === ".bin") walk(r, "bin");
+      else if (kind === "node_modules" && name.startsWith("@")) walk(r, "scope");
+      else errors.push(`${r} is a directory Yarn's node-modules linker does not write: it is not a package location, a scope or .bin`);
     }
   };
-  for (const dir of dirs) walk(dir === "." ? "node_modules" : `${dir}/node_modules`);
+  for (const dir of new Set(dirs)) walk(dir === "." ? "node_modules" : `${dir}/node_modules`);
   return out;
 }
 
@@ -185,7 +189,7 @@ function deriveProduction({root, installRoot, installLocators, workspaces, linkD
     if (!known || (known.virtual && !virtual)) byLocator.set(base, {dir, virtual});
   }
 
-  const links = linksUnder(root, [".", ...workspaces], locations);
+  const links = linksUnder(root, [".", ...workspaces], locations, errors);
   const workspaceSet = new Set(workspaces);
   const directorySet = new Set([...workspaces, ...linkDirectories]);
   const binTargets = new Set();
@@ -326,7 +330,7 @@ function productionRefusals({production, workspaces, architectures, yarnrc, mani
     // Yarn takes a key that is not given as `current`, the host's.
     for (const key of ARCHITECTURE_KEYS) {
       if (!Object.hasOwn(architectures, key)) {
-        errors.push(`\`production\` is given and \`supported_architectures\` does not name \`${key}\`, which Yarn then takes as the host's, so the production closure would depend on the host; name \`os\`, \`cpu\` and \`libc\``);
+        errors.push(`\`production\` is given and \`supported_architectures\` does not name \`${key}\`, which Yarn then takes as the host's, so the production closure would depend on the host; name \`os\`, \`cpu\` and \`libc\`: \`["current"]\` to choose the host's${key === "libc" ? ", or \`[]\` where no libc applies, as on macOS (Yarn then leaves out every package with a libc condition, which is what \`current\` gives there)" : ""}`);
       }
     }
   }
