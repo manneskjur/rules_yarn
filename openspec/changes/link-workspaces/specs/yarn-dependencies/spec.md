@@ -2,7 +2,7 @@
 
 ### Requirement: Workspace targets
 
-The root and each workspace SHALL be a target of the install repository, `:workspace` for the root and `:<workspace>/workspace` for a workspace. Each SHALL hold the workspace's copied files, its links and `.bin` entries, everything those links reach, for each other workspace or `link:` directory it links that directory's files and what they reach, and, for a workspace other than the root, the root's target's contents. Each SHALL be excluded from the install repository's wildcard patterns. Each SHALL carry `YarnNodeModulesInfo` whose root is the workspace's own `node_modules`. Building one SHALL build nothing it does not reach, whatever cycles the workspaces' dependencies form. Without the project's sources, building one SHALL fail and name the attribute that gives them.
+The root and each workspace SHALL be a target of the install repository, `:workspace` for the root and `:<workspace>/workspace` for a workspace. Each SHALL hold the workspace's copied files, its links and `.bin` entries, everything those links reach, for each workspace it links, or that holds a `link:` directory it links, that workspace's target's contents, and the contents of the root's target and of every workspace's target whose directory encloses its own. Each SHALL be excluded from the install repository's wildcard patterns. Each SHALL carry `YarnNodeModulesInfo` whose root is the workspace's own `node_modules`. Building one SHALL build nothing it does not reach, whatever cycles the workspaces' dependencies form. Without the project's sources, building one SHALL fail and name the attribute that gives them.
 
 #### Scenario: Only the workspace's closure
 - **WHEN** a test takes one workspace's target as runfiles
@@ -15,6 +15,14 @@ The root and each workspace SHALL be a target of the install repository, `:works
 #### Scenario: Root files
 - **WHEN** a workspace's file requires a package that only the root depends on, or reads a file of the root
 - **THEN** both are found from the workspace's target
+
+#### Scenario: Nested workspace
+- **WHEN** a workspace's directory is inside another workspace's, and a file of the inner one requires a package only the outer one depends on
+- **THEN** it is found from the inner workspace's target
+
+#### Scenario: Link into another workspace's directory
+- **WHEN** a workspace links a directory inside another workspace, and a file of that directory requires a package that other workspace depends on
+- **THEN** it is found from the linking workspace's target
 
 #### Scenario: Workspace cycle
 - **WHEN** two workspaces depend on each other and the install is given the project's sources

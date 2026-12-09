@@ -173,5 +173,38 @@
   tests pass; Bazel 8.3.0 for `e2e/smoke` and `e2e/install`; pre-commit;
   `openspec validate --all --strict`.
 - [ ] 4.2 The wiki is regenerated and the staleness gate passes.
-- [ ] 4.3 A reviewer without this conversation reviews the change; each
+- [x] 4.3 A reviewer without this conversation reviews the change; each
   finding checked and recorded.
+  - 2026-12-09, a reviewer without the conversation, reading the diff and
+    running the JS unit tests (no Bazel). Taken:
+    - High: `link:./`, `link:../` and `link:../../` passed the ancestor check,
+      since `path.normalize` keeps a trailing slash. Yarn 4.18.0 keeps it in
+      the lockfile (`testdata/links_slash.lock`, locked by it). Fixed; the
+      new test was red on the old `check.js`.
+    - High: the empty-link check read the list it was also adding links to,
+      so a workspace with no sources but an earlier outgoing link passed.
+      Fixed by checking the directories that hold a copied file; integration
+      case red on the old rule.
+    - Medium: a `link:` to a directory inside another workspace took only the
+      directory's files, not that workspace's `node_modules`, and copied the
+      whole workspace anyway. It now reaches that workspace's part (design
+      and spec updated); integration case red on the old rule.
+    - Medium: `root` fell back to a source-relative path when nothing was
+      installed; it is now taken from an output of `:project`.
+    - Medium: the "root files" assertion matched the workspace's own
+      `package.json`; it now matches the root's only, red when the root's
+      copies are left out.
+    - Medium: `_RESERVED` missed names at the root (`pin`, `stage`,
+      `archives`, ...); they are read from the repository. A directory
+      source is refused by the copy. Both have cases, red on the old rule.
+    - Low, taken: manifests are named by index; a link in no workspace's
+      `node_modules` and an unknown dependency owner fail; `:project` fails
+      itself; nested workspaces reach the ones enclosing them (case, red);
+      `link:` from an unlisted workspace or into `node_modules`/`.yarn` is
+      refused (tests, red); the copy checks for a file-backed Node.js; the
+      `workspace_links` doc says each target holds the links it reaches;
+      ownership is found by walking a path's ancestors, not every workspace;
+      a project in another repository works (case, red).
+    - Checked, no change: `--execution_log_json_file` is not deprecated at
+      9.2.0 (`bazel help build --long` only prefers the compact log).
+

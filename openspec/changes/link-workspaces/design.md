@@ -37,6 +37,9 @@ The lockfile holds `app@link:../app::locator=backend%40workspace%3Apackages%2Fba
 - Two files that would land on the same path also fail, naming both. That can happen with a generated file whose path relative to the project matches a source's.
 - Generated files are accepted like any other.
 - Analysis also fails on a file under `.yarn/`, naming it: a zero-install cache or Yarn release has no place in a project's sources, and copying one would double the project's size.
+- Analysis fails on a file at a name the install repository's root already holds (its staged inputs, its configuration files, `pin`'s output and the copy manifests' directory). `repository.bzl` reads those names from the directory it has just written, so the list cannot fall behind it.
+- A source that is a directory is not a directory artifact (Bazel only warns that a label names a source directory), so it cannot be refused at analysis; the copy action refuses it, naming it.
+- `:project` itself fails on any of these, so no target built from it gets a partial tree.
 - Rejected: copying into the consumer's own package. Store packages are in the install repository, so links from there to them would cross repositories, which runfiles break (Evidence).
 
 **`:node_modules` does not change.** Sources, copies, project links and the workspace targets are a separate rule, `yarn_project`, which the generated `BUILD` file declares as `:project` with `manual`. It takes `:node_modules`, and its `_YarnNodeModulesPartsInfo` for the parts, as an attribute. So a bad source or a missing directory fails only targets built from `:project`. `:node_modules` and the targets per direct dependency keep their files, runfiles and provider exactly as before, with no dangling project links.
@@ -50,9 +53,9 @@ The lockfile holds `app@link:../app::locator=backend%40workspace%3Apackages%2Fba
 
 **Each workspace is a target.** The generated `BUILD` file declares one target per workspace, `:<workspace>/workspace`, and `:workspace` for the root, each tagged `manual`. Without the tag, an install with no `sources` would fail `bazel build @npm//...`: a reviewer's run printed "Analysis of target '@@+ext+inst//:workspace' failed; build aborted", and the `manual` tag removed it from the wildcard. `yarn_project` computes each one's part in Starlark at analysis, from attributes the repository rule writes. A part holds:
 - the workspace's copied files, links and `.bin` entries;
-- the root's part, for any workspace other than the root. Node.js walks up from a workspace's file to the root's `node_modules`, and workspace configuration commonly reads root files such as a base `tsconfig.json`. A `link:` directory that is not a workspace belongs to the root, so its files are reached the same way;
+- the part of the root and of every workspace whose directory encloses its own. Node.js walks up from a workspace's file through their `node_modules`, and workspace configuration commonly reads root files such as a base `tsconfig.json`;
 - the parts of the direct dependencies it reaches through store links;
-- for each project link, the target directory's files and, if that directory is a workspace, that workspace's part.
+- for each project link, the part of the workspace holding the target directory: the directory itself when it is a workspace, otherwise the deepest workspace containing it, or the root. Node.js resolves a linked file's requires from its real path, walking up through that workspace's `node_modules`, so the directory's files alone would not do; and they are outputs of that workspace's one copy action, so building them copies that workspace anyway (review finding, 2026-12-09).
 
 Each part is computed once, with a visited set, so a cycle between workspaces ends where it closes. `layout.js` cannot compute it because it does not see sources.
 

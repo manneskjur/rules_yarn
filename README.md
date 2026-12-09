@@ -230,21 +230,25 @@ fails, naming that attribute. With `sources`, the repository copies the
 project's files into its tree at their paths relative to `package_json`, one
 action per workspace, and creates the links Yarn writes from the root or a
 workspace to another workspace or to a `link:` directory. A workspace's target
-holds its files and links, the root's part (Node.js walks up to the root's
-`node_modules`, and configuration such as a base `tsconfig.json` is read from
-the root), the installed packages its dependencies reach, and the part of each
-workspace or directory it links to, so two workspaces depending on each other
-each hold the other. Its `YarnNodeModulesInfo.root` is the workspace's own
+holds its files and links, the installed packages its dependencies reach, the
+part of the root and of every workspace enclosing it (Node.js walks up to
+their `node_modules`, and configuration such as a base `tsconfig.json` is read
+from the root), and the part of each workspace it links to. A `link:`
+directory that is not a workspace belongs to the workspace holding it, or to
+the root, so linking to it reaches that workspace's part, whose `node_modules`
+Node.js finds from the directory's real path. Two workspaces depending on each
+other each hold the other. Its `YarnNodeModulesInfo.root` is the workspace's own
 `node_modules`. Building it builds and copies nothing it does not hold, and
 editing one workspace's files copies nothing for a target that does not reach
 it. `:node_modules` and the targets per direct dependency are the same with or
 without `sources`, and hold no link into the project.
 
-Analysis of a workspace's target fails, naming the file, for a source outside
-the project's directory, in another repository, under a `node_modules` or
-`.yarn` directory, at a path the install repository keeps for itself, or at
-the same project path as another source; and, naming the link, for a `link:`
-directory holding no file among `sources`. When the install fails,
+Analysis of `:project`, and so of every workspace's target, fails naming the
+file for a source outside the project's directory, in another repository,
+under a `node_modules` or `.yarn` directory, at a name the install
+repository's root already holds, or at the same project path as another
+source; and naming the link for a `link:` directory holding no file among
+`sources`. A source that is a directory fails its copy action, naming it. When the install fails,
 only `:node_modules`, which reports why, and `:pin` exist.
 
 ### `yarn_binary` (rule)
