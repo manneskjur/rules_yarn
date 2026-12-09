@@ -6,11 +6,11 @@ Two facts, from runs on the Backstage project (design.md, Evidence), rule out de
 
 ## What Changes
 
-- `yarn.install` gains `production`, a dict from a workspace's directory (`.` for the root) to the workspaces whose dependencies it excludes. For each entry the install repository runs Yarn's own `yarn workspaces focus <workspace> --production`, offline, with scripts disabled and the `node-modules` linker, over the same lockfile and pinned tarballs, and gives the result as a target, `:<workspace>/production` (`:production` for the root).
-- An excluded workspace contributes no dependency, by being focused with its `dependencies`, `devDependencies`, `peerDependencies` and `optionalDependencies` removed, as Backstage's skeleton removes a bundled package's; a package it would have brought is installed only when another path reaches it.
-- The target carries a new provider, `YarnProductionInfo`: one entry per package location Yarn chose (its path under the project, such as `node_modules/express` or `node_modules/a/node_modules/b`, its name and version, and the install's own artifact for that package), and every link Yarn wrote (workspace and `link:` links, `.bin` entries) as a path and its relative target. Files are the install's existing per-package artifacts, built packages included; nothing is grouped into layers.
+- `yarn.install` gains `production`, a list of workspace directories (`.` for the root). For each, the install repository runs Yarn's own `yarn workspaces focus <workspace> --production`, offline, with scripts disabled and the `node-modules` linker, on a fresh copy of the project the install checked against the lockfile, with the same pinned tarballs, and gives the result as a target, `:<workspace>/production` (`:production` for the root).
+- The target carries a new provider, `YarnProductionInfo`: one entry per package location Yarn chose (its path under the project, such as `node_modules/express` or `node_modules/a/node_modules/b`, its name, version and locator, the install's own artifact for that package, and the files Yarn makes executable there), every link Yarn wrote (workspace and `link:` links, `.bin` entries) as a path and its relative target, and the project directories those links point at, which the consumer supplies. Files are the install's existing per-package artifacts, built packages included; nothing is grouped into layers.
 - No lifecycle script runs. A package named in `build` is the built one, as in every other target.
-- A production entry naming something other than a workspace, excluding the workspace it focuses, or excluding a directory that is not a workspace is refused, naming it. A location whose files differ from the install's artifact for that package fails the fetch, naming the package.
+- The fetch fails, naming what it found: a production entry that is not a workspace or has no name; a `node-modules` linker setting in `.yarnrc.yml` or a manifest's `installConfig`; a location whose locator the install did not lay out, or whose files differ from the install's other than by the executable bit Yarn gives `.bin` targets; a link that leaves the project or points at nothing the target or its directories account for; a Yarn record of an unknown format, or two of Yarn's records that disagree.
+- Excluding workspaces' dependencies is out of scope until a consumer needs it: Backstage's backend reaches its frontend only through `link:`, which brings no dependencies.
 
 ## Capabilities
 
@@ -25,7 +25,7 @@ None.
 ## Impact
 
 - `yarn/private/extensions.bzl` and `repository.bzl`: the `production` attribute; the production targets in the generated `BUILD` file.
-- `driver.js`: a production run per entry after the install, in its own project copy, reusing the install's Yarn cache and loopback registry; a new `production.js` reading Yarn's `node_modules/.yarn-state.yml` and the links on disk.
+- `driver.js`: a production run per entry after the install, on a fresh copy of the staged project, reusing the install's Yarn cache and loopback registry; the linker-setting refusals; a new `production.js` reading Yarn's `node_modules/.yarn-state.yml`, its package map, the links and modes on disk, and the install state's locators.
 - `node_modules.bzl`: a `yarn_production` rule mapping locations to the install's per-package artifacts; `yarn/providers.bzl`: `YarnProductionInfo`.
 - Integration tests compare each production target with a separate run of the pinned Yarn on the same fixture; `e2e/install` gains a production target.
 - README, the API docs, the scenarios and the wiki. Oja's Dockerfile and its rules_img wiring are Oja's, not this change's.
