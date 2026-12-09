@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # What yarn.install refuses for `production`, each naming its cause: an entry
-# that is not a workspace or has no name, no named architectures, the
-# node-modules linker's settings, a workspace in the closure with a bin, a
-# focus that asks the registry for anything the install did not fetch, an
-# unlocked dependency, and a package whose files Yarn's production tree does
-# not keep; and production.bzl, loaded from an install that failed, failing
+# that is not a workspace, has no name or is given twice, architectures not
+# named or named without one of os, cpu and libc, the node-modules linker's
+# settings, a workspace in the closure with a bin, a focus that asks the
+# registry for anything the install did not fetch, an unlocked dependency, a
+# package whose files Yarn's production tree does not keep, and a package
+# named for building; and production.bzl, loaded from an install that failed, failing
 # with the install's message.
 #
 # Usage: production_refusals_test.sh <rlocation of the Bazel binary> <of Node.js>
@@ -26,7 +27,7 @@ source "${RUNFILES_DIR:-/dev/null}/$f" 2>/dev/null || \
 source "$(rlocation _main/tests/integration/consumer.sh)" || { echo >&2 "cannot find consumer.sh"; exit 2; }
 consumer_setup "$@"
 
-host_architectures="{\"os\": [\"$("$node" -p process.platform)\"], \"cpu\": [\"$("$node" -p process.arch)\"]}"
+host_architectures="{\"os\": [\"$("$node" -p process.platform)\"], \"cpu\": [\"$("$node" -p process.arch)\"], \"libc\": [\"glibc\"]}"
 
 # The project, in proj/: workspace `a`, named for production, depends on
 # workspace `b` and on `left`.
@@ -53,6 +54,11 @@ architectures "$host_architectures"
 mkdir -p "$ws/loader" || die "creating the loader package failed"
 printf 'load("@npm//:production.bzl", "PRODUCTION")\n\nfilegroup(\n    name = "entries",\n    srcs = [],\n    tags = [k for k in PRODUCTION],\n)\n' >"$ws/loader/BUILD.bazel"
 
+# Sets yarn.install's `build`; no argument removes it.
+builds() {
+  edit "$ws/MODULE.bazel" "(s) => s.replace(/\n    build = .*,/, '')${1:+.replace('\n    production = ', '\n    build = $1,\n    production = ')}"
+  if [ -n "${1:-}" ]; then grep -qF "build = $1," "$ws/MODULE.bazel" || die "setting build to $1 failed"; fi
+}
 relock() {
   last_log="$work/lock.log"
   b run //:yarn -- --cwd "$p" install --mode=update-lockfile >"$last_log" 2>&1 && pin
@@ -68,6 +74,7 @@ restore() {
   printf '%s\n' "$b_manifest" >"$p/packages/b/package.json"
   cp "$ws/.yarnrc.yml" "$p/.yarnrc.yml"
   production_entries '["packages/a"]'
+  builds
   architectures "$host_architectures"
   relock || fail_with "$last_log" "relocking the project failed"
 }
@@ -95,6 +102,16 @@ restore
 architectures '{}'
 ! production && log_has '`production` is given without `supported_architectures`'
 record $? "Architectures not named: fetching fails naming both attributes"
+restore
+
+architectures "{\"os\": [\"$("$node" -p process.platform)\"], \"cpu\": [\"$("$node" -p process.arch)\"]}"
+! production && log_has '`supported_architectures` does not name `libc`, which Yarn then takes as the host'"'"'s'
+record $? "Architectures partly named: without libc, which Yarn would take as the host's, fetching fails naming it"
+restore
+
+production_entries '["packages/a", "packages/a"]'
+! production && log_has '`production` names packages/a more than once'
+record $? "Entry given twice: fetching fails naming it, and the install's error targets still load"
 restore
 
 echo
@@ -139,6 +156,15 @@ relock || fail_with "$last_log" "relocking with nm-root-shipper failed"
 ! production && log_has 'node_modules/nm-root-shipper (nm-root-shipper@npm:1.0.0) differs' \
   && log_has 'node_modules/private/index.js' && log_has 'which Yarn'"'"'s node-modules linker empties'
 record $? "Package shipping files in its own node_modules: Yarn's tree lacks them, and fetching fails naming the package and the file"
+restore
+
+# native-peer is named for building, and a depends on it. The refusal is made
+# at fetch, before anything is built, so it holds on every host.
+printf '{"name": "a", "version": "1.0.0", "dependencies": {"b": "workspace:^", "native-peer": "1.0.0"}}\n' >"$p/packages/a/package.json"
+builds '["native-peer"]'
+relock || fail_with "$last_log" "relocking with native-peer failed"
+! production && log_has 'node_modules/native-peer (native-peer@' && log_has 'is named in `build`, and a production target cannot hold a built package'
+record $? "Built package in the closure: fetching fails naming it, since its built files would be checked against no Yarn run"
 restore
 
 consumer_finish

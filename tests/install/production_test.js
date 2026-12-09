@@ -61,7 +61,7 @@ function project({state, files, install = {}, map, header = STATE_HEADER}) {
 
 const derive = (p, extra = {}) => deriveProduction({
   root: p.root, installRoot: p.installRoot, installLocators: p.installLocators,
-  workspaces: [".", "packages/a", "packages/b"], linkDirectories: ["vendor/v"], focus: "packages/a", yaml, ...extra,
+  workspaces: [".", "packages/a", "packages/b"], linkDirectories: ["vendor/v"], focus: "packages/a", build: [], yaml, ...extra,
 });
 
 const pkg = (name, version, extra = {}) => ({"package.json": JSON.stringify({name, version, ...extra}), "index.js": `module.exports = "${name} ${version}";\n`});
@@ -251,7 +251,7 @@ const {productionRefusals} = require("../../yarn/private/install/production.js")
 const refusals = (extra) => productionRefusals({
   production: ["packages/a"],
   workspaces: ["packages/a", "packages/b"],
-  architectures: {os: ["linux"], cpu: ["x64"]},
+  architectures: {os: ["linux"], cpu: ["x64"], libc: ["glibc"]},
   yarnrc: null,
   manifests: {".": {name: "root"}, "packages/a": {name: "a"}, "packages/b": {name: "b"}},
   yaml,
@@ -274,6 +274,22 @@ test("production without supported_architectures is refused naming both", () => 
   assert.match(errors, /`production`/);
   assert.match(errors, /`supported_architectures`/);
   assert.deepEqual(refusals({architectures: {}, production: []}).errors, []);
+});
+
+test("production with supported_architectures missing os, cpu or libc is refused naming the missing keys, since Yarn takes a missing key as the host's", () => {
+  for (const missing of ["os", "cpu", "libc"]) {
+    const architectures = {os: ["linux"], cpu: ["x64"], libc: ["glibc"]};
+    delete architectures[missing];
+    const errors = refusals({architectures}).errors.join("\n");
+    assert.match(errors, new RegExp(`\`supported_architectures\` does not name \`${missing}\``));
+  }
+  assert.deepEqual(refusals({architectures: {os: ["linux"]}, production: []}).errors, []);
+  // Naming the host is a choice, and allowed.
+  assert.deepEqual(refusals({architectures: {os: ["current"], cpu: ["current"], libc: ["current"]}}).errors, []);
+});
+
+test("a production entry given twice is refused naming it", () => {
+  assert.match(refusals({production: ["packages/a", "packages/b", "packages/a"]}).errors.join("\n"), /`production` names packages\/a more than once/);
 });
 
 test("the node-modules linker's settings are refused naming the setting and its file", () => {
@@ -300,4 +316,39 @@ test("a package shipping files in its own root node_modules, which Yarn's node-m
   assert.match(errors, /node_modules\/p \(p@npm:1\.0\.0\) differs/);
   assert.match(errors, /node_modules\/own\/index\.js/);
   assert.match(errors, /ships files in its own node_modules directory, which Yarn's node-modules linker empties/);
+});
+
+test("a package named in build is refused in a production closure, since its shipped bytes would be a build no Yarn run is compared with", () => {
+  const files = pkg("x", "1.0.0");
+  const p = project({
+    state: {...WORKSPACE_STATE, "x@npm:1.0.0": ["node_modules/x"]},
+    files: {...WORKSPACES, ...under("node_modules/x", files)},
+    install: {files: store("x-npm-1.0.0-a", files), locators: {"node_modules/.store/x-npm-1.0.0-a/package": "x@npm:1.0.0"}},
+  });
+  assert.deepEqual(derive(p, {build: []}).errors, []);
+  assert.match(derive(p, {build: ["x"]}).errors.join("\n"), /node_modules\/x \(x@npm:1\.0\.0\) is named in `build`/);
+});
+
+test("links are Yarn's only: a link a package ships is one of its files, not one of the target's links", () => {
+  const files = {...pkg("x", "1.0.0"), "alias.js": {link: "index.js"}};
+  const p = project({
+    state: {...WORKSPACE_STATE, "x@npm:1.0.0": ["node_modules/x"], "y@npm:1.0.0": ["node_modules/x/node_modules/y"]},
+    files: {...WORKSPACES, ...under("node_modules/x", files), ...under("node_modules/x/node_modules/y", pkg("y", "1.0.0")), "node_modules/x/node_modules/.bin/ycli": {link: "../y/index.js"}},
+    install: {
+      files: {...store("x-npm-1.0.0-a", files), ...store("y-npm-1.0.0-b", pkg("y", "1.0.0"))},
+      locators: {"node_modules/.store/x-npm-1.0.0-a/package": "x@npm:1.0.0", "node_modules/.store/y-npm-1.0.0-b/package": "y@npm:1.0.0"},
+    },
+  });
+  const got = derive(p);
+  assert.deepEqual(got.errors, []);
+  assert.deepEqual(got.links, {"node_modules/a": "../packages/a", "node_modules/b": "../packages/b", "node_modules/v": "../vendor/v", "node_modules/x/node_modules/.bin/ycli": "../y/index.js"});
+});
+
+test("a location without a readable package.json fails naming it", () => {
+  const p = project({
+    state: {...WORKSPACE_STATE, "x@npm:1.0.0": ["node_modules/x"]},
+    files: {...WORKSPACES, "node_modules/x/index.js": "x\n"},
+    install: {files: store("x-npm-1.0.0-a", {"index.js": "x\n"}), locators: {"node_modules/.store/x-npm-1.0.0-a/package": "x@npm:1.0.0"}},
+  });
+  assert.match(derive(p).errors.join("\n"), /node_modules\/x\/package\.json cannot be read/);
 });

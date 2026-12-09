@@ -35,6 +35,7 @@
 //   without it.
 
 const crypto = require("node:crypto");
+const path = require("node:path");
 const v8 = require("node:v8");
 
 const PLACEHOLDER = "/__rules_yarn_project__";
@@ -183,4 +184,21 @@ function restoreState(kept, lockfileText, root, yarnVersion) {
   return relocate(state, PLACEHOLDER, root);
 }
 
-module.exports = {FORMATS, PLACEHOLDER, formatOf, keepState, lockfileChecksum, namesPath, relocate, restoreState, stringsContaining};
+// The pnpm linker's record of an installed project, from its gunzipped
+// install state: each directory Yarn installed under one of `roots` (the
+// project's path and its real path), relative to it, to its locator. Yarn
+// keeps absolute paths under the project's real path.
+function installedLocators(gunzipped, roots, yarnVersion) {
+  const state = v8.deserialize(gunzipped);
+  const record = state && state.linkersCustomData instanceof Map ? state.linkersCustomData.get(formatOf(yarnVersion).pnpmLinkerKey) : undefined;
+  if (!record || !(record.locatorByPath instanceof Map)) throw new Error("Yarn's install state has no pnpm linker record of where each package is");
+  const out = {};
+  for (const [full, locator] of record.locatorByPath) {
+    const root = roots.find((r) => full.startsWith(r + path.sep));
+    if (root === undefined) continue;
+    out[path.relative(root, full).split(path.sep).join("/")] = locator;
+  }
+  return out;
+}
+
+module.exports = {FORMATS, PLACEHOLDER, formatOf, installedLocators, keepState, lockfileChecksum, namesPath, relocate, restoreState, stringsContaining};

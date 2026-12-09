@@ -29,13 +29,12 @@ const extract = require("./extract.js");
 const {deriveLayout} = require("./layout.js");
 const {buildErrors} = require("./builds.js");
 const {parseLockfile} = require("./lockfile.js");
-const {deriveProduction, productionRefusals} = require("./production.js");
+const {byBytes, deriveProduction, productionRefusals} = require("./production.js");
 const {candidates} = require("./sources.js");
-const {formatOf, keepState} = require("./state.js");
+const {installedLocators, keepState} = require("./state.js");
 const {CARRIED, carriedFiles} = require("./yarnrc.js");
 
 const crypto = require("node:crypto");
-const v8 = require("node:v8");
 const zlib = require("node:zlib");
 
 // Yarn looks for its configuration file under this name in the project and in
@@ -509,23 +508,6 @@ async function install(config) {
   };
 }
 
-// The pnpm linker's record of the installed project: each store package's
-// directory, relative to the project, to its locator. Yarn keeps absolute
-// paths under the project's real path.
-function installLocators(project, yarnVersion) {
-  const state = v8.deserialize(zlib.gunzipSync(fs.readFileSync(path.join(project, ".yarn", "install-state.gz"))));
-  const record = state.linkersCustomData && state.linkersCustomData.get(formatOf(yarnVersion).pnpmLinkerKey);
-  if (!record || !(record.locatorByPath instanceof Map)) throw new Error("Yarn's install state has no pnpm linker record of where each package is");
-  const roots = [fs.realpathSync(project), path.resolve(project)];
-  const out = {};
-  for (const [full, locator] of record.locatorByPath) {
-    const root = roots.find((r) => full.startsWith(r + path.sep));
-    if (root === undefined) continue;
-    out[path.relative(root, full).split(path.sep).join("/")] = locator;
-  }
-  return out;
-}
-
 // production.json: each production entry's packages, links and directories,
 // and the install's store directory for each store target they name.
 function productionLayouts(config, loaded, project, work, layout) {
@@ -533,9 +515,9 @@ function productionLayouts(config, loaded, project, work, layout) {
   const stores = {};
   const errors = [];
   if ((config.production || []).length === 0) return {errors, production: {entries, stores}};
-  const locators = installLocators(project, config.yarnVersion);
+  const locators = installedLocators(zlib.gunzipSync(fs.readFileSync(path.join(project, ".yarn", "install-state.gz"))), [fs.realpathSync(project), path.resolve(project)], config.yarnVersion);
   const workspaces = [".", ...config.workspaces];
-  const linkDirectories = [...new Set(layout.projectLinks.map((l) => l.directory))].filter((d) => !workspaces.includes(d)).sort();
+  const linkDirectories = [...new Set(layout.projectLinks.map((l) => l.directory))].filter((d) => !workspaces.includes(d)).sort(byBytes);
   for (const [index, entry] of config.production.entries()) {
     const derived = deriveProduction({
       root: path.join(work, `production-${index}`),
@@ -544,13 +526,14 @@ function productionLayouts(config, loaded, project, work, layout) {
       workspaces,
       linkDirectories,
       focus: entry,
+      build: config.build,
       yaml: loaded.yaml,
     });
     errors.push(...derived.errors.map((e) => `\`production\` entry ${entry}: ${e}`));
     entries[entry] = {packages: derived.packages, links: derived.links, directories: derived.directories};
     Object.assign(stores, derived.stores);
   }
-  return {errors, production: {entries, stores: Object.fromEntries(Object.entries(stores).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))}};
+  return {errors, production: {entries, stores: Object.fromEntries(Object.entries(stores).sort(([a], [b]) => byBytes(a, b)))}};
 }
 
 async function main() {
