@@ -243,7 +243,7 @@ fs.writeFileSync(${JSON.stringify(seen)}, JSON.stringify({
   const config = {
     mode, workspace: "packages/a", script: "s", args: [], env: {}, ci: true, installName: "npm", yarn, lockfile: tree.lockfile,
     installState, yarnrc, manifests: tree.manifests, listing, prefix: tree.prefix, store: mode === "action" ? path.join(tree.root, "node_modules/.store") : null,
-    extras: [], outputs: [], workspaceName: "_main", yarnVersion: "4.18.0", ...extra,
+    extras: [], outputs: [], workspaceName: "_main", yarnVersion: "4.18.0", testProtocol: mode === "test" ? PASSED : [], ...extra,
   };
   assert.equal(driver.run(config, []), 0);
   return JSON.parse(fs.readFileSync(seen, "utf8"));
@@ -258,30 +258,25 @@ test("the project root holds only what the checkout has, and Yarn reads the run'
   assert.notEqual(seen.env.YARN_RC_FILENAME, ".yarnrc.yml");
 });
 
-// What Bazel's test protocol gives a test ("Initial conditions" of the Test
-// Encyclopedia, the same at Bazel 8.3.0 and 9.2.0) that means something to a
-// script run in the project root.
-const PROTOCOL = [
-  "BAZEL_TEST", "TESTBRIDGE_TEST_ONLY", "TEST_INFRASTRUCTURE_FAILURE_FILE", "TEST_LOGSPLITTER_OUTPUT_FILE", "TEST_PREMATURE_EXIT_FILE",
-  "TEST_RANDOM_SEED", "TEST_RUN_NUMBER", "TEST_SHARD_INDEX", "TEST_SHARD_STATUS_FILE", "TEST_SIZE", "TEST_TARGET", "TEST_TIMEOUT",
-  "TEST_TOTAL_SHARDS", "TEST_UNDECLARED_OUTPUTS_ANNOTATIONS_DIR", "TEST_UNDECLARED_OUTPUTS_DIR", "TEST_WARNINGS_OUTPUT_FILE", "XML_OUTPUT_FILE",
-];
-// And what it gives that names the runfiles tree, where the script does not
-// run, or the test's own temporary directory, which holds the run's scratch.
-const NOT_PASSED = ["JAVA_RUNFILES", "RUNFILES_DIR", "TEST_SRCDIR", "TEST_TMPDIR", "TEST_WORKSPACE"];
+// The protocol variables a test's configuration names (run.bzl keeps the
+// list), and two it does not, both of which Bazel sets in a test.
+const PASSED = ["TESTBRIDGE_TEST_ONLY", "TEST_SHARD_INDEX", "XML_OUTPUT_FILE"];
+const PROTOCOL = PASSED;
+const NOT_PASSED = ["TEST_SRCDIR", "TEST_WORKSPACE"];
 
 test("a test's script is given Bazel's test protocol variables, and an action's is not", () => {
   const saved = {};
-  for (const name of [...PROTOCOL, "RUNFILES_DIR", "TEST_SRCDIR", "TEST_WORKSPACE", "JAVA_RUNFILES"]) saved[name] = process.env[name];
+  for (const name of [...PROTOCOL, ...NOT_PASSED, "RUNFILES_DIR"]) saved[name] = process.env[name];
   try {
     for (const name of PROTOCOL) process.env[name] = `/protocol/${name}`;
     // Every path of this configuration is absolute, so the runfiles root is /.
     process.env.RUNFILES_DIR = "/";
-    for (const name of ["TEST_SRCDIR", "TEST_WORKSPACE", "JAVA_RUNFILES"]) process.env[name] = `/runfiles/${name}`;
-    assert.equal(driver.TEST_PROTOCOL.slice().sort().join(), PROTOCOL.slice().sort().join());
+    for (const name of NOT_PASSED) process.env[name] = `/runfiles/${name}`;
     const inTest = fakeRun("test");
     for (const name of PROTOCOL) assert.equal(inTest.env[name], `/protocol/${name}`, name);
     for (const name of NOT_PASSED) assert.equal(inTest.env[name], undefined, name);
+    // A test's configuration without the list is refused, not run without it.
+    assert.throws(() => fakeRun("test", {testProtocol: undefined}), /needs the test protocol variables to pass on/);
     const inAction = fakeRun("action");
     for (const name of PROTOCOL) assert.equal(inAction.env[name], undefined, name);
     // `env` cannot replace them should a name get past the rules.
@@ -304,4 +299,15 @@ test("a yarn.lock at any depth, in the listing or inside an extra input, is refu
   const extra = tmp("extra");
   write(path.join(extra, "sub/yarn.lock"), "");
   assert.throws(() => build(installTree(), {extras: [["packages/a/gen", extra]]}), /packages\/a\/gen\/sub\/yarn\.lock is a yarn\.lock inside an extra input/);
+});
+
+test("a directory named yarn.lock, in the listing or as an extra input's path, is refused: Yarn checks only that the name exists", () => {
+  const tree = installTree();
+  write(path.join(tree.root, "packages/a/yarn.lock/x"), "");
+  tree.listing += JSON.stringify(["file", tree.prefix + "packages/a/yarn.lock/x", path.join(tree.root, "packages/a/yarn.lock/x")]) + "\n";
+  assert.throws(() => build(tree), /packages\/a\/yarn\.lock\/x is among the workspace target's files/);
+
+  const extra = tmp("extra");
+  write(path.join(extra, "x"), "");
+  assert.throws(() => build(installTree(), {extras: [["packages/a/yarn.lock/gen", extra]]}), /packages\/a\/yarn\.lock\/gen is a yarn\.lock, or under a directory of that name/);
 });

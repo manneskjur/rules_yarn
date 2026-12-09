@@ -112,6 +112,7 @@ const out = process.env.TEST_UNDECLARED_OUTPUTS_DIR;
 fs.writeFileSync(path.join(out, "from-script.txt"), "undeclared\n");
 const {TESTBRIDGE_TEST_ONLY: only = "unset", TEST_SHARD_INDEX: index = "unset", TEST_TOTAL_SHARDS: total = "unset"} = process.env;
 fs.writeFileSync(path.join(out, "seen.txt"), `${only} ${index} ${total}\n`);
+fs.writeFileSync(path.join(out, "names.json"), JSON.stringify(Object.keys(process.env)));
 JS
 printf '{"name": "b", "version": "1.0.0"}\n' >"$p/packages/b/package.json"
 printf 'exports.name = "b";\n' >"$p/packages/b/index.js"
@@ -161,6 +162,18 @@ twice = rule(
         "target": attr.label(allow_single_file = True),
     },
 )
+
+def _env_dump_test_impl(ctx):
+    executable = ctx.actions.declare_file(ctx.label.name)
+    ctx.actions.write(executable, """#!/bin/sh
+env -0 > "$TEST_UNDECLARED_OUTPUTS_DIR/env.bin"
+[ -z "$TEST_SHARD_STATUS_FILE" ] || : > "$TEST_SHARD_STATUS_FILE"
+""", is_executable = True)
+    return [DefaultInfo(executable = executable)]
+
+# A test that is not a package script, recording the environment Bazel itself
+# gives a test: the ground truth for which protocol variables exist.
+env_dump_test = rule(implementation = _env_dump_test_impl, test = True)
 BZL
 cat >"$a/stale.js" <<'JS'
 const fs = require("fs"), v8 = require("v8");
@@ -237,7 +250,7 @@ yarn_run(name = "other", outs = ["other.txt"], script = "other", workspace = W)
 
 yarn_run(name = "host", outs = ["host.txt"], script = "host", workspace = W)
 
-load(":stale.bzl", "state_of", "twice", "with_state")
+load(":stale.bzl", "env_dump_test", "state_of", "twice", "with_state")
 
 state_of(name = "state", tags = ["manual"], workspace = W)
 
@@ -268,6 +281,8 @@ yarn_run_test(name = "protocol_test", script = "protocol", tags = ["manual"], wo
 
 yarn_run_test(name = "protocol_sharded_test", shard_count = 2, script = "protocol", tags = ["manual"], workspace = W)
 
+env_dump_test(name = "env_dump_test", shard_count = 2, tags = ["manual"])
+
 # Allowed: a name starting NPM_ that Yarn neither sets nor reads.
 yarn_run_test(name = "npm_token_test", env = {"NPM_TOKEN": "x"}, script = "ci", tags = ["manual"], workspace = W)
 
@@ -290,9 +305,12 @@ yarn_run(name = "bad_env", env = {"YARN_ENABLE_NETWORK": "1"}, outs = ["x.txt"],
 
 yarn_run(name = "bad_ci_env", env = {"CI": ""}, outs = ["x.txt"], script = "env", tags = ["manual"], workspace = W)
 
+# Filled in by the test from what the protocol cases record and run.bzl lists.
+ENV_NAMES = []
+
 yarn_run(
     name = "bad_env_names",
-    env = {name: "x" for name in ENV_NAMES_HERE},
+    env = {name: "x" for name in ENV_NAMES},
     outs = ["x.txt"],
     script = "env",
     tags = ["manual"],
@@ -325,15 +343,6 @@ yarn_run(name = "bad_extra_lockfile", srcs = ["//proj/packages/a/lock:yarn.lock"
 
 yarn_run(name = "bad_output_lockfile", outs = ["sub/yarn.lock"], script = "env", tags = ["manual"], workspace = W)
 BUILD
-# Every name a script's environment has from the run or from Yarn, in the
-# case Yarn reads or sets it.
-env_names=(npm_config_registry yarn_enable_network XDG_CONFIG_HOME TZ LANG npm_package_name npm_lifecycle_event npm_execpath
-  npm_node_execpath INIT_CWD PROJECT_CWD BERRY_BIN_FOLDER XML_OUTPUT_FILE TEST_UNDECLARED_OUTPUTS_DIR TEST_SHARD_INDEX
-  TEST_TOTAL_SHARDS TEST_SHARD_STATUS_FILE TEST_PREMATURE_EXIT_FILE TESTBRIDGE_TEST_ONLY TEST_RUN_NUMBER TEST_RANDOM_SEED
-  TEST_WARNINGS_OUTPUT_FILE TEST_UNDECLARED_OUTPUTS_ANNOTATIONS_DIR TEST_INFRASTRUCTURE_FAILURE_FILE TEST_SRCDIR TEST_TMPDIR
-  BAZEL_TEST path)
-starlark_list=$(printf '"%s", ' "${env_names[@]}")
-edit "$a/BUILD.bazel" "(s) => s.replace('ENV_NAMES_HERE', '[${starlark_list%, }]')"
 # A source file outside the project, and one in the workspace's directory but
 # in a package of its own, so in no target the install copies: an output on
 # the latter overlaps only it, not a generated file Bazel itself would refuse.
@@ -411,10 +420,73 @@ b test --nozip_undeclared_test_outputs //proj/packages/a:protocol_test >"$work/b
   && [ "$(cat "$testlogs/proj/packages/a/protocol_test/test.outputs/from-script.txt")" = undeclared ]
 record $? "Test protocol: a script run as a test has XML_OUTPUT_FILE and TEST_UNDECLARED_OUTPUTS_DIR, and what it leaves in the latter is kept"
 
-shard_seen() { cat "$testlogs/proj/packages/a/protocol_sharded_test/shard_$1_of_2/test.outputs/seen.txt" 2>>"$work/build.log"; }
-b test --nozip_undeclared_test_outputs --test_filter=wanted //proj/packages/a:protocol_sharded_test >"$work/build.log" 2>&1 \
-  && [ "$(shard_seen 1)" = "wanted 0 2" ] && [ "$(shard_seen 2)" = "wanted 1 2" ]
+# Two shards, each run twice, with a filter: what a package script sees, and
+# what Bazel gives a test that is not one, in every run.
+logs_of() { echo "$testlogs/proj/packages/a/$1"; }
+b test --nozip_undeclared_test_outputs --test_filter=wanted --runs_per_test=2 \
+  //proj/packages/a:protocol_sharded_test //proj/packages/a:env_dump_test >"$work/protocol.log" 2>&1
+protocol_status=$?
+cp "$work/protocol.log" "$work/build.log"
+[ "$protocol_status" -eq 0 ] \
+  && [ "$(find "$(logs_of protocol_sharded_test)" -name seen.txt -exec cat {} + | sort -u)" = "$(printf 'wanted 0 2\nwanted 1 2')" ]
 record $? "Test protocol: a sharded test's script sees --test_filter as TESTBRIDGE_TEST_ONLY and its shard, and says it supports sharding"
+
+# The protocol variables, as run.bzl lists them, against what Bazel set in
+# the plain test: each it set is listed, each listed as passed on reached the
+# script when Bazel set it, and none listed as withheld did. Then every name
+# the script saw but those the host adds to any process, and every name
+# run.bzl lists, makes up `bad_env_names`.
+cat >"$work/protocol_check.js" <<'JS'
+const fs = require("fs"), path = require("path");
+const [runBzl, plainDir, scriptDir, out] = process.argv.slice(2);
+const source = fs.readFileSync(runBzl, "utf8");
+const list = (name) => {
+  const m = source.match(new RegExp(`^${name} = \\[([^\\]]*)\\]`, "m"));
+  if (!m) throw new Error(`run.bzl has no ${name}`);
+  const names = [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]);
+  if (names.length === 0) throw new Error(`run.bzl's ${name} is empty`);
+  return names;
+};
+const files = (dir, name) => {
+  const found = [];
+  const walk = (d) => { for (const e of fs.readdirSync(d, {withFileTypes: true})) e.isDirectory() ? walk(path.join(d, e.name)) : e.name === name && found.push(path.join(d, e.name)); };
+  walk(dir);
+  if (found.length === 0) throw new Error(`no ${name} under ${dir}`);
+  return found;
+};
+const passed = list("_TEST_PROTOCOL_PASSED"), withheld = list("_TEST_PROTOCOL_WITHHELD");
+const listed = [...list("_FIXED_NAMES"), ...passed, ...withheld];
+const isProtocol = (n) => /^(TEST_\w+|TESTBRIDGE_\w+|XML_OUTPUT_FILE|BAZEL_TEST|JAVA_RUNFILES)$/.test(n);
+const plain = new Set(files(plainDir, "env.bin").flatMap((f) => fs.readFileSync(f, "utf8").split("\0").filter(Boolean).map((e) => e.slice(0, e.indexOf("=")))));
+const script = new Set(files(scriptDir, "names.json").flatMap((f) => JSON.parse(fs.readFileSync(f, "utf8"))));
+const errors = [];
+for (const n of [...plain].filter(isProtocol).sort()) {
+  if (!passed.includes(n) && !withheld.includes(n)) errors.push(`Bazel sets ${n} in a test, which run.bzl neither passes on nor withholds`);
+  else if (passed.includes(n) && !script.has(n)) errors.push(`${n} is passed on, but the script did not see it`);
+}
+for (const n of withheld) if (script.has(n)) errors.push(`${n} is withheld, but the script saw it`);
+// What the host adds to any Node.js process, even one given no environment
+// (macOS's __CF_USER_TEXT_ENCODING), is no one's to refuse.
+const host = JSON.parse(require("child_process").execFileSync(process.execPath, ["-p", "JSON.stringify(Object.keys(process.env))"], {env: {}, encoding: "utf8"}));
+fs.writeFileSync(out, [...new Set([...listed, ...[...script].filter((n) => !host.includes(n))])].sort().join("\n") + "\n");
+if (errors.length > 0) { console.error(errors.join("\n")); process.exit(1); }
+// Listed from the Encyclopedia but not set in this run, so proven here only
+// by their refusal in `env`.
+console.log(`protocol variables Bazel did not set here: ${[...passed, ...withheld].filter((n) => !plain.has(n)).join(" ") || "none"}`);
+
+JS
+"$node" "$work/protocol_check.js" "$work/src/yarn/private/run/run.bzl" "$(logs_of env_dump_test)" "$(logs_of protocol_sharded_test)" "$work/env_names.txt" >>"$work/build.log" 2>&1
+protocol_status=$?
+grep -h '^protocol variables Bazel did not set here' "$work/build.log"
+record "$protocol_status" "Test protocol: every variable Bazel sets in a test is passed on or withheld as run.bzl lists it, and the script sees exactly those passed on"
+
+# Every name the script saw or run.bzl lists, and, for the comparison in any
+# case, names Yarn reads or writes spelled otherwise.
+env_names=(npm_config_registry yarn_enable_network path XDG_X COREPACK_X npm_x)
+while IFS= read -r name; do env_names+=("$name"); done < <(cat "$work/env_names.txt" 2>/dev/null)
+[ -s "$work/env_names.txt" ] || echo "the protocol cases recorded no names" >"$work/env_names.missing"
+starlark_list=$(printf '"%s", ' "${env_names[@]}")
+edit "$a/BUILD.bazel" "(s) => s.replace('ENV_NAMES = []', 'ENV_NAMES = [${starlark_list%, }]')"
 
 ! b build //proj/packages/a:link_out >"$work/build.log" 2>&1 && log_has "packages/a/linked/alias is a symbolic link; an output may not hold one"
 record $? "Link in an output: refused, naming it"
@@ -447,7 +519,7 @@ each_env_refused() {
   local name
   for name in "${env_names[@]}"; do log_has "\`env\` sets $name, which the run fixes" || { echo "no refusal of $name" >>"$work/build.log"; return 1; }; done
 }
-refused bad_env_names '`env` sets' && each_env_refused
+[ ! -e "$work/env_names.missing" ] && refused bad_env_names '`env` sets' && each_env_refused
 record $? "env setting a name of the run, of Yarn or of Bazel's test protocol, in any case: analysis fails naming each"
 b test //proj/packages/a:npm_token_test >"$work/build.log" 2>&1
 record $? "env setting NPM_TOKEN, which Yarn neither sets nor reads: allowed"

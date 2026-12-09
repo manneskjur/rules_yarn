@@ -9,26 +9,46 @@ visibility(["//yarn/..."])
 NODE_TOOLCHAIN_TYPE = Label("@rules_nodejs//nodejs:toolchain_type")
 
 # The variables a script's environment has from the run, from Yarn or from
-# Bazel's test protocol, which `env` may not set.
+# Bazel's test protocol, which `env` may not set. These lists are the only
+# record of them: the driver takes the protocol variables it passes on from
+# the run's configuration, and tests/integration/run_scripts_test.sh reads
+# them from this file.
 #
-# Compared as written: the driver's own; those Yarn writes when it runs a
+# Compared as written: the driver's own, and those Yarn writes when it runs a
 # script (`makeScriptEnv`, `Nb` in the Yarn 4.18.0 bundle: INIT_CWD,
 # PROJECT_CWD, BERRY_BIN_FOLDER, and npm_execpath, npm_node_execpath,
 # npm_package_*, npm_lifecycle_event and npm_config_user_agent, all lower-case
-# under `npm_`); and the test protocol's, every test-specific name of the
-# Test Encyclopedia's "Initial conditions" (Bazel 8.3.0 and 9.2.0), those the
-# driver passes on (driver.js, TEST_PROTOCOL) and those naming the runfiles
-# tree or the test's temporary directory.
+# under `npm_`; and PWD, the working directory its process runner, `pipevp`,
+# gives every command: `env:{...s,PWD:me.fromPortablePath(r)}`; and SHLVL,
+# which the host's /bin/sh sets as it runs the `node`, `yarn` and `run`
+# shims Yarn writes for a script (`J0`: `#!/bin/sh\nexec "${r}" …`), as
+# macOS's does).
 _FIXED_NAMES = [
-    "BAZEL_TEST",
     "BERRY_BIN_FOLDER",
     "CI",
     "HOME",
     "INIT_CWD",
-    "JAVA_RUNFILES",
     "LANG",
     "NODE_OPTIONS",
     "PROJECT_CWD",
+    "PWD",
+    "SHLVL",
+    "TMPDIR",
+    "TZ",
+]
+
+# Bazel's test protocol, compared as written: the test-specific variables of
+# the Test Encyclopedia's "Initial conditions" (site/en/reference/
+# test-encyclopedia.md, the same table at Bazel 8.3.0 and 9.2.0) and those a
+# test is given beyond it. A test's driver passes on, when set, those that
+# mean something to a script run in the project root: where to write its XML
+# report, undeclared outputs and their annotations, warnings, an
+# infrastructure failure and a log-splitter log; the file it removes on a
+# clean exit; its shard and the file announcing sharding support;
+# `--test_filter`; the run number and seed of `--runs_per_test`; and the
+# target, size and timeout.
+_TEST_PROTOCOL_PASSED = [
+    "BAZEL_TEST",
     "TESTBRIDGE_TEST_ONLY",
     "TEST_INFRASTRUCTURE_FAILURE_FILE",
     "TEST_LOGSPLITTER_OUTPUT_FILE",
@@ -38,19 +58,31 @@ _FIXED_NAMES = [
     "TEST_SHARD_INDEX",
     "TEST_SHARD_STATUS_FILE",
     "TEST_SIZE",
-    "TEST_SRCDIR",
     "TEST_TARGET",
     "TEST_TIMEOUT",
-    "TEST_TMPDIR",
     "TEST_TOTAL_SHARDS",
     "TEST_UNDECLARED_OUTPUTS_ANNOTATIONS_DIR",
     "TEST_UNDECLARED_OUTPUTS_DIR",
     "TEST_WARNINGS_OUTPUT_FILE",
-    "TEST_WORKSPACE",
-    "TMPDIR",
-    "TZ",
     "XML_OUTPUT_FILE",
 ]
+
+# And withheld: those naming the runfiles tree, where the script does not run,
+# or the test's temporary directory, which holds the run's scratch, whose own
+# `tmp` is TMPDIR. TEST_BINARY (the test's executable in the runfiles tree)
+# and TEST_UNUSED_RUNFILES_LOG_FILE (Bazel's record of unused runfiles) are
+# beyond the Encyclopedia's table: Bazel 9.2.0 set them in the integration
+# test's plain test, which checks that every variable Bazel sets is listed
+# here or above.
+_TEST_PROTOCOL_WITHHELD = [
+    "JAVA_RUNFILES",
+    "TEST_BINARY",
+    "TEST_SRCDIR",
+    "TEST_TMPDIR",
+    "TEST_UNUSED_RUNFILES_LOG_FILE",
+    "TEST_WORKSPACE",
+]
+
 _FIXED_PREFIXES = ["COREPACK_", "XDG_", "npm_"]
 
 # Compared in upper case, as Yarn reads or writes them in any case: every
@@ -65,6 +97,8 @@ def _fixed(name):
     upper = name.upper()
     return (
         name in _FIXED_NAMES or
+        name in _TEST_PROTOCOL_PASSED or
+        name in _TEST_PROTOCOL_WITHHELD or
         upper in _FIXED_NAMES_ANY_CASE or
         bool([p for p in _FIXED_PREFIXES if name.startswith(p)]) or
         bool([p for p in _FIXED_PREFIXES_ANY_CASE if upper.startswith(p)])
@@ -168,7 +202,7 @@ def _check(ctx, info, extra_files, outputs):
         if _fixed(name):
             errors.append("`env` sets {}, which the run fixes ({}; {} in any case; every name starting {}; and starting {} in any case){}".format(
                 name,
-                ", ".join(_FIXED_NAMES),
+                ", ".join(_FIXED_NAMES + _TEST_PROTOCOL_PASSED + _TEST_PROTOCOL_WITHHELD),
                 ", ".join(_FIXED_NAMES_ANY_CASE),
                 ", ".join(_FIXED_PREFIXES),
                 ", ".join(_FIXED_PREFIXES_ANY_CASE),
@@ -257,6 +291,8 @@ def _config(ctx, info, mode, extras, listing, outputs, locate):
         "prefix": info.prefix,
         "script": ctx.attr.script,
         "store": (info.store if mode == "action" else info.store_rlocation),
+        # The protocol variables a test's driver passes on, when Bazel sets them.
+        "testProtocol": _TEST_PROTOCOL_PASSED if mode == "test" else [],
         "workspace": info.workspace,
         "workspaceName": ctx.workspace_name,
         "yarn": locate(info.yarn),
@@ -344,7 +380,7 @@ _COMMON_ATTRS = {
         doc = "Whether `CI` is `true` in the script's environment, as it is by default; `False` leaves it unset.",
     ),
     "env": attr.string_dict(
-        doc = "Variables added to the script's environment, which otherwise holds only what the run sets. Names the run, Yarn or Bazel's test protocol sets are refused: `BERRY_BIN_FOLDER`, `CI`, `HOME`, `INIT_CWD`, `LANG`, `NODE_OPTIONS`, `PROJECT_CWD`, `TMPDIR`, `TZ`, `BAZEL_TEST`, `JAVA_RUNFILES`, `XML_OUTPUT_FILE`, `TESTBRIDGE_TEST_ONLY` and every `TEST_*` variable of the Test Encyclopedia, and every name starting `COREPACK_`, `XDG_` or `npm_`, as written; `PATH` and every name starting `YARN_`, in any case.",
+        doc = "Variables added to the script's environment, which otherwise holds only what the run sets. Names the run, Yarn or Bazel's test protocol sets are refused: `BERRY_BIN_FOLDER`, `CI`, `HOME`, `INIT_CWD`, `LANG`, `NODE_OPTIONS`, `PROJECT_CWD`, `PWD`, `SHLVL`, `TMPDIR`, `TZ`, `BAZEL_TEST`, `JAVA_RUNFILES`, `XML_OUTPUT_FILE`, `TESTBRIDGE_TEST_ONLY`, every `TEST_*` variable of the Test Encyclopedia, `TEST_BINARY` and `TEST_UNUSED_RUNFILES_LOG_FILE`, and every name starting `COREPACK_`, `XDG_` or `npm_`, as written; `PATH` and every name starting `YARN_`, in any case.",
     ),
     "script": attr.string(
         mandatory = True,

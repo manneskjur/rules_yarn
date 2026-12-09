@@ -103,6 +103,12 @@ function copyWritable(from, to) {
 // anywhere but the root would make its directory a project of its own.
 const LOCKFILE = "yarn.lock";
 
+// Whether a project path is, or is under, something named yarn.lock: Yarn
+// checks only that the name exists, so a directory of that name counts too.
+function namesLockfile(relative) {
+  return relative.split("/").includes(LOCKFILE);
+}
+
 // An extra input, file or directory, copied writable to its project path
 // `relative`; a yarn.lock inside a directory is refused.
 function copyExtra(from, to, relative) {
@@ -133,7 +139,7 @@ function buildProject({project, entries, manifests, lockfile, store, extras, loc
     // The install refuses a yarn.lock among `sources`: at the root one
     // would replace the lockfile the install state was checked against, and
     // elsewhere it would make its directory a project of its own (LOCKFILE).
-    if (path.posix.basename(entry.relative) === LOCKFILE) {
+    if (namesLockfile(entry.relative)) {
       throw new RunError(`${entry.relative} is among the workspace target's files; the project's only yarn.lock is the root's, the one the install read and checked its state against`);
     }
     if (entry.kind === "store" || entry.relative.startsWith(STORE)) {
@@ -171,47 +177,11 @@ function buildProject({project, entries, manifests, lockfile, store, extras, loc
   }
   if (reachesStore) fs.symlinkSync(store, path.join(project, "node_modules", ".store"));
   for (const [relative, file] of extras) {
-    if (path.posix.basename(relative) === LOCKFILE) throw new RunError(`${relative} is a yarn.lock among the extra inputs`);
+    if (namesLockfile(relative)) throw new RunError(`${relative} is a yarn.lock, or under a directory of that name, among the extra inputs`);
     copyExtra(file, path.join(project, relative), relative);
   }
 }
 
-// The variables of Bazel's test protocol ("Initial conditions" in the Test
-// Encyclopedia, site/en/reference/test-encyclopedia.md, the same table at
-// Bazel 8.3.0 and 9.2.0) that mean something to a script run in the project
-// root, passed on in a test when Bazel sets them: where to write its XML
-// report, undeclared outputs and their annotations, warnings, an
-// infrastructure failure and a log-splitter log; the file it removes on a
-// clean exit; its shard and the file announcing sharding support;
-// `--test_filter`; the run number and seed of `--runs_per_test`; and the
-// target, size and timeout. Not passed on: TEST_SRCDIR, JAVA_RUNFILES,
-// TEST_WORKSPACE and PWD, which name the runfiles tree, where the script does
-// not run; TEST_TMPDIR, which holds the run's scratch, whose own `tmp` is
-// TMPDIR; HOME, PATH, TZ and LANG, which the run sets itself; and the host's
-// USER, LOGNAME, SHLVL, LD_LIBRARY_PATH, LANGUAGE and LC_*, as the environment
-// is built from nothing. The rules refuse each name of the protocol in `env`.
-// A `--test_env` variable is not passed on either: Bazel sets it in the
-// test's environment as it sets the host's, so the driver cannot tell them
-// apart.
-const TEST_PROTOCOL = [
-  "BAZEL_TEST",
-  "TESTBRIDGE_TEST_ONLY",
-  "TEST_INFRASTRUCTURE_FAILURE_FILE",
-  "TEST_LOGSPLITTER_OUTPUT_FILE",
-  "TEST_PREMATURE_EXIT_FILE",
-  "TEST_RANDOM_SEED",
-  "TEST_RUN_NUMBER",
-  "TEST_SHARD_INDEX",
-  "TEST_SHARD_STATUS_FILE",
-  "TEST_SIZE",
-  "TEST_TARGET",
-  "TEST_TIMEOUT",
-  "TEST_TOTAL_SHARDS",
-  "TEST_UNDECLARED_OUTPUTS_ANNOTATIONS_DIR",
-  "TEST_UNDECLARED_OUTPUTS_DIR",
-  "TEST_WARNINGS_OUTPUT_FILE",
-  "XML_OUTPUT_FILE",
-];
 
 // Yarn's configuration file name for the run: drawn afresh, so that no file
 // above the scratch directory or in a home directory can carry it.
@@ -223,9 +193,16 @@ function rcFilename() {
 // `YARN_*` variables, so that a Yarn started anywhere in the run sees them;
 // the run's folders in scratch space; `PATH` the Node.js toolchain's
 // directory, then the host's /usr/bin and /bin; and, in a test, the variables
-// of Bazel's test protocol the script may write to or read (TEST_PROTOCOL).
-function runEnvironment({scratch, rcName, statePath, ci, env, mode}) {
+// of Bazel's test protocol named in `testProtocol` that Bazel set, which
+// yarn_run_test gives in the run's configuration (run.bzl,
+// _TEST_PROTOCOL_PASSED, where the variables withheld are named too). A
+// `--test_env` variable is not passed on: Bazel sets it in the test's
+// environment as it sets the host's, so the driver cannot tell them apart.
+function runEnvironment({scratch, rcName, statePath, ci, env, mode, testProtocol}) {
   if (mode !== "action" && mode !== "test") throw new RunError(`runEnvironment needs the run's mode, "action" or "test", not ${JSON.stringify(mode)}`);
+  if (mode === "test" && !(Array.isArray(testProtocol) && testProtocol.length > 0)) {
+    throw new RunError("a test's run needs the test protocol variables to pass on, which yarn_run_test gives in its configuration");
+  }
   const fixed = {
     PATH: `${path.dirname(process.execPath)}:/usr/bin:/bin`,
     HOME: path.join(scratch, "home"),
@@ -248,7 +225,7 @@ function runEnvironment({scratch, rcName, statePath, ci, env, mode}) {
   };
   if (ci) fixed.CI = "true";
   if (mode === "test") {
-    for (const name of TEST_PROTOCOL) if (process.env[name] !== undefined) fixed[name] = process.env[name];
+    for (const name of testProtocol) if (process.env[name] !== undefined) fixed[name] = process.env[name];
   }
   for (const dir of ["home", "tmp", "xdg/config", "xdg/cache", "xdg/data", "xdg/state", "cache", "global"]) {
     fs.mkdirSync(path.join(scratch, dir), {recursive: true});
@@ -376,7 +353,7 @@ function run(config, extraArgs) {
     const rcName = rcFilename();
     fs.copyFileSync(locate(config.yarnrc), path.join(scratch, rcName));
 
-    const env = runEnvironment({scratch, rcName, statePath, ci: config.ci, env: config.env, mode});
+    const env = runEnvironment({scratch, rcName, statePath, ci: config.ci, env: config.env, mode, testProtocol: config.testProtocol});
     fs.writeFileSync(path.join(env.HOME, ".yarnrc.yml"), "injectEnvironmentFiles: []\n");
     const cwd = config.workspace === "." ? project : path.join(project, config.workspace);
     const result = cp.spawnSync(process.execPath, [locate(config.yarn), "run", config.script, ...config.args, ...extraArgs], {cwd, env, stdio: "inherit"});
@@ -407,4 +384,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = {TEST_PROTOCOL, buildProject, copyOutputs, readConfig, readListing, rlocation, run, runEnvironment, RunError};
+module.exports = {buildProject, copyOutputs, readConfig, readListing, rlocation, run, runEnvironment, RunError};
