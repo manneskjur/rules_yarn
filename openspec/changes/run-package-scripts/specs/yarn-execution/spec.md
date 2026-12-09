@@ -2,42 +2,58 @@
 
 ### Requirement: Package scripts
 
-The ruleset SHALL run a workspace's `package.json` script, as an action whose declared outputs are what the script writes under the workspace, or as a test whose status is the script's exit status, through the Yarn the install selected (`yarn run <script> <args>`), with the workspace's target and declared extra inputs as the only inputs. The script SHALL run with no network, with Yarn's home, temporary, cache and global folders inside the action's scratch space, and with no Yarn configuration but what the run writes and what the install carries. A script the workspace's `package.json` does not have, a target that is not a workspace's, or an output path that leaves the workspace SHALL be refused before the script runs, naming it.
+The ruleset SHALL run a workspace's own `package.json` script, as an action whose declared outputs are what the script writes at their project paths, or as a test whose status is the script's exit status, through the Yarn the install selected (`yarn run <script> <args>`), in a project root that holds every workspace's `package.json`, copies of the files of every workspace the run's workspace reaches, and the links Yarn writes into the project, with the installed store as its only link out. Its environment SHALL be built from nothing: Yarn's settings fixed by the ruleset, with the network disabled in Yarn and the action tagged `block-network`, home, temporary, cache and global folders inside the action's scratch space, no Yarn configuration but what the run writes and what the install carries, and `CI` set unless the rule says otherwise. Before Yarn runs, the install state SHALL be checked to be readable, to hold the pnpm linker's record, and to match the lockfile. A script the workspace does not have, a rule outside the workspace's directory, a declared output that leaves the workspace, overlaps a source, an extra input or another output, or names `node_modules` or `package.json`, and an environment variable the ruleset fixes SHALL be refused at analysis, naming it.
 
 #### Scenario: Script as an action
-- **WHEN** a workspace's script writes a directory and its rule declares that directory
-- **THEN** building the rule gives that directory with what the script wrote
+- **WHEN** a workspace's script writes a file and a directory and its rule declares both
+- **THEN** building the rule gives them with what the script wrote
 
 #### Scenario: Script as a test
 - **WHEN** a test runs a workspace's script that exits non-zero
 - **THEN** the test fails, with the script's output in its log
 
 #### Scenario: Yarn's environment
-- **WHEN** a script prints `npm_package_name` and `npm_lifecycle_event`, runs a binary of a dependency, and runs `yarn --version`
-- **THEN** it prints the workspace's name and the script's name, the binary runs, and the version is the install's Yarn
+- **WHEN** a script prints `npm_package_name`, `npm_lifecycle_event` and `CI`, runs a binary of a dependency, and runs `yarn --version`
+- **THEN** it prints the workspace's name, the script's name and `true`, the binary runs, and the version is the install's Yarn
+
+#### Scenario: Another workspace through Yarn
+- **WHEN** a workspace's script runs `yarn workspace <other> run <script>` for a workspace it does not reach, and `yarn workspaces list`
+- **THEN** Yarn finds the other workspace's `package.json` and refuses to run a script whose files are absent only because they are not inputs, and the list names every workspace
 
 #### Scenario: Resolution from copied files
-- **WHEN** a workspace's script requires, from one of the workspace's own files, a workspace dependency, a `link:` directory, a package only the root depends on and a root file
-- **THEN** each resolves
+- **WHEN** a workspace's script requires, from one of the workspace's own files, a workspace dependency, a `link:` directory, a package only the root depends on and a root file, and prints each one's real path
+- **THEN** each resolves, and the workspace dependency's and the `link:` directory's real paths are inside the project root
 
-#### Scenario: Root script
-- **WHEN** a script of the root workspace runs a binary of the root's dependency over root files
-- **THEN** it runs, and what it writes is the rule's output
+#### Scenario: Cross-workspace type check
+- **WHEN** a root script runs `tsc` with an `include` over two workspaces, one importing the other through its workspace dependency
+- **THEN** it passes, with no file seen twice
+
+#### Scenario: Missing snapshot fails
+- **WHEN** a test runs a script whose Jest test calls `toMatchSnapshot` with no snapshot committed
+- **THEN** the test fails
 
 #### Scenario: Host configuration ignored
-- **WHEN** a `.yarnrc.yml` above the project and one in the host's home set a registry and a plugin
+- **WHEN** a `.yarnrc.yml` above the project and one in the host's home set a registry and a plugin, and the host's environment sets `YARN_ENABLE_NETWORK=1` and `COREPACK_ROOT`
 - **THEN** the script runs as without them
 
-#### Scenario: Refused before running
-- **WHEN** the script is not in the workspace's `package.json`, the target is not a workspace's, or a declared output is `../x` or absolute
-- **THEN** the build fails before Yarn runs, naming what is wrong
+#### Scenario: Stale install state refused
+- **WHEN** the install state does not match the lockfile
+- **THEN** the run fails before Yarn runs, saying so
+
+#### Scenario: Install state independent of the output base
+- **WHEN** the same project is installed in two output bases
+- **THEN** the install state the install repository exports is byte-identical
+
+#### Scenario: Refused at analysis
+- **WHEN** the script is not the workspace's, the rule is not in the workspace's directory, a declared output is `../x`, `node_modules/x` or a source's path, or `env` sets `YARN_ENABLE_NETWORK`
+- **THEN** analysis fails, naming what is wrong
 
 ## MODIFIED Requirements
 
 ### Requirement: Declared support boundary
 
-The documentation SHALL identify tested Bazel, Node.js, Yarn, and platform versions, SHALL state the oldest supported Bazel version, SHALL distinguish direct Yarn CLI execution, which carries no Bazel guarantees, from dependency installation through `yarn.install`, which fetches every registry package with a pinned integrity and lays them out as Bazel artifacts, and from package scripts run through `yarn_run` and `yarn_run_test`, which run only over declared inputs, and SHALL state what installation does not yet cover: dependency build scripts, and the refused protocols.
+The documentation SHALL identify tested Bazel, Node.js, Yarn, and platform versions, SHALL state the oldest supported Bazel version, SHALL distinguish direct Yarn CLI execution, which carries no Bazel guarantees, from dependency installation through `yarn.install`, which fetches every registry package with a pinned integrity and lays them out as Bazel artifacts, and from package scripts run through `yarn_run` and `yarn_run_test`, SHALL state what each of these does not isolate, and SHALL state what installation does not yet cover: dependency build scripts, and the refused protocols.
 
 #### Scenario: Consumer reads the usage guide
 - **WHEN** a consumer follows the usage guide
-- **THEN** it can identify the tested configuration and the oldest Bazel version the ruleset accepts, understands that arbitrary Yarn commands run through `yarn_binary` do not acquire Bazel caching, sandboxing, or dependency-installation guarantees, understands what `yarn.install` and the package-script rules guarantee, and can find which project features installation does not yet support
+- **THEN** it can identify the tested configuration and the oldest Bazel version the ruleset accepts, understands that arbitrary Yarn commands run through `yarn_binary` do not acquire Bazel caching, sandboxing, or dependency-installation guarantees, understands what `yarn.install` and the package-script rules guarantee and do not, and can find which project features installation does not yet support
