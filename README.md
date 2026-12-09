@@ -297,9 +297,18 @@ What a run does:
   variables, the network off in Yarn, no global cache, home, temporary, cache,
   global and `XDG_*` folders in scratch space, `TZ=UTC`, `LANG=C.UTF-8` and
   `CI=true` (`ci = False` leaves `CI` unset). Yarn reads no configuration
-  file but the run's own, under a name drawn afresh for each run, and the
-  settings the install carries from `.yarnrc.yml`; no `.env.yarn` file. `env`
-  adds variables, but not those the run sets.
+  file but two in scratch space, outside the project root, to which the run
+  adds nothing: the settings the install carries from `.yarnrc.yml`, one
+  directory above the project under a name drawn afresh for each run, and a
+  `.yarnrc.yml` in the run's home folder setting `injectEnvironmentFiles` to
+  `[]`, so no `.env.yarn` file is read. A test's script also has the
+  variables of Bazel's test protocol it may honour: `XML_OUTPUT_FILE`,
+  `TEST_UNDECLARED_OUTPUTS_DIR`, `TEST_SHARD_INDEX`, `TEST_TOTAL_SHARDS`,
+  `TEST_SHARD_STATUS_FILE` and `TEST_PREMATURE_EXIT_FILE`, when Bazel sets
+  them. `--test_env` variables are not passed on: Bazel puts them in the
+  test's environment as it does the host's, and the run cannot tell them
+  apart; `env` is the way to add one. `env` adds variables, but not those
+  the run, Yarn or the test protocol sets.
 - **Outputs are copied out** after the script succeeds, files and directories
   alike, keeping their modes. A declared output the script did not write, or
   a symbolic link in one, fails the action.
@@ -311,10 +320,13 @@ binary, another workspace's script); a rule outside the workspace's package;
 a declared output that leaves the workspace or enters a workspace nested in
 it, that names `node_modules` or `package.json`, or that overlaps a copied
 source, an extra input or another output; an extra input outside the project,
-under `node_modules` or `.yarn`, or on a copied source; and an `env`
-variable the run sets: `CI`, `HOME`, `LANG`, `NODE_OPTIONS`, `PATH`,
-`TMPDIR`, `TZ`, and every name starting `COREPACK_`, `npm_config_`, `XDG_` or
-`YARN_`, in any case.
+under `node_modules` or `.yarn`, on a copied source or on another extra
+input; and an `env` variable the run, Yarn or the test protocol sets, in any
+case: `BERRY_BIN_FOLDER`, `CI`, `HOME`, `INIT_CWD`, `LANG`, `NODE_OPTIONS`,
+`PATH`, `PROJECT_CWD`, `TMPDIR`, `TZ`, the six test-protocol variables above,
+and every name starting `COREPACK_`, `npm_` (Yarn's `npm_package_*`,
+`npm_lifecycle_event`, `npm_execpath`, `npm_node_execpath` and
+`npm_config_*`), `XDG_` or `YARN_`.
 
 What it does not isolate, and known limits:
 
@@ -337,6 +349,10 @@ What it does not isolate, and known limits:
   hoisted `node-modules` checkout resolves does not resolve here. The
   project's Yarn `plugins` are not loaded.
 - What a script writes outside its declared outputs is lost.
+- The scratch directory's absolute path differs on every run, and the script
+  sees it as its working directory, `INIT_CWD`, `PROJECT_CWD`, `HOME` and
+  `TMPDIR`; an output that embeds one of these (a source map's absolute
+  path, a build tool's cache key) differs on every run too.
 - Yarn's install state is Yarn's internal format, not an API: each Yarn
   version this ruleset supports is tested with it, and a Yarn that changes it
   breaks the run until the ruleset follows.
@@ -421,8 +437,10 @@ without `sources`, and hold no link into the project.
 Analysis of `:project`, and so of every workspace's target, fails naming the
 file for a source outside the project's directory, in another repository,
 under a `node_modules` or `.yarn` directory, at a name the install
-repository's root already holds, or at the same project path as another
-source; and naming the link for a `link:` directory holding no file among
+repository's root already holds, at the same project path as another source,
+or that is the project's `yarn.lock` (a package-script run's lockfile is the
+one the install read, which its install state was checked against); and
+naming the link for a `link:` directory holding no file among
 `sources`. A source that is a directory fails its copy action, naming it. When the install fails,
 only `:node_modules`, which reports why, and `:pin` exist.
 
@@ -436,7 +454,7 @@ only `:node_modules`, which reports why, and `:pin` exist.
 | `outs` | `[]` | Files the script writes, relative to the workspace. |
 | `out_dirs` | `[]` | Directories the script writes, relative to the workspace. At least one output, among both, is required. |
 | `srcs` | `[]` | Further inputs, placed at their paths in the project. |
-| `env` | `{}` | Variables added to the script's environment, except those the run sets. |
+| `env` | `{}` | Variables added to the script's environment, except those the run, Yarn or Bazel's test protocol sets. |
 | `ci` | `True` | Whether `CI` is `true`; `False` leaves it unset. |
 
 ### `yarn_run_test` (rule)
