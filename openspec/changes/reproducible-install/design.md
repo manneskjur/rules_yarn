@@ -15,7 +15,7 @@ All runs on macOS (Darwin 27.2.0, arm64), bazelisk with Bazel 9.2.0 unless state
 
 ### Today's tree is not reproducible, only because of absolute paths
 
-`e2e/install` copied to `/tmp/rp/A` and `/tmp/rp/B` (two project paths), each with `local_path_override` to this checkout, fetched with `--output_base=/tmp/rp/obA` and `/tmp/rp/obB` (`bazelisk query @npm//:node_modules`, 7.95 s cold, 4.77 s with the repository cache warm). A comparison script (byte for byte; links compared by target) found 12 differing entries, all absolute paths, and 48 occurrences of an output base or project root in the trees:
+`e2e/install` copied to `/tmp/rp/A` and `/tmp/rp/B` (two project paths), each with `local_path_override` to this checkout, fetched with `--output_base=/tmp/rp/obA` and `/tmp/rp/obB` (`bazelisk query @npm//:node_modules`, 7.95 s cold, 4.77 s with the repository cache warm; these time a query, which fetches but builds nothing, and are not the acceptance baseline, which is re-taken as the build measured). A comparison script (byte for byte; links compared by target) found 12 differing entries, all absolute paths, and 48 occurrences of an output base or project root in the trees:
 
 - `install_config.json`, `plan_config.json`, `pin_config.json`: absolute paths to the project, the output directory, Yarn, bsdtar, js-yaml, the pins, the yarnrc and tarballs;
 - links into the output base: `node_modules.bzl`, `pin.cjs`, `yarn.js`;
@@ -37,15 +37,17 @@ A toy rule (reads `Label("//:input.txt")`, runs `execute`, writes files, returns
 - **Recorded inputs are re-validated on every reuse.** A candidate is used only if each input it recorded still has the recorded value (8.3.0 `RepositoryDelegatorFunction.java` 236-254, 724-787 and `RepoRecordedInput.isAnyValueOutdated` 122-143; 9.2.0 `RepositoryFetchFunction.java` 261-279, `DigestWriter.java` 104-130).
 - **Main-repository files.** A watched or read main-repository file is recorded by repository-relative path and content digest (`StarlarkBaseExternalContext.java` @8.3.0 1541-1545, @9.2.0 1646-1650), so a checkout at another path with the same content hits, as the toy showed. A file in another repository is recorded as `@@<canonical>//<path>` with a digest; validating it fetches that repository.
 - **Environment.** `getenv` is recorded; `repository_ctx.os.environ` is not (`StarlarkOS.java`). `os.name` and `os.arch` are not recorded inputs in either version; 9.2.0 keys them, 8.3.0 does not.
+- **Implicit watching.** `repository_ctx.path(label)` watches nothing by default in either version: `getPathFromLabel` watches only when `--incompatible_no_implicit_watch_label` is false, and it defaults to true (`StarlarkBaseExternalContext.java` @8.3.0 2261-2273 with `BuildLanguageOptions.java` @8.3.0 303; @9.2.0 2354-2378 with 290; found by the plan's reviewer). Every file whose content reaches the tree is therefore watched or read explicitly.
+- **Absolute links.** 9.2.0's link check treats an absolute link to a path outside every Bazel root as safe for the local cache (`RepositoryUtils.java` @9.2.0 116-213), so neither version enforces "no absolute path"; only this change's test does.
 - **Remote.** 9.2.0 has a remote contents cache behind `--experimental_remote_repo_contents_cache` (`RemoteStartupOptions.java` @9.2.0 27-39), which also requires every link to resolve inside the repository. It is experimental and not used here; the design keeps the tree eligible for it anyway, since that is the same rule as the local cache's.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- A fresh output base with the repository cache warm and the project unchanged does not run Yarn and builds any target of the install, `:packages/a/production` included, with every action a cache hit when the disk cache is shared.
+- A fresh output base sharing the repository cache and disk cache of an earlier build of the same project, unchanged, does not run Yarn, and building any target of the install, `:packages/app/production` included, has every spawn a disk-cache hit.
 - The install repository's tree is byte-identical across output bases and project paths, and holds no absolute path.
-- Nothing host-dependent enters the tree unless it is in the key.
+- Nothing host-dependent enters the tree unless it is in the key, so that every successful install can be reproducible, `current` included.
 
 **Non-Goals:**
 
@@ -56,75 +58,72 @@ A toy rule (reads `Label("//:input.txt")`, runs `execute`, writes files, returns
 
 ## Decisions
 
-### Reproducible only when the architectures are explicit
+### The host is in the key, so `current` is reproducible
 
-The install repository returns `repo_metadata(reproducible = True)` exactly when the install succeeded and `supported_architectures` names all three of `os`, `cpu` and `libc`, none containing `current`. Otherwise it returns nothing, as today.
+The module extension passes each install repository a `host` attribute: `<os>_<cpu>` as `_host()` computes it today (`darwin_arm64`, `linux_amd64`, …), and on Linux a libc suffix, `_glibc` or `_musl`. The repository returns `repo_metadata(reproducible = True)` whenever the install succeeds and `host` covers everything `current` can resolve to: always on macOS, where Yarn's host libc is null; on Linux whenever the libc suffix is known.
 
-Yarn fills a missing key with `current`, and `current` is the host's OS, CPU and (on Linux) libc. An install with an implicit architecture holds the host's optional packages, so its contents are host-dependent through a value no key covers on 8.3.0, and on 9.2.0 only partly (libc is not keyed). The two choices:
+Why the attribute: on 8.3.0 the predeclared input hash has no OS or architecture, and a recorded input for one host's Node.js (`@@<nodejs repo for darwin_arm64>//…`) validates on another host by fetching that repository, so without it a Linux host could reuse a macOS tree. On 9.2.0 `DigestWriter` keys `os.name` and `os.arch` but not libc. An attribute is in the key on both versions. With the host keyed, an install that leaves architectures to `current` — the default, e2e's own `production` example, and every install that only runs tools on the developer's machine — is as well keyed as an explicit one, so nothing about the attribute's meaning or default changes, upstream compatibility included, and every successful install is cached. A failed install is not reproducible, so a fixed failure (a registry outage, say) is not cached.
 
-- **Refuse an implicit architecture.** Every install becomes reproducible, but every module using the fork, or upstream rules_yarn's interface, has to add `supported_architectures`; installs that exist only to run tools on the developer's host gain a declaration that says nothing.
-- **Leave it non-reproducible there (chosen).** The default stays the host's, as upstream and the existing "Architectures" requirement say, and costs what it costs today. A project opts into the cache by stating its architectures, which a project building images for another platform must do anyway.
+The libc suffix comes from the first step of Yarn's own `getLibc` (`nodeUtils.getLibc` in 4.18.0, mirrored by `getLibc()` in `driver.js`): the extension reads `/usr/bin/ldd` and looks for the same markers (`GLIBC`, `GNU libc`, `GNU C Library` → `glibc`; `musl` → `musl`). Yarn's second step, the shared objects in Node's process report, cannot run in Starlark; when the header decides nothing, the suffix is `_unknown`, and the repository is then reproducible only if `supported_architectures` names `libc` without `current`. The yarn extension is already `reproducible = True` (`extensions.bzl`), so it is not kept in the lockfile and reads the header afresh in every output base.
 
-It matches production closures (production-closure, tasks.md 4.4), which already require all three keys for the same reason and allow `current` as a stated choice; the install's own reproducibility only adds that `current` is not a fixed value.
+The check that `host` tells the truth is a pure function in the driver, `hostErrors(declared, actual)`, where `actual` is computed from `process.platform`, `process.arch` and `getLibc()`; a mismatch fails the fetch naming both. A pure JavaScript function is unit-testable from `//tests/install`, which `repository.bzl` (visibility `//yarn/...`) is not. With `_unknown`, the libc part is not compared.
 
-Upstream compatibility decides it: the attribute's meaning and default are unchanged, and nothing that fetches today fails. A failed install is not reproducible either, so a fixed failure (for example a registry outage) is not cached.
+### Node.js, bsdtar, js-yaml and the Yarn bundle, by label, watched
 
-### The host is in the key
+The driver runs on the Node.js of the rules_nodejs toolchain repository the fork's module uses (`@nodejs_<host>//:bin/nodejs/bin/node`) and extracts with the fork's bsdtar (`_BSDTAR[host]`). Since `path(label)` watches nothing (Evidence), each is watched explicitly, as are the programs (`_PROGRAMS`, already) and js-yaml's tree (already). The Yarn bundle, `attr.yarn` (`repository.bzl` 126), is not watched today; it is added, so that an `override_repo` of the distribution, which leaves every attribute the same, installs again. The environment Yarn runs with is built from scratch (`_run()` sets every inherited variable to `None`); `repository_ctx.os.environ` is read only for its names and reaches nothing in the tree; the rule calls no `getenv`.
 
-Explicit architectures make Yarn's selection host-independent, but the tree still depends on the host through the programs that produce it: the Node.js and bsdtar binaries are chosen by `repository_ctx.os` (`_host()`), and on 8.3.0 neither the OS nor the architecture is in the key. Their labels are recorded inputs, but a recorded `@@<node repo for darwin_arm64>//...` input validates on a Linux host too (by fetching that repository), so a Linux host could reuse a macOS tree.
-
-The module extension passes the host to the install repository as an attribute, `host` (`<os>_<arch>` as `_host()` computes it today), and declares itself `os_dependent = True, arch_dependent = True`, so the extension's result and the repository's key change with the host on both Bazel versions. The repository rule fails if `host` disagrees with `repository_ctx.os`, so the attribute cannot lie. On 9.2.0 this duplicates `DigestWriter`'s own OS and architecture, which costs nothing.
-
-Whether the trees from two hosts would be identical is not claimed (case-insensitive filesystems, below); keying the host avoids depending on it.
-
-### Node.js and bsdtar by label, watched
-
-The driver runs on the Node.js binary of the rules_nodejs toolchain repository the fork's module already uses (`@nodejs_<host>//:bin/nodejs/bin/node`), and extracts with the fork's bsdtar (`_BSDTAR[host]`). Both are resolved with `repository_ctx.path(Label(...))` and watched explicitly, so their digests are recorded inputs whatever the implicit-watch default; a different Node.js version (the root module's `node.toolchain`) is a different input and refetches. No `PATH` lookup is involved, and the environment Yarn runs with is built from scratch (`_run()` sets every inherited variable to `None`), so nothing from the environment reaches the tree; `repository_ctx.os.environ` is only read for its names and is not part of the contents. The audit of every `watch`, `getenv` and `os` use is task 1.2; the rule today makes no `getenv` call.
+On reuse, each of these recorded inputs is re-validated, which fetches its repository (`@nodejs_<host>`, `@bsd_tar_<host>`, `js_yaml`, the distribution) if the output base does not have it. That cost is part of the acceptance measurement.
 
 ### No absolute path in the tree
 
 Each item from the evidence, resolved:
 
-- **Staged project files** (`stage/*`): copied (`repository_ctx.file(dest, repository_ctx.read(label))`) instead of linked. `read` records the input, so a change refetches as before. This also removes links into the main repository, which 9.2.0 treats as ineligible for the cache.
-- **`node_modules.bzl`**: copied from the fork's label, read and watched, instead of linked into the fork's repository.
-- **`yarn.js`, `pin.cjs`**: not placed in the repository. The generated `BUILD` file's pin target takes `pin.cjs`, `check.js`, `lockfile.js`, the Yarn bundle and the js-yaml package as labels in its runfiles, and `pin.cjs` finds them and its configuration through runfiles instead of `dirname(argv[1])`. Its configuration (`pin_config.json`) holds repository-relative paths and labels only.
+- **Staged project files** (`stage/*`): copied (`repository_ctx.file(dest, repository_ctx.read(label), executable = False)`) instead of linked. `read` records the input, so a change refetches as before, and the tree no longer links into the main repository, which 9.2.0 treats as ineligible for the cache.
+- **`node_modules.bzl`**: copied from the fork's label, read (and so recorded), `executable = False`.
+- **`pin.cjs`**: not placed in the repository. The generated pin target takes `pin.cjs`, `check.js`, `lockfile.js`, the Yarn bundle and js-yaml as labels in its runfiles, and `pin.cjs` finds them and its configuration through runfiles instead of `dirname(argv[1])`. `pin_config.json` holds repository-relative paths and labels only.
+- **`yarn.js`**: not placed in the repository. Both of its consumers take the label instead: the pin target, above, and `yarn_project(yarn = "yarn.js")` (`repository.bzl` 295), which is given `str(attr.yarn)`, the distribution's canonical label. A canonical name is in the tree then, but it is the attribute's own value, so it is in the key.
 - **`plan_config.json`, `install_config.json`, `plan.json`, the driver's errors file**: written for the run and deleted before the rule returns; the reserved-name list is computed after the deletion.
-- **Error text**: on a failed install the driver replaces the working directory, the output base and the project root in Yarn's output with fixed placeholders before writing the error `BUILD` file. A failed install is not reproducible, so this is for stable messages, not for the cache.
-
-A test proves the result (Tests).
+- **Error text**: on a failed install the driver replaces the working directory, the output base and the project root in Yarn's output with fixed placeholders. A failed install is not reproducible, so this is for stable messages, not the cache.
 
 ### Failure modes
 
-- A contents cache disabled (`--repo_contents_cache=`) or a forced fetch: today's behaviour.
-- A recorded input changed: the candidate is rejected and the repository fetched again, as with any recorded input; the "Refetch on change" requirement is unchanged.
-- A tree from an older version of the fork: the transitive `.bzl` digest is in the key, so a new fork version never reuses an old tree.
+- Contents cache disabled (`--repo_contents_cache=`) or a forced fetch: today's behaviour.
+- A recorded input changed: the candidate is rejected and the repository fetched again; "Refetch on change" is unchanged.
+- A new version of the fork: `repository.bzl` loads no other `.bzl` file, so the transitive `.bzl` digest covers only `repository.bzl` itself; what forces a refetch when only JavaScript changes is the recorded inputs, the driver and every program it loads (`_PROGRAMS`, watched) and `node_modules.bzl` (read). `pin.cjs` and its modules are no longer in the tree: the generated pin target takes them by label, so a change reaches it through the build graph.
 
 ## Tests
 
-- `install_reproducible_test.sh`: one project at two paths, fetched in two output bases each with `--repo_contents_cache=` (so both fetches run); the two trees must be byte-identical (links compared by target), and a scan of every file's bytes and every link target for each output base, project root and `/tmp`/`$HOME` prefix must find nothing. Red on today's code: the spike found 12 differing entries and 48 absolute paths.
-- The same test, cache on: a fresh output base sharing the repository cache does not run Yarn (the driver appends to a counter file outside Bazel given by a test-only environment variable that is not passed to Yarn, or the test counts the `contents` candidates), and `bazelisk build @npm//:packages/a/production` with a shared `--disk_cache` reports every action as a disk cache hit.
-- Implicit architectures: no `contents` candidate is written, and a second output base runs Yarn.
-- Host attribute mismatch: refused.
+The consumer's Bazel in `tests/integration/consumer.sh` (`b()`) runs with `--repo_contents_cache=` by default. Otherwise a shared contents cache would make existing tests vacuous: `touch_pins` would toggle between two cached trees, and `install_host_test.sh`'s guards (its lines 43-50) would be checked with Yarn never running. Only the new tests opt in, through a separate function.
+
+- `install_reproducible_test.sh`:
+  - one project at two paths, fetched in two output bases with the contents cache disabled: the trees are byte-identical, links compared by target;
+  - every file's bytes and every link target scanned for the output bases, the output user root, the repository cache, Bazel's install base, the test's `$work`, the two project paths, and the real path of each (macOS `/var` is `/private/var`): none found. The output user root, repository cache and install base are the same for both output bases, so byte identity alone cannot catch them; a generic `/tmp` substring is not scanned, since package sources may contain it;
+  - red on today's code: the spike found 12 differing entries and 48 absolute paths;
+  - with the contents cache on, a fresh output base sharing the repository cache: `external/<install repo>` is a link into `<repository cache>/contents`, and the number of candidates under `contents/<hash>/` is unchanged by the second fetch, so the second fetch ran nothing. This is checked structurally, with no counter: a test-only environment variable would be wiped by `_run()` or, read through `getenv`, become a recorded input of the shipped rule;
+  - `bazelisk build @npm//:packages/app/production` there, with a shared `--disk_cache`: every spawn a disk-cache hit (internal file-write and symlink actions always run, and are not spawns);
+  - a failed install, and on Linux a `_unknown` libc with `current`, write no candidate;
+  - `host` is among the install repository's attributes (`bazel query --output=build`), with the host's value. That is the "Another host" scenario's mechanism; a second host is not available to the test.
+- `//tests/install:driver_test`: `hostErrors` accepts the host's own value and refuses another OS, CPU or libc, naming both; `_unknown` skips the libc comparison.
+- Both Bazel versions: the integration tests' Bazel is pinned per platform in `MODULE.bazel` (`bazel_binary_<platform>`, 9.2.0, the version in `.bazelversion`). A second set, `bazel_8_3_0_binary_<platform>`, pinned by the SHA-256 Bazel publishes, and an alias `//tests/integration:bazel_8`, let `install_reproducible_test` run under 8.3.0 as a second target. 8.3.0 is the version where `host` is the only host part of the key.
 
 ## Acceptance measurement
 
-Wall time of `bazelisk build @npm//:packages/a/production` (e2e) and of the Backstage backend's production target, each in four cases, recorded in this file:
+Wall time of `bazelisk build @npm//:packages/app/production` in e2e/install (its install uses `current` for all three keys, so it is reproducible under this change), and of the Backstage backend's production target, each in four cases, recorded in this file:
 
 1. cold: empty repository cache, contents cache, disk cache and output base;
-2. a fresh output base with a warm repository cache and the contents cache disabled (today's best case: Yarn runs);
-3. a fresh output base with a warm contents cache and disk cache (the goal: no Yarn, no actions executed);
+2. a fresh output base with a warm repository cache and the contents cache disabled: Yarn runs (today's best case);
+3. a fresh output base with a warm contents cache and disk cache: no Yarn, every spawn a disk-cache hit;
 4. an unchanged rebuild in the same output base.
 
-Backstage waits on manneskjur/oja#4338 (the registry the fetch reads through). Baseline for case 2 on e2e: 4.77 s (spike above).
+Case 3 is broken down into validating the recorded inputs (fetching `@nodejs_*`, `@bsd_tar_*`, `js_yaml` and the distribution from the repository cache), and the build. The baseline for case 2 is re-taken as this build on today's code; the spike's 4.77 s timed a query. Backstage waits on manneskjur/oja#4338.
 
 ## Risks / Trade-offs
 
-- **Case-insensitive filesystems.** Yarn extracts on the host's filesystem; a package shipping `README` and `readme` extracts differently on APFS (case-insensitive by default) and ext4. Keying the host separates macOS from Linux trees, but two macOS hosts with differently configured volumes would share a key. Accepted: the trees are still each host's correct install; noted as an open question for the consumer.
-- **libc.** `getLibc()` reads `/usr/bin/ldd` when libc is `current`; an install with `current` is not reproducible, so it does not reach the cache.
+- **Case-insensitive filesystems.** Yarn extracts on the host's filesystem; a package shipping `README` and `readme` extracts differently on APFS (case-insensitive by default) and ext4. The host key separates macOS from Linux, but two macOS hosts with differently configured volumes share a key. Accepted, and named in the spec.
+- **libc not decided by the header.** A Linux host whose `/usr/bin/ldd` names neither libc is not reproducible under `current`; correct, and only slower.
 - **The 8.3.0 semantics hash.** `starlarkSemantics.hashCode()` is in 8.3.0's key; the toy showed hits across separate servers on one host, but stability across Bazel builds is not established. A miss costs a refetch, not a wrong tree.
-- **Cache size.** Each distinct install keeps a full tree under the repository cache until 14 days unused. Accepted; defaults are manneskjur/oja#4339.
+- **Cache size.** Each distinct install keeps a full tree under the repository cache until 14 days unused. Defaults are manneskjur/oja#4339.
 
 ## Open Questions
 
-- The 9.2.0 line where implicit watching of `repository_ctx.path(label)` is decided was not located; the design watches explicitly so it does not depend on it.
-- That the canonical repository name is in 8.3.0's key comes from `serializeRule`; a run with two module names for one install would confirm it.
+- That the canonical repository name is in 8.3.0's key comes from `serializeRule`; the two-module run in the test would confirm it if it is added.
