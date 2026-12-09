@@ -72,7 +72,9 @@ function npmTarballPaths(resolution) {
 // A project-relative path that stays inside the project, or null.
 function insideProject(from, file) {
   if (path.isAbsolute(file)) return null;
-  const joined = path.normalize(path.join(from, file));
+  // path.normalize keeps a trailing slash, which would let `link:./` pass as
+  // a directory other than the one it names.
+  const joined = path.normalize(path.join(from, file)).replace(/\/+$/, "") || ".";
   if (joined === ".." || joined.startsWith("../")) return null;
   return joined;
 }
@@ -105,7 +107,7 @@ class Checker {
   link(resolution, range) {
     const parent = range.params && typeof range.params.locator === "string" ? range.params.locator : null;
     const owner = parent ? workspaceOf(parent) : null;
-    if (owner === null) {
+    if (owner === null || !(owner === "." || this.input.workspaces.has(path.normalize(owner)))) {
       this.errors.push(`yarn.lock entry ${resolution} links a directory but is not declared by a workspace, so the directory it names cannot be placed in the project`);
       return;
     }
@@ -117,6 +119,10 @@ class Checker {
     const declaring = path.normalize(owner);
     if (target === "." || target === declaring || declaring.startsWith(`${target}/`)) {
       this.errors.push(`yarn.lock entry ${resolution} links ${target}, which is the workspace that declares it or one of its ancestors`);
+      return;
+    }
+    if (target.split("/").some((segment) => segment === "node_modules" || segment === ".yarn")) {
+      this.errors.push(`yarn.lock entry ${resolution} links ${target}, which is under a node_modules or .yarn directory and so cannot be among the project's sources`);
     }
   }
 
