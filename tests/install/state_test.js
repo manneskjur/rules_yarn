@@ -19,13 +19,28 @@ const {keptInstallState, yarnEnvironment} = require("../../yarn/private/install/
 
 const YARN = process.env.YARN_JS;
 const RC = ".rules-yarn-test.yml";
-const YARN_VERSION = cp.execFileSync(process.execPath, [YARN, "--version"], {encoding: "utf8", env: {YARN_IGNORE_PATH: "1"}}).trim();
+const versionOf = (bundle) => cp.execFileSync(process.execPath, [bundle, "--version"], {encoding: "utf8", env: {YARN_IGNORE_PATH: "1"}}).trim();
+const YARN_VERSION = versionOf(YARN);
+
+// Every version YARN_VERSIONS names, read from versions.bzl.
+function fetchedVersions() {
+  const versions = fs.readFileSync(process.env.VERSIONS_BZL, "utf8");
+  const start = versions.indexOf("YARN_VERSIONS = {");
+  const table = versions.slice(start, versions.indexOf("}", start));
+  return [...table.matchAll(/^\s+"([^"]+)":/gm)].map((m) => m[1]);
+}
+
+// The bundle of every such version, each fetched by its digest
+// (tests/install/yarn_bundles.bzl): <dir of YARN_BUNDLES>/<version>/yarn.js.
+function bundleOf(version) {
+  return path.join(path.dirname(process.env.YARN_BUNDLES), version, "yarn.js");
+}
 
 // A project with a workspace, laid out by the pinned Yarn with the pnpm linker
 // and no network, as the install lays one out. With `throughLink`, Yarn runs
 // in it through a symbolic link to its directory, so that the path the
 // install knows it by is not its real path.
-function installed({throughLink = false} = {}) {
+function installed({throughLink = false, yarn = YARN, version = YARN_VERSION} = {}) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TEST_TMPDIR || os.tmpdir(), "state-")));
   for (const sub of ["home", "global", "cache", "real/packages/w"]) fs.mkdirSync(path.join(dir, sub), {recursive: true});
   let project = path.join(dir, "real");
@@ -33,10 +48,10 @@ function installed({throughLink = false} = {}) {
     fs.symlinkSync("real", path.join(dir, "project"));
     project = path.join(dir, "project");
   }
-  fs.writeFileSync(path.join(project, "package.json"), JSON.stringify({name: "root", private: true, packageManager: "yarn@4.18.0", workspaces: ["packages/*"], dependencies: {w: "workspace:*"}}));
+  fs.writeFileSync(path.join(project, "package.json"), JSON.stringify({name: "root", private: true, packageManager: `yarn@${version}`, workspaces: ["packages/*"], dependencies: {w: "workspace:*"}}));
   fs.writeFileSync(path.join(project, "packages/w/package.json"), JSON.stringify({name: "w", version: "1.0.0"}));
   fs.writeFileSync(path.join(project, RC), "enableNetwork: false\n");
-  const result = cp.spawnSync(process.execPath, [YARN, "install"], {
+  const result = cp.spawnSync(process.execPath, [yarn, "install"], {
     cwd: project,
     env: {...yarnEnvironment(dir, RC), YARN_ENABLE_IMMUTABLE_INSTALLS: "false"},
     encoding: "utf8",
@@ -45,17 +60,20 @@ function installed({throughLink = false} = {}) {
   return {dir, project, lockfile: fs.readFileSync(path.join(project, "yarn.lock"), "utf8"), gz: fs.readFileSync(path.join(project, ".yarn/install-state.gz"))};
 }
 
-test("the lockfile checksum is the one Yarn records, and Yarn's state holds the pnpm linker's record", () => {
-  const {lockfile, gz} = installed();
-  const written = v8.deserialize(zlib.gunzipSync(gz));
-  assert.equal(state.lockfileChecksum(lockfile, YARN_VERSION), written.lockFileChecksum);
-  assert.ok(written.linkersCustomData.has(state.formatOf(YARN_VERSION).pnpmLinkerKey), [...written.linkersCustomData.keys()].join(", "));
-});
+// Each version's format against a state that version's own bundle writes.
+for (const version of fetchedVersions()) {
+  test(`Yarn ${version}: the lockfile checksum is the one Yarn records, and Yarn's state holds the pnpm linker's record`, () => {
+    const yarn = bundleOf(version);
+    assert.equal(versionOf(yarn), version, `the bundle fetched for ${version}`);
+    const {lockfile, gz} = installed({yarn, version});
+    const written = v8.deserialize(zlib.gunzipSync(gz));
+    assert.equal(state.lockfileChecksum(lockfile, version), written.lockFileChecksum);
+    assert.ok(written.linkersCustomData.has(state.formatOf(version).pnpmLinkerKey), [...written.linkersCustomData.keys()].join(", "));
+  });
+}
 
 test("the install state's format is known for every Yarn version the ruleset fetches", () => {
-  const versions = fs.readFileSync(process.env.VERSIONS_BZL, "utf8");
-  const table = versions.slice(versions.indexOf("YARN_VERSIONS = {"), versions.indexOf("}", versions.indexOf("YARN_VERSIONS = {")));
-  const fetched = [...table.matchAll(/^\s+"([^"]+)":/gm)].map((m) => m[1]);
+  const fetched = fetchedVersions();
   assert.ok(fetched.length > 0, "no version read from versions.bzl");
   assert.deepEqual(Object.keys(state.FORMATS).sort(), fetched.sort());
   assert.ok(fetched.includes(YARN_VERSION), `the test's Yarn ${YARN_VERSION} is not among ${fetched}`);
@@ -103,6 +121,19 @@ test("a state naming the root other than at the start of a path, or the install'
   const cached = v8.serialize({lockFileChecksum: "x", linkersCustomData: new Map([["k", {p: "/r/out/work/cache/x.zip"}]])});
   assert.throws(() => state.keepState(cached, ["/r/out/work/project"], ["/r/out"]), /names the install's own directory \/r\/out/);
   assert.doesNotThrow(() => state.keepState(v8.serialize({p: "/r/out/work/project/x"}), ["/r/out/work/project"], ["/r/out"]));
+});
+
+test("a path is named by whole segments: a sibling whose name starts the same is not the root or the install's directory", () => {
+  const siblings = v8.serialize({p: "/r/out_dev/x", r: "-I/r/out-2/z"});
+  assert.doesNotThrow(() => state.keepState(siblings, ["/r/out/work/project"], ["/r/out"]));
+  assert.doesNotThrow(() => state.keepState(v8.serialize({q: "/r/proj_dev/y"}), ["/r/proj"], ["/o"]));
+  for (const p of ["file:/r/out", "-I/r/out/include"]) {
+    assert.throws(() => state.keepState(v8.serialize({p}), ["/r/out/work/project"], ["/r/out"]), /names the install's own directory/, p);
+  }
+});
+
+test("keepState takes the install's own directories explicitly", () => {
+  assert.throws(() => state.keepState(v8.serialize({}), ["/r/p"]), /keepState needs the install's own directories/);
 });
 
 test("a run refuses a state it cannot read, one without the pnpm linker's record, and one for another lockfile", () => {

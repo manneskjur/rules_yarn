@@ -346,6 +346,7 @@ sh_test(
         "$(rlocationpath state_test.js)",
         "YARN_JS=$(rlocationpath @yarn)",
         "VERSIONS_BZL=$(rlocationpath //yarn/private:versions.bzl)",
+        "YARN_BUNDLES=$(rlocationpath @yarn_bundles//:BUNDLES)",
     ],
     data = [
         "state_test.js",
@@ -364,6 +365,8 @@ sh_test(
         "@nodejs//:node_bin",
         "//yarn/private:versions.bzl",
         "@yarn",
+        "@yarn_bundles//:BUNDLES",
+        "@yarn_bundles//:bundles",
     ],
     deps = ["@bazel_tools//tools/bash/runfiles"],
 )

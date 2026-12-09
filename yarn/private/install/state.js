@@ -87,24 +87,47 @@ function relocate(value, from, to) {
   throw new Error(`the install state holds a ${Object.prototype.toString.call(value)}, which rules_yarn cannot relocate`);
 }
 
-// Every string of `value`, keys included, that contains `needle`.
-function stringsContaining(value, needle, found = []) {
+// Every string of `value`, keys included, for which `matches` holds.
+function stringsMatching(value, matches, found = []) {
   if (typeof value === "string") {
-    if (value.includes(needle)) found.push(value);
+    if (matches(value)) found.push(value);
   } else if (value instanceof Map) {
     for (const [k, v] of value) {
-      stringsContaining(k, needle, found);
-      stringsContaining(v, needle, found);
+      stringsMatching(k, matches, found);
+      stringsMatching(v, matches, found);
     }
   } else if (value instanceof Set || Array.isArray(value)) {
-    for (const v of value) stringsContaining(v, needle, found);
+    for (const v of value) stringsMatching(v, matches, found);
   } else if (value !== null && typeof value === "object") {
     for (const [k, v] of Object.entries(value)) {
-      stringsContaining(k, needle, found);
-      stringsContaining(v, needle, found);
+      stringsMatching(k, matches, found);
+      stringsMatching(v, matches, found);
     }
   }
   return found;
+}
+
+// Every string of `value`, keys included, that contains `needle`.
+function stringsContaining(value, needle) {
+  return stringsMatching(value, (s) => s.includes(needle));
+}
+
+// Whether `text` names the absolute path `dir` anywhere in it by whole
+// segments, as `relocate` replaces it: `dir` followed by the end or `/`, so
+// `/r/out_dev` does not name `/r/out`. What precedes it is not looked at: a
+// path after `file:`, `=` or `-I` names it, and so, conservatively, does
+// `/x/r/out`.
+function namesPath(text, dir) {
+  for (let i = text.indexOf(dir); i !== -1; i = text.indexOf(dir, i + 1)) {
+    const after = text[i + dir.length];
+    if (after === undefined || after === "/") return true;
+  }
+  return false;
+}
+
+// Every string of `value`, keys included, that names `dir` (namesPath).
+function stringsNaming(value, dir) {
+  return stringsMatching(value, (s) => namesPath(s, dir));
 }
 
 // The install's side: the state Yarn wrote (already gunzipped) with each of
@@ -114,17 +137,19 @@ function stringsContaining(value, needle, found = []) {
 // so is any string still naming one of `forbidden` — the install's own
 // directory, which holds the project and Yarn's cache and home — once the
 // roots are replaced, since that path is gone when a run reads the state.
-function keepState(gunzipped, roots, forbidden = []) {
+function keepState(gunzipped, roots, forbidden) {
+  if (!Array.isArray(roots) || roots.length === 0) throw new Error("keepState needs the project's paths, as a non-empty list");
+  if (!Array.isArray(forbidden)) throw new Error("keepState needs the install's own directories, as a list");
   let state = v8.deserialize(gunzipped);
   for (const root of new Set(roots)) state = relocate(state, root, PLACEHOLDER);
   for (const root of new Set(roots)) {
-    const left = stringsContaining(state, root);
+    const left = stringsNaming(state, root);
     if (left.length > 0) {
       throw new Error(`Yarn's install state names the project's path other than as the start of a path, so it cannot be kept: ${left.slice(0, 3).map((s) => JSON.stringify(s)).join(", ")}`);
     }
   }
   for (const dir of new Set(forbidden)) {
-    const left = stringsContaining(state, dir);
+    const left = stringsNaming(state, dir);
     if (left.length > 0) {
       throw new Error(`Yarn's install state names the install's own directory ${dir} outside the project, so it cannot be kept: ${left.slice(0, 3).map((s) => JSON.stringify(s)).join(", ")}`);
     }
@@ -154,4 +179,4 @@ function restoreState(kept, lockfileText, root, yarnVersion) {
   return relocate(state, PLACEHOLDER, root);
 }
 
-module.exports = {FORMATS, PLACEHOLDER, formatOf, keepState, lockfileChecksum, relocate, restoreState, stringsContaining};
+module.exports = {FORMATS, PLACEHOLDER, formatOf, keepState, lockfileChecksum, namesPath, relocate, restoreState, stringsContaining};
