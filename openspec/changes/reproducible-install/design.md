@@ -119,6 +119,17 @@ Wall time of `bazelisk build @npm//:packages/app/production` in e2e/install (its
 
 Case 3 is broken down into validating the recorded inputs (fetching `@nodejs_*`, `@bsd_tar_*`, `js_yaml` and the distribution from the repository cache), and the build. The baseline for case 2 is re-taken as this build on today's code; the spike's 4.77 s timed a query. Backstage waits on manneskjur/oja#4338.
 
+Measured 2026-12-10 on e2e/install (macOS 27.2 arm64, Bazel 9.2.0 through bazelisk), a copy of the module with `local_path_override` to the checkout measured, every case with its own output base under one output user root, one `--repository_cache` and one `--disk_cache`, `--lockfile_mode=off`; wall time of the client command, server start included; one run each, so differences under a second are noise:
+
+| Case | Before (c593f07) | After (ef24a04) |
+| --- | --- | --- |
+| 1. cold | 57.3 s | 72.8 s |
+| 2. fresh output base, repository cache warm, contents cache off | 11.7 s | 14.0 s |
+| 3. fresh output base, contents and disk caches warm | 6.7 s (Yarn runs) | 3.1 s (no Yarn; 6 disk cache hits, 1 internal) |
+| 4. unchanged rebuild | 0.12 s | 0.12 s |
+
+Cold runs download every module and toolchain from the network, so cases 1 and 2 vary by run more than by code. Case 3's breakdown, in another fresh output base: the fetch phase (`query`) took 2.0 s after and 4.5 s before, the build after it 1.3 s and 1.5 s. A `--profile` of the fetch phase gives the install repository 63 ms after (reuse, with its recorded inputs validated: `@nodejs_darwin_arm64`, `@bsd_tar_toolchains_darwin_arm64`, `js_yaml` and the Yarn distribution each come from the contents cache in under 1 ms) against 2,695 ms before (Yarn's install). The rest of the fetch phase is not the install's: the rules_nodejs module extension alone took 405 ms. Backstage, where the install is the 1 min 22 s focus plus the full install, is still to be measured.
+
 ## Risks / Trade-offs
 
 - **Case-insensitive filesystems.** Yarn extracts on the host's filesystem; a package shipping `README` and `readme` extracts differently on APFS (case-insensitive by default) and ext4. The host key separates macOS from Linux, but two macOS hosts with differently configured volumes share a key. Accepted, and named in the spec.
