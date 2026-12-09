@@ -2,7 +2,14 @@
 
 - [ ] 1.1 A reviewer without this conversation reviews the plan before code; each finding is checked against documentation or a failing test and recorded here.
 - [ ] 1.2 Confirm every new pin in each source it resolves from, and record the URLs: `rules_cc`, `rules_python` 2.5.2, `make` 4.4.1.bcr.3, `llvm` 0.8.27 (dev), and `include_headers`-free use of rules_nodejs 6.7.5's `bin/nodejs` directory.
-- [ ] 1.3 Spike, before tests: build better-sqlite3 12.11.1 by hand with node-gyp 13.0.2 in an action using the `llvm` toolchain on Linux (OrbStack, arm64), to settle the risks on Node's `common.gypi` flags and the C++ library. Record the run.
+- [x] 1.3 Spike, before tests: build better-sqlite3 12.11.1 by hand with node-gyp 13.0.2 in an action using the `llvm` toolchain on Linux (OrbStack, arm64), to settle the risks on Node's `common.gypi` flags and the C++ library. Record the run.
+  - 2026-12-09, Debian 12 arm64 container (OrbStack), Bazel 9.2.0, processwrapper-sandbox: a prototype rule over this fork's install of `better-sqlite3` 12.11.1 ran its locked node-gyp (13.1.0: `npm:latest` resolves when the lockfile is written, and was 13.1.0 that day) with rules_python 2.5.2's Python 3.14, `make` 4.4.1.bcr.3 built by the `llvm` 0.8.27 toolchain, and clang 23 from that toolchain, under `block-network`. `better_sqlite3.node` and `test_extension.node` were built; the toolchain's Node.js 24.21.0 required the package and `select sqlite_version()` returned 3.53.2. Building again in a second output base gave the same SHA-256 for both modules (`0479e048…`, `18091ee2…`) without any prefix map: the toolchain passes `-ffile-compilation-dir=.` and redacts `__DATE__`/`__TIME__`, and no scratch path reaches the module. What the spike changed in the design:
+    - The toolchain's compile and link flags go inside `CC`, `CXX` and `LINK`, not `CFLAGS`/`CXXFLAGS`/`LDFLAGS`: gyp puts the latter after the package's own flags, and the toolchain's default `-std=c++17` then overrode better-sqlite3's `-std=c++20` (20 errors in `v8-local-handle.h`).
+    - The environment of every C/C++ action used (compile and link) is passed, with execroot-relative values made absolute: the `llvm` link wrapper needs `LLVM_CLANGXX` and failed to find a relative `clang++` from `build/`.
+    - The toolchain's static C++ runtime (`cc_toolchain.static_runtime_lib`) is linked in: without it the module, compiled against libc++, failed to load in Node.js (`undefined symbol: std::__1::basic_string…::append`), since Node.js links libstdc++. better-sqlite3's own `-Wl,--exclude-libs,ALL` keeps those symbols private.
+    - The node dir's files come from the Node.js toolchain's `npm_sources` (the repository's `bin/nodejs/**`); the optional `headers` target is a `cc_library` whose `hdrs` drop `common.gypi` and `config.gypi`, which node-gyp then could not find.
+    - rules_python's default runtime has no `interpreter_files_to_run` (it was `None`); its `interpreter` and `files` are used.
+    - The package is copied file by file: a copy that kept the sandbox's links led gyp to the store path, and it wrote outputs relative to it.
 
 ## 2. Tests first
 
