@@ -29,8 +29,12 @@ For each workspace the install declaration names for production (`.` for the roo
 - **THEN** that file is among the location's executables, and a `.bin` link to it is among the target's links
 
 #### Scenario: Package shipping its own node_modules
-- **WHEN** a package's tarball holds a directory named `node_modules` that is not one of Yarn's locations
+- **WHEN** a package's tarball holds a directory named `node_modules` below the package's root that is not one of Yarn's locations
 - **THEN** its files are in that package's artifact and compared like any other
+
+#### Scenario: Package shipping files in its root node_modules
+- **WHEN** a package's tarball holds files in its own root `node_modules` directory, which Yarn's `node-modules` linker empties
+- **THEN** fetching fails, naming the package and the files, and saying the linker empties that directory
 
 #### Scenario: No lifecycle scripts
 - **WHEN** a package in the closure has a `postinstall` script that writes a file
@@ -98,7 +102,7 @@ For each workspace the install declaration names for production (`.` for the roo
 
 #### Scenario: Generated file when the install fails
 - **WHEN** a consumer loads `production.bzl` from an install that failed
-- **THEN** loading fails with the install's message, not a missing file
+- **THEN** loading fails with the install's message, not a missing file, and building a production target fails with the same message
 
 #### Scenario: No production entries
 - **WHEN** an install names no production workspace

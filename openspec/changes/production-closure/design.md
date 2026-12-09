@@ -158,6 +158,18 @@ Known limits:
 - A package at several locations is one artifact placed several times: the image holds its files once per location, as the Dockerfile's does (60 such packages on Backstage).
 - Workspaces' files and `link:` directories are not in the target; `directories` names them. The consumer places its own `package.json` files; the Dockerfile placed the skeleton's packed ones.
 
+## Deviations found while implementing
+
+Each was found by a test or a run of Yarn 4.18.0 during implementation, and recorded here rather than worked around.
+
+- Yarn's `node-modules` linker empties a package's own root `node_modules` directory. A package whose tarball has `node_modules/private/index.js` is laid out with an empty `node_modules` in the production tree, while the install's artifact keeps the file; a `node_modules` directory deeper in the package (`test/node_modules/private/index.js`, as `resolve`'s tests have) is kept. So the "Package shipping its own node_modules" scenario holds for a directory below the package's root; one at the root makes the per-location check fail, as any difference does, and the message says the linker empties that directory. A scenario and a refusals case cover it (`nm-root-shipper` in the fixture registry). The design's claim that such a directory is "compared like any other" stands; what Yarn writes there is not the tarball's.
+- Yarn makes a `.bin` target executable only when the target's real path is inside the project's path as Yarn was given it (`contains(project.cwd, realpath(target)) && chmod(target, 0o755)` in the linker). The driver runs Yarn with `cwd`, which the system reports as a real path, so the fork's runs always make bin targets executable; a run given a path through a symlink (`--cwd /tmp/...` on macOS, where `/tmp` is a link) does not. The ground-truth test gives Yarn the real path, as the fork's runs have it.
+- The umask pin does not show in `executables`: umasks 022, 027 and 077 all leave the owner execute bit, which is what `executables` reports. It is kept, as designed, so that the other mode bits of Yarn's tree are the same on every host; the ground truth runs under 027 and still agrees.
+- When the install fails, each production target exists as an error target with the install's message, like `:node_modules`, so that building one reports why instead of "target not declared".
+- Another apparent name: Bazel refuses one extension repository imported twice into one module (`use_repo(yarn, "npm", prod = "npm")` fails, Bazel 9.2.0), so the test's consumer imports the install as `prod` in a second module, `viewer`, which loads `production.bzl` and builds the view. A label written with an apparent name the install's own repository mapping knows (`@npm//:store/…`) still resolves; the test's check that every label is written `Label("//:store/…")` is what refuses it.
+- Stable labels: a label comes from the production focus's locator, which never sees the install's virtual instances, so the label of a package does not move with them by construction. The test therefore moves the install's artifact for a package in the closure (a dev dependency of `lib` on `peerer` gives the install a virtual instance whose store directory sorts first) and holds the label unchanged; a label keyed on the install's store directory turns it red.
+- Workspace manifests are read for the refusals only when `production` is given, so an install without it reads nothing it did not before.
+
 ## Open Questions
 
 - Should a production entry be able to narrow the install's `supported_architectures` (a subset, refused otherwise), so a macOS developer's install that names both platforms still gives a Linux-only production target? Not needed by the backend's closure today.

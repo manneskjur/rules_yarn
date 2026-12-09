@@ -239,7 +239,11 @@ function deriveProduction({root, installRoot, installLocators, workspaces, linkD
       }
     }
     if (differing.length > 0) {
-      errors.push(`${location} (${locator}) differs from the install's ${install.dir}: ${differing.slice(0, 10).join(", ")}`);
+      // Yarn's node-modules linker owns a package's own node_modules
+      // directory and empties it, so files a package ships there are in the
+      // install's artifact and not in Yarn's tree.
+      const emptied = differing.every((k) => k.startsWith("node_modules/") && !mine.has(k) && theirs.has(k));
+      errors.push(`${location} (${locator}) differs from the install's ${install.dir}: ${differing.slice(0, 10).join(", ")}${emptied ? "; the package ships files in its own node_modules directory, which Yarn's node-modules linker empties, so the install's artifact of it cannot be its production tree" : ""}`);
       continue;
     }
     stores[target] = install.dir;
@@ -261,4 +265,53 @@ function deriveProduction({root, installRoot, installLocators, workspaces, linkD
   };
 }
 
-module.exports = {parseYarnState, devirtualize, storeTarget, deriveProduction};
+// The node-modules linker's settings, which the fork does not carry: a
+// production tree laid out without them would differ from the project's own
+// without saying so.
+const LINKER_SETTINGS = ["nmHoistingLimits", "nmSelfReferences", "nmMode"];
+
+// What is refused before any Yarn run when `production` is given, and the
+// name each entry's workspace is given to Yarn by. production: the entries,
+// workspace directories (`.` for the root). workspaces: the install's
+// workspaces other than the root. architectures: the install's
+// `supported_architectures`. yarnrc: the project's .yarnrc.yml text, or null.
+// manifests: each staged manifest, by its workspace's directory.
+function productionRefusals({production, workspaces, architectures, yarnrc, manifests, yaml}) {
+  const errors = [];
+  const names = {};
+  if (production.length === 0) return {errors, names};
+  if (Object.keys(architectures || {}).length === 0) {
+    errors.push("`production` is given without `supported_architectures`, which would make the production closure the host's platform packages; name the architectures the production tree is for in `supported_architectures`");
+  }
+  const known = new Set([".", ...workspaces]);
+  for (const entry of production) {
+    if (!known.has(entry)) {
+      errors.push(`\`production\` names ${entry}, which is not one of the install's workspaces (\`workspaces\`, or \`.\` for the root)`);
+      continue;
+    }
+    const name = (manifests[entry] || {}).name;
+    if (typeof name !== "string" || name === "") {
+      errors.push(`${entry === "." ? "" : entry + "/"}package.json has no \`name\`, so Yarn cannot focus it for \`production\``);
+      continue;
+    }
+    names[entry] = name;
+  }
+  if (yarnrc !== null && yarnrc !== undefined) {
+    const doc = parseSyml(yarnrc, yaml, ".yarnrc.yml");
+    const layers = [doc];
+    if (doc && typeof doc === "object" && typeof doc.onConflict === "string" && doc.value && typeof doc.value === "object") layers.push(doc.value);
+    for (const setting of LINKER_SETTINGS) {
+      if (layers.some((layer) => layer && typeof layer === "object" && Object.hasOwn(layer, setting))) {
+        errors.push(`.yarnrc.yml sets ${setting}, a setting of the node-modules linker the install does not carry, so \`production\` cannot lay the tree out as the project would`);
+      }
+    }
+  }
+  for (const [dir, manifest] of Object.entries(manifests).sort(([a], [b]) => byBytes(a, b))) {
+    if (manifest && typeof manifest === "object" && Object.hasOwn(manifest, "installConfig")) {
+      errors.push(`${dir === "." ? "" : dir + "/"}package.json sets installConfig, a setting of the node-modules linker the install does not carry, so \`production\` cannot lay the tree out as the project would`);
+    }
+  }
+  return {errors, names};
+}
+
+module.exports = {parseYarnState, devirtualize, storeTarget, deriveProduction, productionRefusals};

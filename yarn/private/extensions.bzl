@@ -203,6 +203,7 @@ def _create_install(module_ctx, name, tag, version):
         package_json = tag.package_json,
         patches = tag.patches,
         pins = tag.pins,
+        production = tag.production,
         sources = str(tag.sources) if tag.sources else "",
         supported_architectures = tag.supported_architectures,
         tarballs = tarballs,
@@ -296,6 +297,11 @@ When given, the install repository copies them into its tree at their paths rela
         ),
         "build": attr.string_list(
             doc = """Packages whose native module is built, Linux only: each name's every installed version is built by its locked node-gyp in an action whose Python, make, C/C++ toolchain and Node.js headers come from Bazel. The package's own lifecycle scripts never run. See the README's "Native modules".""",
+        ),
+        "production": attr.string_list(
+            doc = """Workspaces, by directory relative to the project root (`.` for the root), to give a production closure: exactly what `yarn workspaces focus <workspace> --production` installs with Yarn's `node-modules` linker and lifecycle scripts disabled, as the install's own package artifacts at Yarn's paths. Each gives a target, `:<workspace>/production` (`:production` for the root), carrying `YarnProductionInfo`, and an entry of `PRODUCTION` in the repository's `production.bzl`; each package it holds gets a target, `:store/<name>@<version>-<hash>`. See the README's "Production closures".
+
+Fetching fails, naming the cause, when an entry is not a workspace or the workspace has no `name`; when `supported_architectures` is not given; when `.yarnrc.yml` sets `nmHoistingLimits`, `nmSelfReferences` or `nmMode`, or a manifest sets `installConfig`; when a workspace in the closure declares `bin`; and when the focus asks the registry for anything the install did not fetch, as it does for a dependency whose range a dev dependency overrides in `yarn.lock`.""",
         ),
         "supported_architectures": attr.string_list_dict(
             doc = """Yarn's `supportedArchitectures`: lists under `os`, `cpu` and `libc`, each value a Node.js platform, architecture or C library name, or `current` for the host's.
