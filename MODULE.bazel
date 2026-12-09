@@ -124,6 +124,48 @@ http_file(
     urls = ["https://github.com/bazelbuild/bazel/releases/download/9.2.0/bazel-9.2.0-linux-x86_64"],
 )
 
+# Bazel 8.3.0, the oldest version the module supports (bazel_compatibility
+# above), for the tests that must hold on both: the repository contents
+# cache's key differs between 8.3.0 and 9.2.0. Pinned by the SHA-256 Bazel
+# publishes beside each binary at
+# https://github.com/bazelbuild/bazel/releases/download/8.3.0/bazel-8.3.0-<platform>.sha256;
+# //tests/integration:bazel_8_binary_test checks the version.
+http_file(
+    name = "bazel_8_3_0_binary_darwin_arm64",
+    dev_dependency = True,
+    downloaded_file_path = "bazel",
+    executable = True,
+    sha256 = "aa7c825a76cc4df67c62bd4d1d8ae2f4611768483b619d640d3fac4d94565c70",
+    urls = ["https://github.com/bazelbuild/bazel/releases/download/8.3.0/bazel-8.3.0-darwin-arm64"],
+)
+
+http_file(
+    name = "bazel_8_3_0_binary_darwin_x86_64",
+    dev_dependency = True,
+    downloaded_file_path = "bazel",
+    executable = True,
+    sha256 = "5b5495f5e0e7dd6e3921db5a5e79054abc9967a0ee5a325f81e241a4b84f1f27",
+    urls = ["https://github.com/bazelbuild/bazel/releases/download/8.3.0/bazel-8.3.0-darwin-x86_64"],
+)
+
+http_file(
+    name = "bazel_8_3_0_binary_linux_arm64",
+    dev_dependency = True,
+    downloaded_file_path = "bazel",
+    executable = True,
+    sha256 = "11ac131e56c1190c3c19cbe05d2bd723d5b772216090f0ca7b4a9c294408fa77",
+    urls = ["https://github.com/bazelbuild/bazel/releases/download/8.3.0/bazel-8.3.0-linux-arm64"],
+)
+
+http_file(
+    name = "bazel_8_3_0_binary_linux_x86_64",
+    dev_dependency = True,
+    downloaded_file_path = "bazel",
+    executable = True,
+    sha256 = "55ba395ed114ee35ee9add63fbc44fa46a6b518b3c2f6d0211a574957cddde2d",
+    urls = ["https://github.com/bazelbuild/bazel/releases/download/8.3.0/bazel-8.3.0-linux-x86_64"],
+)
+
 node = use_extension("@rules_nodejs//nodejs:extensions.bzl", "node", dev_dependency = True)
 node.toolchain(node_version = "24.21.0")
 

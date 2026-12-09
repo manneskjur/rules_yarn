@@ -65,3 +65,51 @@ test("whatever the install step throws is written as an error, and the driver ex
   const errors = JSON.parse(fs.readFileSync(path.join(config.out, "errors.json"), "utf8"));
   assert.match(errors.join("\n"), /the install failed unexpectedly/);
 });
+
+// Whether an install may be kept in Bazel's repository contents cache: only
+// when the host its key names is the host it ran on, and that host decides
+// everything `current` resolves to.
+const {hostOf, reproducibility} = require("../../yarn/private/install/driver.js");
+
+test("a host is named by its system and CPU, and on Linux its libc, unknown when Yarn's ldd step cannot tell", () => {
+  assert.equal(hostOf({platform: "darwin", arch: "arm64", libc: null}), "darwin_arm64");
+  assert.equal(hostOf({platform: "darwin", arch: "x64", libc: null}), "darwin_amd64");
+  assert.equal(hostOf({platform: "linux", arch: "x64", libc: "glibc"}), "linux_amd64_glibc");
+  assert.equal(hostOf({platform: "linux", arch: "arm64", libc: "musl"}), "linux_arm64_musl");
+  assert.equal(hostOf({platform: "linux", arch: "arm64", libc: null}), "linux_arm64_unknown");
+  assert.equal(hostOf({platform: "win32", arch: "x64", libc: null}), null);
+});
+
+test("the host the install ran on, with any architectures, is reproducible", () => {
+  for (const architectures of [{}, {os: ["current"], cpu: ["current"], libc: ["current"]}, {os: ["linux"], cpu: ["x64"], libc: ["glibc"]}]) {
+    assert.deepEqual(reproducibility({host: "darwin_arm64", actual: {platform: "darwin", arch: "arm64", libc: null}, architectures}), {reproducible: true, reason: null});
+    assert.deepEqual(reproducibility({host: "linux_amd64_glibc", actual: {platform: "linux", arch: "x64", libc: "glibc"}, architectures}), {reproducible: true, reason: null});
+  }
+});
+
+test("a host that is not the one the install ran on is not reproducible, naming both", () => {
+  const cases = [
+    ["darwin_amd64", {platform: "darwin", arch: "arm64", libc: null}],
+    ["linux_arm64_glibc", {platform: "darwin", arch: "arm64", libc: null}],
+    ["linux_amd64_glibc", {platform: "linux", arch: "x64", libc: "musl"}],
+    ["linux_amd64_musl", {platform: "linux", arch: "x64", libc: "glibc"}],
+    ["linux_amd64", {platform: "linux", arch: "x64", libc: "glibc"}],
+    ["darwin_arm64_glibc", {platform: "darwin", arch: "arm64", libc: null}],
+  ];
+  for (const [host, actual] of cases) {
+    const got = reproducibility({host, actual, architectures: {}});
+    assert.equal(got.reproducible, false, host);
+    assert.match(got.reason, new RegExp(`${host}.*${hostOf(actual).replace("_unknown", "")}`), host);
+  }
+});
+
+test("a Linux libc the host does not decide is reproducible only when libc is named without current", () => {
+  const actual = {platform: "linux", arch: "x64", libc: "glibc"};
+  for (const architectures of [{}, {os: ["linux"], cpu: ["x64"]}, {libc: ["current"]}, {libc: ["glibc", "current"]}]) {
+    const got = reproducibility({host: "linux_amd64_unknown", actual, architectures});
+    assert.equal(got.reproducible, false, JSON.stringify(architectures));
+    assert.match(got.reason, /libc/);
+  }
+  assert.deepEqual(reproducibility({host: "linux_amd64_unknown", actual, architectures: {libc: ["glibc"]}}), {reproducible: true, reason: null});
+  assert.deepEqual(reproducibility({host: "linux_amd64_unknown", actual: {...actual, libc: null}, architectures: {libc: []}}), {reproducible: true, reason: null});
+});
