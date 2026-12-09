@@ -126,6 +126,7 @@ sh_test(
         "@npm_native//:node_modules/better-sqlite3",
     ],
     target_compatible_with = ["@platforms//os:linux"],
+    deps = ["@rules_shell//shell/runfiles"],
 )
 
 # The project's own files, which the install copies beside the installed tree
