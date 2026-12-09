@@ -51,7 +51,8 @@
   - As listed; on a failed install each production target is an error target with the install's message, and `production` and `store` are reserved names too.
 - [x] 3.5 `node_modules.bzl`: `yarn_production`, mapping each location to the install's artifact (built ones from `yarn_node_modules_built`) through the install's private provider, and the per-package rule returning one artifact; `YarnProductionInfo` in `yarn/providers.bzl`; `DefaultInfo.files` only the held artifacts.
   - `yarn_store_package` and `yarn_production`; the store artifacts come from a `packages` field added to the private parts provider.
-- [ ] 3.6 `e2e/install`: a production target and a test that copies it and requires a dependency.
+- [x] 3.6 `e2e/install`: a production target and a test that copies it and requires a dependency.
+  - 2026-12-10, macOS arm64: `:production_test` lays out `@npm//:packages/app/production` with the project's files from `:sources` and requires each of `app`'s production dependencies, checking each resolves inside the tree, `lib`'s `is-number` is the patched one and the root's `typescript` and `esbuild` are absent (6 packages, 4 links). The install names `current` for each architecture, which `production` requires named and which keeps the install as it was; every other e2e test passes unchanged. Red with `directories` emptied. The copy follows every link: a directory artifact in runfiles and in the sandbox is links, which `fs.cpSync` with `dereference` copied as links.
 
 ## 4. Verify and document
 
