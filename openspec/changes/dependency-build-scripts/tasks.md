@@ -1,6 +1,26 @@
 ## 1. Plan
 
-- [ ] 1.1 A reviewer without this conversation reviews the plan before code; each finding is checked against documentation or a failing test and recorded here.
+- [x] 1.1 A reviewer without this conversation reviews the plan before code; each finding is checked against documentation or a failing test and recorded here.
+  - 2026-12-09, a reviewer reading the plan and the pinned sources (no Bazel run). Taken:
+    - Blocking: optional toolchains do not keep a consumer that builds nothing free of Python and C/C++, because rules_cc and rules_python register toolchains for every module, and C/C++ auto-configuration fails on a Linux host without gcc. Now two rules; the plain one is unchanged and used when nothing is named, and a test checks no Python runtime or C/C++ configuration is fetched.
+    - Blocking: `find_cc_toolchain` reads only the default exec group. The built rule puts its toolchains there.
+    - Blocking: paths inside flags and environment values, not only tool paths, are execroot-relative; seen in the spike too. The design states the rewriting rule.
+    - Blocking: `PATH` must hold `/usr/bin:/bin` for the Makefile's recipes; `--python` then falls back to the host's `python3`, so `NODE_GYP_FORCE_PYTHON` is used, and an empty tool is refused.
+    - Blocking: `interpreter_files_to_run` is `None` for rules_python's runtimes; seen in the spike; `interpreter` and `files` are used.
+    - High: `rules_python` 2.5.2 would force a major upgrade; pinned to 1.9.0, the first with `exec_runtime` (checked at the 1.8.0 and 1.9.0 tags); `rules_cc` pinned to 0.2.17, already resolved.
+    - High: `block-network` is applied only where the sandbox can; restated as a second line, not the guarantee.
+    - High: building a package whose script does more than node-gyp, without that step, is wrong output; such scripts, and `preinstall`/`postinstall`, are refused.
+    - High: macOS was claimed untested, and gyp's macOS mode runs Xcode's tools; naming a package now fails off Linux.
+    - High: "Install script not run" had no test; a fixture package's `prebuild-install` leaves a mark that must be absent.
+    - Medium: the planned `-ffile-prefix-map` mapped the wrong root and better-sqlite3 cannot show it red; dropped, since the spike's module was reproducible without it, and the test guards the toolchain and environment.
+    - Medium: undeclared inputs reached through real paths; the action takes the package's whole dependency closure, node-gyp's included, using unbuilt directories so named packages form no cycle.
+    - Medium: pruning to `*.node` would break a gyp shared library loaded by `$ORIGIN`; everything in `build/Release` but `obj`, `obj.target` and `.deps` is kept.
+    - Medium: `binding.gyp` is not in the lockfile; that check runs in the driver after layout.
+    - Medium: `npm_sources` is not a documented headers field; the action requires `common.gypi`, `config.gypi` and `node_api.h` and fails naming the toolchain; the ABI tie is stated.
+    - Medium: `yarn.install` takes no `select()`; `e2e/install` gets a second, Linux-only install.
+    - Medium: `llvm`'s presubmit is x86-64 with Bazel 8.x+; the e2e runs on arm64 and x86-64 and at the floor, recorded.
+    - Low, taken: the "nothing named" test checks the generated rule and fetched repositories instead of comparing with `main`; new scenarios for several versions (one patched), a workspace name, a build failure, the targets holding the built package, and other platforms; the README says changing `build` re-installs; the Yarn behaviour is cited from the pinned bundle.
+    - Checked, correct as planned: node-gyp's make lookup, `--nodedir` behaviour, cross-compile switch and Python floor; optional toolchains in exec groups; `make` 4.4.1.bcr.3's target and presubmit; better-sqlite3's script and flags.
 - [x] 1.2 Confirm every new pin in each source it resolves from, and record the URLs: `rules_cc`, `rules_python` 2.5.2, `make` 4.4.1.bcr.3, `llvm` 0.8.27 (dev), and `include_headers`-free use of rules_nodejs 6.7.5's `bin/nodejs` directory.
   - 2026-12-09, Bazel Central Registry (`modules/<name>/<version>/source.json` on `main`), each also resolved by the spike's Bazel 9.2.0:
     - `rules_cc` 0.2.29: https://github.com/bazelbuild/rules_cc/releases/download/0.2.29/rules_cc-0.2.29.tar.gz, `sha256-87KHdyi49GDEi9QCTqPAUsztjiqcFzufkHuVEYqj80M=`.
@@ -19,16 +39,19 @@
 
 ## 2. Tests first
 
-- [ ] 2.1 Refusals (unit, on the check that runs before installing): a name matching no installed package; a package without `binding.gyp`; one whose entry has no `node-gyp` dependency. Verified red.
-- [ ] 2.2 Nothing named (integration, any platform): with `build` absent the installed tree, by `cquery --output=files` and digests, is the same as on `main`, and resolving it needs no C/C++ or Python toolchain (a consumer with none registered builds `:node_modules`). Verified red against a stub that always declares the build exec group as mandatory.
-- [ ] 2.3 `e2e/install` (Linux): `better-sqlite3` named; a test opens `:memory:`, runs `select sqlite_version()`; the store directory holds `build/Release/better_sqlite3.node` and no `.o`, `Makefile` or `config.gypi`; `aquery` shows the build action runs node-gyp's `bin/node-gyp.js rebuild` and carries `block-network`. Verified red: without the build the require fails for the missing module.
-- [ ] 2.4 Reproducible module: the module's digest from two output bases is the same. Verified red without the prefix map, or the reason it already holds recorded.
+- [ ] 2.1 Refusals before installing (unit, `check_test`): a name matching no installed package; a workspace; a package without a locked `node-gyp`. Verified red.
+- [ ] 2.2 Refusals after layout (unit, on the driver's check): no `binding.gyp`; a `preinstall` or `postinstall`; an `install` other than `node-gyp rebuild …` or `prebuild-install || node-gyp rebuild …`. Verified red.
+- [ ] 2.3 Nothing named (integration): the generated `BUILD` declares `yarn_node_modules`, and after building `:node_modules` the output base holds no rules_python interpreter repository and no `local_config_cc`. Verified red against a stub that always uses the built rule.
+- [ ] 2.4 Plumbing (integration, Linux; the fixture registry serves a stand-in `node-gyp` whose `bin/node-gyp.js` records its arguments and environment, writes `build/Release/<name>.node`, object files, `.deps` and a `Makefile`, and fails for a package that asks it to): install script not run (a fixture `prebuild-install` mark absent; node-gyp ran `rebuild --release` with `NODE_GYP_FORCE_PYTHON` and `--nodedir`); only products kept; every target holds the built package; two versions, one patched, both built; build failure names the package; not Linux (a test target platform) fails naming the package. Each verified red.
+- [ ] 2.5 Real build (`e2e/install`, a second install, Linux only): `better-sqlite3` named; a test opens `:memory:` and runs `select sqlite_version()`. Verified red: without the build the require fails for the missing module.
+- [ ] 2.6 Reproducible module: the e2e module's digest from two output bases is the same, run on arm64 (OrbStack) and x86-64 (CI) and at Bazel 8.3.0, recorded.
 
 ## 3. Implementation
 
-- [ ] 3.1 `extensions.bzl`: `build` on `yarn.install`, documented; `repository.bzl` passes it, the refusals, the internal path of each named package's unbuilt directory, and the build attributes to the generated `BUILD`.
-- [ ] 3.2 `node_modules.bzl`: the `build` exec group, optional toolchains, `make` attribute; one build action per named store package; `build.js`, the action's driver (scratch copy, `node_modules` links, node-gyp invocation, pruning).
-- [ ] 3.3 README: `build`, what runs and what does not, the toolchains a consumer registers, the known limits; `yarn/providers.bzl` unchanged unless a field changes.
+- [ ] 3.1 `MODULE.bazel`: `rules_cc` 0.2.17, `rules_python` 1.9.0, `make` 4.4.1.bcr.3; `llvm` 0.8.27 as a dev dependency; locks updated in every root.
+- [ ] 3.2 `extensions.bzl`: `build` on `yarn.install`, documented; `check.js` and the driver: the refusals; `repository.bzl`: the internal path of each named package's unbuilt directory, and the built rule in the generated `BUILD` only when `build` is not empty.
+- [ ] 3.3 `node_modules.bzl`: `yarn_node_modules_built`, the same implementation with mandatory Node.js, C/C++ and Python toolchains and `make`; the Linux check; one build action per named store package, with its closure as inputs; `build.js`, the action's driver (node dir check, scratch copy, `node_modules` links, environment, path rewriting, node-gyp run, pruning).
+- [ ] 3.4 README: `build`, what runs and what does not, the toolchains a consumer registers, the known limits; `yarn/providers.bzl` unchanged unless a field changes.
 
 ## 4. Gate
 
