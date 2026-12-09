@@ -2,11 +2,11 @@
 
 ### Requirement: Production closures
 
-For each workspace the install declaration names for production (`.` for the root), the install repository SHALL have a target, `:<workspace>/production` (`:production` for the root), whose package locations and links are exactly those that the install's Yarn writes for `yarn workspaces focus <workspace's name> --production`, with the `node-modules` linker and lifecycle scripts disabled, on a copy of the project, lockfile and architectures the install used, before any install ran in it. The target SHALL carry `YarnProductionInfo`, giving for each location Yarn installs a package at: its path under the project root, the label of the package's target, the package's name, version and locator, the install's own artifact for that package, and the files Yarn's tree has executable there; for each link Yarn writes: its path under the project root and its target exactly as Yarn wrote it; and the project directories those links point at that the target does not carry. Each package a production target holds SHALL have a target of the install repository, `:store/<its store directory's name>`, whose only file is that package's artifact. The install repository SHALL also have `production.bzl`, defining `PRODUCTION`, a dict from each production workspace's directory to a struct of the same packages, links and directories as that target's `YarnProductionInfo`, each package's label written as `Label("//:store/<name>")` with no repository name; its bytes SHALL NOT depend on the output base. A package named in `build` SHALL be the built one. Building the target SHALL build no package it does not hold. Fetching SHALL fail, naming the cause, when: a named directory is not a workspace, or the workspace has no name; the project sets a `node-modules` linker setting in `.yarnrc.yml` or `installConfig` in a manifest; a location's locator, without its virtual part, is not one the install laid out; a location's files differ from the install's for that locator other than by Yarn making a `.bin` entry's target executable; a link's target leaves the project root, or is neither a location nor a workspace or `link:` directory of the project; or Yarn's record of the layout has an unknown format or disagrees with its package map.
+For each workspace the install declaration names for production (`.` for the root), the install repository SHALL have a target, `:<workspace>/production` (`:production` for the root), whose package locations and links are exactly those that the install's Yarn writes for `yarn workspaces focus <workspace's name> --production`, with the `node-modules` linker, lifecycle scripts disabled and umask 022, on a copy of the project, lockfile and architectures the install used, before any install ran in it. The target SHALL carry `YarnProductionInfo`, giving for each location Yarn installs a package at: its path under the project root, the label of the package's target, the package's name, version and locator, the install's own artifact for that package, and the files whose owner execute bit Yarn's tree has set there; for each link Yarn writes: its path under the project root and its target exactly as Yarn wrote it; and the project directories those links point at that the target does not carry. Each locator a production target holds, without its virtual part, SHALL have a target of the install repository, `:store/<name>@<version>-<first 12 hex digits of the SHA-256 of that locator>`, whose only file is the artifact of one of the install's store directories for it, chosen the same way on every fetch. The install repository SHALL also have `production.bzl`, defining `PRODUCTION`, a dict from each production workspace's directory to a struct of the same packages, links and directories as that target's `YarnProductionInfo`, each package's label written as `Label("//:store/…")` with no repository name; its bytes SHALL NOT depend on the output base or the host's umask; it SHALL be written whatever happens, holding `PRODUCTION = {}` when the install names no production workspace, and failing when loaded, with the install's message, when the install failed. A package named in `build` SHALL be the built one. Building the target SHALL build no package it does not hold, except what building a package named in `build` takes as inputs. Fetching SHALL fail, naming the cause, when: a named directory is not a workspace, or the workspace has no name; `production` is given without `supported_architectures`; the project sets `nmHoistingLimits`, `nmSelfReferences` or `nmMode` in `.yarnrc.yml` or `installConfig` in a manifest; a workspace in the closure declares `bin`; the focus made any request the loopback registry refused, whatever Yarn's exit status; a store target's name is not a valid target name; a location's locator, without its virtual part, is not one the install laid out; a location's files differ from the install's for that locator other than by Yarn making a `.bin` entry's target executable; a link's target leaves the project root, or is neither a location nor a workspace or `link:` directory of the project; or Yarn's record of the layout has an unknown format or disagrees with its package map.
 
 #### Scenario: Yarn's selection
 - **WHEN** a workspace's production target is compared with what a separate run of the same Yarn, `yarn workspaces focus <name> --production` with the `node-modules` linker on a copy of the project, writes to disk
-- **THEN** the target's locations, with each one's name and version, are exactly the directories holding a `package.json` under that run's `node_modules` directories; each location's artifact holds the bytes that run wrote there, leaving out only the locations nested in it and their `.bin`; each location's executables are exactly the files at mode 755 there; and the target's links are exactly that run's symlinks with their targets
+- **THEN** the target's locations, with each one's name and version, are exactly the directories holding a `package.json` under that run's `node_modules` directories; each location's artifact holds the bytes that run wrote there, leaving out only the locations nested in it and their `.bin`; each location's executables are exactly the files with the owner execute bit there, the separate run and the fetch both under a umask of 027; and the target's links are exactly that run's symlinks with their targets
 
 #### Scenario: No dev dependencies
 - **WHEN** the focused workspace and a workspace it depends on each have a dev dependency that nothing in the closure depends on otherwise
@@ -37,8 +37,8 @@ For each workspace the install declaration names for production (`.` for the roo
 - **THEN** the file is not in that package's artifact
 
 #### Scenario: Built package
-- **WHEN** on Linux, a package named in `build` is in the closure
-- **THEN** its location's artifact is the built package, and requiring it from a copy of the production tree succeeds
+- **WHEN** on Linux, a package named in `build` is in the closure, and its closure in the install reaches a package the production closure does not hold
+- **THEN** its location's artifact is the built package, the target does not hold the other package, and requiring the built package from a relocated copy of the production tree succeeds
 
 #### Scenario: Relocated
 - **WHEN** a test copies every package of the target to its path under a new directory, applies the executables' modes, creates every link there and copies in the directories the target names
@@ -56,6 +56,10 @@ For each workspace the install declaration names for production (`.` for the roo
 - **WHEN** a build with no outputs yet builds a production target
 - **THEN** the directories of the packages it holds are built, and no other package's directory is
 
+#### Scenario: Dependency range overridden by a dev dependency
+- **WHEN** the workspace named for production depends on `right@^1.0.0` and has a dev dependency `right@2.0.0`, and the lockfile, from Yarn, holds only `right@npm:2.0.0`
+- **THEN** the install succeeds, and fetching fails naming the metadata request for `right` the loopback registry refused during the focus and the dev dependency's override as its likely cause
+
 #### Scenario: Unlocked dependency
 - **WHEN** a workspace named for production has a dependency its lockfile entry lacks
 - **THEN** fetching fails with Yarn's lockfile error, and no production target is created
@@ -71,6 +75,34 @@ For each workspace the install declaration names for production (`.` for the roo
 #### Scenario: Linker settings
 - **WHEN** the project's `.yarnrc.yml` sets `nmHoistingLimits`, `nmSelfReferences` or `nmMode`, or a manifest sets `installConfig`, and `production` is given
 - **THEN** fetching fails and names the setting and its file
+
+#### Scenario: Patched and unpatched
+- **WHEN** the closure holds a patched package and the same version unpatched
+- **THEN** they have different labels, and each location's artifact holds its own files, as the separate run wrote them
+
+#### Scenario: One package at several locations
+- **WHEN** one locator with a `bin` is at several locations, with different peer resolutions
+- **THEN** all its locations share one label, and each location's executables are the ones the separate run has at that location
+
+#### Scenario: Stable labels
+- **WHEN** a dev dependency is added that changes the install's virtual instances of a package in the closure
+- **THEN** that package's label is unchanged
+
+#### Scenario: Architectures not named
+- **WHEN** `production` is given and `supported_architectures` is not
+- **THEN** fetching fails and names both attributes
+
+#### Scenario: Workspace with a bin
+- **WHEN** a workspace in the closure declares `bin`
+- **THEN** fetching fails and names the workspace
+
+#### Scenario: Generated file when the install fails
+- **WHEN** a consumer loads `production.bzl` from an install that failed
+- **THEN** loading fails with the install's message, not a missing file
+
+#### Scenario: No production entries
+- **WHEN** an install names no production workspace
+- **THEN** its `production.bzl` defines `PRODUCTION = {}`, and no store target exists
 
 #### Scenario: Loading-time view equals the provider
 - **WHEN** a test rule is given a production target and, through a macro, the entry `production.bzl` has for it
