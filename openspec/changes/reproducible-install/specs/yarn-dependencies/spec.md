@@ -2,7 +2,7 @@
 
 ### Requirement: Reproducible install repository
 
-The install declaration SHALL be given the host it is fetched on, its system, CPU and, on Linux, its libc, and fetching SHALL fail, naming both, when that differs from the host the install runs on. When the install succeeds and the host so given determines everything `current` in `supported_architectures` resolves to, the install repository SHALL declare itself reproducible; otherwise it SHALL NOT. Its contents SHALL depend only on the install declaration (the host included), the listed files, the selected Yarn bundle and Node.js, the fork's bsdtar, YAML parser and install programs, and the case sensitivity of the host's filesystem, and SHALL hold no absolute path.
+The install declaration SHALL be given the host it is fetched on, its system, CPU and, on Linux, its libc, and the install SHALL be for the host it runs on whatever it is given. When the install succeeds, the host given is the host the install ran on, and it determines everything `current` in `supported_architectures` resolves to, the install repository SHALL declare itself reproducible; otherwise it SHALL NOT. Its contents SHALL depend only on the install declaration (the host included), the listed files, the selected Yarn bundle and Node.js, the fork's bsdtar, YAML parser and install programs, and the case sensitivity of the host's filesystem, and SHALL hold no absolute path.
 
 #### Scenario: Two output bases and two project paths
 - **WHEN** one project at two paths is fetched in two output bases with the repository contents cache disabled
@@ -14,7 +14,7 @@ The install declaration SHALL be given the host it is fetched on, its system, CP
 
 #### Scenario: Fresh output base, caches warm
 - **WHEN** a fresh output base shares the repository cache and disk cache of an earlier build of the same project
-- **THEN** fetching the install repository runs nothing: the repository is the cached contents and the cache gains no candidate; and building `@npm//:packages/app/production` has every spawn a disk-cache hit
+- **THEN** fetching the install repository runs nothing: the repository is the cached contents and the cache gains no candidate; and building the install's targets has every spawn a disk-cache hit
 
 #### Scenario: Architectures left to the host
 - **WHEN** the declaration omits `supported_architectures` or names `current`, on macOS or on Linux with a libc the host determines
@@ -33,8 +33,8 @@ The install declaration SHALL be given the host it is fetched on, its system, CP
 - **THEN** the host it is given is among its attributes, so that a host with a different system, CPU or libc does not reuse it
 
 #### Scenario: Host that does not match
-- **WHEN** the host given differs from the host the install runs on
-- **THEN** fetching fails naming both
+- **WHEN** the host given differs from the host the install runs on, as in an output base kept across a change of the host's libc
+- **THEN** the install is for the host it runs on and the install repository is not kept in the repository contents cache
 
 ## MODIFIED Requirements
 
