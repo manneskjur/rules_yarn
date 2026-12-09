@@ -259,6 +259,7 @@ yarn_project(
     project = {project},
     project_links = {project_links},
     project_repo = {project_repo},
+    reserved = {reserved},
     workspaces = {workspace_dirs},{sources}
     tags = ["manual"],
 )
@@ -290,6 +291,10 @@ yarn_project(
         project_repo = repr(root.repo_name),
         project_links = repr({link["path"]: link["target"] for link in layout["projectLinks"]}),
         workspace_dirs = repr(sorted(workspaces)),
+        # Every name at the repository's root, read from it rather than kept
+        # by hand, and the ones this BUILD file adds: a copied source must not
+        # take any of them.
+        reserved = repr(sorted({name: True for name in [p.basename for p in repository_ctx.path(".").readdir()] + ["BUILD.bazel", "REPO.bazel", "_rules_yarn", "pin", "pin_entry"]}.keys())),
         workspace_targets = repr(["workspace"] + [w + "/workspace" for w in sorted(workspaces)]),
         sources = "\n    sources = {},".format(repr(attr.sources)) if attr.sources else "",
     ))

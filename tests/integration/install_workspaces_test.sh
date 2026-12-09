@@ -25,22 +25,29 @@ source "${RUNFILES_DIR:-/dev/null}/$f" 2>/dev/null || \
 source "$(rlocation _main/tests/integration/consumer.sh)" || { echo >&2 "cannot find consumer.sh"; exit 2; }
 consumer_setup "$@"
 
-# The project: a root depending on `right`; workspaces `a` and `b` depend on
-# each other, `a` also on `left` and on `vendor/greeting` through `link:`, and
-# `c` on nothing. `gen` is a generated file a transition puts at one project
+# The project: a root depending on `right` 1; workspaces `a` and `b` depend on
+# each other, `a` also on `left` and on `vendor/greeting` through `link:`; `c`
+# on `right` 2, with `c/inner` a workspace nested in it and depending on
+# nothing; `d` on `packages/b/shared`, a directory inside workspace `b`,
+# through `link:`. `gen` is a generated file a transition puts at one project
 # path twice.
 p="$ws/proj"
-mkdir -p "$p/packages/a" "$p/packages/b" "$p/packages/c" "$p/vendor/greeting" || die "creating the project failed"
+mkdir -p "$p/packages/a" "$p/packages/b/shared" "$p/packages/c/inner" "$p/packages/d" "$p/vendor/greeting" || die "creating the project failed"
 cp "$ws/.yarnrc.yml" "$p/.yarnrc.yml" || die "copying .yarnrc.yml failed"
 : >"$p/yarn.lock"
 printf '{"version": 1, "packages": {}}\n' >"$p/pins.json"
-printf '{\n  "name": "scenario",\n  "private": true,\n  "packageManager": "yarn@4.18.0",\n  "workspaces": ["packages/*"],\n  "dependencies": {"right": "1.0.0"}\n}\n' >"$p/package.json"
+printf '{\n  "name": "scenario",\n  "private": true,\n  "packageManager": "yarn@4.18.0",\n  "workspaces": ["packages/*", "packages/c/inner"],\n  "dependencies": {"right": "1.0.0"}\n}\n' >"$p/package.json"
 printf '{"name": "a", "version": "1.0.0", "dependencies": {"b": "workspace:*", "left": "1.0.0", "greeting": "link:../../vendor/greeting"}}\n' >"$p/packages/a/package.json"
 printf '{"name": "b", "version": "1.0.0", "dependencies": {"a": "workspace:*"}}\n' >"$p/packages/b/package.json"
-printf '{"name": "c", "version": "1.0.0"}\n' >"$p/packages/c/package.json"
+printf '{"name": "c", "version": "1.0.0", "dependencies": {"right": "2.0.0"}}\n' >"$p/packages/c/package.json"
+printf '{"name": "inner", "version": "1.0.0"}\n' >"$p/packages/c/inner/package.json"
+printf '{"name": "d", "version": "1.0.0", "dependencies": {"shared": "link:../b/shared"}}\n' >"$p/packages/d/package.json"
 printf 'exports.name = "a";\nexports.other = () => require("b").name;\nexports.greeting = () => require("greeting");\n' >"$p/packages/a/index.js"
 printf 'exports.name = "b";\nexports.other = () => require("a").name;\n' >"$p/packages/b/index.js"
 printf 'exports.name = "c";\n' >"$p/packages/c/index.js"
+printf 'module.exports = require("right");\n' >"$p/packages/c/inner/index.js"
+printf 'module.exports = require("a").name;\n' >"$p/packages/b/shared/index.js"
+printf 'module.exports = require("shared");\n' >"$p/packages/d/index.js"
 printf 'module.exports = "hello";\n' >"$p/vendor/greeting/index.js"
 printf 'outside the project\n' >"$ws/outside.txt"
 printf 'exports_files(["outside.txt"])\n' >>"$ws/BUILD.bazel"
@@ -65,7 +72,7 @@ exports_files(glob(["**/package.json"]) + [".yarnrc.yml", "pins.json", "yarn.loc
 
 filegroup(
     name = "sources",
-    srcs = glob(["package.json", "packages/**", "vendor/**"]),
+    srcs = glob(["package.json", "packages/**", "vendor/**"], exclude = ["**/node_modules/**"]),
     visibility = ["//visibility:public"],
 )
 
@@ -85,7 +92,7 @@ edit "$ws/MODULE.bazel" "(s) => s
   .replace('lockfile = \"//:yarn.lock\"', 'lockfile = \"//proj:yarn.lock\"')
   .replace('package_json = \"//:package.json\"', 'package_json = \"//proj:package.json\"')
   .replace('pins = \"//:pins.json\"', 'pins = \"//proj:pins.json\"')
-  .replace('yarnrc = \"//:.yarnrc.yml\",', 'yarnrc = \"//proj:.yarnrc.yml\",\n    workspaces = [\"//proj:packages/a/package.json\", \"//proj:packages/b/package.json\", \"//proj:packages/c/package.json\"],')"
+  .replace('yarnrc = \"//:.yarnrc.yml\",', 'yarnrc = \"//proj:.yarnrc.yml\",\n    workspaces = [\"//proj:packages/a/package.json\", \"//proj:packages/b/package.json\", \"//proj:packages/c/package.json\", \"//proj:packages/c/inner/package.json\", \"//proj:packages/d/package.json\"],')"
 grep -qF '//proj:packages/c/package.json' "$ws/MODULE.bazel" || die "pointing the install at proj/ failed"
 
 last_log="$work/lock.log"
@@ -132,8 +139,20 @@ b build @npm//:packages/c/workspace >"$work/build.log" 2>&1 \
   && ! ls "$(built)/.store" | grep -q '^left-'
 record $? "Only what the workspace reaches is built: from an empty output base, c's target builds the root's right and no copy or package only a reaches (a link: directory that is not a workspace is the root's, so every workspace holds it)"
 files_of @npm//:packages/c/workspace | grep -q '/node_modules/right$' \
-  && files_of @npm//:packages/c/workspace | grep -q '/package.json$'
+  && files_of @npm//:packages/c/workspace | sed 's#.*/external/[^/]*/##' | grep -qx package.json
 record $? "Root files: a workspace's target holds the root's files and dependencies"
+
+b clean >"$work/clean.log" 2>&1
+b build @npm//:packages/c/inner/workspace >"$work/build.log" 2>&1 \
+  && [ "$("$node" -p 'require(process.argv[1])' "$(in_tree packages/c/inner/index.js)" 2>/dev/null)" = "right 2" ] \
+  && files_of @npm//:packages/c/inner/workspace | sed 's#.*/external/[^/]*/##' | grep -qx packages/c/node_modules/right
+record $? "Nested workspace: a workspace's target holds the workspace enclosing it, whose dependency it finds by walking up"
+
+b clean >"$work/clean.log" 2>&1
+b build @npm//:packages/d/workspace >"$work/build.log" 2>&1 \
+  && [ "$("$node" -p 'require(process.argv[1])' "$(in_tree packages/d/index.js)" 2>/dev/null)" = "a" ] \
+  && files_of @npm//:packages/d/workspace | sed 's#.*/external/[^/]*/##' | grep -qx packages/b/node_modules/a
+record $? "Link into another workspace's directory: the target holds that workspace's part, so the directory's own requires resolve"
 
 b build @npm//:packages/a/workspace @npm//:packages/c/workspace >"$work/build.log" 2>&1
 printf 'exports.name = "c, edited";\n' >"$p/packages/c/index.js"
@@ -146,33 +165,54 @@ record $? "Edit to one workspace: a target that does not reach it copies nothing
 echo
 echo "# sources the install cannot place"
 
-# Each case points sources at a filegroup of its own, then back.
+# Each case points sources at a filegroup of its own, given as its srcs and
+# visibility, builds the target given (a's by default), then points back.
 refused() {
-  printf '\nfilegroup(\n    name = "bad",\n    srcs = [%s],\n    visibility = ["%s"],\n)\n' "$1" "$2" >>"$p/BUILD.bazel"
+  printf '\nfilegroup(\n    name = "bad",\n    srcs = %s,\n    visibility = ["%s"],\n)\n' "$1" "$2" >>"$p/BUILD.bazel"
   sources '"//proj:bad"'
-  ! b build @npm//:packages/a/workspace >"$work/build.log" 2>&1
+  ! b build "${3:-@npm//:packages/a/workspace}" >"$work/build.log" 2>&1
   local status=$?
   edit "$p/BUILD.bazel" "(s) => s.slice(0, s.indexOf('\\nfilegroup(\\n    name = \"bad\"'))"
   sources '"//proj:sources"'
   return $status
 }
-mkdir -p "$p/packages/a/node_modules" "$p/.yarn" || die "creating the stray directories failed"
+mkdir -p "$p/packages/a/node_modules" "$p/.yarn" "$p/stage" "$p/extra" || die "creating the stray directories failed"
+printf 'x\n' >"$p/stage/x.js"
+printf 'x\n' >"$p/extra/x.js"
 printf 'x\n' >"$p/packages/a/node_modules/stray.js"
 printf 'x\n' >"$p/.yarn/stray.js"
 
-refused '"//:outside.txt"' //visibility:public && log_has "outside.txt is outside the project at //proj"
+refused '["//:outside.txt"]' //visibility:public && log_has "outside.txt is outside the project at //proj"
 record $? "Source outside the project: a file outside the project's directory is named"
-refused '"@nodejs//:node_bin"' //visibility:public && log_has "is in another repository than the project"
+refused '["@nodejs//:node_bin"]' //visibility:public && log_has "is in another repository than the project"
 record $? "Source outside the project: a file in another repository is named"
-refused '"packages/a/node_modules/stray.js"' //visibility:public && log_has "proj/packages/a/node_modules/stray.js is under a node_modules or .yarn directory"
+refused '["packages/a/node_modules/stray.js"]' //visibility:public && log_has "proj/packages/a/node_modules/stray.js is under a node_modules or .yarn directory"
 record $? "Source outside the project: a file under node_modules is named"
-refused '".yarn/stray.js"' //visibility:public && log_has "proj/.yarn/stray.js is under a node_modules or .yarn directory"
+refused '[".yarn/stray.js"]' //visibility:public && log_has "proj/.yarn/stray.js is under a node_modules or .yarn directory"
 record $? "Source outside the project: a file under .yarn is named"
-refused '":twice"' //visibility:public && log_has "proj/packages/a/gen.js and proj/packages/a/gen.js are both at packages/a/gen.js in the project"
+refused '[":twice"]' //visibility:public && log_has "proj/packages/a/gen.js and proj/packages/a/gen.js are both at packages/a/gen.js in the project"
 record $? "Two sources on one path: both are named"
-refused '"packages/a/index.js"' //visibility:public && log_has "the link packages/a/node_modules/greeting points at vendor/greeting, which holds no file among \`sources\`"
+refused '["packages/a/index.js"]' //visibility:public && log_has "the link packages/a/node_modules/greeting points at vendor/greeting, which holds no file among \`sources\`"
 record $? "Linked directory with no sources: the link is named"
-refused '"packages/a/index.js"' //visibility:private && log_has "//proj:bad" && log_has "is not visible from"
+refused '["packages/a/index.js"]' //visibility:private && log_has "//proj:bad" && log_has "is not visible from"
 record $? "Sources not visible: Bazel's visibility error names the sources target"
+refused '["stage/x.js"]' //visibility:public @npm//:project && log_has "proj/stage/x.js has a path the install repository keeps for itself"
+record $? "Reserved path: a source at a name the install repository's root holds is named, and :project itself fails"
+refused '["package.json", "extra"] + glob(["packages/**", "vendor/**"], exclude = ["**/node_modules/**"])' //visibility:public && log_has "is a directory; \`sources\` takes files"
+record $? "Directory: a source that is a directory is named"
+# Workspace a has no file among these, but its own link to b is seen before
+# b's link to a: a's directory is still empty.
+refused '["package.json", "vendor/greeting/index.js"] + glob(["packages/b/**", "packages/c/**", "packages/d/**"])' //visibility:public && log_has "the link packages/b/node_modules/a points at packages/a, which holds no file among \`sources\`"
+record $? "Linked directory with no sources: the link is named whatever links leave that directory"
+
+echo
+echo "# a project in another repository"
+
+rm -rf "$p/packages/a/node_modules" "$p/.yarn" "$p/stage" "$p/extra" || die "removing the stray directories failed"
+printf 'module(name = "proj")\n' >"$p/MODULE.bazel"
+edit "$ws/MODULE.bazel" "(s) => s.replaceAll('//proj:', '@proj//:') + 'bazel_dep(name = \"proj\")\nlocal_path_override(module_name = \"proj\", path = \"proj\")\n'"
+b build @npm//:packages/a/workspace >"$work/build.log" 2>&1 \
+  && [ "$("$node" -p 'const a = require(process.argv[1]); a.name + a.other()' "$(in_tree packages/a/index.js)")" = "ab" ]
+record $? "Project in another repository: its sources are copied and its workspaces linked"
 
 consumer_finish

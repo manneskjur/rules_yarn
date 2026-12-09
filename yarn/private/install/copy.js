@@ -12,6 +12,14 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const pairs = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+// A source directory reaches here as a plain file (Bazel only warns that a
+// source label names a directory), so the copy refuses it by name.
+for (const [source] of pairs) {
+  if (fs.statSync(source).isDirectory()) {
+    process.stderr.write(`${source} is a directory; \`sources\` takes files\n`);
+    process.exit(1);
+  }
+}
 for (const [source, destination] of pairs) {
   fs.mkdirSync(path.dirname(destination), {recursive: true});
   fs.copyFileSync(source, destination);
