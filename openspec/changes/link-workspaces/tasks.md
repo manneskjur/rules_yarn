@@ -38,14 +38,23 @@
 
 ## 2. Tests first
 
-- [ ] 2.1 `check_test`: a `link:` inside the project, from the root and from a
+- [x] 2.1 `check_test`: a `link:` inside the project, from the root and from a
   workspace, is accepted; one leaving the project is refused, naming the
   entry; one to its own workspace or an ancestor, and one whose `locator` is
   not a workspace, are refused. Verified red: the accepting cases fail on the
   current refusal; the refusing cases' messages do not match it.
-- [ ] 2.2 `layout_test`: a `link:` to a non-workspace directory and a link
+  - 2026-12-09: red as stated — the accepting case got the four `link:` entries
+    refused as unsupported, the refusing cases got the unsupported-protocol
+    message, and the `locator` case got 3 errors for 2. Fixtures are Yarn
+    4.18.0's lockfiles for the project in the test's comment
+    (`testdata/links.lock`, `links_refused.lock`). The `link` row of the
+    unsupported-protocol table is removed: that entry is now accepted.
+- [x] 2.2 `layout_test`: a `link:` to a non-workspace directory and a link
   between workspaces are both recorded as `projectLinks` with their
   directory. Verified red: `projectLinks` is undefined.
+  - 2026-12-09: red as stated in all three tests that read it. The golden
+    `links.links.tsv` is `readlink` of every symlink Yarn 4.18.0 wrote for
+    `links.package-map.json`'s project.
 - [ ] 2.3 `e2e/install` gains a `link:` dependency
   (`packages/app` → `link:../../vendor/greeting`), `sources`, and a
   `workspace_test` per case, each taking one workspace's target as runfiles:
@@ -75,9 +84,11 @@
 
 ## 3. Implementation
 
-- [ ] 3.1 `check.js` accepts `link:` inside the project, resolved from the
+- [x] 3.1 `check.js` accepts `link:` inside the project, resolved from the
   workspace its `locator` names; `layout.js` renames `workspaceLinks` to
   `projectLinks`; `layout.json` version moves.
+  - 2026-12-09: `layout.json` version 4; `repository.bzl` reads `projectLinks`
+    into `workspace_links`. `//tests/install/...` 12/12.
 - [ ] 3.2 `extensions.bzl`: `sources` on `yarn.install`, documented;
   `repository.bzl` writes it, each project link, the workspace directories,
   and a `yarn_node_modules_part` per workspace into the generated `BUILD`.

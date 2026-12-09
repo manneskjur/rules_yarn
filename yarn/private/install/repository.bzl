@@ -259,7 +259,7 @@ yarn_node_modules(
         links = repr({link["path"]: link["target"] for link in layout["links"]}),
         node = repr(layout["node"]),
         tarballs = repr(tarballs),
-        workspace_links = repr({link["path"]: link["workspace"] for link in layout["workspaceLinks"]}),
+        workspace_links = repr({link["path"]: link["directory"] for link in layout["projectLinks"]}),
         yarn = repr(layout["yarn"]),
     ))
 

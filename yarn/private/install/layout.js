@@ -9,8 +9,10 @@
 // - `packages`: every store package directory, which becomes a directory
 //   artifact;
 // - `links`: every symlink Yarn writes, with the relative target Yarn uses;
-// - `workspaceLinks`: links from one workspace to another, held apart because
-//   their target is a source directory, which the next change links;
+// - `projectLinks`: links from the root or a workspace to a directory of the
+//   project — another workspace, or a `link:` directory — held apart because
+//   their target is the project's own files, which only the project rule
+//   (`yarn_project`) has;
 // - `bins`: `.bin` entries for the direct dependencies of the root and of each
 //   workspace, which the `pnpm` linker does not write;
 // - `dependencies`: each direct dependency of the root and of each workspace
@@ -78,7 +80,7 @@ function deriveLayout(packageMap, readManifest) {
 
   const packages = [];
   const links = [];
-  const workspaceLinks = [];
+  const projectLinks = [];
   const bins = [];
   // A store package's directory to the store package directories it links.
   const linked = new Map();
@@ -116,7 +118,7 @@ function deriveLayout(packageMap, readManifest) {
           linked.get(from).push(targetPath);
         }
       } else if (!targetPath.startsWith("node_modules/")) {
-        workspaceLinks.push({path: linkPath, target, workspace: targetPath});
+        projectLinks.push({path: linkPath, target, directory: targetPath});
         continue;
       } else {
         throw new Error(`dependency ${name} of ${key} links to ${targetPath}, which is neither a store package nor a workspace`);
@@ -171,7 +173,7 @@ function deriveLayout(packageMap, readManifest) {
   }
 
   return {
-    packages, links, workspaceLinks, bins, dependencies,
+    packages, links, projectLinks, bins, dependencies,
     scopes: [...scopes].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([p, deps]) => ({path: p, dependencies: deps})),
   };
 }

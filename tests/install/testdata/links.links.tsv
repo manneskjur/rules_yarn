@@ -1,0 +1,3 @@
+node_modules/rootplain	../vendor/plain
+packages/backend/node_modules/app	../../app
+packages/backend/node_modules/plain	../../../vendor/plain
