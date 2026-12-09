@@ -6,5 +6,10 @@
 #     bazel mod deps --lockfile_mode=update
 common --lockfile_mode=error
 
+# The llvm C/C++ toolchain, which builds the native dependency, builds its
+# runtime libraries with cc_static_library, experimental in Bazel 8 (llvm
+# 0.8.27's own .bazelrc sets this). Bazel 9.2.0 accepts it too.
+common --experimental_cc_static_library
+
 # Per-user settings; keep this import last so it can override the settings above.
 try-import %workspace%/.bazelrc.user

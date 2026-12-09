@@ -110,3 +110,21 @@ sh_test(
     data = [":provider_root_workspace_part"],
     deps = ["@rules_shell//shell/runfiles"],
 )
+
+# The native module node-gyp built in an action loads and runs. Linux only:
+# elsewhere, naming a package for building is refused.
+sh_test(
+    name = "native_test",
+    size = "small",
+    srcs = ["native_test.sh"],
+    args = [
+        "$(rlocationpath @nodejs//:node_bin)",
+        "$(rlocationpaths @npm_native//:node_modules/better-sqlite3)",
+    ],
+    data = [
+        "@nodejs//:node_bin",
+        "@npm_native//:node_modules/better-sqlite3",
+    ],
+    target_compatible_with = ["@platforms//os:linux"],
+    deps = ["@rules_shell//shell/runfiles"],
+)

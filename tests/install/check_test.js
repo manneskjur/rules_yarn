@@ -41,6 +41,7 @@ function base(lockName) {
     yarnVersion: "4.18.0",
     repository: "npm",
     cacheVersion: "10",
+    build: [],
   };
 }
 
@@ -246,4 +247,92 @@ test("a resolution with a malformed escape is reported as unreadable, where Yarn
   const lock = parseLockfile('__metadata:\n  version: 10\n  cacheKey: 10c0\n\n"is-number@npm:%ZZ":\n  version: 7.0.0\n  resolution: "is-number@npm:%ZZ"\n  languageName: node\n  linkType: hard\n');
   const errors = checkInstall({...base("esbuild_typescript.lock"), lock, pins: {version: 1, packages: {}}});
   assert.ok(errors.some((e) => /without a recognisable resolution: "is-number@npm:%ZZ"/.test(e)), errors.join("\n"));
+});
+
+// A project whose root depends on two versions of a native package (each with
+// its locked node-gyp), a pure-JavaScript package and a workspace.
+const BUILD_LOCK = `__metadata:
+  version: 10
+  cacheKey: 10c0
+
+"root@workspace:.":
+  version: 0.0.0-use.local
+  resolution: "root@workspace:."
+  dependencies:
+    native: "npm:1.0.0"
+    native-old: "npm:native@0.9.0"
+    is-number: "npm:7.0.0"
+    w: "workspace:packages/w"
+  languageName: unknown
+  linkType: soft
+
+"w@workspace:packages/w":
+  version: 0.0.0-use.local
+  resolution: "w@workspace:packages/w"
+  languageName: unknown
+  linkType: soft
+
+"native@npm:1.0.0":
+  version: 1.0.0
+  resolution: "native@npm:1.0.0"
+  dependencies:
+    node-gyp: "npm:latest"
+  languageName: node
+  linkType: hard
+
+"native@npm:0.9.0":
+  version: 0.9.0
+  resolution: "native@npm:0.9.0"
+  dependencies:
+    node-gyp: "npm:latest"
+  languageName: node
+  linkType: hard
+
+"is-number@npm:7.0.0":
+  version: 7.0.0
+  resolution: "is-number@npm:7.0.0"
+  languageName: node
+  linkType: hard
+
+"node-gyp@npm:latest":
+  version: 13.0.2
+  resolution: "node-gyp@npm:13.0.2"
+  languageName: node
+  linkType: hard
+`;
+
+function buildInput(build, text = BUILD_LOCK) {
+  const lock = parseLockfile(text);
+  return {...base("esbuild_typescript.lock"), lock, pins: pinsFor(lock), workspaces: new Set([".", "packages/w"]), build};
+}
+
+test("naming installed packages with a locked node-gyp for building passes", () => {
+  assert.deepEqual(errorsOf(buildInput(["native"])), []);
+  assert.deepEqual(errorsOf(buildInput([])), []);
+});
+
+test("a name for building that matches no installed package is refused, naming it", () => {
+  assert.deepEqual(errorsOf(buildInput(["better-sqlite3"])), [
+    "`build` names better-sqlite3, which yarn.lock does not install",
+  ]);
+});
+
+test("a workspace named for building is refused: workspaces are not built", () => {
+  assert.deepEqual(errorsOf(buildInput(["w"])), [
+    "`build` names w, which is a workspace; only installed npm: packages can be built",
+  ]);
+});
+
+test("a package named for building without a locked node-gyp is refused, naming each version", () => {
+  assert.deepEqual(errorsOf(buildInput(["is-number"])), [
+    "`build` names is-number, but yarn.lock entry is-number@npm:7.0.0 has no node-gyp dependency to build it with",
+  ]);
+  const oneVersionWithout = BUILD_LOCK.replace(/("native@npm:0\.9\.0":\n(?:.*\n)*?)  dependencies:\n    node-gyp: "npm:latest"\n/, "$1");
+  assert.deepEqual(errorsOf(buildInput(["native"], oneVersionWithout)), [
+    "`build` names native, but yarn.lock entry native@npm:0.9.0 has no node-gyp dependency to build it with",
+  ]);
+});
+
+test("a name given twice for building is refused", () => {
+  assert.deepEqual(errorsOf(buildInput(["native", "native"])), ["`build` names native more than once"]);
 });

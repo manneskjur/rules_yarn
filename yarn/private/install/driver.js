@@ -25,6 +25,7 @@ const {cacheKeyErrors, checkInstall, npmTarballPaths} = require("./check.js");
 const {architectureSet, selectTarballs} = require("./conditions.js");
 const extract = require("./extract.js");
 const {deriveLayout} = require("./layout.js");
+const {buildErrors} = require("./builds.js");
 const {parseLockfile} = require("./lockfile.js");
 const {candidates} = require("./sources.js");
 const {CARRIED, carriedFiles} = require("./yarnrc.js");
@@ -38,7 +39,7 @@ const crypto = require("node:crypto");
 function rcFilename() {
   return `.rules-yarn-${crypto.randomBytes(16).toString("hex")}.yml`;
 }
-const LAYOUT_VERSION = 3;
+const LAYOUT_VERSION = 4;
 
 // nodeUtils.getLibc in Yarn 4.18.0: Linux only; the ldd header first, then
 // the shared objects the process report lists.
@@ -126,6 +127,7 @@ function load(config) {
       yarnVersion: config.yarnVersion,
       cacheVersion: config.cacheVersion,
       repository: config.installName,
+      build: config.build,
     }));
   } catch (e) {
     return {errors: [`the project could not be checked: ${e.message}`]};
@@ -323,6 +325,28 @@ async function install(config) {
   };
   const layout = deriveLayout(packageMap, readManifest);
 
+  // The store packages of the names in `build`: every installed version of
+  // each, as Yarn laid it out, which only node-gyp may build. A version Yarn
+  // disables, being for another platform, it still links, as a mock package
+  // whose package.json is `{name, mocked: true}` (Project.linkEverything
+  // passes `mockedPackages: this.disabledLocators`, pinned 4.18.0 bundle).
+  const toBuild = new Map();
+  const buildRefusals = [];
+  const named = new Set(config.build);
+  const found = new Set();
+  for (const dir of layout.packages) {
+    const manifest = readManifest(dir);
+    if (!named.has(manifest.name)) continue;
+    if (manifest.mocked === true) continue;
+    found.add(manifest.name);
+    toBuild.set(dir, `${manifest.name}@${manifest.version}`);
+    buildRefusals.push(...buildErrors(manifest, fs.existsSync(path.join(project, dir, "binding.gyp"))));
+  }
+  for (const name of named) {
+    if (!found.has(name)) buildRefusals.push(`\`build\` names ${name}, but Yarn installed no version of it for the install's architectures`);
+  }
+  if (buildRefusals.length > 0) return {errors: buildRefusals};
+
   // Each store package is built from its pinned tarball when extracting and
   // normalising that tarball gives exactly the tree Yarn laid out (extract.js),
   // and from an archive of Yarn's tree otherwise.
@@ -352,7 +376,7 @@ async function install(config) {
     if (resolution && extract.decide({bsdtar: config.bsdtar, env: bsdtarEnv, tarball: config.tarballs[resolution], expected: entries, scratch: path.join(config.out, "scratch", "package")})) {
       const file = `manifests/${index}.json`;
       fs.writeFileSync(path.join(config.out, file), JSON.stringify(entries));
-      packages.push({path: dir, tarball: resolution, manifest: file});
+      packages.push({path: dir, tarball: resolution, manifest: file, ...(toBuild.has(dir) ? {build: toBuild.get(dir)} : {})});
       continue;
     }
     const file = `archives/${index}.rya`;
@@ -361,7 +385,7 @@ async function install(config) {
     } catch (e) {
       return {errors: [`${dir}: ${e.message}`]};
     }
-    packages.push({path: dir, archive: file});
+    packages.push({path: dir, archive: file, ...(toBuild.has(dir) ? {build: toBuild.get(dir)} : {})});
   }
   fs.rmSync(path.join(config.out, "scratch"), {recursive: true, force: true});
   fs.rmSync(work, {recursive: true, force: true});

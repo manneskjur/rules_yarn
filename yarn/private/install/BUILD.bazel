@@ -1,11 +1,12 @@
 load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
 
-# The Node.js programs. archive.js and extract.js are also defaults of
+# The Node.js programs. archive.js, build.js and extract.js are also defaults of
 # attributes of the rule each install repository instantiates, so they are
 # visible to them.
 exports_files(
     [
         "archive.js",
+        "build.js",
         "extract.js",
     ],
     visibility = ["//visibility:public"],
@@ -13,6 +14,7 @@ exports_files(
 
 exports_files(
     [
+        "builds.js",
         "check.js",
         "conditions.js",
         "driver.js",

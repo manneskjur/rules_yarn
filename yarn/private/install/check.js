@@ -182,6 +182,7 @@ class Checker {
     }
 
     const npm = new Set();
+    const byIdent = new Map();
     for (const entry of lock.packages) {
       const resolution = entry.resolution;
       const locator = parseLocator(resolution);
@@ -190,6 +191,8 @@ class Checker {
         this.errors.push(`yarn.lock holds an entry without a recognisable resolution: ${JSON.stringify(resolution)}`);
         continue;
       }
+      if (!byIdent.has(locator.ident)) byIdent.set(locator.ident, []);
+      byIdent.get(locator.ident).push({entry, protocol: range.protocol});
       if (range.protocol === "npm:") {
         if (this.npm(resolution, range)) npm.add(resolution);
       } else if (range.protocol === "patch:") {
@@ -203,7 +206,40 @@ class Checker {
       }
     }
     this.pins(npm);
+    this.builds(byIdent);
     return this.errors;
+  }
+
+  // Each name in `build` must be installed from the registry, never a
+  // workspace, and every locked version of it must depend on node-gyp: the
+  // build runs the package's own node-gyp, which Yarn adds to the lockfile
+  // when the package's scripts name it.
+  builds(byIdent) {
+    const build = this.input.build;
+    if (!Array.isArray(build)) {
+      this.errors.push("the install's `build` is not a list of package names");
+      return;
+    }
+    const seen = new Set();
+    for (const name of build) {
+      if (seen.has(name)) {
+        this.errors.push(`\`build\` names ${name} more than once`);
+        continue;
+      }
+      seen.add(name);
+      const entries = byIdent.get(name) ?? [];
+      if (entries.length === 0) {
+        this.errors.push(`\`build\` names ${name}, which yarn.lock does not install`);
+      } else if (entries.some((e) => e.protocol === "workspace:")) {
+        this.errors.push(`\`build\` names ${name}, which is a workspace; only installed npm: packages can be built`);
+      } else {
+        for (const {entry} of entries) {
+          if (!entry.dependencies || !Object.prototype.hasOwnProperty.call(entry.dependencies, "node-gyp")) {
+            this.errors.push(`\`build\` names ${name}, but yarn.lock entry ${entry.resolution} has no node-gyp dependency to build it with`);
+          }
+        }
+      }
+    }
   }
 }
 
