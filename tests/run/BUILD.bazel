@@ -1,0 +1,18 @@
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
+sh_test(
+    name = "driver_test",
+    size = "small",
+    srcs = ["//tests/install:node_test.sh"],
+    args = [
+        "$(rlocationpath @nodejs//:node_bin)",
+        "$(rlocationpath driver_test.js)",
+    ],
+    data = [
+        "driver_test.js",
+        "//yarn/private/install:state.js",
+        "//yarn/private/run:driver.js",
+        "@nodejs//:node_bin",
+    ],
+    deps = ["@bazel_tools//tools/bash/runfiles"],
+)
