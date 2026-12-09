@@ -13,10 +13,14 @@
 // in the pinned Yarn 4.18.0 bundle (yarn.js, SHA-256 fb8b1d20…):
 //
 // - `Project.restoreInstallState` gunzips the file at `installStatePath` and
-//   `v8.deserialize`s it; when that fails, or when its `lockFileChecksum`
-//   differs from the project's, it re-resolves from the lockfile without
-//   failing (`n.lockFileChecksum===this.lockFileChecksum?…:await
-//   this.applyLightResolution()`), which loses the linker's record. So a run
+//   `v8.deserialize`s it. When that fails it re-resolves from the lockfile,
+//   with no linker record, without failing. When it reads but its
+//   `lockFileChecksum` differs from the project's, it keeps the linker's
+//   record, re-resolves the rest from the lockfile and writes the state again
+//   (`n.lockFileChecksum===this.lockFileChecksum?…:await
+//   this.applyLightResolution()`), so the script runs against a layout and
+//   resolutions that need not agree; a run of a stale state with this check
+//   removed ran its script (tests/integration/run_scripts_test.sh). So a run
 //   checks both before Yarn starts.
 // - `Project.setupResolutions` computes the lockfile's checksum as
 //   `ECe(s)` over the lockfile read as UTF-8, where `ECe=t=>Os(`${P0t}`,t)`,
