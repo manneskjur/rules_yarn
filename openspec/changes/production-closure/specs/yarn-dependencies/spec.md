@@ -2,7 +2,7 @@
 
 ### Requirement: Production closures
 
-For each workspace the install declaration names for production (`.` for the root), the install repository SHALL have a target, `:<workspace>/production` (`:production` for the root), whose package locations and links are exactly those that the install's Yarn writes for `yarn workspaces focus <workspace's name> --production`, with the `node-modules` linker and lifecycle scripts disabled, on a copy of the project, lockfile and architectures the install used, before any install ran in it. The target SHALL carry `YarnProductionInfo`, giving for each location Yarn installs a package at: its path under the project root, the package's name, version and locator, the install's own artifact for that package, and the files Yarn's tree has executable there; for each link Yarn writes: its path under the project root and its target exactly as Yarn wrote it; and the project directories those links point at that the target does not carry. A package named in `build` SHALL be the built one. Building the target SHALL build no package it does not hold. Fetching SHALL fail, naming the cause, when: a named directory is not a workspace, or the workspace has no name; the project sets a `node-modules` linker setting in `.yarnrc.yml` or `installConfig` in a manifest; a location's locator, without its virtual part, is not one the install laid out; a location's files differ from the install's for that locator other than by Yarn making a `.bin` entry's target executable; a link's target leaves the project root, or is neither a location nor a workspace or `link:` directory of the project; or Yarn's record of the layout has an unknown format or disagrees with its package map.
+For each workspace the install declaration names for production (`.` for the root), the install repository SHALL have a target, `:<workspace>/production` (`:production` for the root), whose package locations and links are exactly those that the install's Yarn writes for `yarn workspaces focus <workspace's name> --production`, with the `node-modules` linker and lifecycle scripts disabled, on a copy of the project, lockfile and architectures the install used, before any install ran in it. The target SHALL carry `YarnProductionInfo`, giving for each location Yarn installs a package at: its path under the project root, the label of the package's target, the package's name, version and locator, the install's own artifact for that package, and the files Yarn's tree has executable there; for each link Yarn writes: its path under the project root and its target exactly as Yarn wrote it; and the project directories those links point at that the target does not carry. Each package a production target holds SHALL have a target of the install repository, `:store/<its store directory's name>`, whose only file is that package's artifact. The install repository SHALL also have `production.bzl`, defining `PRODUCTION`, a dict from each production workspace's directory to a struct of the same packages, links and directories as that target's `YarnProductionInfo`, each package's label written as `Label("//:store/<name>")` with no repository name; its bytes SHALL NOT depend on the output base. A package named in `build` SHALL be the built one. Building the target SHALL build no package it does not hold. Fetching SHALL fail, naming the cause, when: a named directory is not a workspace, or the workspace has no name; the project sets a `node-modules` linker setting in `.yarnrc.yml` or `installConfig` in a manifest; a location's locator, without its virtual part, is not one the install laid out; a location's files differ from the install's for that locator other than by Yarn making a `.bin` entry's target executable; a link's target leaves the project root, or is neither a location nor a workspace or `link:` directory of the project; or Yarn's record of the layout has an unknown format or disagrees with its package map.
 
 #### Scenario: Yarn's selection
 - **WHEN** a workspace's production target is compared with what a separate run of the same Yarn, `yarn workspaces focus <name> --production` with the `node-modules` linker on a copy of the project, writes to disk
@@ -71,6 +71,18 @@ For each workspace the install declaration names for production (`.` for the roo
 #### Scenario: Linker settings
 - **WHEN** the project's `.yarnrc.yml` sets `nmHoistingLimits`, `nmSelfReferences` or `nmMode`, or a manifest sets `installConfig`, and `production` is given
 - **THEN** fetching fails and names the setting and its file
+
+#### Scenario: Loading-time view equals the provider
+- **WHEN** a test rule is given a production target and, through a macro, the entry `production.bzl` has for it
+- **THEN** both give the same paths, labels, names, versions, locators, executables, links and directories, and each label's target's file is the artifact the provider gives for that location
+
+#### Scenario: Another apparent name
+- **WHEN** the main module uses the install repository under another apparent name, loads its `production.bzl`, and gives a package's label to a rule's `string_keyed_label_dict`
+- **THEN** the rule receives that package's directory artifact
+
+#### Scenario: Deterministic generated file
+- **WHEN** the same project is fetched in two output bases
+- **THEN** the two `production.bzl` files are byte-identical
 
 #### Scenario: Not a workspace
 - **WHEN** the install names for production a directory that is not one of its workspaces

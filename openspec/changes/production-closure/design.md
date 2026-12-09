@@ -27,7 +27,9 @@ All runs 2026-12-10, macOS arm64, Node.js 24.21.0 (the rules_nodejs toolchain's)
 - Yarn 4.18.0's settings for this linker are `nmHoistingLimits`, `nmSelfReferences` and `nmMode` (its configuration schema), and a workspace manifest's `installConfig.hoistingLimits` and `installConfig.selfReferences` (`Manifest.load`). Backstage sets none of them.
 - Yarn's focus reported `keytar`, `protobufjs` and `ssh2` as listing build scripts it did not run; `cpu-features` is in the closure too. `better-sqlite3`, the one package the root's `dependenciesMeta` marks `built`, is not. None of the lockfile's 109 entries with `conditions` is in it.
 - The fork today, from its sources and tests: links are symlink artifacts with relative targets; `supported_architectures` naming two systems and two CPUs installs all four combinations on a macOS host (`install_fetching_test.sh`, "Named architectures"); `build` is Linux only, and "a Linux host asked for another target platform fails" (README, Native modules); `link:` outside the project and `portal:` are refused before installing (README); the loopback registry answers 404 for any tarball not pinned, and the install fails naming it (`driver.js`).
-- rules_img 0.3.28 `image_layer` takes `srcs` as a `string_keyed_label_dict`, `symlinks` as a `string_dict` from path to target, and modes through `default_metadata` and per-path `file_metadata` (`img/private/layer.bzl`); how its layer tool reads a directory artifact was not run.
+- rules_img 0.3.28 `image_layer` takes `srcs` as a `string_keyed_label_dict`, `symlinks` as a `string_dict` from path to target, and modes through `default_metadata` and per-path `file_metadata` (`img/private/layer.bzl`).
+- The consumer's spike (Oja #4147, 2026-12-10, rules_img 0.3.27, the layer's tar and `mtree` output group read back): a directory artifact given in `srcs` under a key without a trailing slash puts the tree's contents at that path; with a trailing slash it is nested under its own basename. Relative `symlinks` strings are written verbatim (`node_modules/.bin/foo -> ../@scope/foo/lib/index.js`, `node_modules/app -> ../packages/app`), and their targets need not be in the same layer. Source file modes are ignored: every file is 0755 by default, 0644 with `default_metadata = file_metadata(mode = "0644")`, directories 0755; the image will use 0644. Since `srcs` and `symlinks` are attributes, the macro building the layers needs the paths, labels and links when BUILD files load, which a provider cannot give.
+- A generated `.bzl` in a module extension's repository, holding `Label("//:store/@scope-pkg-npm-1.0.0+patch-abc")`, loaded by the main module under another apparent name (`use_repo(ext, npm_apparent = "genrepo")`) and passed by a macro to a rule's `string_keyed_label_dict`: the label resolves to the generating repository (`repr` gives `Label("@@gen++ext+genrepo//:store/…")`, `str` the caller's `@npm_apparent//:store/…`), and the rule receives that target's directory artifact. Same on Bazel 9.2.0 and 8.3.0 (`/tmp/labelspike`). A target name of the form `store/<slug>` with `@`, `+` and `.` is accepted; every Backstage store slug is within `[A-Za-z0-9@._-]`.
 
 ## Goals / Non-Goals
 
@@ -69,7 +71,7 @@ Since locations nest, the target declares no artifact at a production path: a st
 
 ### File modes are provider data, from Yarn's tree
 
-Yarn's production tree differs from the install's store only in modes: the `node-modules` linker makes every `.bin` entry's target 755 (6 of 1,176 locations on Backstage). An artifact cannot carry that: Bazel gives every file of the installed packages mode 555. So for each location the provider lists `executables`, the files Yarn's production tree has at 755, read from disk in the repository rule; every other file is 644 and every directory 755, the only modes Yarn's trees hold. A consumer applies them (rules_img's `file_metadata`, or its own rule).
+Yarn's production tree differs from the install's store only in modes: the `node-modules` linker makes every `.bin` entry's target 755 (6 of 1,176 locations on Backstage). An artifact cannot carry that: Bazel gives every file of the installed packages mode 555, and rules_img ignores source modes anyway. So for each location the provider and `production.bzl` list `executables`, the files Yarn's production tree has at 755, read from disk in the repository rule; every other file is 644 and every directory 755, the only modes Yarn's trees hold. Applying them is the consumer's choice: rules_img's per-path `file_metadata` can set them, and Backstage's image sets 0644 everywhere, since Node.js loads files without the executable bit and its runtime image executes no package file.
 
 The per-location check compares Yarn's production tree with the install's tree for the mapped locator: the same file set and bytes, and the same executable bits except on files a `.bin` entry of the production tree points at, which must be 755. Anything else fails the fetch, naming the package and the file. Only Yarn's own nested locations, and the `node_modules/.bin` beside them, are left out of the comparison, so a `node_modules` directory a package ships (as `resolve`'s tests do) is compared like any other.
 
@@ -77,12 +79,34 @@ The per-location check compares Yarn's production tree with the install's tree f
 
 `YarnNodeModulesInfo.files` and `root` describe a tree laid out in the output directory for Bazel to run from; a production target lays nothing out, and a consumer reading `root` would find the pnpm install, not the production tree. So the target carries a new provider:
 
-- `packages`: a list of structs, one per package location, sorted by path: `path` (under the project root, `node_modules/…`), `name`, `version`, `locator`, `files` (the install's directory artifact) and `executables` (paths relative to `path`).
+- `packages`: a list of structs, one per package location, sorted by path: `path` (under the project root, `node_modules/…`), `label` (the package's target, below), `name`, `version`, `locator`, `files` (the install's directory artifact) and `executables` (paths relative to `path`).
 - `links`: dict from a link's path under the project root to its relative target, as Yarn wrote it: links to workspaces and `link:` directories, and `.bin` entries.
 - `directories`: the project directories the links point at that the target does not carry, each a workspace in the closure or a `link:` directory. The consumer places their files; a link whose target is neither a location nor one of these is refused when fetching, as is one whose target leaves the project root.
 - `architectures`, `yarn_version`, `node_version`: as `YarnNodeModulesInfo` has them.
 
 `DefaultInfo.files` holds the `files` artifacts, so building the target builds those packages and no other. Links are strings because a consumer copying them into an image needs targets, not artifacts, and rules_img's `image_layer` takes symlinks as a `string_dict`.
+
+### The same data at loading time: `production.bzl`
+
+rules_img's `srcs` and `symlinks` are attributes, so the consumer's macro needs the data while its BUILD file loads, before any provider exists. The install repository therefore also writes `production.bzl` at its root, generated from the same `production.json` as the targets:
+
+```starlark
+PRODUCTION = {
+    "packages/backend": struct(
+        packages = [struct(path = "node_modules/express", label = Label("//:store/express-npm-4.21.2-1a2b3c4d5e"), name = "express", version = "4.21.2", locator = "express@npm:4.21.2", executables = []), ...],
+        links = {"node_modules/.bin/marked": "../marked/bin/marked.js", ...},
+        directories = ["packages/app", "packages/backend", ...],
+    ),
+}
+```
+
+A consumer loads `@npm//:production.bzl` under whatever name it gave the repository. `YarnProductionInfo` stays as designed, for rules and tests; the file is its loading-time view.
+
+Each package's `label` is a new target, one per store package that some production entry holds, named `store/<slug>` after its store directory (`:store/express-npm-4.21.2-1a2b3c4d5e`), whose `DefaultInfo.files` is that package's single directory artifact (the built one for a package named in `build`). No existing target fits: `:node_modules` holds every package, and a direct dependency's target holds everything it reaches. Several locations of one locator share one label. Only packages in a production closure get a target, so an install without `production` generates none (Backstage's backend: 1,057 package locators, 1,056 once devirtualized, so 1,056 targets, against the install's 3,077 store packages).
+
+The labels are written as `Label("//:store/<slug>")`, with no repository name. `Label()` in a `.bzl` resolves a repository-relative string against the repository the file is in, so the label names the install repository whatever apparent name the consumer loads it under, and nothing in the file depends on the canonical name Bazel gives the repository; no `@@` literal is written, which buildifier's lint refuses in the fork. Shown on Bazel 9.2.0 and 8.3.0 (Evidence).
+
+The file is deterministic: sorted keys and lists, labels without repository names, no absolute path, so its bytes are the same in two output bases, and on two hosts given the same inputs and the same named architectures. With `supported_architectures` left to the host's (`current`), the closure itself can differ by host, and the file with it. A test compares its bytes across two output bases, and a test rule in the integration consumer holds it equal to `YarnProductionInfo` for each target: the same paths, labels (as the targets owning each location's `files`), names, versions, locators, executables, links and directories.
 
 ### No exclusion
 
@@ -108,7 +132,8 @@ Risks:
 
 - `.yarn-state.yml` and the install state are Yarn's internal records, not APIs. A changed format is refused by the metadata and agreement checks rather than misread; a change they do not see is caught by the ground-truth comparison when a Yarn version is added.
 - A native package built in the install's pnpm layout and used at a hoisted location: a build that records a path to a dependency at build time would point at a store path that is not in the image. The test loads a built package from a relocated production tree on Linux.
-- Modes are data the consumer must apply. A consumer that copies artifacts and ignores `executables` gets Bazel's 555 everywhere: every file executable, which runs, but is not Yarn's tree.
+- Modes are data the consumer must apply. A consumer that copies artifacts and ignores `executables` gets whatever its packer gives (Bazel's 555, rules_img's 0755 default): every file executable, which runs, but is not Yarn's tree.
+- `production.bzl` and `YarnProductionInfo` are two views of one `production.json`; a consumer reading one and a rule reading the other could drift if the generation of either changed alone. The equality test guards that.
 
 Known limits:
 
@@ -124,4 +149,4 @@ Known limits:
 
 - Should a production entry be able to narrow the install's `supported_architectures` (a subset, refused otherwise), so a macOS developer's install that names both platforms still gives a Linux-only production target? Not needed by the backend's closure today.
 - The brief asked for `YarnNodeModulesInfo` on the target; this design gives `YarnProductionInfo` instead, for the reason above.
-- How rules_img 0.3.28's layer tool reads a directory artifact given in `srcs`, and whether `file_metadata` can apply `executables` per file inside one, was not run; task 1.3 settles it before tests.
+- Whether rules_img's `file_metadata` can set the mode of a file inside a directory artifact given in `srcs` was not run; the consumer does not need it today.
