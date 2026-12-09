@@ -207,4 +207,3 @@
       a project in another repository works (case, red).
     - Checked, no change: `--execution_log_json_file` is not deprecated at
       9.2.0 (`bazel help build --long` only prefers the compact log).
-

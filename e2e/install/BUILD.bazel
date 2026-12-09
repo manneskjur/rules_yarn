@@ -116,9 +116,10 @@ sh_test(
 # repository's name is not stable, so the target has to be public.
 filegroup(
     name = "sources",
-    srcs = glob([
+    srcs = [
         "package.json",
         "root.json",
+    ] + glob([
         "packages/**",
         "vendor/**",
     ]),
