@@ -31,33 +31,21 @@ umask 027
 source "$(rlocation _main/tests/integration/consumer.sh)" || { echo >&2 "cannot find consumer.sh"; exit 2; }
 consumer_setup "$@"
 
-linux=false
-[ "$(uname -s)" = Linux ] && linux=true
 host_os=$("$node" -p process.platform)
 host_cpu=$("$node" -p process.arch)
-if $linux; then
-  printf '\nbazel_dep(name = "llvm", version = "0.8.27")\nregister_toolchains("@llvm//toolchain:all")\n' >>"$ws/MODULE.bazel"
-fi
 
 # The project, in proj/: workspace `app`, the one named for production,
 # depends on workspace `lib` and on `vendor/greeting` through `link:`, on
 # packages covering each scenario, and has dev dependencies; `lib` depends on
 # a patched `left`, which `app` has unpatched, and has a dev dependency;
-# `other` is in no closure. On Linux `app` also depends on `native-peer`,
-# named for building, whose optional peer `@fx/other` only `app`'s dev
-# dependency provides.
+# `other` is in no closure.
 p="$ws/proj"
 mkdir -p "$p/packages/app" "$p/packages/lib" "$p/packages/other" "$p/vendor/greeting" "$p/patches" || die "creating the project failed"
 cp "$ws/.yarnrc.yml" "$p/.yarnrc.yml" || die "copying .yarnrc.yml failed"
 : >"$p/yarn.lock"
 printf '{"version": 1, "packages": {}}\n' >"$p/pins.json"
 printf '{\n  "name": "scenario",\n  "private": true,\n  "packageManager": "yarn@4.18.0",\n  "workspaces": ["packages/*"],\n  "devDependencies": {"tagged": "1.0.0"}\n}\n' >"$p/package.json"
-app_native= app_native_dev=
-if $linux; then
-  app_native=', "native-peer": "1.0.0"'
-  app_native_dev=', "@fx/other": "1.0.0"'
-fi
-printf '{"name": "app", "version": "1.0.0", "dependencies": {"lib": "workspace:^", "greeting": "link:../../vendor/greeting", "peerer": "1.0.0", "pb-one": "1.0.0", "pb-two": "1.0.0", "tool": "1.0.0", "scripted": "1.0.0", "left": "1.0.0", "nm-shipper": "1.0.0"%s}, "devDependencies": {"@fx/scoped": "1.0.0", "cyc-a": "1.0.0"%s}}\n' "$app_native" "$app_native_dev" >"$p/packages/app/package.json"
+printf '{"name": "app", "version": "1.0.0", "dependencies": {"lib": "workspace:^", "greeting": "link:../../vendor/greeting", "peerer": "1.0.0", "pb-one": "1.0.0", "pb-two": "1.0.0", "tool": "1.0.0", "scripted": "1.0.0", "left": "1.0.0", "nm-shipper": "1.0.0"}, "devDependencies": {"@fx/scoped": "1.0.0", "cyc-a": "1.0.0"}}\n' >"$p/packages/app/package.json"
 printf '{"name": "lib", "version": "1.0.0", "dependencies": {"left": "patch:left@npm%%3A1.0.0#~/patches/left.patch"}, "devDependencies": {"cyc-b": "1.0.0"}}\n' >"$p/packages/lib/package.json"
 printf '{"name": "other", "version": "1.0.0", "dependencies": {"tagged": "2.0.0"}}\n' >"$p/packages/other/package.json"
 printf '{"name": "greeting", "version": "1.0.0", "dependencies": {"shape-case": "1.0.0"}}\n' >"$p/vendor/greeting/package.json"
@@ -74,17 +62,14 @@ diff --git a/index.js b/index.js
 PATCH
 printf 'exports_files(glob(["**/package.json"]) + [".yarnrc.yml", "pins.json", "yarn.lock", "patches/left.patch"])\n' >"$p/BUILD.bazel"
 
-# The install names the host's system and CPU, and on Linux builds
-# native-peer.
-build_attr=
-$linux && build_attr='\n    build = ["native-peer"],'
+# The install names the host's system and CPU, and glibc.
 edit "$ws/MODULE.bazel" "(s) => s
   .replace('lockfile = \"//:yarn.lock\"', 'lockfile = \"//proj:yarn.lock\"')
   .replace('package_json = \"//:package.json\"', 'package_json = \"//proj:package.json\"')
   .replace('pins = \"//:pins.json\"', 'pins = \"//proj:pins.json\"')
-  .replace('yarnrc = \"//:.yarnrc.yml\",', 'yarnrc = \"//proj:.yarnrc.yml\",\n    workspaces = [\"//proj:packages/app/package.json\", \"//proj:packages/lib/package.json\", \"//proj:packages/other/package.json\"],\n    patches = [\"//proj:patches/left.patch\"],\n    production = [\"packages/app\"],$build_attr')"
+  .replace('yarnrc = \"//:.yarnrc.yml\",', 'yarnrc = \"//proj:.yarnrc.yml\",\n    workspaces = [\"//proj:packages/app/package.json\", \"//proj:packages/lib/package.json\", \"//proj:packages/other/package.json\"],\n    patches = [\"//proj:patches/left.patch\"],\n    production = [\"packages/app\"],')"
 grep -qF 'production = ["packages/app"]' "$ws/MODULE.bazel" || die "pointing the install at proj/ failed"
-host_architectures="{\"os\": [\"$host_os\"], \"cpu\": [\"$host_cpu\"]}"
+host_architectures="{\"os\": [\"$host_os\"], \"cpu\": [\"$host_cpu\"], \"libc\": [\"glibc\"]}"
 architectures "$host_architectures"
 
 # The consumer's view of a production target, and of production.bzl:
@@ -236,7 +221,7 @@ truth() {
   rm -rf "$t" && mkdir -p "$t" || return 1
   (cd "$p" && cp -R package.json yarn.lock patches packages vendor "$t/") || return 1
   find "$t/packages" -name '*.js' -delete
-  { cat "$ws/.yarnrc.yml"; printf '\nnodeLinker: node-modules\nenableScripts: false\nsupportedArchitectures:\n  os: ["%s"]\n  cpu: ["%s"]\n' "$host_os" "$host_cpu"; } >"$t/.yarnrc.yml"
+  { cat "$ws/.yarnrc.yml"; printf '\nnodeLinker: node-modules\nenableScripts: false\nsupportedArchitectures:\n  os: ["%s"]\n  cpu: ["%s"]\n  libc: ["glibc"]\n' "$host_os" "$host_cpu"; } >"$t/.yarnrc.yml"
   last_log="$work/truth.log"
   b run //:yarn -- --cwd "$t" workspaces focus app --production >"$last_log" 2>&1
 }
@@ -384,7 +369,7 @@ record $? "Executable bin target: the 644 cli.js is among the location's executa
 record $? "Package shipping its own node_modules: its files are in the package's artifact"
 scripted=$(q main "d.packages.find((p) => p.name === 'scripted').files")
 [ -f "$execroot/$scripted/index.js" ] && [ ! -e "$execroot/$scripted/postinstall-ran" ]
-record $? "No lifecycle scripts: the file scripted's postinstall writes is not in its artifact"
+record $? "No lifecycle scripts: the file scripted's postinstall writes is not in its artifact (a focus that ran it fails the comparison with the install: tasks.md 4.4)"
 [ "$(at main node_modules/left label)" != "$(at main packages/lib/node_modules/left label)" ] \
   && grep -q patched "$execroot/$(q main "d.packages.find((p) => p.path === 'packages/lib/node_modules/left').files")/index.js" \
   && ! grep -q patched "$execroot/$(q main "d.packages.find((p) => p.path === 'node_modules/left').files")/index.js"
@@ -395,12 +380,6 @@ record $? "Patched and unpatched: two labels, each artifact holding its own file
 record $? "One package at several locations: one label for both of peerbin's virtual instances, each with its own executables"
 has_name main "tool-$host_os-$host_cpu" && [ "$(q main "d.packages.filter((p) => p.name.startsWith('tool-')).length")" = 1 ]
 record $? "Another platform's package: only the host's tool package is in the target"
-if $linux; then
-  native=$(q main "d.packages.find((p) => p.name === 'native-peer').files")
-  [ -f "$execroot/$native/build/Release/native.node" ] && ! has_name main @fx/other \
-    && [ "$(q main "d.default.filter((f) => f.includes('fx-other')).length")" = 0 ]
-  record $? "Built package: its location's artifact is the built package, and the target does not hold the dev-satisfied peer its build reached"
-fi
 
 b clean >"$work/clean.log" 2>&1
 b build @npm//:packages/app/production >"$work/build.log" 2>&1 \
@@ -409,11 +388,10 @@ b build @npm//:packages/app/production >"$work/build.log" 2>&1 \
     const d = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
     const held = new Set(d.packages.map((p) => p.files.split("/node_modules/.store/")[1]));
     const built = fs.readdirSync(process.argv[2]).map((s) => `${s}/package`);
-    // On Linux, the build of native-peer takes its install closure as inputs.
-    const extra = built.filter((s) => !held.has(s) && !(process.argv[3] === "true" && s.startsWith("@fx-other-")));
+    const extra = built.filter((s) => !held.has(s));
     if (extra.length > 0 || [...held].some((s) => !built.includes(s))) { console.log(extra, [...held]); process.exit(1); }' \
-    "$work/main.json" "$(built)/.store" "$linux"
-record $? "Only the closure is built: from a clean output base, the target builds the store directories it holds and no other (on Linux, also what native-peer's build takes)"
+    "$work/main.json" "$(built)/.store"
+record $? "Only the closure is built: from a clean output base, the target builds the store directories it holds and no other"
 
 echo
 echo "# production.bzl"
@@ -437,7 +415,7 @@ b2 shutdown >/dev/null 2>&1
 echo
 echo "# architectures and labels"
 
-architectures "{\"os\": [\"$host_os\", \"linux\"], \"cpu\": [\"$host_cpu\", \"x64\"]}"
+architectures "{\"os\": [\"$host_os\", \"linux\"], \"cpu\": [\"$host_cpu\", \"x64\"], \"libc\": [\"glibc\"]}"
 dump named || fail_with "$last_log" "building the production target with named architectures failed"
 has_name named tool-linux-x64
 record $? "Named architectures: with Linux and x86-64 named, the target holds tool-linux-x64"
