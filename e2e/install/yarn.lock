@@ -184,6 +184,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "app@workspace:packages/app"
   dependencies:
+    greeting: "link:../../vendor/greeting"
     lib: "workspace:*"
     react: "npm:18.3.1"
     react-dom: "npm:18.3.1"
@@ -275,6 +276,12 @@ __metadata:
   checksum: 10c0/5767b72da46da3cfec51661647ec850ddbf8a8d0662771139f10ef0692a8831396a0004b2be7966cecdb08264fb16bdc16290dcecd92396fac5f12d722fa013d
   languageName: node
   linkType: hard
+
+"greeting@link:../../vendor/greeting::locator=app%40workspace%3Apackages%2Fapp":
+  version: 0.0.0-use.local
+  resolution: "greeting@link:../../vendor/greeting::locator=app%40workspace%3Apackages%2Fapp"
+  languageName: node
+  linkType: soft
 
 "install-e2e@workspace:.":
   version: 0.0.0-use.local

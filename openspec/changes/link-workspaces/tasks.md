@@ -55,7 +55,7 @@
   - 2026-12-09: red as stated in all three tests that read it. The golden
     `links.links.tsv` is `readlink` of every symlink Yarn 4.18.0 wrote for
     `links.package-map.json`'s project.
-- [ ] 2.3 `e2e/install` gains a `link:` dependency
+- [x] 2.3 `e2e/install` gains a `link:` dependency
   (`packages/app` → `link:../../vendor/greeting`), `sources`, and a
   `workspace_test` per case, each taking one workspace's target as runfiles:
   `packages/app` requires `lib` (a `workspace:` link) and `greeting` (a
@@ -66,6 +66,16 @@
   dependency's runfiles are compared with and without `sources`. Verified red
   against a stub `yarn_project` whose workspace parts are the whole tree with
   no project links: the listing and resolution assertions fail.
+  - 2026-12-09: against that stub `workspace_test_lib` failed on its store
+    listing (react's packages present) and `provider_root_workspace_test`
+    failed to find `packages/app/node_modules/lib`; `workspace_test_app` first
+    passed, resolving through a link an earlier build had left in `bazel-out`
+    — the leak the review predicted — so the test now also requires each link
+    the workspace needs to be in its runfiles, and then failed with "the
+    runfiles hold no link packages/app/node_modules/lib". esbuild's platform
+    packages, which differ by host, are left out of the listing. The
+    comparison of `:node_modules` with and without `sources` moves to 2.4,
+    where one consumer can be installed both ways.
 - [ ] 2.4 Integration scenarios (`tests/integration`):
   - two workspaces depending on each other: each target requires the other;
   - a workspace's target with no `sources` fails, naming `sources`;
@@ -89,9 +99,9 @@
   `projectLinks`; `layout.json` version moves.
   - 2026-12-09: `layout.json` version 4; `repository.bzl` reads `projectLinks`
     into `workspace_links`. `//tests/install/...` 12/12.
-- [ ] 3.2 `extensions.bzl`: `sources` on `yarn.install`, documented;
+- [x] 3.2 `extensions.bzl`: `sources` on `yarn.install`, documented;
   `repository.bzl` writes it, each project link, the workspace directories,
-  and a `yarn_node_modules_part` per workspace into the generated `BUILD`.
+  and a `yarn_workspace` per workspace into the generated `BUILD`.
 - [ ] 3.3 `node_modules.bzl`: a `yarn_project` rule, separate from
   `yarn_node_modules`, with a copy action per workspace run by the Node.js
   toolchain, a symlink artifact per project link, each workspace's part

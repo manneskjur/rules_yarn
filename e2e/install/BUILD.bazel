@@ -110,3 +110,75 @@ sh_test(
     data = [":provider_root_workspace_part"],
     deps = ["@rules_shell//shell/runfiles"],
 )
+
+# The project's own files, which the install copies beside the installed tree
+# to create the links between workspaces and to link: directories. The install
+# repository's name is not stable, so the target has to be public.
+filegroup(
+    name = "sources",
+    srcs = glob([
+        "package.json",
+        "root.json",
+        "packages/**",
+        "vendor/**",
+    ]),
+    visibility = ["//visibility:public"],
+)
+
+# A workspace's own target: its runfiles hold its files, the root's, the
+# workspaces it links and the installed packages those reach, and nothing else;
+# its copied entry point resolves a workspace dependency, a link: directory, a
+# root-only package and a root file.
+[
+    sh_test(
+        name = "workspace_test_" + check["name"],
+        size = "small",
+        srcs = ["workspace_test.sh"],
+        args = [
+            "$(rlocationpath @nodejs//:node_bin)",
+            check["workspace"],
+            check["stores"],
+            check["directories"],
+            "$(rlocationpaths @npm//:" + check["workspace"] + "/workspace)",
+        ],
+        data = [
+            "@nodejs//:node_bin",
+            "@npm//:" + check["workspace"] + "/workspace",
+        ],
+        deps = ["@rules_shell//shell/runfiles"],
+    )
+    for check in [
+        {
+            "directories": "packages/app,packages/lib,vendor/greeting",
+            "name": "app",
+            "stores": "esbuild-npm-0.25.0,is-number-patch,js-tokens-npm-4.0.0,loose-envify-npm-1.4.0,react-dom-virtual,react-npm-18.3.1,scheduler-npm-0.23.2,typescript-patch",
+            "workspace": "packages/app",
+        },
+        {
+            "directories": "packages/lib,vendor/greeting",
+            "name": "lib",
+            "stores": "esbuild-npm-0.25.0,is-number-patch,js-tokens-npm-4.0.0,typescript-patch",
+            "workspace": "packages/lib",
+        },
+    ]
+]
+
+# A workspace's target carries YarnNodeModulesInfo whose root is that
+# workspace's own node_modules, where its link to another workspace is.
+provider_root(
+    name = "provider_root_workspace",
+    node_modules = "@npm//:packages/app/workspace",
+    package = "lib",
+)
+
+sh_test(
+    name = "provider_root_workspace_test",
+    size = "small",
+    srcs = ["provider_root_test.sh"],
+    args = [
+        "$(rlocationpath :provider_root_workspace)",
+        "1.0.0",
+    ],
+    data = [":provider_root_workspace"],
+    deps = ["@rules_shell//shell/runfiles"],
+)
