@@ -57,3 +57,12 @@
 - The contents-cache checks count only the install repository's own candidates, in the directory of the candidate its output base links to: the cache also keeps every reproducible repository the consumer fetches (27 in the first run).
 - The integration test builds `@npm//:node_modules`, since its consumer names no production workspace; e2e's acceptance measurement builds `:packages/app/production`.
 - The extension passes `host = "unsupported"` on a host the install does not run on; the repository rule refuses that host itself, naming it, as before.
+
+## 6. Review of the implementation
+
+2026-12-10, a reviewer reading the implementation (c593f07..069eaf7): nothing high. Each finding below was fixed test-first unless it says otherwise.
+
+- [x] 6.1 Medium: `yarn_binary`'s new contract, absolute `RUNFILES_DIR` and `RUNFILES_MANIFEST_FILE`, was untested; `bazel run` clears both and the library then exports the absolute `$0.runfiles_manifest`, so the pin path never reaches the branch, and `tests/launcher/resource_probe.cjs` still read its sibling from `argv[1]`.
+  - The probe now reads `resource.txt` only through the exported variables and refuses either one relative. Two new `launcher_test` cases run it with a relative `RUNFILES_DIR=.` from the runfiles root, and with only a relative `RUNFILES_MANIFEST_FILE=MANIFEST` (written beside it, no `.runfiles` tree), both with `BUILD_WORKING_DIRECTORY` elsewhere.
+  - Red with `yarn_binary.sh.tpl`'s two `export` blocks removed: the `RUNFILES_DIR` case fails, and with it skipped, the manifest case fails with "RUNFILES_MANIFEST_FILE is relative: MANIFEST". Green with them restored.
+  - Kept, on that evidence: the pin path under `bazel run` does not need the branch, but a launcher run directly or from another binary's runfiles receives the variables as its caller gave them, which `relative_runfiles_paths_survive_directory_change` already exercises for Node.js and the bundle. The README promise stays.
