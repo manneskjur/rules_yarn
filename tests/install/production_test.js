@@ -245,3 +245,59 @@ test("a workspace in the closure that declares bin fails naming it", () => {
   const p = project({state: WORKSPACE_STATE, files: {...WORKSPACES, "packages/b/package.json": JSON.stringify({name: "b", version: "1.0.0", bin: "cli.js"})}});
   assert.match(derive(p).errors.join("\n"), /workspace packages\/b declares `bin`/);
 });
+
+// What the driver refuses before any Yarn run, given `production`.
+const {productionRefusals} = require("../../yarn/private/install/production.js");
+const refusals = (extra) => productionRefusals({
+  production: ["packages/a"],
+  workspaces: ["packages/a", "packages/b"],
+  architectures: {os: ["linux"], cpu: ["x64"]},
+  yarnrc: null,
+  manifests: {".": {name: "root"}, "packages/a": {name: "a"}, "packages/b": {name: "b"}},
+  yaml,
+  ...extra,
+});
+
+test("a production entry names a workspace by its directory, and is given to Yarn by the workspace's name", () => {
+  assert.deepEqual(refusals(), {errors: [], names: {"packages/a": "a"}});
+  assert.deepEqual(refusals({production: ["."]}), {errors: [], names: {".": "root"}});
+  assert.deepEqual(refusals({production: []}), {errors: [], names: {}});
+});
+
+test("a production entry that is not a workspace, or a workspace without a name, is refused naming it", () => {
+  assert.match(refusals({production: ["packages/c"]}).errors.join("\n"), /`production` names packages\/c, which is not one of the install's workspaces/);
+  assert.match(refusals({manifests: {".": {}, "packages/a": {version: "1.0.0"}, "packages/b": {name: "b"}}}).errors.join("\n"), /packages\/a\/package\.json has no `name`/);
+});
+
+test("production without supported_architectures is refused naming both", () => {
+  const errors = refusals({architectures: {}}).errors.join("\n");
+  assert.match(errors, /`production`/);
+  assert.match(errors, /`supported_architectures`/);
+  assert.deepEqual(refusals({architectures: {}, production: []}).errors, []);
+});
+
+test("the node-modules linker's settings are refused naming the setting and its file", () => {
+  for (const setting of ["nmHoistingLimits: workspaces", "nmSelfReferences: false", "nmMode: hardlinks-local"]) {
+    assert.match(refusals({yarnrc: `${setting}\n`}).errors.join("\n"), new RegExp(`\\.yarnrc\\.yml sets ${setting.split(":")[0]}`));
+  }
+  assert.match(refusals({yarnrc: "onConflict: reset\nvalue:\n  nmMode: classic\n"}).errors.join("\n"), /\.yarnrc\.yml sets nmMode/);
+  assert.deepEqual(refusals({yarnrc: "compressionLevel: 0\n"}).errors, []);
+  const errors = refusals({manifests: {".": {}, "packages/a": {name: "a"}, "packages/b": {name: "b", installConfig: {hoistingLimits: "workspaces"}}}}).errors.join("\n");
+  assert.match(errors, /packages\/b\/package\.json sets installConfig/);
+  // Without production, nothing is refused.
+  assert.deepEqual(refusals({production: [], yarnrc: "nmMode: classic\n"}).errors, []);
+});
+
+test("a package shipping files in its own root node_modules, which Yarn's node-modules linker empties, fails saying so", () => {
+  const shipped = {...pkg("p", "1.0.0"), "node_modules/own/index.js": "shipped\n"};
+  const p = project({
+    state: {...WORKSPACE_STATE, "p@npm:1.0.0": ["node_modules/p"]},
+    files: {...WORKSPACES, ...under("node_modules/p", pkg("p", "1.0.0")), "node_modules/p/node_modules/.keep": ""},
+    install: {files: store("p-npm-1.0.0-a", shipped), locators: {"node_modules/.store/p-npm-1.0.0-a/package": "p@npm:1.0.0"}},
+  });
+  fs.rmSync(path.join(p.root, "node_modules/p/node_modules/.keep"));
+  const errors = derive(p).errors.join("\n");
+  assert.match(errors, /node_modules\/p \(p@npm:1\.0\.0\) differs/);
+  assert.match(errors, /node_modules\/own\/index\.js/);
+  assert.match(errors, /ships files in its own node_modules directory, which Yarn's node-modules linker empties/);
+});
