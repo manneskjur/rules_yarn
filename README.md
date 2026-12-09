@@ -166,8 +166,9 @@ tarballs are not at the conventional path; packages containing symbolic links;
 and Yarn 1 lockfiles. The project's `nodeLinker` is not carried: the packages
 are always laid out with Yarn's isolated `pnpm` linker, whatever the project
 uses locally, so a project that relies on Plug'n'Play's resolution gets a
-`node_modules` tree instead. Running project scripts and builds as Bazel
-actions is not part of this release.
+`node_modules` tree instead. A workspace's own `package.json` scripts run as
+Bazel actions and tests through `yarn_run` and `yarn_run_test`; see
+[Running package scripts](#running-package-scripts).
 
 ### Native modules
 
@@ -229,6 +230,116 @@ Known limits:
   run. A toolchain that supplies no static C++ runtime passes none.
 - Two named packages that depend on each other, directly or through other
   packages, form a cycle of actions, which Bazel refuses.
+
+## Running package scripts
+
+`yarn_run` runs one of a workspace's `package.json` scripts as an action, and
+`yarn_run_test` as a test, over the workspace's target from `yarn.install`,
+which needs `sources`:
+
+```starlark
+# packages/app/BUILD.bazel
+load("@parkrevil_rules_yarn//yarn:defs.bzl", "yarn_run", "yarn_run_test")
+
+exports_files(["package.json"])
+
+# This workspace's files, for the root's `sources`: a glob in the root's
+# package does not cross into this one.
+filegroup(
+    name = "files",
+    srcs = glob(["**"], exclude = ["BUILD.bazel"]),
+    visibility = ["//:__pkg__"],
+)
+
+yarn_run(
+    name = "build",
+    out_dirs = ["dist"],
+    script = "build",
+    workspace = "@npm//:packages/app/workspace",
+)
+
+yarn_run_test(
+    name = "test",
+    script = "test",
+    workspace = "@npm//:packages/app/workspace",
+)
+```
+
+The rule must be in the workspace's own package (the root's for
+`@npm//:workspace`), so a declared output is at its path in the project:
+`out_dirs = ["dist"]` above is the project's `packages/app/dist`. The root's
+`sources` then lists `//packages/app:files` beside its own glob, and
+`workspaces` names `//packages/app:package.json`.
+
+What a run does:
+
+- **Through Yarn.** It runs `yarn run <script> <args>` with the Yarn the
+  install selected, on the Bazel-managed Node.js, so the script gets Yarn's
+  shell, its environment (`npm_package_name`, `npm_lifecycle_event`,
+  `INIT_CWD`, `PROJECT_CWD`), its dependencies' binaries on `PATH`, and
+  `yarn` itself, which sees the same project.
+- **In a project root of its own,** in the action's scratch space, or under
+  `TEST_TMPDIR` for a test, whose every project path is real: every
+  workspace's `package.json` and the lockfile, so Yarn's workspace set is the
+  checkout's; writable copies of the files of every workspace the run's
+  workspace reaches (its own, those it links, the root and those enclosing
+  it); Yarn's links between them, as Yarn wrote them; and each
+  `node_modules` a real directory, whose only link out of the project is
+  `node_modules/.store`, to the installed packages. `srcs` (`data` for a
+  test) adds inputs at their paths in the project.
+- **With Yarn's install state from the install,** which Yarn needs to find an
+  installed package. The install keeps the state Yarn wrote with the project
+  root replaced, so it does not depend on the output base; a run checks
+  before Yarn starts that it is readable, holds the `pnpm` linker's record
+  and matches the lockfile, and fails saying which, since Yarn would
+  otherwise resolve the project again without a word.
+- **In an environment built from nothing:** Yarn's settings as `YARN_*`
+  variables, the network off in Yarn, no global cache, home, temporary, cache,
+  global and `XDG_*` folders in scratch space, `TZ=UTC`, `LANG=C.UTF-8` and
+  `CI=true` (`ci = False` leaves `CI` unset). Yarn reads no configuration
+  file but the run's own, under a name drawn afresh for each run, and the
+  settings the install carries from `.yarnrc.yml`; no `.env.yarn` file. `env`
+  adds variables, but not those the run sets.
+- **Outputs are copied out** after the script succeeds, files and directories
+  alike, keeping their modes. A declared output the script did not write, or
+  a symbolic link in one, fails the action.
+- Actions and tests are tagged `block-network`.
+
+Refused at analysis, naming what is wrong: a script the workspace's
+`package.json` does not have, or a name Yarn would resolve elsewhere (a
+binary, another workspace's script); a rule outside the workspace's package;
+a declared output that leaves the workspace or enters a workspace nested in
+it, that names `node_modules` or `package.json`, or that overlaps a copied
+source, an extra input or another output; an extra input outside the project,
+under `node_modules` or `.yarn`, or on a copied source; and an `env`
+variable the run sets: `CI`, `HOME`, `LANG`, `NODE_OPTIONS`, `PATH`,
+`TMPDIR`, `TZ`, and every name starting `COREPACK_`, `npm_config_`, `XDG_` or
+`YARN_`, in any case.
+
+What it does not isolate, and known limits:
+
+- `PATH` holds the host's `/usr/bin` and `/bin` after Node.js's directory,
+  which a script's shell commands use.
+- The network is blocked only where Bazel's strategy can block it; elsewhere
+  only Yarn's own network is off.
+- Packages in the store are reached through a link to the installed tree; a
+  package's own requires walk that tree, so outside a sandbox or remote
+  execution they can reach store packages outside the run's closure that
+  happen to be built.
+- A script needing workspaces its own does not reach (a root `tsc` whose
+  `include` names every package, `yarn workspaces foreach`) runs over the
+  root's target, whose reach you widen by depending on those workspaces from
+  the root. `yarn workspace <other> run` finds any workspace, but the other
+  workspace's files are there only if the run's workspace reaches it.
+- Every workspace's `package.json` is an input of every run, so editing one
+  runs them all again. Each run resolves the lockfile again inside Yarn.
+- Only the `pnpm` linker's layout is run, so a phantom dependency that a
+  hoisted `node-modules` checkout resolves does not resolve here. The
+  project's Yarn `plugins` are not loaded.
+- What a script writes outside its declared outputs is lost.
+- Yarn's install state is Yarn's internal format, not an API: each Yarn
+  version this ruleset supports is tested with it, and a Yarn that changes it
+  breaks the run until the ruleset follows.
 
 ## Public API
 
@@ -315,6 +426,26 @@ source; and naming the link for a `link:` directory holding no file among
 `sources`. A source that is a directory fails its copy action, naming it. When the install fails,
 only `:node_modules`, which reports why, and `:pin` exist.
 
+### `yarn_run` (rule)
+
+| Attribute | Default | Description |
+| --- | --- | --- |
+| `workspace` | required | The workspace's target, `@<install>//:<workspace>/workspace`, or `@<install>//:workspace` for the root. The rule must be in that workspace's package. |
+| `script` | required | One of the workspace's own `package.json` scripts. |
+| `args` | `[]` | Arguments after the script's name, as given: nothing is expanded. |
+| `outs` | `[]` | Files the script writes, relative to the workspace. |
+| `out_dirs` | `[]` | Directories the script writes, relative to the workspace. At least one output, among both, is required. |
+| `srcs` | `[]` | Further inputs, placed at their paths in the project. |
+| `env` | `{}` | Variables added to the script's environment, except those the run sets. |
+| `ci` | `True` | Whether `CI` is `true`; `False` leaves it unset. |
+
+### `yarn_run_test` (rule)
+
+The attributes of `yarn_run` but `outs`, `out_dirs` and `srcs`, with `data`
+for further inputs. Its `args` are the ones every test has: Bazel expands
+`$(location)` and Make variables in them and splits them as a shell would,
+and adds `--test_arg`s after them. The test's status is the script's.
+
 ### `yarn_binary` (rule)
 
 | Attribute | Default | Description |
@@ -390,9 +521,14 @@ and Yarn reads and writes your project, its caches, and the network exactly as
 it does outside Bazel.
 
 `yarn.install` is the part with guarantees: it installs the lockfile's
-dependencies as Bazel artifacts, as described above. It does not yet run your
-project's scripts or builds as Bazel actions; those take the installed tree as
-an input and come next.
+dependencies as Bazel artifacts, as described above. It does not run your
+dependencies' build scripts, other than the native modules `build` names.
+
+`yarn_run` and `yarn_run_test` run your workspaces' own `package.json`
+scripts as Bazel actions and tests over what `yarn.install` laid out, with
+declared inputs and outputs, in an environment and configuration of their
+own; [Running package scripts](#running-package-scripts) says what they do
+not isolate.
 
 ## Releases
 
