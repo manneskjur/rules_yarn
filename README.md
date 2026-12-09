@@ -157,14 +157,15 @@ the host unless `supported_architectures` names others, with Yarn's meaning:
 all four combinations.
 
 Not supported yet, each refused with its reason: dependency resolution through
-`git:`, `exec:`, `file:`, `link:`, `portal:` or tarball URLs; registries whose
+`git:`, `exec:`, `file:`, `portal:` or tarball URLs, or through `link:` to a
+directory outside the project or to the declaring workspace or one of its
+ancestors; registries whose
 tarballs are not at the conventional path; packages containing symbolic links;
 and Yarn 1 lockfiles. The project's `nodeLinker` is not carried: the packages
 are always laid out with Yarn's isolated `pnpm` linker, whatever the project
 uses locally, so a project that relies on Plug'n'Play's resolution gets a
 `node_modules` tree instead. Running project scripts and builds as Bazel
-actions, linking workspaces to each other, and running dependency build scripts
-are not part of this release.
+actions, and running dependency build scripts, are not part of this release.
 
 ## Public API
 
@@ -205,6 +206,7 @@ Repository naming and version selection follow Bazel's
 | `pins` | required | The pin file `bazel run @<name>//:pin` writes. It need not exist, or may be empty, before the first pin. |
 | `yarnrc` | none | The project's `.yarnrc.yml`. Only the settings listed above are read from it. |
 | `workspaces` | `[]` | The `package.json` of every workspace other than the root. |
+| `sources` | none | A target holding the project's own files, typically a `filegroup` globbing the project. It must be `//visibility:public`, since the install repository's name is not stable. Needed for the workspace targets. |
 | `patches` | `[]` | Every patch file a `patch:` entry applies, other than Yarn's built-in ones. |
 | `supported_architectures` | host | Yarn's `supportedArchitectures`: lists under `os`, `cpu` and `libc`. |
 | `distribution` | `yarn` | The `yarn.distribution` repository whose Yarn lays the packages out. |
@@ -217,9 +219,32 @@ the link Yarn writes for it — `:node_modules/<name>`,
 `:node_modules/@<scope>`. Each holds the dependency's link, every installed
 package it reaches through Yarn's links, and its `.bin` entries, and carries
 `YarnNodeModulesInfo` for that part, its `root` the `node_modules` directory
-the link is in. A dependency on another workspace has no target, since those
-links are not created yet. These targets cut what is built, not what is
-fetched: every pinned tarball is still downloaded. When the install fails,
+the link is in. A dependency on another workspace, or on a `link:`
+directory, has no target of its own: it is reached through a workspace's
+target. These targets cut what is built, not what is fetched: every pinned
+tarball is still downloaded.
+
+Each workspace also has a target, `:<workspace>/workspace`, and the root has
+`:workspace`. These are `manual` and need `sources`; building one without it
+fails, naming that attribute. With `sources`, the repository copies the
+project's files into its tree at their paths relative to `package_json`, one
+action per workspace, and creates the links Yarn writes from the root or a
+workspace to another workspace or to a `link:` directory. A workspace's target
+holds its files and links, the root's part (Node.js walks up to the root's
+`node_modules`, and configuration such as a base `tsconfig.json` is read from
+the root), the installed packages its dependencies reach, and the part of each
+workspace or directory it links to, so two workspaces depending on each other
+each hold the other. Its `YarnNodeModulesInfo.root` is the workspace's own
+`node_modules`. Building it builds and copies nothing it does not hold, and
+editing one workspace's files copies nothing for a target that does not reach
+it. `:node_modules` and the targets per direct dependency are the same with or
+without `sources`, and hold no link into the project.
+
+Analysis of a workspace's target fails, naming the file, for a source outside
+the project's directory, in another repository, under a `node_modules` or
+`.yarn` directory, at a path the install repository keeps for itself, or at
+the same project path as another source; and, naming the link, for a `link:`
+directory holding no file among `sources`. When the install fails,
 only `:node_modules`, which reports why, and `:pin` exist.
 
 ### `yarn_binary` (rule)

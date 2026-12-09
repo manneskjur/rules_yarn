@@ -125,6 +125,7 @@ sh_library(
         "install_refusals_test",
         "install_tarballs_test",
         "install_targets_test",
+        "install_workspaces_test",
     ]
 ]
 
@@ -143,5 +144,6 @@ test_suite(
         ":install_refusals_test",
         ":install_tarballs_test",
         ":install_targets_test",
+        ":install_workspaces_test",
     ],
 )
