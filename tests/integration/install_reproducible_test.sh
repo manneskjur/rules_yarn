@@ -67,10 +67,10 @@ shutdown_all() { for d in "$@"; do at "$d" "" shutdown >/dev/null 2>&1; done; }
 
 cat >"$work/tree.js" <<'JS'
 // compare <a> <b>: every entry of two trees, files by bytes and mode, links
-// by target. scan <tree> <root>... [-- <word>...]: every file's bytes and
+// by target. scan <tree> <root>... [-- <path>...]: every file's bytes and
 // every link's target searched for each root and its real path, and for
-// each word standing alone: not inside a longer name, path component or
-// host name, so that package sources do not match by chance.
+// each path where a path starts, so that package sources and labels do not
+// match by chance.
 const fs = require("fs");
 const path = require("path");
 const [mode, ...args] = process.argv.slice(2);
@@ -102,7 +102,9 @@ if (mode === "compare") {
   const words = split < 0 ? [] : args.slice(split + 1).filter((w) => w);
   const needles = [...new Set(roots.flatMap((r) => { try { return [r, fs.realpathSync(r)]; } catch { return [r]; } }))];
   const escape = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const alone = words.map((w) => [w, new RegExp(`(^|[^A-Za-z0-9_.-])${escape(w)}(?![A-Za-z0-9_-]|\\.[A-Za-z0-9])`)]);
+  // A path where one starts: not after a name character, nor within a longer
+  // path or a label (`/`, `:`, `@`); and not followed by more of a name.
+  const alone = words.map((w) => [w, new RegExp(`(^|[^A-Za-z0-9_.@:/-])${escape(w)}(?![A-Za-z0-9_-]|\\.[A-Za-z0-9])`)]);
   for (const [key, e] of entries(fs.realpathSync(tree))) {
     const text = e.link ?? (e.bytes ? e.bytes.toString("latin1") : "");
     for (const n of needles) if (text.includes(n)) problems.push(`${key} names ${n}`);
@@ -115,25 +117,34 @@ if (problems.length > 0) {
 }
 JS
 
-# The words the scan looks for besides the test's own paths: the host's
-# temporary directory, which the driver would use with TMPDIR cleared, the
-# user and the host.
-words=(/tmp /private/tmp "$(id -un)" "$(hostname)" "$(hostname -s)")
+# The paths the scan looks for besides the test's own: the host's temporary
+# directory, which the driver would use with TMPDIR cleared, and the user's
+# home, by HOME, its real path, and the usual places. Only as paths: the user
+# name, or the host name, is an ordinary word (`root`, as user, is also the
+# root workspace's name), and a match for it is no evidence of a path.
+user=$(id -un)
+words=(/tmp /private/tmp "/home/$user" "/Users/$user")
+if [ -n "${HOME:-}" ] && [ "$HOME" != / ]; then
+  words+=("$HOME")
+  real_home=$(cd "$HOME" 2>/dev/null && pwd -P) && words+=("$real_home")
+fi
 
-# The scan finds each word standing alone, and not inside a longer one.
+# The scan finds each path where a path starts, and not a word, a path
+# within a longer one or a label. Checked with fixed paths, whoever runs it:
+# /root as a home, and the Linux failure's bare `root`.
 mkdir -p "$work/witness/hit" "$work/witness/miss"
 printf 'x /tmp/xfs-1a2b/y\n' >"$work/witness/hit/tmp"
-printf 'home /Users/%s/x\n' "$(id -un)" >"$work/witness/hit/user"
-printf 'at %s.\n' "$(hostname -s)" >"$work/witness/hit/host"
-printf '/tmpl /x/tmp a/tmp %sx x%s /%s-x\n' "$(id -un)" "$(id -un)" "$(hostname -s)" >"$work/witness/miss/near"
-for f in tmp user host; do
-  if "$node" "$work/tree.js" scan "$work/witness/hit" -- /tmp "$(id -un)" "$(hostname -s)" >"$work/witness.log" 2>&1 \
+printf 'cache "/root/.cache/yarn"\n' >"$work/witness/hit/home"
+printf '/home/root\n' >"$work/witness/hit/linux"
+printf 'name = "root"\n:root/workspace root //root:x @npm//root packages/root/x /rootfs /tmpl /x/tmp a/tmp /home/rootless\n' >"$work/witness/miss/near"
+for f in tmp home linux; do
+  if "$node" "$work/tree.js" scan "$work/witness/hit" -- /tmp /root /home/root >"$work/witness.log" 2>&1 \
     || ! grep -q "^$f names" "$work/witness.log"; then
     die "the absolute-path scan does not find the $f witness: $(cat "$work/witness.log")"
   fi
 done
-"$node" "$work/tree.js" scan "$work/witness/miss" -- /tmp "$(id -un)" "$(hostname -s)" >"$work/witness.log" 2>&1 \
-  || die "the absolute-path scan matches inside longer names: $(cat "$work/witness.log")"
+"$node" "$work/tree.js" scan "$work/witness/miss" -- /tmp /root /home/root >"$work/witness.log" 2>&1 \
+  || die "the absolute-path scan matches a word, a path within another or a label: $(cat "$work/witness.log")"
 
 echo "# the tree"
 
@@ -154,7 +165,7 @@ tree2="$base2/external/$npm_repo"
 "$node" "$work/tree.js" compare "$tree1" "$tree2" >"$work/build.log" 2>&1
 record $? "Two output bases and two project paths: the install repositories are byte-identical, links compared by target"
 "$node" "$work/tree.js" scan "$tree1" "$base1" "$base2" "$work/obase" "$repository_cache" "$install_base" "$work" "$ws" "$ws2" -- "${words[@]}" >"$work/build.log" 2>&1
-record $? "No absolute path: no file or link of the install repository names an output base, the output user root, the repository cache, the install base, the test's directory or a project path, or the real path of any, nor, standing alone, /tmp, the user or the host"
+record $? "No absolute path: no file or link of the install repository names an output base, the output user root, the repository cache, the install base, the test's directory or a project path, or the real path of any, nor, where a path starts, /tmp or the user's home"
 shutdown_all "$ws" "$ws2"
 
 echo
