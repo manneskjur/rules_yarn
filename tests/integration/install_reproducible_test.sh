@@ -67,8 +67,10 @@ shutdown_all() { for d in "$@"; do at "$d" "" shutdown >/dev/null 2>&1; done; }
 
 cat >"$work/tree.js" <<'JS'
 // compare <a> <b>: every entry of two trees, files by bytes and mode, links
-// by target. scan <tree> <root>...: every file's bytes and every link's
-// target searched for each root and its real path.
+// by target. scan <tree> <root>... [-- <word>...]: every file's bytes and
+// every link's target searched for each root and its real path, and for
+// each word standing alone: not inside a longer name, path component or
+// host name, so that package sources do not match by chance.
 const fs = require("fs");
 const path = require("path");
 const [mode, ...args] = process.argv.slice(2);
@@ -95,11 +97,16 @@ if (mode === "compare") {
     else if (x.link !== y.link || x.mode !== y.mode || (x.bytes && !x.bytes.equals(y.bytes))) problems.push(`${key}: differs`);
   }
 } else if (mode === "scan") {
-  const [tree, ...roots] = args;
+  const split = args.indexOf("--");
+  const [tree, ...roots] = split < 0 ? args : args.slice(0, split);
+  const words = split < 0 ? [] : args.slice(split + 1).filter((w) => w);
   const needles = [...new Set(roots.flatMap((r) => { try { return [r, fs.realpathSync(r)]; } catch { return [r]; } }))];
+  const escape = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const alone = words.map((w) => [w, new RegExp(`(^|[^A-Za-z0-9_.-])${escape(w)}(?![A-Za-z0-9_-]|\\.[A-Za-z0-9])`)]);
   for (const [key, e] of entries(fs.realpathSync(tree))) {
     const text = e.link ?? (e.bytes ? e.bytes.toString("latin1") : "");
     for (const n of needles) if (text.includes(n)) problems.push(`${key} names ${n}`);
+    for (const [w, re] of alone) if (re.test(text)) problems.push(`${key} names ${w}`);
   }
 }
 if (problems.length > 0) {
@@ -107,6 +114,26 @@ if (problems.length > 0) {
   process.exit(1);
 }
 JS
+
+# The words the scan looks for besides the test's own paths: the host's
+# temporary directory, which the driver would use with TMPDIR cleared, the
+# user and the host.
+words=(/tmp /private/tmp "$(id -un)" "$(hostname)" "$(hostname -s)")
+
+# The scan finds each word standing alone, and not inside a longer one.
+mkdir -p "$work/witness/hit" "$work/witness/miss"
+printf 'x /tmp/xfs-1a2b/y\n' >"$work/witness/hit/tmp"
+printf 'home /Users/%s/x\n' "$(id -un)" >"$work/witness/hit/user"
+printf 'at %s.\n' "$(hostname -s)" >"$work/witness/hit/host"
+printf '/tmpl /x/tmp a/tmp %sx x%s /%s-x\n' "$(id -un)" "$(id -un)" "$(hostname -s)" >"$work/witness/miss/near"
+for f in tmp user host; do
+  if "$node" "$work/tree.js" scan "$work/witness/hit" -- /tmp "$(id -un)" "$(hostname -s)" >"$work/witness.log" 2>&1 \
+    || ! grep -q "^$f names" "$work/witness.log"; then
+    die "the absolute-path scan does not find the $f witness: $(cat "$work/witness.log")"
+  fi
+done
+"$node" "$work/tree.js" scan "$work/witness/miss" -- /tmp "$(id -un)" "$(hostname -s)" >"$work/witness.log" 2>&1 \
+  || die "the absolute-path scan matches inside longer names: $(cat "$work/witness.log")"
 
 echo "# the tree"
 
@@ -126,8 +153,8 @@ tree2="$base2/external/$npm_repo"
 
 "$node" "$work/tree.js" compare "$tree1" "$tree2" >"$work/build.log" 2>&1
 record $? "Two output bases and two project paths: the install repositories are byte-identical, links compared by target"
-"$node" "$work/tree.js" scan "$tree1" "$base1" "$base2" "$work/obase" "$repository_cache" "$install_base" "$work" "$ws" "$ws2" >"$work/build.log" 2>&1
-record $? "No absolute path: no file or link of the install repository names an output base, the output user root, the repository cache, the install base, the test's directory or a project path, or the real path of any"
+"$node" "$work/tree.js" scan "$tree1" "$base1" "$base2" "$work/obase" "$repository_cache" "$install_base" "$work" "$ws" "$ws2" -- "${words[@]}" >"$work/build.log" 2>&1
+record $? "No absolute path: no file or link of the install repository names an output base, the output user root, the repository cache, the install base, the test's directory or a project path, or the real path of any, nor, standing alone, /tmp, the user or the host"
 shutdown_all "$ws" "$ws2"
 
 echo
@@ -142,6 +169,11 @@ if [ "$host_os" = linux ]; then
   else host="${host}_unknown"
   fi
 fi
+# Whether the output base's file system tells names apart by case, found by
+# writing a file there and looking it up by another case.
+touch "$base1/case-witness"
+if [ -e "$base1/CASE-WITNESS" ]; then host="${host}_ci"; else host="${host}_cs"; fi
+rm -f "$base1/case-witness"
 at "$ws" "" mod show_repo @npm >"$work/build.log" 2>&1 && grep -qF "host = \"$host\"" "$work/build.log"
 record $? "Another host: the host, $host, is among the install repository's attributes"
 

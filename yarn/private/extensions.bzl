@@ -177,39 +177,44 @@ def tarball_repository_name(install, resolution):
     safe = "".join([c if c.isalnum() or c in "-._" else "_" for c in resolution.elems()])
     return "{}__{}_{}".format(install, safe, "%x" % (hash(resolution) & 0xffffffff))
 
-def host_of(os_name, os_arch, ldd):
+def host_of(os_name, os_arch, ldd, case_sensitive):
     """The host as the install repository's `host` attribute names it.
 
     Its system and CPU as the install repository rule names them, and on Linux
     its libc as the first step of Yarn 4.18.0's `getLibc` reads it
     (`nodeUtils.ts`: the header of `/usr/bin/ldd`), `unknown` when that
     decides nothing; Yarn's second step, Node's process report, cannot run
-    here. The driver checks the value against the host it runs on
-    (`reproducibility` in driver.js).
+    here. Last, `cs` or `ci`: whether the output base's file system tells
+    names apart by case, which decides whether packages whose paths differ
+    only by case can sit side by side. The driver checks the value against
+    the host it runs on (`reproducibility` in driver.js).
 
     Args:
         os_name: `module_ctx.os.name`.
         os_arch: `module_ctx.os.arch`.
         ldd: The text of `/usr/bin/ldd`, or None when it cannot be read.
+        case_sensitive: Whether the output base's file system tells names
+            apart by case.
 
     Returns:
-        `<os>_<cpu>`, with `_<libc>` on Linux, or None for a host the install
-        does not run on.
+        `<os>_<cpu>`, with `_<libc>` on Linux, then `_cs` or `_ci`; or None for
+        a host the install does not run on.
     """
     name = os_name.lower()
     os = "linux" if name.startswith("linux") else "darwin" if name.startswith("mac os") else None
     cpu = {"aarch64": "arm64", "amd64": "amd64", "arm64": "arm64", "x86_64": "amd64"}.get(os_arch.lower())
-    if not os or not cpu:
+    if not os or not cpu or type(case_sensitive) != "bool":
         return None
+    fs_case = "cs" if case_sensitive else "ci"
     if os != "linux":
-        return "{}_{}".format(os, cpu)
+        return "{}_{}_{}".format(os, cpu, fs_case)
     libc = "unknown"
     if ldd != None:
         if "GLIBC" in ldd or "GNU libc" in ldd or "GNU C Library" in ldd:
             libc = "glibc"
         elif "musl" in ldd:
             libc = "musl"
-    return "{}_{}_{}".format(os, cpu, libc)
+    return "{}_{}_{}_{}".format(os, cpu, libc, fs_case)
 
 def _host(module_ctx):
     ldd = None
@@ -218,9 +223,15 @@ def _host(module_ctx):
         if path.exists:
             ldd = module_ctx.read(path, watch = "no")
 
+    # The extension's working directory is in the output base, beside the
+    # install repositories. Looking a path up watches nothing (8.3.0
+    # StarlarkPath.java, `exists`).
+    module_ctx.file("case-probe", "")
+    case_sensitive = not module_ctx.path("CASE-PROBE").exists
+
     # An unsupported host is refused by the install repository itself, which
     # names it; the key then holds only that.
-    return host_of(module_ctx.os.name, module_ctx.os.arch, ldd) or "unsupported"
+    return host_of(module_ctx.os.name, module_ctx.os.arch, ldd, case_sensitive) or "unsupported"
 
 def _create_install(module_ctx, name, tag, version, host):
     # A pin file that is missing, empty or not a pin file yields no tarballs;

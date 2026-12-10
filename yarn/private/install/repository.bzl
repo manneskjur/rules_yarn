@@ -76,14 +76,20 @@ def _copy(repository_ctx, label, destination):
 
 def _run(repository_ctx, node, arguments, timeout):
     # Nothing from Bazel's environment reaches the driver; it gives Yarn an
-    # environment of its own.
+    # environment of its own. Its temporary directory is inside the
+    # repository, which the driver requires: the host's, `/tmp` with TMPDIR
+    # cleared, is a path the install could carry into its tree.
     environment = {name: None for name in repository_ctx.os.environ}
+    tmp = repository_ctx.path("_tmp")
+    repository_ctx.file("_tmp/.keep", "")
+    environment["TMPDIR"] = str(tmp)
     result = repository_ctx.execute(
         [node] + arguments,
         environment = environment,
         quiet = True,
         timeout = timeout,
     )
+    repository_ctx.delete(tmp)
     if result.return_code != 0:
         fail("yarn.install driver failed:\n{}{}".format(result.stdout, result.stderr))
 
@@ -184,6 +190,18 @@ def _yarn_install_repository_impl(repository_ctx):
         "jsYaml": str(js_yaml),
         "out": str(repository_ctx.path(".")),
         "patches": patches,
+        # Every absolute path given here, and the workspace's, which an error
+        # message may name, with what the message says instead: a kept
+        # install's text holds no path of the host that fetched it.
+        "paths": [
+            [str(repository_ctx.path(".")), "<install repository>"],
+            [str(repository_ctx.workspace_root), "<workspace>"],
+            [str(node), "<Node.js>"],
+            [str(bsdtar), "<bsdtar>"],
+            [str(js_yaml), "<js-yaml>"],
+            [str(pins), "<pins file>"],
+            [str(yarn), "<Yarn bundle>"],
+        ],
         "pins": str(pins),
         "production": attr.production,
         "project": str(repository_ctx.path(project)),
@@ -455,7 +473,7 @@ yarn_install_repository = repository_rule(
         "build": attr.string_list(),
         "cache_version": attr.string(mandatory = True),
         "distribution": attr.string(mandatory = True, doc = "The Yarn distribution's repository, by the name the extension gives it."),
-        "host": attr.string(mandatory = True, doc = "The host the install is fetched on, from the extension: `<os>_<cpu>`, and on Linux `_<libc>`. Part of the repository contents cache's key."),
+        "host": attr.string(mandatory = True, doc = "The host the install is fetched on, from the extension: `<os>_<cpu>`, on Linux `_<libc>`, then `_cs` or `_ci` for whether the output base's file system tells names apart by case. Part of the repository contents cache's key."),
         "install_name": attr.string(mandatory = True),
         "lockfile": attr.label(mandatory = True, allow_single_file = True),
         "package_json": attr.label(mandatory = True, allow_single_file = True),
