@@ -85,7 +85,8 @@ Each item from the evidence, resolved:
 - **`pin.cjs`**: not placed in the repository. The generated pin target takes `pin.cjs`, `check.js`, `lockfile.js`, the Yarn bundle and js-yaml as labels in its runfiles, and `pin.cjs` finds them and its configuration through runfiles instead of `dirname(argv[1])`. `pin_config.json` holds repository-relative paths and labels only.
 - **`yarn.js`**: not placed in the repository. Both of its consumers take the label instead: the pin target, above, and `yarn_project(yarn = "yarn.js")` (`repository.bzl` 295), which is given the distribution's label by its apparent name (`@<distribution>//:yarn.js`, from a new string attribute the extension sets to the tag's `distribution`), since repositories one extension generates see each other by those names; this is checked by a run before it is relied on, and if it does not hold, `str(attr.yarn)`, the canonical label, is used, which is the attribute's own value and so in the key.
 - **`plan_config.json`, `install_config.json`, `plan.json`, the driver's errors file**: written for the run and deleted before the rule returns; the reserved-name list is computed after the deletion.
-- **Error text**: on a failed install the driver replaces the working directory, the output base and the project root in Yarn's output with fixed placeholders. A failed install is not reproducible, so this is for stable messages, not the cache.
+- **Error text**: on a failed install the driver replaces, in Yarn's output, each absolute path the repository rule gave it and the workspace's, and their real paths, with fixed placeholders; the rule passes the list (`paths`), and nothing is inferred from it. A failed install is not reproducible, so this is for stable messages, not the cache.
+- **Temporary files**: `_run()` clears the environment, which would leave Node.js and Yarn to `/tmp`; it gives the driver a TMPDIR inside the repository, deleted after, the driver refuses to run without one there, and Yarn's is in its working directory.
 
 ### Failure modes
 
@@ -99,12 +100,13 @@ The consumer's Bazel in `tests/integration/consumer.sh` (`b()`) runs with `--rep
 
 - `install_reproducible_test.sh`:
   - one project at two paths, fetched in two output bases with the contents cache disabled: the trees are byte-identical, links compared by target;
-  - every file's bytes and every link target scanned for the output bases, the output user root, the repository cache, Bazel's install base, the test's `$work`, the two project paths, and the real path of each (macOS `/var` is `/private/var`): none found. The output user root, repository cache and install base are the same for both output bases, so byte identity alone cannot catch them; a generic `/tmp` substring is not scanned, since package sources may contain it;
+  - every file's bytes and every link target scanned for the output bases, the output user root, the repository cache, Bazel's install base, the test's `$work`, the two project paths, and the real path of each (macOS `/var` is `/private/var`): none found. The output user root, repository cache and install base are the same for both output bases, so byte identity alone cannot catch them. Also scanned for, each standing alone rather than as part of a longer name or path component, so package sources do not match by chance: `/tmp`, `/private/tmp`, the user name and the host name, full and short; the test first proves the scan finds a witness of each and passes near misses (implementation review, 2026-12-10);
   - red on today's code: the spike found 12 differing entries and 48 absolute paths;
   - with the contents cache on, a fresh output base sharing the repository cache: `external/<install repo>` is a link into `<repository cache>/contents`, and the number of candidate directories under `contents/<hash>/` is unchanged by the second fetch (8.3.0 keeps a directory `N` and a file `N.recorded_inputs` per candidate, 9.2.0 a directory per UUID, so directories are counted), so the second fetch ran nothing. This is checked structurally, with no counter: a test-only environment variable would be wiped by `_run()` or, read through `getenv`, become a recorded input of the shipped rule;
   - `bazelisk build @npm//:packages/app/production` there, with a shared `--disk_cache`: every spawn a disk-cache hit (internal file-write and symlink actions always run, and are not spawns);
   - a failed install, and on Linux a `_unknown` libc with `current`, write no candidate;
   - `host` is among the install repository's attributes (`bazel mod show_repo @npm`, which 8.3.0 has; `query --output=build` does not show a Bzlmod repository's definition), with the host's value. That is the "Another host" scenario's mechanism; a second host is not available to the test.
+- `install_pin_file_test.sh`: the pin target run from a copy of its runfiles with links resolved and the copied `MANIFEST` removed writes the same pin file, so a file its programs load that `pin_program` lacks fails (implementation review, 2026-12-10).
 - `//tests/install:driver_test`: `reproducibility` is true for the host's own value with any architectures on macOS and with a known libc on Linux; false, naming both, for another OS, CPU, libc or case sensitivity, and for a `host` without the case suffix; an unknown case sensitivity names no host; and false for `_unknown` with `libc` unset or `current`, true with it named.
 - Both Bazel versions: the integration tests' Bazel is pinned per platform in `MODULE.bazel` (`bazel_binary_<platform>`, 9.2.0, the version in `.bazelversion`). A second set, `bazel_8_3_0_binary_<platform>`, pinned by the SHA-256 Bazel publishes beside each binary (`bazel-8.3.0-<platform>.sha256`), and an alias `//tests/integration:bazel_8`, let `install_reproducible_test` run under 8.3.0 as a second target. `bazel_binary_test.sh` compares the binary's version with `.bazelversion`; it is given the expected version as an argument instead, `.bazelversion`'s content for the 9.2.0 target (`$(rlocationpath //:.bazelversion)`, read by the test) and `8.3.0` for a second target over `:bazel_8`. 8.3.0 is the version where `host` is the only host part of the key.
 
@@ -119,16 +121,23 @@ Wall time of `bazelisk build @npm//:packages/app/production` in e2e/install (its
 
 Case 3 is broken down into validating the recorded inputs (fetching `@nodejs_*`, `@bsd_tar_*`, `js_yaml` and the distribution from the repository cache), and the build. The baseline for case 2 is re-taken as this build on today's code; the spike's 4.77 s timed a query. Backstage waits on manneskjur/oja#4338.
 
-Measured 2026-12-10 on e2e/install (macOS 27.2 arm64, Bazel 9.2.0 through bazelisk), a copy of the module with `local_path_override` to the checkout measured, every case with its own output base under one output user root, one `--repository_cache` and one `--disk_cache`, `--lockfile_mode=off`; wall time of the client command, server start included; one run each, so differences under a second are noise:
+Measured 2026-12-10 on e2e/install (macOS 27.2 arm64, Bazel 9.2.0 through bazelisk), a copy of the module with `local_path_override` to the checkout measured, every case with its own output base under one output user root, one `--repository_cache` and one `--disk_cache`, all new for each run, `--lockfile_mode=off`, and every case with a `--profile`. Wall time of the client command, server start included. Three runs per arm, interleaved (before, after, before, …) so that both see the same load: another Bazel gate ran on the host, with a 5-minute load average from 30 falling to 8. Median, with the range:
 
-| Case | Before (c593f07) | After (ef24a04) |
+| Case | Before (c593f07) | After (dd98024) |
 | --- | --- | --- |
-| 1. cold | 57.3 s | 72.8 s |
-| 2. fresh output base, repository cache warm, contents cache off | 11.7 s | 14.0 s |
-| 3. fresh output base, contents and disk caches warm | 6.7 s (Yarn runs) | 3.1 s (no Yarn; 6 disk cache hits, 1 internal) |
-| 4. unchanged rebuild | 0.12 s | 0.12 s |
+| 1. cold | 36.6 s (34.6–38.9) | 34.7 s (33.1–35.1) |
+| 2. fresh output base, repository cache warm, contents cache off | 9.28 s (8.74–9.88) | 9.14 s (8.50–9.94) |
+| 3. fresh output base, contents and disk caches warm | 5.80 s (5.20–6.42), Yarn runs | 2.61 s (2.58–2.63), no Yarn |
+| 4. unchanged rebuild | 0.12 s (0.12–0.19) | 0.13 s (0.11–1.02) |
 
-Cold runs download every module and toolchain from the network, so cases 1 and 2 vary by run more than by code. Case 3's breakdown, in another fresh output base: the fetch phase (`query`) took 2.0 s after and 4.5 s before, the build after it 1.3 s and 1.5 s. A `--profile` of the fetch phase gives the install repository 63 ms after (reuse, with its recorded inputs validated: `@nodejs_darwin_arm64`, `@bsd_tar_toolchains_darwin_arm64`, `js_yaml` and the Yarn distribution each come from the contents cache in under 1 ms) against 2,695 ms before (Yarn's install). The rest of the fetch phase is not the install's: the rules_nodejs module extension alone took 405 ms. Backstage, where the install is the 1 min 22 s focus plus the full install, is still to be measured.
+Every run built with 7 processes: cold, 6 sandboxed and 1 internal; otherwise 6 disk-cache hits and 1 internal; case 4, 1 internal.
+
+- Cases 1 and 2: no difference beyond the spread; the ranges overlap. The first, single-run measurement's +15.5 s and +2.3 s did not recur, and were noise.
+- What the change costs when Yarn runs: the install repository's fetch has one more segment between restarts, 57–59 ms in each of the six after runs (cases 1 and 2) and in none of the before runs. A run with the three new `watch` calls removed (Node.js, bsdtar, the Yarn bundle) had no such segment, so it is Bazel recording those files, one run against six. The profile has no events inside a fetch, so the segment is not broken down further. The fetch's two long segments, the plan and the install, overlap between arms: case 1, plan 1,012–1,024 ms before and 1,010–1,458 ms after, install 2,756–2,865 and 2,739–3,021; case 2, plan 830–894 and 834–859, install 2,795–3,427 and 2,777–3,129.
+- Case 3, broken down from its profile: the fetch phase ("Evaluate target patterns") took 3,070–3,699 ms before and 446–489 ms after, and the build phase after it 1,147–1,606 ms and 1,161–1,195 ms. The install repository's fetch took 2,681–3,240 ms before (Yarn's install) and 67–70 ms after (reuse, with its recorded inputs validated).
+- Case 4's 1.02 s after is one run; its profile's phases total 90 ms, so the second was spent outside the server, and the other two runs took 0.11 and 0.13 s.
+
+Backstage, where the install is the 1 min 22 s focus plus the full install, is still to be measured.
 
 ## Risks / Trade-offs
 

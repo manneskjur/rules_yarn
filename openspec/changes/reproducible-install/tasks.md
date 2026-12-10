@@ -46,6 +46,7 @@
 
 - [ ] 4.1 Acceptance measurement, four cases with case 3's breakdown, on e2e and (after manneskjur/oja#4338) Backstage; record the times in design.md.
   - 2026-12-10: e2e measured and recorded (design.md, Acceptance measurement). Backstage waits on manneskjur/oja#4338.
+  - 2026-12-10, after the implementation review (6.2): e2e re-measured, three interleaved runs per arm with every case profiled; the table, the spread and the attribution replace the single-run figures.
 - [x] 4.2 `install_reproducible_test` under 9.2.0 and 8.3.0.
 - [x] 4.3 README: installs are kept in Bazel's repository contents cache, what decides it (the host, libc on Linux), and that `supported_architectures` keeps its meaning and default.
 
@@ -66,6 +67,8 @@
   - The probe now reads `resource.txt` only through the exported variables and refuses either one relative. Two new `launcher_test` cases run it with a relative `RUNFILES_DIR=.` from the runfiles root, and with only a relative `RUNFILES_MANIFEST_FILE=MANIFEST` (written beside it, no `.runfiles` tree), both with `BUILD_WORKING_DIRECTORY` elsewhere.
   - Red with `yarn_binary.sh.tpl`'s two `export` blocks removed: the `RUNFILES_DIR` case fails, and with it skipped, the manifest case fails with "RUNFILES_MANIFEST_FILE is relative: MANIFEST". Green with them restored.
   - Kept, on that evidence: the pin path under `bazel run` does not need the branch, but a launcher run directly or from another binary's runfiles receives the variables as its caller gave them, which `relative_runfiles_paths_survive_directory_change` already exercises for Node.js and the bundle. The README promise stays.
+- [x] 6.2 Medium: the measurement claims went beyond one run per case. Redone with three runs per case, before and after, interleaved, each case profiled; see 4.1 and design.md, Acceptance measurement.
+  - Cases 1 and 2 show no difference beyond the spread; the single run's +15.5 s and +2.3 s did not recur. The one change-attributable cost when Yarn runs is a 57–59 ms fetch segment, present in all six after runs and gone in a run without the new watches of Node.js, bsdtar and the bundle. Case 3: 5.80 s to 2.61 s.
 - [x] 6.3 Low: a case-insensitive and a case-sensitive volume shared a key, so a cache hit could serve a tree a fresh fetch would not produce (packages whose paths differ only by case collide on one and not the other).
   - `host` ends in `_cs` or `_ci`: the extension writes a file in its working directory, in the output base, and looks it up by another case (`path.exists` watches nothing, 8.3.0 `StarlarkPath.java`); the driver probes the repository's directory the same way (`caseSensitive`). `hostOf` names no host whose case sensitivity is not a boolean, and `reproducibility` refuses a `host` without the suffix or with the other one, so an unknown or mismatched value is not kept.
   - Red: `driver_test` (no `caseSensitive`, no suffix); `install_reproducible_test` with `extensions.bzl` at 3d581e5 and the new driver: "Another host" fails (`host` lacks `_ci`), and nothing is kept ("Kept", "Fresh output base", "Failed install" fail), as the driver refuses the suffix-less host. Green with both.
