@@ -155,12 +155,14 @@ What it guarantees:
   Bazel's repository contents cache (under `--repository_cache`, on by
   default), so another output base, or a checkout at another path, sharing
   that cache reuses it without running Yarn when nothing it read has changed:
-  the declaration, the listed files, the Yarn bundle, Node.js and the
-  ruleset's own programs. Its key holds the host's system and CPU, and on
-  Linux its libc, so another host installs its own, and
-  `supported_architectures` keeps its meaning and its default, the host's.
-  A failed install is not kept, nor is one on a Linux host whose libc
-  `/usr/bin/ldd` does not name while libc is left to the host's.
+  the declaration, the listed files, the pins file and the tarballs it pins,
+  the Yarn bundle, Node.js, bsdtar, js-yaml and the ruleset's own programs.
+  Its key holds the host's system and CPU, on Linux its libc, and whether the
+  output base's file system tells names apart by case, so another host
+  installs its own, and `supported_architectures` keeps its meaning and its
+  default, the host's. A failed install is not kept, nor is one on a Linux
+  host whose libc `/usr/bin/ldd` does not name while libc is left to the
+  host's.
 
 Workspaces need their `package.json` files listed in `workspaces`, and patch
 files their paths in `patches`. Platform-specific packages are installed for
