@@ -2,7 +2,7 @@
 
 ### Requirement: Reproducible install repository
 
-The install declaration SHALL be given the host it is fetched on, its system, CPU and, on Linux, its libc, and the install SHALL be for the host it runs on whatever it is given. When the install succeeds, the host given is the host the install ran on, and it determines everything `current` in `supported_architectures` resolves to, the install repository SHALL declare itself reproducible; otherwise it SHALL NOT. Its contents SHALL depend only on the install declaration (the host included), the listed files, the selected Yarn bundle and Node.js, the fork's bsdtar, YAML parser and install programs, and the case sensitivity of the host's filesystem, and SHALL hold no absolute path.
+The install declaration SHALL be given the host it is fetched on, its system, CPU, on Linux its libc, and whether the filesystem of its output base tells names apart by case, and the install SHALL be for the host it runs on whatever it is given. When the install succeeds, the host given is the host the install ran on, case sensitivity included, and it determines everything `current` in `supported_architectures` resolves to, the install repository SHALL declare itself reproducible; otherwise it SHALL NOT. Its contents SHALL depend only on the install declaration (the host included), the listed files, the selected Yarn bundle and Node.js, and the fork's bsdtar, YAML parser and install programs, and SHALL hold no absolute path.
 
 #### Scenario: Two output bases and two project paths
 - **WHEN** one project at two paths is fetched in two output bases with the repository contents cache disabled
@@ -30,7 +30,7 @@ The install declaration SHALL be given the host it is fetched on, its system, CP
 
 #### Scenario: Another host
 - **WHEN** the install repository is defined
-- **THEN** the host it is given is among its attributes, so that a host with a different system, CPU or libc does not reuse it
+- **THEN** the host it is given is among its attributes, so that a host with a different system, CPU, libc or filesystem case sensitivity does not reuse it
 
 #### Scenario: Host that does not match
 - **WHEN** the host given differs from the host the install runs on, as in an output base kept across a change of the host's libc

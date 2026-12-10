@@ -132,7 +132,7 @@ Cold runs download every module and toolchain from the network, so cases 1 and 2
 
 ## Risks / Trade-offs
 
-- **Case-insensitive filesystems.** Yarn extracts on the host's filesystem; a package shipping `README` and `readme` extracts differently on APFS (case-insensitive by default) and ext4. The host key separates macOS from Linux, but two macOS hosts with differently configured volumes share a key. Accepted, and named in the spec.
+- **Case-insensitive filesystems.** Yarn extracts on the host's filesystem; a package shipping `README` and `readme` extracts differently on APFS (case-insensitive by default) and ext4. `host` ends in `_cs` or `_ci`, probed in the output base by the extension and checked by the driver in the repository's directory, so differently configured volumes do not share a key (the implementation review, 2026-12-10). Where the repository is fetched on a volume other than the extension's, the driver's probe of the directory it installs in decides, and a mismatch is not kept.
 - **libc not decided by the header.** A Linux host whose `/usr/bin/ldd` names neither libc is not reproducible under `current`; correct, and only slower.
 - **The 8.3.0 semantics hash.** `starlarkSemantics.hashCode()` is in 8.3.0's key; the toy showed hits across separate servers on one host, but stability across Bazel builds is not established. A miss costs a refetch, not a wrong tree.
 - **Cache size.** Each distinct install keeps a full tree under the repository cache until 14 days unused. Defaults are manneskjur/oja#4339.
