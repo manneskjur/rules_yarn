@@ -1,0 +1,6 @@
+exports_files([
+    ".yarnrc.yml",
+    "package.json",
+    "yarn.lock",
+    "yarn_pins.json",
+])
