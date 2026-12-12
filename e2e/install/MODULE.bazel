@@ -21,7 +21,7 @@ yarn.install(
     pins = "//:yarn_pins.json",
     sources = "//:sources",
     workspaces = [
-        "//:packages/app/package.json",
+        "//packages/app:package.json",
         "//:packages/lib/package.json",
     ],
     yarnrc = "//:.yarnrc.yml",

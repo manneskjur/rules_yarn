@@ -289,6 +289,7 @@ __metadata:
   dependencies:
     esbuild: "npm:0.25.0"
     is-number: "npm:7.0.0"
+    lib: "workspace:*"
     typescript: "npm:5.6.3"
   dependenciesMeta:
     esbuild:

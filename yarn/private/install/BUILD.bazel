@@ -13,6 +13,16 @@ exports_files(
     visibility = ["//visibility:public"],
 )
 
+# The install state module, which the run driver loads, is an attribute default
+# of yarn_run and yarn_run_test.
+exports_files(
+    ["state.js"],
+    visibility = [
+        "//tests:__subpackages__",
+        "//yarn/private/run:__pkg__",
+    ],
+)
+
 exports_files(
     [
         "builds.js",

@@ -28,9 +28,11 @@ const {deriveLayout, withWrittenLinks} = require("./layout.js");
 const {buildErrors} = require("./builds.js");
 const {parseLockfile} = require("./lockfile.js");
 const {candidates} = require("./sources.js");
+const {keepState} = require("./state.js");
 const {CARRIED, carriedFiles} = require("./yarnrc.js");
 
 const crypto = require("node:crypto");
+const zlib = require("node:zlib");
 
 // Yarn looks for its configuration file under this name in the project and in
 // every directory above it, and loads any plugin such a file names. A fixed
@@ -39,7 +41,7 @@ const crypto = require("node:crypto");
 function rcFilename() {
   return `.rules-yarn-${crypto.randomBytes(16).toString("hex")}.yml`;
 }
-const LAYOUT_VERSION = 5;
+const LAYOUT_VERSION = 6;
 
 // nodeUtils.getLibc in Yarn 4.18.0: Linux only; the ldd header first, then
 // the shared objects the process report lists.
@@ -248,6 +250,26 @@ function yarnEnvironment(work, rcName) {
   };
 }
 
+// The install state Yarn wrote when it laid `project` out, for package-script
+// runs, with the project's path, and its real path, replaced, and refused if
+// it still names `out`, the install's own directory, or its real path
+// (state.js).
+function keptInstallState(project, out) {
+  return keepState(
+    zlib.gunzipSync(fs.readFileSync(path.join(project, ".yarn", "install-state.gz"))),
+    [path.resolve(project), fs.realpathSync(project)],
+    [path.resolve(out), fs.realpathSync(out)],
+  );
+}
+
+// The names of a workspace's scripts as Yarn reads them: Manifest.load in
+// Yarn 4.18.0 keeps an entry of `scripts` only when its value is a string.
+function scriptNames(manifest) {
+  const scripts = manifest && typeof manifest === "object" ? manifest.scripts : undefined;
+  if (scripts === null || typeof scripts !== "object" || Array.isArray(scripts)) return [];
+  return Object.keys(scripts).filter((name) => typeof scripts[name] === "string").sort();
+}
+
 function copyProject(from, to) {
   fs.cpSync(from, to, {recursive: true, dereference: true});
 }
@@ -425,6 +447,20 @@ async function install(config) {
     packages.push({path: dir, archive: file, ...(toBuild.has(dir) ? {build: toBuild.get(dir)} : {})});
   }
   fs.rmSync(path.join(config.out, "scratch"), {recursive: true, force: true});
+
+  // What a package-script run needs from this install besides the tree: the
+  // state Yarn wrote, which holds the pnpm linker's record of where each
+  // package is; the settings carried from .yarnrc.yml, which the run gives
+  // Yarn as this install did; and each workspace's script names, which the
+  // run's rules check at analysis.
+  try {
+    fs.writeFileSync(path.join(config.out, "install_state.bin"), keptInstallState(project, config.out));
+  } catch (e) {
+    return {errors: [`Yarn's install state cannot be kept for package scripts: ${e.message}`]};
+  }
+  fs.writeFileSync(path.join(config.out, "yarnrc_carried.yml"), loaded.carried ? loaded.carried.layered : "");
+  const scripts = {};
+  for (const workspace of [".", ...config.workspaces]) scripts[workspace] = scriptNames(readManifest(workspace));
   fs.rmSync(work, {recursive: true, force: true});
   return {
     errors: [],
@@ -439,6 +475,7 @@ async function install(config) {
       architectures: loaded.architectures,
       yarn: config.yarnVersion,
       node: process.version,
+      scripts,
     },
   };
 }
@@ -479,4 +516,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = {plan, install, getLibc, installSettings, yarnEnvironment};
+module.exports = {plan, install, getLibc, installSettings, keptInstallState, scriptNames, yarnEnvironment};
