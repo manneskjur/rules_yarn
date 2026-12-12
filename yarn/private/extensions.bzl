@@ -254,6 +254,7 @@ def _create_install(module_ctx, name, tag, version, host):
         name = name,
         build = tag.build,
         distribution = tag.distribution,
+        hoisted = tag.hoisted,
         host = host,
         cache_version = YARN_CACHE_VERSIONS[version],
         install_name = name,
@@ -361,6 +362,11 @@ When given, the install repository copies them into its tree at their paths rela
             doc = """Workspaces, by directory relative to the project root (`.` for the root), to give a production closure: exactly what `yarn workspaces focus <workspace> --production` installs with Yarn's `node-modules` linker and lifecycle scripts disabled, as the install's own package artifacts at Yarn's paths. Each gives a target, `:<workspace>/production` (`:production` for the root), carrying `YarnProductionInfo`, and an entry of `PRODUCTION` in the repository's `production.bzl`; each package it holds gets a target, `:store/<name>@<version>-<hash>`. See the README's "Production closures".
 
 Fetching fails, naming the cause, when an entry is not a workspace, the workspace has no `name`, or an entry is given twice; when `supported_architectures` does not name each of `os`, `cpu` and `libc`, since Yarn takes a missing one as the host's; when a package named in `build` is in the closure; when `.yarnrc.yml` sets `nmHoistingLimits`, `nmSelfReferences` or `nmMode`, or a manifest sets `installConfig`; when a workspace in the closure declares `bin`; and when the focus asks the registry for anything the install did not fetch, as it does for a dependency whose range a dev dependency overrides in `yarn.lock`.""",
+        ),
+        "hoisted": attr.bool(
+            doc = """Whether to give `:hoisted`: the whole project's tree as `yarn install` lays it out with Yarn's `node-modules` linker, dev dependencies included, lifecycle scripts disabled, as one directory artifact assembled from the install's own package artifacts (the built ones for packages in `build`), for actions that need a hoisted `node_modules` rather than the install's pnpm layout. It carries `YarnHoistedInfo`. Without it, nothing about the install changes. See the README's "Hoisted tree".
+
+Fetching fails, naming the cause, when `supported_architectures` does not name exactly one `os`, one `cpu` and one `libc`, none of them `current`; when `.yarnrc.yml` sets `nmHoistingLimits`, `nmSelfReferences` or `nmMode`, or a manifest sets `installConfig`; when a workspace declares `bin`; when Yarn asks the registry for anything the install did not fetch; when a package's files in Yarn's tree differ from the install's artifact other than by a `.bin` target's execute bit; and when a package in `build` has more than one instance in the install.""",
         ),
         "supported_architectures": attr.string_list_dict(
             doc = """Yarn's `supportedArchitectures`: lists under `os`, `cpu` and `libc`, each value a Node.js platform, architecture or C library name, or `current` for the host's.
