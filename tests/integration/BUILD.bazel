@@ -117,9 +117,9 @@ sh_library(
 #   exclusive  a nested Bazel is heavy, so each runs alone;
 #   manual     `//...` leaves them out; integration_tests runs them;
 #   requires-network  the nested Bazel fetches modules and Node.js.
-# install_targets_test and run_scripts_test are also no-sandbox: their cases
-# run actions in the nested Bazel's own sandbox, and on macOS a sandbox does
-# not nest. Inside the outer darwin-sandbox the nested Bazel registers no
+# hoisted_test, install_targets_test, production_test and run_scripts_test
+# are also no-sandbox: their cases run actions in the nested Bazel's own
+# sandbox, and on macOS a sandbox does not nest. Inside the outer darwin-sandbox the nested Bazel registers no
 # darwin-sandbox strategy (CI run 44596357423).
 [
     sh_test(
@@ -144,6 +144,7 @@ sh_library(
             "manual",
             "requires-network",
         ] + (["no-sandbox"] if name in [
+            "hoisted_test",
             "install_targets_test",
             "production_test",
             "run_scripts_test",
@@ -154,6 +155,7 @@ sh_library(
         ],
     )
     for name in [
+        "hoisted_test",
         "install_builds_test",
         "install_downloader_test",
         "install_fetching_test",
@@ -209,6 +211,7 @@ test_suite(
     tests = [
         ":bazel_8_binary_test",
         ":bazel_binary_test",
+        ":hoisted_test",
         ":install_builds_test",
         ":install_downloader_test",
         ":install_fetching_test",
