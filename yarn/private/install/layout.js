@@ -9,8 +9,10 @@
 // - `packages`: every store package directory, which becomes a directory
 //   artifact;
 // - `links`: every symlink Yarn writes, with the relative target Yarn uses;
-// - `workspaceLinks`: links from one workspace to another, held apart because
-//   their target is a source directory, which the next change links;
+// - `projectLinks`: links from the root or a workspace to a directory of the
+//   project — another workspace, or a `link:` directory — held apart because
+//   their target is the project's own files, which only the project rule
+//   (`yarn_project`) has;
 // - `bins`: `.bin` entries for the direct dependencies of the root and of each
 //   workspace, which the `pnpm` linker does not write;
 // - `dependencies`: each direct dependency of the root and of each workspace
@@ -72,13 +74,46 @@ function binsOf(manifest) {
 // install's other targets with it.
 const TARGET_NAME = /^[A-Za-z0-9!%\-@^_"#$&'()*+,;<=>?[\]{|}~\/.]+$/;
 
+// The root's and each workspace's entries of `.package-map.json`, with their
+// dependencies replaced by the links Yarn wrote into their `node_modules`.
+//
+// Yarn 4.18.0's pnpm linker writes that file with one entry per location: it
+// sets the key of every registered package's location in turn, so a package
+// sharing a location with another overwrites its entry. A `link:` dependency
+// on a workspace — a backend's `"app": "link:../app"` — is such a package: it
+// is the workspace's directory, with no dependencies, and when it comes last
+// the workspace's own entry is lost, with every link the workspace has. The
+// links themselves are written per package into the package's own
+// `node_modules`, so for the root and the workspaces they are read instead.
+//
+// `written` maps each of those keys (`.`, `../<dir>`) to its dependencies as
+// the map would give them: name to target, relative to the root's
+// `node_modules`. An entry the map does hold must give exactly those
+// dependencies, or give none, being the link's: anything else means Yarn
+// writes the file differently than this reads it, and is refused.
+function withWrittenLinks(packageMap, written) {
+  const entries = packageMap && packageMap.packages;
+  if (!entries || typeof entries !== "object") throw new Error(".package-map.json has no packages");
+  const repaired = {...entries};
+  for (const key of Object.keys(written).sort()) {
+    const dependencies = written[key];
+    const recorded = (entries[key] && entries[key].dependencies) || {};
+    const same = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
+    if (Object.keys(recorded).length > 0 && !same(recorded, dependencies)) {
+      throw new Error(`.package-map.json gives ${key} other dependencies than the links Yarn wrote for it: ${JSON.stringify(recorded)} against ${JSON.stringify(dependencies)}`);
+    }
+    repaired[key] = {...(entries[key] || {}), dependencies};
+  }
+  return {...packageMap, packages: repaired};
+}
+
 function deriveLayout(packageMap, readManifest) {
   const entries = packageMap && packageMap.packages;
   if (!entries || typeof entries !== "object") throw new Error(".package-map.json has no packages");
 
   const packages = [];
   const links = [];
-  const workspaceLinks = [];
+  const projectLinks = [];
   const bins = [];
   // A store package's directory to the store package directories it links.
   const linked = new Map();
@@ -116,7 +151,7 @@ function deriveLayout(packageMap, readManifest) {
           linked.get(from).push(targetPath);
         }
       } else if (!targetPath.startsWith("node_modules/")) {
-        workspaceLinks.push({path: linkPath, target, workspace: targetPath});
+        projectLinks.push({path: linkPath, target, directory: targetPath});
         continue;
       } else {
         throw new Error(`dependency ${name} of ${key} links to ${targetPath}, which is neither a store package nor a workspace`);
@@ -171,9 +206,9 @@ function deriveLayout(packageMap, readManifest) {
   }
 
   return {
-    packages, links, workspaceLinks, bins, dependencies,
+    packages, links, projectLinks, bins, dependencies,
     scopes: [...scopes].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([p, deps]) => ({path: p, dependencies: deps})),
   };
 }
 
-module.exports = {deriveLayout};
+module.exports = {deriveLayout, withWrittenLinks};

@@ -103,7 +103,6 @@ for (const [protocol, resolution] of [
   ["git", "lib@git+ssh://git@github.com/org/lib.git#commit=abc"],
   ["exec", "lib@exec:./gen.js#./gen.js::hash=1&locator=root%40workspace%3A."],
   ["file", "lib@file:./lib.tgz::hash=1&locator=root%40workspace%3A."],
-  ["link", "lib@link:./lib::locator=root%40workspace%3A."],
   ["portal", "lib@portal:./lib::locator=root%40workspace%3A."],
   ["tarball URL", "lib@https://example.com/lib-1.0.0.tgz"],
   ["npm archive URL", "lib@npm:1.0.0::__archiveUrl=https%3A%2F%2Fexample.com%2Flib-1.0.0.tgz"],
@@ -246,4 +245,81 @@ test("a resolution with a malformed escape is reported as unreadable, where Yarn
   const lock = parseLockfile('__metadata:\n  version: 10\n  cacheKey: 10c0\n\n"is-number@npm:%ZZ":\n  version: 7.0.0\n  resolution: "is-number@npm:%ZZ"\n  languageName: node\n  linkType: hard\n');
   const errors = checkInstall({...base("esbuild_typescript.lock"), lock, pins: {version: 1, packages: {}}});
   assert.ok(errors.some((e) => /without a recognisable resolution: "is-number@npm:%ZZ"/.test(e)), errors.join("\n"));
+});
+
+// link: (Yarn 4.18.0 fixtures in testdata/links*.lock; the project is a root
+// and two workspaces, `packages/app` and `packages/backend`).
+const linkInput = (lockName) => {
+  const input = base(lockName);
+  input.workspaces = new Set([".", "packages/app", "packages/backend"]);
+  return input;
+};
+const linkErrors = (names) => {
+  const input = linkInput("links_refused.lock");
+  input.lock = {...input.lock, packages: input.lock.packages.filter((e) =>
+    !e.resolution.includes("@link:") || names.some((n) => e.resolution.startsWith(`${n}@link:`)))};
+  return errorsOf(input);
+};
+
+test("link: to a directory inside the project passes, from the root and from a workspace, to a workspace or not", () => {
+  assert.deepEqual(errorsOf(linkInput("links.lock")), []);
+});
+
+test("link: that leaves the project is named", () => {
+  const errors = linkErrors(["outside"]);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /outside@link:\.\.\/\.\.\/\.\.\/outside::locator=backend%40workspace%3Apackages%2Fbackend/);
+  assert.match(errors[0], /leaves the project/);
+});
+
+test("link: to the declaring workspace or one of its ancestors is named", () => {
+  const errors = linkErrors(["self", "up"]);
+  assert.equal(errors.length, 2);
+  assert.match(errors.find((e) => e.includes("self@link:")), /the workspace that declares it or one of its ancestors/);
+  assert.match(errors.find((e) => e.includes("up@link:")), /the workspace that declares it or one of its ancestors/);
+});
+
+test("link: whose locator is missing or not a workspace is named", () => {
+  const input = linkInput("links.lock");
+  const swap = (from, to) => (e) => (e.resolution.startsWith(from) ? {...e, resolution: to} : e);
+  input.lock = {...input.lock, packages: input.lock.packages
+    .map(swap("app@link:", "app@link:../app"))
+    .map(swap("plain@link:", "plain@link:../../vendor/plain::locator=is-number%40npm%3A7.0.0"))};
+  const errors = errorsOf(input);
+  assert.equal(errors.length, 2);
+  assert.match(errors.find((e) => e.startsWith("yarn.lock entry app@link:")), /not declared by a workspace/);
+  assert.match(errors.find((e) => e.startsWith("yarn.lock entry plain@link:")), /not declared by a workspace/);
+});
+
+// Yarn 4.18.0 keeps a trailing slash in a link:'s path
+// (testdata/links_slash.lock: `packages/backend` declares `self: "link:./"`,
+// `up: "link:../"`, `top: "link:../../"` and `plain: "link:../../vendor/plain/"`).
+test("link: with a trailing slash to the declaring workspace or an ancestor is named, and to another directory passes", () => {
+  const input = base("links_slash.lock");
+  input.workspaces = new Set([".", "packages/backend"]);
+  const errors = errorsOf(input);
+  for (const name of ["self", "up", "top"]) {
+    assert.match(errors.find((e) => e.startsWith(`yarn.lock entry ${name}@link:`)) ?? "", /the workspace that declares it or one of its ancestors/, errors.join("\n"));
+  }
+  assert.equal(errors.length, 3, errors.join("\n"));
+});
+
+test("link: declared by a workspace the install does not list is named", () => {
+  const input = linkInput("links.lock");
+  input.workspaces = new Set([".", "packages/app"]);
+  const errors = errorsOf(input).filter((e) => e.startsWith("yarn.lock entry ") && e.includes("@link:"));
+  assert.ok(errors.length > 0 && errors.every((e) => /not declared by a workspace/.test(e)), errors.join("\n"));
+});
+
+test("link: to a directory under node_modules or .yarn is named", () => {
+  const input = linkInput("links.lock");
+  const swap = (from, to) => (e) => (e.resolution.startsWith(from) ? {...e, resolution: to} : e);
+  input.lock = {...input.lock, packages: input.lock.packages
+    .map(swap("plain@link:", "plain@link:../../node_modules/plain::locator=backend%40workspace%3Apackages%2Fbackend"))
+    .map(swap("rootplain@link:", "rootplain@link:./.yarn/plain::locator=root%40workspace%3A."))};
+  const errors = errorsOf(input);
+  assert.equal(errors.length, 2, errors.join("\n"));
+  for (const name of ["plain", "rootplain"]) {
+    assert.match(errors.find((e) => e.startsWith(`yarn.lock entry ${name}@link:`)) ?? "", /under a node_modules or \.yarn directory/);
+  }
 });

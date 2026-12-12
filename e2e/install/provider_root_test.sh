@@ -14,4 +14,6 @@ source "${RUNFILES_DIR:-/dev/null}/$f" 2>/dev/null || \
   { echo>&2 "ERROR: cannot find $f"; exit 1; }; f=; set -e
 # --- end runfiles.bash initialization v3 ---
 
-[[ "$(cat "$(rlocation "$1")")" == "7.0.0" ]] || { echo >&2 "FAIL: the action did not read is-number 7.0.0 through the provider's root"; exit 1; }
+# The version the action must have read; is-number's by default.
+expected="${2:-7.0.0}"
+[[ "$(cat "$(rlocation "$1")")" == "$expected" ]] || { echo >&2 "FAIL: the action did not read version $expected through the provider's root"; exit 1; }

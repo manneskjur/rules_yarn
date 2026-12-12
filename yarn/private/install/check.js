@@ -2,12 +2,16 @@
 // What the layout driver refuses before Yarn runs.
 //
 // Installation accepts a lockfile whose entries resolve through `npm:`,
-// `patch:` on an `npm:` package, or `workspace:`, written by the selected Yarn
+// `patch:` on an `npm:` package, `workspace:`, or `link:` to a directory
+// inside the project, written by the selected Yarn
 // with the project's compression setting, with a valid pin for every `npm:`
 // entry and nothing else pinned. Every other protocol either runs code or
 // reaches a host at fetch time (`git:`, `exec:`, tarball URLs, an `npm:` entry
 // carrying its own archive URL) or needs sources the install declaration does
-// not stage (`file:`, `link:`, `portal:`).
+// not stage (`file:`, `portal:`). A `link:` installs nothing: Yarn links the
+// directory without reading it (Yarn 4.18.0 with the `pnpm` linker installs
+// one offline when the directory is absent), and the link is created at build
+// time from the project's sources.
 //
 // Resolutions are read with the same expressions Yarn 4.18.0 uses —
 // `LOCATOR_REGEX_STRICT` and `RANGE_REGEX` with `parseRange` from
@@ -68,7 +72,9 @@ function npmTarballPaths(resolution) {
 // A project-relative path that stays inside the project, or null.
 function insideProject(from, file) {
   if (path.isAbsolute(file)) return null;
-  const joined = path.normalize(path.join(from, file));
+  // path.normalize keeps a trailing slash, which would let `link:./` pass as
+  // a directory other than the one it names.
+  const joined = path.normalize(path.join(from, file)).replace(/\/+$/, "") || ".";
   if (joined === ".." || joined.startsWith("../")) return null;
   return joined;
 }
@@ -93,6 +99,31 @@ class Checker {
       return false;
     }
     return true;
+  }
+
+  // A `link:` is resolved from the workspace its `locator` names, as Yarn's
+  // LinkResolver does, and must stay inside the project without containing
+  // the workspace that declares it.
+  link(resolution, range) {
+    const parent = range.params && typeof range.params.locator === "string" ? range.params.locator : null;
+    const owner = parent ? workspaceOf(parent) : null;
+    if (owner === null || !(owner === "." || this.input.workspaces.has(path.normalize(owner)))) {
+      this.errors.push(`yarn.lock entry ${resolution} links a directory but is not declared by a workspace, so the directory it names cannot be placed in the project`);
+      return;
+    }
+    const target = insideProject(owner, range.selector);
+    if (target === null) {
+      this.errors.push(`yarn.lock entry ${resolution} links ${range.selector}, which leaves the project`);
+      return;
+    }
+    const declaring = path.normalize(owner);
+    if (target === "." || target === declaring || declaring.startsWith(`${target}/`)) {
+      this.errors.push(`yarn.lock entry ${resolution} links ${target}, which is the workspace that declares it or one of its ancestors`);
+      return;
+    }
+    if (target.split("/").some((segment) => segment === "node_modules" || segment === ".yarn")) {
+      this.errors.push(`yarn.lock entry ${resolution} links ${target}, which is under a node_modules or .yarn directory and so cannot be among the project's sources`);
+    }
   }
 
   patch(resolution, range) {
@@ -198,8 +229,10 @@ class Checker {
         if (!input.workspaces.has(range.selector)) {
           this.errors.push(`yarn.lock resolves workspace ${JSON.stringify(range.selector)} (${resolution}), but its package.json is not listed in the install's \`workspaces\``);
         }
+      } else if (range.protocol === "link:") {
+        this.link(resolution, range);
       } else {
-        this.errors.push(`yarn.lock entry ${resolution} resolves through ${range.protocol ? `\`${range.protocol}\`` : "a protocol"} which is not supported; only npm:, patch: on npm: packages, and workspace: can be installed`);
+        this.errors.push(`yarn.lock entry ${resolution} resolves through ${range.protocol ? `\`${range.protocol}\`` : "a protocol"} which is not supported; only npm:, patch: on npm: packages, workspace:, and link: inside the project can be installed`);
       }
     }
     this.pins(npm);
