@@ -29,10 +29,11 @@ consumer_setup "$@"
 # each other, `a` also on `left` and on `vendor/greeting` through `link:`; `c`
 # on `right` 2, with `c/inner` a workspace nested in it and depending on
 # nothing; `d` on `packages/b/shared`, a directory inside workspace `b`,
-# through `link:`. `gen` is a generated file a transition puts at one project
+# through `link:`; `e` on workspace `c` itself through `link:`, which Yarn's
+# package map records over `c`'s own entry. `gen` is a generated file a transition puts at one project
 # path twice.
 p="$ws/proj"
-mkdir -p "$p/packages/a" "$p/packages/b/shared" "$p/packages/c/inner" "$p/packages/d" "$p/vendor/greeting" || die "creating the project failed"
+mkdir -p "$p/packages/a" "$p/packages/b/shared" "$p/packages/c/inner" "$p/packages/d" "$p/packages/e" "$p/vendor/greeting" || die "creating the project failed"
 cp "$ws/.yarnrc.yml" "$p/.yarnrc.yml" || die "copying .yarnrc.yml failed"
 : >"$p/yarn.lock"
 printf '{"version": 1, "packages": {}}\n' >"$p/pins.json"
@@ -42,6 +43,8 @@ printf '{"name": "b", "version": "1.0.0", "dependencies": {"a": "workspace:*"}}\
 printf '{"name": "c", "version": "1.0.0", "dependencies": {"right": "2.0.0"}}\n' >"$p/packages/c/package.json"
 printf '{"name": "inner", "version": "1.0.0"}\n' >"$p/packages/c/inner/package.json"
 printf '{"name": "d", "version": "1.0.0", "dependencies": {"shared": "link:../b/shared"}}\n' >"$p/packages/d/package.json"
+printf '{"name": "e", "version": "1.0.0", "dependencies": {"c": "link:../c"}}\n' >"$p/packages/e/package.json"
+printf 'module.exports = require("c").name;\n' >"$p/packages/e/index.js"
 printf 'exports.name = "a";\nexports.other = () => require("b").name;\nexports.greeting = () => require("greeting");\n' >"$p/packages/a/index.js"
 printf 'exports.name = "b";\nexports.other = () => require("a").name;\n' >"$p/packages/b/index.js"
 printf 'exports.name = "c";\n' >"$p/packages/c/index.js"
@@ -92,7 +95,7 @@ edit "$ws/MODULE.bazel" "(s) => s
   .replace('lockfile = \"//:yarn.lock\"', 'lockfile = \"//proj:yarn.lock\"')
   .replace('package_json = \"//:package.json\"', 'package_json = \"//proj:package.json\"')
   .replace('pins = \"//:pins.json\"', 'pins = \"//proj:pins.json\"')
-  .replace('yarnrc = \"//:.yarnrc.yml\",', 'yarnrc = \"//proj:.yarnrc.yml\",\n    workspaces = [\"//proj:packages/a/package.json\", \"//proj:packages/b/package.json\", \"//proj:packages/c/package.json\", \"//proj:packages/c/inner/package.json\", \"//proj:packages/d/package.json\"],')"
+  .replace('yarnrc = \"//:.yarnrc.yml\",', 'yarnrc = \"//proj:.yarnrc.yml\",\n    workspaces = [\"//proj:packages/a/package.json\", \"//proj:packages/b/package.json\", \"//proj:packages/c/package.json\", \"//proj:packages/c/inner/package.json\", \"//proj:packages/d/package.json\", \"//proj:packages/e/package.json\"],')"
 grep -qF '//proj:packages/c/package.json' "$ws/MODULE.bazel" || die "pointing the install at proj/ failed"
 
 last_log="$work/lock.log"
@@ -153,6 +156,13 @@ b build @npm//:packages/d/workspace >"$work/build.log" 2>&1 \
   && [ "$("$node" -p 'require(process.argv[1])' "$(in_tree packages/d/index.js)" 2>/dev/null)" = "a" ] \
   && files_of @npm//:packages/d/workspace | sed 's#.*/external/[^/]*/##' | grep -qx packages/b/node_modules/a
 record $? "Link into another workspace's directory: the target holds that workspace's part, so the directory's own requires resolve"
+
+b clean >"$work/clean.log" 2>&1
+b build @npm//:packages/c/workspace @npm//:packages/e/workspace >"$work/build.log" 2>&1 \
+  && files_of @npm//:packages/c/workspace | sed 's#.*/external/[^/]*/##' | grep -qx packages/c/node_modules/right \
+  && [ "$("$node" -p 'require(require.resolve("right", {paths: [process.argv[1]]}))' "$(in_tree packages/c)" 2>/dev/null)" = "right 2" ] \
+  && [ "$("$node" -p 'require(process.argv[1])' "$(in_tree packages/e/index.js)" 2>/dev/null)" = "c" ]
+record $? "Workspace a link: also names: c keeps its own dependency right 2, and e requires c through its link"
 
 b build @npm//:packages/a/workspace @npm//:packages/c/workspace >"$work/build.log" 2>&1
 printf 'exports.name = "c, edited";\n' >"$p/packages/c/index.js"
