@@ -371,3 +371,25 @@ test("a directory in a node_modules directory that is neither a location, a scop
   assert.match(errors, /node_modules\/@s\/\.bin is a directory Yarn's node-modules linker does not write/);
   assert.ok(!Object.keys(got.links || {}).some((l) => l.includes(".cache") || l.includes("@s/.bin")), JSON.stringify(got.links));
 });
+
+test("a file in a node_modules, scope or .bin directory other than Yarn's two records in the root's fails naming it, rather than dropping out of the tree", () => {
+  const files = pkg("x", "1.0.0");
+  const p = project({
+    state: {...WORKSPACE_STATE, "x@npm:1.0.0": ["node_modules/x"]},
+    files: {
+      ...WORKSPACES, ...under("node_modules/x", files),
+      "node_modules/stray.txt": "x\n",
+      "node_modules/@s/stray.txt": "x\n",
+      "node_modules/.bin/stray": "x\n",
+      "packages/b/node_modules/stray.txt": "x\n",
+      "node_modules/x/node_modules/stray.txt": "x\n",
+    },
+    install: {files: store("x-npm-1.0.0-a", files), locators: {"node_modules/.store/x-npm-1.0.0-a/package": "x@npm:1.0.0"}},
+  });
+  const errors = derive(p).errors.join("\n");
+  for (const f of ["node_modules/stray.txt", "node_modules/@s/stray.txt", "node_modules/.bin/stray", "packages/b/node_modules/stray.txt", "node_modules/x/node_modules/stray.txt"]) {
+    assert.match(errors, new RegExp(`${f.replace(/[./@]/g, "\\$&")} is a file Yarn's node-modules linker does not write`), f);
+  }
+  // Yarn's two records, which every case here writes, are not refused.
+  assert.doesNotMatch(errors, /\.yarn-state\.yml is a file|\.package-map\.json is a file/);
+});

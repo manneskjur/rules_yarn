@@ -9,14 +9,20 @@
 // location's path under the project root with the directory artifact to copy
 // there; `links`, each link the tree holds to its relative target as Yarn
 // wrote it; `executables`, the files, by path under the project root, Yarn's
-// tree has executable; and `listing`, a file to write the tree's listing to.
+// tree has executable, each of which must be a file the tree holds; and
+// `listing`, a file to write the tree's listing to.
 //
 // Every package is copied, never linked, so the tree holds bytes and not
-// paths of the action's inputs. Files are 0755 when Yarn's tree has them
-// executable and 0644 otherwise, directories 0755; packages are placed in
-// byte order of their paths, so a location's parent is there before it, and
-// links last. The listing is one line per entry in byte order of path: `d
-// <path>`, `f <mode> <sha256> <path>` or `l <path> -> <target>`.
+// paths of the action's inputs. Every file is 0755 and every directory
+// 0755, whatever Yarn's modes: Bazel digests a tree by its files' contents
+// and execute bits, and uploads a locally produced output as executable
+// while a remote executor reports the modes it finds, so only a uniform
+// execute bit gives the same digest wherever the action runs. Yarn's modes
+// are data (`executables`). Packages are placed in byte order of their
+// paths, so a location's parent is there before it, and links last. The
+// listing is a walk of the assembled tree on disk, one line per entry in
+// byte order of path: `d <path>`, `f <x or -> <sha256> <path>` (the owner
+// execute bit as found) or `l <path> -> <target>`.
 // openspec/changes/hoisted-tree/design.md, "One tree artifact, assembled by
 // copying", is the account of each choice.
 
@@ -27,10 +33,10 @@ const path = require("node:path").posix;
 const byBytes = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 function assemble({out, packages, links, executables}) {
-  // Modes are set explicitly below; the umask is pinned so that a directory
-  // created by mkdirSync is 0755 too, whatever the executor's.
+  // Modes are set explicitly below, whatever the input's; the umask is
+  // pinned so that a directory created by mkdirSync is 0755 too, whatever
+  // the executor's.
   process.umask(0o022);
-  const executable = new Set(executables);
   const placed = new Set();
   const inTree = (p) => {
     const normal = path.normalize(p);
@@ -49,7 +55,7 @@ function assemble({out, packages, links, executables}) {
     } else if (st.isFile()) {
       // COPYFILE_EXCL: two packages never write one path.
       fs.copyFileSync(from, to, fs.constants.COPYFILE_EXCL);
-      fs.chmodSync(to, executable.has(rel) ? 0o755 : 0o644);
+      fs.chmodSync(to, 0o755);
       placed.add(rel);
     } else {
       throw new Error(`${from} is neither a file nor a directory, and a package of the hoisted tree holds only those`);
@@ -71,8 +77,9 @@ function assemble({out, packages, links, executables}) {
   }
 }
 
-// The tree's listing: what Bazel's digest of it depends on, files by bytes
-// and execute bit, links by target, and its directories.
+// The tree's listing, from a walk of it on disk, not from what the
+// assembler was given: what Bazel's digest of it depends on, files by bytes
+// and execute bit as found, links by target, and its directories.
 function listing(out) {
   const lines = [];
   const walk = (rel) => {
@@ -85,7 +92,7 @@ function listing(out) {
         lines.push(`d ${r}`);
         walk(r);
       } else if (st.isFile()) {
-        lines.push(`f ${(st.mode & 0o100) !== 0 ? "755" : "644"} ${crypto.createHash("sha256").update(fs.readFileSync(full)).digest("hex")} ${r}`);
+        lines.push(`f ${(st.mode & 0o100) !== 0 ? "x" : "-"} ${crypto.createHash("sha256").update(fs.readFileSync(full)).digest("hex")} ${r}`);
       } else throw new Error(`${r} is neither a file, a directory nor a link`);
     }
   };

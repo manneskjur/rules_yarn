@@ -106,13 +106,19 @@ function listing(dir, skip) {
   return out;
 }
 
+// The files Yarn's node-modules linker writes into a tree besides packages
+// and links: its records, in the root's node_modules only.
+const YARN_RECORDS = ["node_modules/.yarn-state.yml", "node_modules/.package-map.json"];
+
 // The links Yarn's linker wrote, by path under the root, without following
 // any: those in each `node_modules` directory of `dirs`, in its scope and
 // `.bin` directories, and, through each package location, in that
 // location's own `node_modules`. A link inside a package's files is the
 // package's, compared with the install's as one of its files, and is not
 // one of these. Any other directory there is not one Yarn's linker writes,
-// and is named in `errors` rather than walked.
+// and is named in `errors` rather than walked; so is any file, but Yarn's two
+// records in the root's `node_modules`, which a tree would otherwise leave
+// out without a word.
 function linksUnder(root, dirs, locations, errors) {
   const out = {};
   // kind: "node_modules", which holds scopes, `.bin`, locations and links;
@@ -128,7 +134,9 @@ function linksUnder(root, dirs, locations, errors) {
       const r = `${rel}/${name}`;
       const st = fs.lstatSync(path.join(root, r));
       if (st.isSymbolicLink()) out[r] = fs.readlinkSync(path.join(root, r));
-      else if (!st.isDirectory()) continue;
+      else if (!st.isDirectory()) {
+        if (!YARN_RECORDS.includes(r)) errors.push(`${r} is a file Yarn's node-modules linker does not write: only its records ${YARN_RECORDS.join(" and ")} are files there`);
+      }
       else if (locations.has(r)) walk(`${r}/node_modules`);
       else if (kind === "node_modules" && name === ".bin") walk(r, "bin");
       else if (kind === "node_modules" && name.startsWith("@")) walk(r, "scope");

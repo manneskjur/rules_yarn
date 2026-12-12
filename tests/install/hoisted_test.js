@@ -238,8 +238,10 @@ test("hoisted refuses a workspace that declares bin, which Yarn links only when 
 function assembled(extra = {}) {
   const base = tmp("hoisted-assemble-");
   write(path.join(base, "in"), {
-    ...under("tool", {"package.json": "{}", "cli.js": {content: "#!/usr/bin/env node\n", mode: 0o555}, "lib/x.js": {content: "x\n", mode: 0o555}}),
-    ...under("right", {"package.json": "{}"}),
+    // Inputs of every mode an executor might stage: Bazel's 0555, and the
+    // modes a remote executor or a package's tarball could give.
+    ...under("tool", {"package.json": "{}", "cli.js": {content: "#!/usr/bin/env node\n", mode: 0o644}, "lib/x.js": {content: "x\n", mode: 0o555}}),
+    ...under("right", {"package.json": {content: "{}", mode: 0o600}}),
     ...under("pb", {"package.json": "{}"}),
   });
   const config = {
@@ -257,18 +259,28 @@ function assembled(extra = {}) {
   return config.out;
 }
 
-test("the assembler copies each package to its path, nested ones inside their parents, with Yarn's modes and the tree's links", () => {
+test("the assembler copies each package to its path, nested ones inside their parents, every file and directory 0755 whatever its input's mode, with the tree's links", () => {
   const out = assembled();
   const mode = (p) => (fs.lstatSync(path.join(out, p)).mode & 0o777).toString(8);
-  assert.equal(mode("node_modules/tool/cli.js"), "755");
-  assert.equal(mode("node_modules/tool/lib/x.js"), "644");
-  assert.equal(mode("node_modules/tool/lib"), "755");
+  for (const f of ["node_modules/tool/cli.js", "node_modules/tool/lib/x.js", "node_modules/tool/package.json", "node_modules/pb/node_modules/right/package.json", "node_modules/tool/lib", "node_modules/pb/node_modules/right"]) {
+    assert.equal(mode(f), "755", f);
+  }
   assert.ok(fs.lstatSync(path.join(out, "node_modules/pb/node_modules/right/package.json")).isFile());
   assert.ok(!fs.lstatSync(path.join(out, "node_modules/tool/cli.js")).isSymbolicLink(), "copied, not linked");
   assert.equal(fs.readlinkSync(path.join(out, "node_modules/.bin/tool")), "../tool/cli.js");
   assert.equal(listing(out), listing(assembled()));
   assert.match(listing(out), /^l node_modules\/\.bin\/tool -> \.\.\/tool\/cli\.js$/m);
-  assert.match(listing(out), /^f 755 [0-9a-f]{64} node_modules\/tool\/cli\.js$/m);
+  assert.match(listing(out), /^f x [0-9a-f]{64} node_modules\/tool\/cli\.js$/m);
+});
+
+test("the listing is a walk of the tree on disk: a file's execute bit and bytes as found, not as the assembler was told", () => {
+  const out = assembled();
+  fs.chmodSync(path.join(out, "node_modules/tool/lib/x.js"), 0o644);
+  fs.writeFileSync(path.join(out, "node_modules/tool/extra.js"), "x\n");
+  const text = listing(out);
+  assert.match(text, /^f - [0-9a-f]{64} node_modules\/tool\/lib\/x\.js$/m);
+  assert.match(text, /^f - [0-9a-f]{64} node_modules\/tool\/extra\.js$/m);
+  assert.match(text, /^d node_modules\/tool\/lib$/m);
 });
 
 test("the assembler refuses a link leaving the tree and an executable no package holds", () => {
