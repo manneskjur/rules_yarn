@@ -19,8 +19,10 @@
 
 ## 4. Verification
 
-- [x] 4.1 `bazel test //tests/install:hoisted_test //tests/install:production_test //tests/install:driver_test` on macOS arm64.
+- [x] 4.1 `bazel test //tests/install:hoisted_test //tests/install:production_test //tests/install:driver_test //tests/docs:docs_test` on macOS arm64.
+  - 2026-12-13: all pass (hoisted_test 14 of 14). Each guard seen red by reverting it alone: built packages refused in a hoisted tree (three cases red), the instance check, `single` for `hoisted`, every link in the tree, the link through a link location, the workspace `bin` refusal.
 - [x] 4.2 `bazel test //tests/integration:hoisted_test` on macOS arm64.
+  - 2026-12-13: 22 of 22 cases. The tree's files in the output base are 0555 (design.md, "Modes are data as well"); the fixture's listing SHA-256 is `f471d6a765ff473e82944a16d149414ba830822e5f0ed9637ddb8e0b1577d280`. The built-package case ran its macOS branch (the install's Linux refusal); its Linux branch has not run.
 - [ ] 4.3 `bazel test //tests/integration:hoisted_test` on Linux x86-64, where its built-package case builds `native` with the registered `llvm` toolchain. (The parent session; not run here.)
 - [ ] 4.4 The cross-host comparison of design.md, "Reproducible across hosts": the listing's SHA-256 from a macOS host fetching for Linux and from a Linux host, on the consumer's project. (The parent session.)
 - [ ] 4.5 The full gate (`AGENTS.md`, "Before commit"). (The parent session.)

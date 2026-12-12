@@ -292,8 +292,9 @@ record $? "The .bin entry runs: node_modules/.bin/fx-tool prints its output from
 echo
 echo "# reproducible"
 
-# A second output base, its repository contents cache off, so that the
-# install, Yarn's hoisted run and the assembly all run again from nothing.
+# A second output base, so that the install, Yarn's hoisted run and the
+# assembly all run again from nothing: the consumer's .bazelrc already keeps
+# no repository contents cache, and the flag here says so where it matters.
 b2() {
   (cd "$ws" && env -i PATH="$PATH" HOME="$work/home" TMPDIR="$work/tmp" \
     "$bazel" --nosystem_rc --nohome_rc --output_user_root="$work/obase" --output_base="$work/obase/second" --max_idle_secs=60 "$@" --repo_contents_cache=)
