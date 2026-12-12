@@ -74,6 +74,39 @@ function binsOf(manifest) {
 // install's other targets with it.
 const TARGET_NAME = /^[A-Za-z0-9!%\-@^_"#$&'()*+,;<=>?[\]{|}~\/.]+$/;
 
+// The root's and each workspace's entries of `.package-map.json`, with their
+// dependencies replaced by the links Yarn wrote into their `node_modules`.
+//
+// Yarn 4.18.0's pnpm linker writes that file with one entry per location: it
+// sets the key of every registered package's location in turn, so a package
+// sharing a location with another overwrites its entry. A `link:` dependency
+// on a workspace — a backend's `"app": "link:../app"` — is such a package: it
+// is the workspace's directory, with no dependencies, and when it comes last
+// the workspace's own entry is lost, with every link the workspace has. The
+// links themselves are written per package into the package's own
+// `node_modules`, so for the root and the workspaces they are read instead.
+//
+// `written` maps each of those keys (`.`, `../<dir>`) to its dependencies as
+// the map would give them: name to target, relative to the root's
+// `node_modules`. An entry the map does hold must give exactly those
+// dependencies, or give none, being the link's: anything else means Yarn
+// writes the file differently than this reads it, and is refused.
+function withWrittenLinks(packageMap, written) {
+  const entries = packageMap && packageMap.packages;
+  if (!entries || typeof entries !== "object") throw new Error(".package-map.json has no packages");
+  const repaired = {...entries};
+  for (const key of Object.keys(written).sort()) {
+    const dependencies = written[key];
+    const recorded = (entries[key] && entries[key].dependencies) || {};
+    const same = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
+    if (Object.keys(recorded).length > 0 && !same(recorded, dependencies)) {
+      throw new Error(`.package-map.json gives ${key} other dependencies than the links Yarn wrote for it: ${JSON.stringify(recorded)} against ${JSON.stringify(dependencies)}`);
+    }
+    repaired[key] = {...(entries[key] || {}), dependencies};
+  }
+  return {...packageMap, packages: repaired};
+}
+
 function deriveLayout(packageMap, readManifest) {
   const entries = packageMap && packageMap.packages;
   if (!entries || typeof entries !== "object") throw new Error(".package-map.json has no packages");
@@ -178,4 +211,4 @@ function deriveLayout(packageMap, readManifest) {
   };
 }
 
-module.exports = {deriveLayout};
+module.exports = {deriveLayout, withWrittenLinks};
