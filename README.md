@@ -318,8 +318,11 @@ host's, which then makes the closure the host's); when a package named in
 `.yarnrc.yml` sets `nmHoistingLimits`, `nmSelfReferences` or `nmMode`, or a
 manifest sets `installConfig`; when a workspace in the closure declares
 `bin`; when the focus asks the registry for anything the install did not
-fetch; and when a package's files in Yarn's tree differ from the install's
-artifact of it other than by a `.bin` target's execute bit.
+fetch; when a package's files in Yarn's tree differ from the install's
+artifact of it other than by a `.bin` target's execute bit; and when Yarn's
+tree holds a file in a `node_modules`, scope or `.bin` directory other than
+its records in the root's `node_modules` (`.yarn-state.yml`,
+`.package-map.json`).
 
 Known limits:
 
@@ -369,8 +372,11 @@ paths, never linking them, and creates each link Yarn wrote between package
 locations (`.bin` entries, links into nested locations) with Yarn's relative
 target. The directory stands for the project root: it holds `node_modules`
 and any `<workspace>/node_modules` Yarn writes, and nothing of the project's
-own files. Files are 0644, or 0755 where Yarn's tree has them executable;
-directories 0755.
+own files. Every file and directory is 0755, whatever Yarn's modes: Bazel
+digests a tree by its files' contents and execute bits, and uploads a
+locally produced output as executable while a remote executor reports the
+modes it finds, so only a uniform execute bit gives the same digest wherever
+the assembly runs, and actions that take the tree hit the same cache.
 
 `:hoisted` carries `YarnHoistedInfo` from
 `@parkrevil_rules_yarn//yarn:providers.bzl`:
@@ -387,12 +393,17 @@ directories 0755.
 - `built`: the locations holding a package named in `build`, which `tree`
   holds built.
 - `executables`: the files Yarn's tree has executable, by path under the
-  project root.
-- `listing`: a file listing `tree`, one line per entry in byte order of
-  path (`d <path>`, `f <mode> <sha256> <path>`, `l <path> -> <target>`), also
-  in the `listing` output group. Two hosts' trees are the same when their
-  listings are: `bazel build @npm//:hoisted --output_groups=listing` on each,
-  and compare the files' SHA-256.
+  project root, as data for a consumer that applies Yarn's modes itself. It
+  covers Yarn's tree only, not files a native build adds.
+- `listing`: a file listing `tree`, written from a walk of the assembled tree
+  on disk, one line per entry in byte order of path (`d <path>`,
+  `f <x or -> <sha256> <path>` with the execute bit as found,
+  `l <path> -> <target>`), also in the `listing` output group. Equal listings
+  mean equal paths, bytes, execute bits and link targets, which is what
+  Bazel digests. To check whether two hosts give the same tree, run
+  `bazel build @npm//:hoisted --output_groups=listing` on each and compare
+  the files' SHA-256; this has been checked across two clean fetches on one
+  host, not yet between macOS and Linux.
 - `architectures`, `yarn_version` and `node_version`, as in
   `YarnNodeModulesInfo`.
 
@@ -405,7 +416,8 @@ other Yarn run and no other target.
 
 Fetching fails, naming the cause, when `supported_architectures` does not
 name exactly one `os`, one `cpu` and one `libc`, none of them `current`: the
-tree is for one platform, and the same whichever host fetches it; when
+tree is for one platform, and must not depend on the host that fetches it;
+when
 `.yarnrc.yml` sets `nmHoistingLimits`, `nmSelfReferences` or `nmMode`, or a
 manifest sets `installConfig`; when a workspace declares `bin`, which Yarn
 links only when the bin's file exists, and it does not in the copy of the
@@ -413,8 +425,10 @@ manifests Yarn runs on; when Yarn asks the registry for anything the install
 did not fetch; when a package's files in Yarn's tree differ from the
 install's artifact other than by a `.bin` target's execute bit, as for a
 package shipping files in its own root `node_modules`, which the linker
-empties; and when a package named in `build` has more than one instance in
-the install, since each is built against its own peers.
+empties; when Yarn's tree holds a file in a `node_modules`, scope or `.bin`
+directory other than its two records; and when a package named in `build`
+has more than one instance in the install, since each is built against its
+own peers.
 
 Known limits:
 
@@ -424,8 +438,8 @@ Known limits:
   declare `bin`, cannot have a hoisted tree.
 - Yarn's records (`node_modules/.yarn-state.yml`,
   `node_modules/.package-map.json`) are not in the tree.
-- Whether an action sees the tree's modes depends on how Bazel stages its
-  inputs; `executables` gives them as data.
+- Every file of the tree is executable; Yarn's modes are only data
+  (`executables`).
 - Changing `hoisted` runs the whole install again, without downloading.
 
 ## Running package scripts

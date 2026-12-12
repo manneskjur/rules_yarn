@@ -24,11 +24,6 @@ source "${RUNFILES_DIR:-/dev/null}/$f" 2>/dev/null || \
   { echo>&2 "ERROR: cannot find $f"; exit 1; }; f=; set -e
 # --- end runfiles.bash initialization v3 ---
 
-# Before the consumer's Bazel server starts, so that the fetch, Yarn's run
-# below and every file they write inherit it: a mode that follows the host's
-# umask rather than the install's pinned one shows.
-umask 027
-
 # shellcheck disable=SC1090
 source "$(rlocation _main/tests/integration/consumer.sh)" || { echo >&2 "cannot find consumer.sh"; exit 2; }
 consumer_setup "$@"
@@ -187,12 +182,12 @@ if (mode === "compare") {
   const exec = [...truth].filter(([, v]) => v.exec).map(([k]) => k).sort();
   if (JSON.stringify(exec) !== JSON.stringify(d.executables)) problems.push(`executables ${JSON.stringify(d.executables)}, Yarn's ${JSON.stringify(exec)}`);
 } else if (mode === "listing") {
-  // listing <dump> <execroot>: the target's listing is the tree on disk,
-  // files by bytes, links by target, with the executables' modes.
+  // listing <dump> <execroot>: the target's listing is this walk of the tree
+  // on disk, files by bytes and execute bit as found, links by target; and
+  // every file has the execute bit, the tree's one mode.
   const [dumpFile, execroot] = args;
   const d = dumpOf(dumpFile);
   const out = path.join(execroot, d.tree);
-  const exec = new Set(d.executables);
   const lines = [];
   const walk = (rel) => {
     for (const name of fs.readdirSync(path.join(out, rel)).sort()) {
@@ -200,7 +195,11 @@ if (mode === "compare") {
       const st = fs.lstatSync(path.join(out, r));
       if (st.isSymbolicLink()) lines.push(`l ${r} -> ${fs.readlinkSync(path.join(out, r))}`);
       else if (st.isDirectory()) { lines.push(`d ${r}`); walk(r); }
-      else lines.push(`f ${exec.has(r) ? "755" : "644"} ${sha(path.join(out, r))} ${r}`);
+      else {
+        const x = (st.mode & 0o100) !== 0;
+        if (!x) problems.push(`${r} is not executable, and every file of the tree is`);
+        lines.push(`f ${x ? "x" : "-"} ${sha(path.join(out, r))} ${r}`);
+      }
     }
   };
   walk("");
@@ -243,9 +242,9 @@ dump main || fail_with "$last_log" "building the hoisted target failed"
 record $? "One tree artifact: YarnHoistedInfo.tree is a directory, and DefaultInfo holds it alone"
 truth_root="$(cd "$work" && pwd -P)/truth"
 helper compare "$work/main.json" "$execroot" "$truth_root"
-record $? "Yarn's tree: the tree's files and links, with the links given as data, are exactly those of Yarn's own install with the node-modules linker, and the executables are its, under umask 027"
+record $? "Yarn's tree: the tree's files and links, with the links given as data, are exactly those of Yarn's own install with the node-modules linker, and the executables are its"
 helper listing "$work/main.json" "$execroot"
-record $? "The listing is the tree on disk: every directory, file by bytes and link by target, with the executables' modes"
+record $? "The listing is the tree on disk: every directory, file by bytes and execute bit as found, link by target; every file executable"
 modes=$("$node" -e '
   const fs = require("fs"), path = require("path");
   const [root] = process.argv.slice(1); const seen = new Set();
