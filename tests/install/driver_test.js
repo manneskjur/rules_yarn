@@ -32,6 +32,7 @@ function configFor({packageJson = '{"name": "root"}', pins = "", lock = LOCK, wr
     cacheVersion: "10",
     architectures: {},
     out: dir,
+    paths: [[dir, "<install repository>"]],
   };
 }
 
@@ -60,8 +61,133 @@ test("whatever the install step throws is written as an error, and the driver ex
   const config = configFor({pins: JSON.stringify({version: 1, packages: {}})});
   const file = path.join(config.out, "install_config.json");
   fs.writeFileSync(file, JSON.stringify(config));
-  const result = require("node:child_process").spawnSync(process.execPath, [require.resolve("../../yarn/private/install/driver.js"), "install", file], {encoding: "utf8"});
+  const tmp = path.join(config.out, "tmp");
+  fs.mkdirSync(tmp);
+  const result = require("node:child_process").spawnSync(process.execPath, [require.resolve("../../yarn/private/install/driver.js"), "install", file], {encoding: "utf8", env: {TMPDIR: tmp}});
   assert.equal(result.status, 0, result.stderr);
   const errors = JSON.parse(fs.readFileSync(path.join(config.out, "errors.json"), "utf8"));
   assert.match(errors.join("\n"), /the install failed unexpectedly/);
+});
+
+// Whether an install may be kept in Bazel's repository contents cache: only
+// when the host its key names is the host it ran on, and that host decides
+// everything `current` resolves to.
+const {hostOf, reproducibility, caseSensitive} = require("../../yarn/private/install/driver.js");
+
+test("a host is named by its system and CPU, on Linux its libc, unknown when Yarn's ldd step cannot tell, and whether its file system tells names apart by case", () => {
+  assert.equal(hostOf({platform: "darwin", arch: "arm64", libc: null, caseSensitive: false}), "darwin_arm64_ci");
+  assert.equal(hostOf({platform: "darwin", arch: "x64", libc: null, caseSensitive: true}), "darwin_amd64_cs");
+  assert.equal(hostOf({platform: "linux", arch: "x64", libc: "glibc", caseSensitive: true}), "linux_amd64_glibc_cs");
+  assert.equal(hostOf({platform: "linux", arch: "arm64", libc: "musl", caseSensitive: false}), "linux_arm64_musl_ci");
+  assert.equal(hostOf({platform: "linux", arch: "arm64", libc: null, caseSensitive: true}), "linux_arm64_unknown_cs");
+  assert.equal(hostOf({platform: "win32", arch: "x64", libc: null, caseSensitive: true}), null);
+});
+
+test("a host whose file system's case sensitivity is not known is not named", () => {
+  for (const caseSensitive of [undefined, null, "true", 1]) {
+    assert.equal(hostOf({platform: "darwin", arch: "arm64", libc: null, caseSensitive}), null, String(caseSensitive));
+  }
+});
+
+test("the case probe tells a directory's file system's case sensitivity, and leaves the directory as it was", () => {
+  const dir = fs.mkdtempSync(path.join(process.env.TEST_TMPDIR || os.tmpdir(), "case-"));
+  // Independent of the probe: write a file and look it up by another case.
+  fs.writeFileSync(path.join(dir, "witness"), "");
+  const expected = !fs.existsSync(path.join(dir, "WITNESS"));
+  fs.rmSync(path.join(dir, "witness"));
+  assert.equal(caseSensitive(dir), expected);
+  assert.deepEqual(fs.readdirSync(dir), []);
+});
+
+test("the host the install ran on, with any architectures, is reproducible", () => {
+  for (const architectures of [{}, {os: ["current"], cpu: ["current"], libc: ["current"]}, {os: ["linux"], cpu: ["x64"], libc: ["glibc"]}]) {
+    assert.deepEqual(reproducibility({host: "darwin_arm64_ci", actual: {platform: "darwin", arch: "arm64", libc: null, caseSensitive: false}, architectures}), {reproducible: true, reason: null});
+    assert.deepEqual(reproducibility({host: "darwin_arm64_cs", actual: {platform: "darwin", arch: "arm64", libc: null, caseSensitive: true}, architectures}), {reproducible: true, reason: null});
+    assert.deepEqual(reproducibility({host: "linux_amd64_glibc_cs", actual: {platform: "linux", arch: "x64", libc: "glibc", caseSensitive: true}, architectures}), {reproducible: true, reason: null});
+  }
+});
+
+test("a host that is not the one the install ran on is not reproducible, naming both", () => {
+  const mac = {platform: "darwin", arch: "arm64", libc: null, caseSensitive: false};
+  const gnu = {platform: "linux", arch: "x64", libc: "glibc", caseSensitive: true};
+  const cases = [
+    ["darwin_amd64_ci", mac],
+    ["linux_arm64_glibc_ci", mac],
+    ["linux_amd64_glibc_cs", {...gnu, libc: "musl"}],
+    ["linux_amd64_musl_cs", gnu],
+    ["linux_amd64_cs", gnu],
+    ["darwin_arm64_glibc_ci", mac],
+    ["darwin_arm64_cs", mac],
+    ["darwin_arm64_ci", {...mac, caseSensitive: true}],
+    ["linux_amd64_glibc_ci", gnu],
+    ["darwin_arm64", mac],
+    ["linux_amd64_glibc", gnu],
+  ];
+  for (const [host, actual] of cases) {
+    const got = reproducibility({host, actual, architectures: {}});
+    assert.equal(got.reproducible, false, host);
+    assert.match(got.reason, new RegExp(`${host}.*${hostOf(actual).replace("_unknown", "")}`), host);
+  }
+});
+
+test("a host whose case sensitivity the install could not tell is not reproducible", () => {
+  const got = reproducibility({host: "darwin_arm64_ci", actual: {platform: "darwin", arch: "arm64", libc: null, caseSensitive: undefined}, architectures: {}});
+  assert.equal(got.reproducible, false);
+});
+
+test("a Linux libc the host does not decide is reproducible only when libc is named without current", () => {
+  const actual = {platform: "linux", arch: "x64", libc: "glibc", caseSensitive: true};
+  for (const architectures of [{}, {os: ["linux"], cpu: ["x64"]}, {libc: ["current"]}, {libc: ["glibc", "current"]}]) {
+    const got = reproducibility({host: "linux_amd64_unknown_cs", actual, architectures});
+    assert.equal(got.reproducible, false, JSON.stringify(architectures));
+    assert.match(got.reason, /libc/);
+  }
+  assert.deepEqual(reproducibility({host: "linux_amd64_unknown_cs", actual, architectures: {libc: ["glibc"]}}), {reproducible: true, reason: null});
+  assert.deepEqual(reproducibility({host: "linux_amd64_unknown_cs", actual: {...actual, libc: null}, architectures: {libc: []}}), {reproducible: true, reason: null});
+});
+
+// Error text leaves the repository only without the paths it names, each
+// given by the repository rule, and its real path; nothing is inferred from
+// them, such as an output base from the repository's directory.
+const {withoutPaths} = require("../../yarn/private/install/driver.js");
+
+test("error text names each given path, and its real path, by its placeholder, longest first, and no other path", () => {
+  const top = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TEST_TMPDIR || os.tmpdir(), "paths-")));
+  const out = path.join(top, "base", "external", "npm");
+  fs.mkdirSync(out, {recursive: true});
+  const link = path.join(top, "link");
+  fs.symlinkSync(out, link);
+  const named = [[link, "<install repository>"], [path.join(link, "stage", "project"), "<project>"]];
+  const message = `${link}/x and ${out}/y and ${link}/stage/project/package.json and ${top}/base/z`;
+  assert.equal(withoutPaths(message, named), `<install repository>/x and <install repository>/y and <project>/package.json and ${top}/base/z`);
+});
+
+test("error text cannot be cleaned without the paths to clean", () => {
+  assert.throws(() => withoutPaths("text", undefined), /paths/);
+  assert.throws(() => withoutPaths("text", "/some/out"), /paths/);
+});
+
+// The driver and Yarn write temporary files only inside the repository, so
+// that no path of the host's temporary directory, `/tmp` once the
+// repository rule clears the environment, can reach the installed tree.
+const {yarnEnvironment} = require("../../yarn/private/install/driver.js");
+
+test("Yarn's temporary directory is in its working directory", () => {
+  assert.equal(yarnEnvironment("/w", ".yarnrc.yml").TMPDIR, path.join("/w", "tmp"));
+});
+
+test("the driver refuses to run with a temporary directory outside the repository", () => {
+  const config = configFor({});
+  const file = path.join(config.out, "plan_config.json");
+  fs.writeFileSync(file, JSON.stringify(config));
+  const elsewhere = fs.mkdtempSync(path.join(process.env.TEST_TMPDIR || os.tmpdir(), "elsewhere-"));
+  for (const env of [{}, {TMPDIR: elsewhere}, {TMPDIR: config.out + "-sibling"}]) {
+    const result = require("node:child_process").spawnSync(process.execPath, [require.resolve("../../yarn/private/install/driver.js"), "plan", file], {encoding: "utf8", env});
+    assert.notEqual(result.status, 0, JSON.stringify(env));
+    assert.match(result.stderr, /TMPDIR/, JSON.stringify(env));
+  }
+  const inside = path.join(config.out, "tmp");
+  fs.mkdirSync(inside, {recursive: true});
+  const ok = require("node:child_process").spawnSync(process.execPath, [require.resolve("../../yarn/private/install/driver.js"), "plan", file], {encoding: "utf8", env: {TMPDIR: inside}});
+  assert.equal(ok.status, 0, ok.stderr);
 });

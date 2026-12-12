@@ -66,6 +66,60 @@ function getLibc() {
   return null;
 }
 
+// The host as the install repository's `host` attribute names it: its
+// system and CPU as the repository rule names them, on Linux its libc,
+// `unknown` when Yarn's reading of it decides nothing, and `cs` or `ci` for
+// whether the file system the install is written to tells names apart by case,
+// which decides whether packages whose paths differ only by case can sit side
+// by side. Null for a host the install does not run on, or whose case
+// sensitivity is not known.
+function hostOf({platform, arch, libc, caseSensitive}) {
+  const os = {darwin: "darwin", linux: "linux"}[platform];
+  const cpu = {arm64: "arm64", x64: "amd64"}[arch];
+  if (!os || !cpu || typeof caseSensitive !== "boolean") return null;
+  const fsCase = caseSensitive ? "cs" : "ci";
+  return os === "linux" ? `${os}_${cpu}_${libc ?? "unknown"}_${fsCase}` : `${os}_${cpu}_${fsCase}`;
+}
+
+// Whether the file system holding dir tells names apart by case: a file
+// written there is looked up by another case, and removed. As the extension
+// probes its own directory, in the same output base.
+function caseSensitive(dir) {
+  const probe = path.join(dir, ".rules_yarn-case-probe");
+  fs.writeFileSync(probe, "");
+  try {
+    return !fs.existsSync(path.join(dir, ".RULES_YARN-CASE-PROBE"));
+  } finally {
+    fs.rmSync(probe);
+  }
+}
+
+// Whether the install may be kept in Bazel's repository contents cache,
+// whose key holds `host` but nothing else of the host: only when `host` is
+// the host the install ran on (actual: {platform, arch, libc}), and it
+// determines everything `current` in `architectures` resolves to. A libc
+// the extension could not read, `unknown`, is not compared, and leaves the
+// install reproducible only when libc is named without `current`.
+function reproducibility({host, actual, architectures}) {
+  const no = (reason) => ({reproducible: false, reason});
+  const real = hostOf(actual);
+  const m = /^(darwin|linux)_(arm64|amd64)(?:_(glibc|musl|unknown))?_(cs|ci)$/.exec(host ?? "");
+  if (!m || real === null) return no(`the install's host is given as ${host}, and it ran on ${real}`);
+  const [, os, cpu, libc, fsCase] = m;
+  const realParts = real.split("_");
+  const [realOs, realCpu] = realParts;
+  const realLibc = realOs === "linux" ? realParts[2] : undefined;
+  const realCase = realParts[realParts.length - 1];
+  if (os !== realOs || cpu !== realCpu || fsCase !== realCase || (os === "linux") !== (libc !== undefined) || (libc !== undefined && libc !== "unknown" && libc !== realLibc)) {
+    return no(`the install's host is given as ${host}, and it ran on ${real}`);
+  }
+  if (libc === "unknown") {
+    const named = (architectures || {}).libc;
+    if (!Array.isArray(named) || named.includes("current")) return no("the host's libc is not known, and the install leaves libc to the host's");
+  }
+  return {reproducible: true, reason: null};
+}
+
 function readJson(file, what) {
   try {
     return JSON.parse(fs.readFileSync(file, "utf8"));
@@ -263,6 +317,7 @@ function yarnEnvironment(work, rcName) {
   return {
     PATH: path.dirname(process.execPath),
     HOME: path.join(work, "home"),
+    TMPDIR: path.join(work, "tmp"),
     YARN_RC_FILENAME: rcName,
     YARN_GLOBAL_FOLDER: path.join(work, "global"),
     YARN_CACHE_FOLDER: path.join(work, "cache"),
@@ -315,7 +370,7 @@ async function install(config) {
   fs.rmSync(work, {recursive: true, force: true});
   const project = path.join(work, "project");
   copyProject(config.project, project);
-  for (const dir of ["home", "global", "cache"]) fs.mkdirSync(path.join(work, dir), {recursive: true});
+  for (const dir of ["home", "global", "cache", "tmp"]) fs.mkdirSync(path.join(work, dir), {recursive: true});
 
   const {server, port, refused} = await serve(config.tarballs);
   try {
@@ -573,9 +628,30 @@ function productionLayouts(config, loaded, project, work, layout) {
   return {errors, production: {entries, stores: Object.fromEntries(Object.entries(stores).sort(([a], [b]) => byBytes(a, b)))}};
 }
 
+// An error message without the install's paths, which Yarn's output and some
+// messages hold. named: [path, placeholder] pairs, every absolute path the
+// repository rule gave the driver; each is replaced by its placeholder, by
+// its path and its real path, longest first.
+function withoutPaths(message, named) {
+  if (!Array.isArray(named)) throw new Error("withoutPaths needs the paths to replace, as [path, placeholder] pairs");
+  const real = (p) => { try { return fs.realpathSync(p); } catch { return p; } };
+  const all = named.flatMap(([p, name]) => [[p, name], [real(p), name]]);
+  let text = String(message);
+  for (const [p, name] of all.sort(([x], [y]) => y.length - x.length)) text = text.split(p).join(name);
+  return text;
+}
+
 async function main() {
   const [mode, configFile] = process.argv.slice(2);
   const config = readJson(configFile, "The driver configuration");
+  // Temporary files stay inside the repository, which the repository rule
+  // arranges (`_run`): with the environment cleared, Node.js would use
+  // `/tmp`, a path of the host the install could carry into its tree.
+  const tmp = process.env.TMPDIR;
+  const relative = tmp ? path.relative(config.out, tmp) : null;
+  if (!tmp || !path.isAbsolute(tmp) || relative === "" || relative.startsWith("..") || path.isAbsolute(relative)) {
+    throw new Error(`TMPDIR must be a directory inside the install repository, ${config.out}; it is ${tmp === undefined ? "unset" : tmp}`);
+  }
   // Whatever either step throws is reported like any other error. A driver
   // that exits with an exception fails the repository fetch, and with it the
   // pin target and the error message the repository would otherwise build.
@@ -587,7 +663,7 @@ async function main() {
     } catch (e) {
       result = unexpected(e);
     }
-    writeJson(path.join(config.out, "plan.json"), result);
+    writeJson(path.join(config.out, "plan.json"), {...result, errors: result.errors.map((e) => withoutPaths(e, config.paths))});
   } else if (mode === "install") {
     let result;
     try {
@@ -595,8 +671,13 @@ async function main() {
     } catch (e) {
       result = unexpected(e);
     }
-    if (result.errors.length > 0) writeJson(path.join(config.out, "errors.json"), result.errors);
+    if (result.errors.length > 0) writeJson(path.join(config.out, "errors.json"), result.errors.map((e) => withoutPaths(e, config.paths)));
     else {
+      writeJson(path.join(config.out, "reproducible.json"), reproducibility({
+        host: config.host,
+        actual: {platform: process.platform, arch: process.arch, libc: getLibc(), caseSensitive: caseSensitive(config.out)},
+        architectures: config.architectures,
+      }));
       writeJson(path.join(config.out, "production.json"), result.production);
       writeJson(path.join(config.out, "layout.json"), result.layout);
     }
@@ -612,4 +693,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = {plan, install, getLibc, installSettings, keptInstallState, scriptNames, yarnEnvironment};
+module.exports = {plan, install, getLibc, hostOf, caseSensitive, reproducibility, withoutPaths, installSettings, keptInstallState, scriptNames, yarnEnvironment};

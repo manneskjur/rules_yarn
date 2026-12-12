@@ -151,6 +151,18 @@ What it guarantees:
   tarball gives exactly the files Yarn laid out is extracted from that
   tarball at build time, as `rules_js` does, and checked against Yarn's
   layout; only the others are kept as an archive of Yarn's tree.
+- **An unchanged install runs Yarn once.** The install repository is kept in
+  Bazel's repository contents cache (under `--repository_cache`, on by
+  default), so another output base, or a checkout at another path, sharing
+  that cache reuses it without running Yarn when nothing it read has changed:
+  the declaration, the listed files, the pins file and the tarballs it pins,
+  the Yarn bundle, Node.js, bsdtar, js-yaml and the ruleset's own programs.
+  Its key holds the host's system and CPU, on Linux its libc, and whether the
+  output base's file system tells names apart by case, so another host
+  installs its own, and `supported_architectures` keeps its meaning and its
+  default, the host's. A failed install is not kept, nor is one on a Linux
+  host whose libc `/usr/bin/ldd` does not name while libc is left to the
+  host's.
 
 Workspaces need their `package.json` files listed in `workspaces`, and patch
 files their paths in `patches`. Platform-specific packages are installed for
@@ -605,9 +617,11 @@ from the `@rules_nodejs//nodejs:runtime_toolchain_type` toolchain. The launcher:
   output streams and exit status.
 
 If the entry point target carries its own runtime files, such as a `filegroup`
-with `data`, they stay in the launcher's runfiles. The entry point receives its
-own runfiles path as `process.argv[1]`; resolve sibling files from there rather
-than from `__dirname`, which Node.js resolves through the runfiles symlink.
+with `data`, they stay in the launcher's runfiles. The launcher exports
+`RUNFILES_DIR` or `RUNFILES_MANIFEST_FILE`, as absolute paths, as Bazel's
+runfiles library found them; resolve the entry point's other runfiles through
+them. `process.argv[1]` is the entry point as the runfiles resolved it, which
+through a manifest is its path in the output tree, beside none of the others.
 
 Analysis fails if the resolved Node.js runtime toolchain provides only a host
 path instead of a file.

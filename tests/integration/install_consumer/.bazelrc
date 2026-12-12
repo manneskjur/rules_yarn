@@ -1,2 +1,6 @@
 # Keep no lockfile: each test resolves this module from scratch.
 common --lockfile_mode=off
+# Keep no repository in Bazel's repository contents cache: a test that fetches
+# again after a change (touch_pins, say) must see the install run, not a tree
+# kept from an earlier fetch. install_reproducible_test turns it on.
+common --repo_contents_cache=

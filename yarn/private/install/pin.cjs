@@ -11,8 +11,10 @@
 // in the output. Bazel's downloader checks every pinned integrity when the
 // install fetches.
 //
-// The install repository runs this through `yarn_binary`, with this file, the
-// `pin_config.json` it writes and the selected `yarn.js` side by side.
+// The install repository's pin target runs this through `yarn_binary` and an
+// entry point `yarn_pin_entry` generates, which finds the install's
+// `pin_config.json`, the selected `yarn.js` and the YAML parser in the
+// runfiles and calls `main` with their paths.
 
 const cp = require("node:child_process");
 const crypto = require("node:crypto");
@@ -29,17 +31,18 @@ function fail(message) {
   process.exit(1);
 }
 
-async function main() {
-  const here = path.dirname(process.argv[1]);
-  const config = JSON.parse(fs.readFileSync(path.join(here, "pin_config.json"), "utf8"));
-  const yarn = path.join(here, "yarn.js");
+// files: {config, yarn, jsYaml}, the paths of the install's pin_config.json,
+// the selected Yarn bundle and the YAML parser's entry point.
+async function main(files) {
+  const config = JSON.parse(fs.readFileSync(files.config, "utf8"));
+  const yarn = files.yarn;
   const workspace = process.env.BUILD_WORKSPACE_DIRECTORY;
   if (!workspace) fail(`run it with \`bazel run @${config.installName}//:pin\`, which says where the workspace is`);
   const project = path.join(workspace, config.project);
 
   let lock;
   try {
-    lock = parseLockfile(fs.readFileSync(path.join(workspace, config.lockfile), "utf8"), require(config.jsYaml));
+    lock = parseLockfile(fs.readFileSync(path.join(workspace, config.lockfile), "utf8"), require(files.jsYaml));
   } catch (e) {
     fail(e.message);
   }
@@ -93,4 +96,6 @@ async function main() {
   }
 }
 
-main().catch((e) => fail(e.stack || String(e)));
+module.exports = {
+  main: (files) => main(files).catch((e) => fail(e.stack || String(e))),
+};
