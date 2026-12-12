@@ -402,7 +402,9 @@ yarn_project(
         # Every name at the repository's root, read from it rather than kept
         # by hand, and the ones this BUILD file adds: a copied source must not
         # take any of them.
-        reserved = repr(sorted({name: True for name in [p.basename for p in repository_ctx.path(".").readdir()] + ["BUILD.bazel", "REPO.bazel", "_rules_yarn", "pin", "pin_entry", "pin_entry.cjs", "production", "store"]}.keys())),
+        # `hoisted` only with the attribute, so that an install without it
+        # refuses nothing it did not before.
+        reserved = repr(sorted({name: True for name in [p.basename for p in repository_ctx.path(".").readdir()] + ["BUILD.bazel", "REPO.bazel", "_rules_yarn", "pin", "pin_entry", "pin_entry.cjs", "production", "store"] + (["hoisted"] if hoisted else [])}.keys())),
         workspace_targets = repr(["workspace"] + [w + "/workspace" for w in sorted(workspaces)]),
         sources = "\n    sources = {},".format(repr(attr.sources)) if attr.sources else "",
         stores = repr({k: stores[k] for k in sorted(stores)} if hoisted else production["stores"]),

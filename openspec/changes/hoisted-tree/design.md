@@ -48,9 +48,11 @@ The brief left workspace bins open, to be refused only if a real problem appeare
 
 ### One tree artifact, assembled by copying
 
-`yarn_hoisted` declares one directory, `_rules_yarn/hoisted/tree` (under `_rules_yarn/`, which no copied source may take, so the attribute reserves no new name in the repository), and one action, `hoisted.js` run with the Node.js toolchain, writes it from the store targets of the tree's locations and a configuration file. The directory stands for the project root: `node_modules/…` and any `<workspace>/node_modules/…` Yarn writes, so the consumer copies it over its staged project.
+`yarn_hoisted` declares one directory, `_rules_yarn/hoisted/tree` (under `_rules_yarn/`, which no copied source may take), and one action, `hoisted.js` run with the Node.js toolchain, writes it from the store targets of the tree's locations and a configuration file. The directory stands for the project root: `node_modules/…` and any `<workspace>/node_modules/…` Yarn writes, so the consumer copies it over its staged project.
 
 Each package's directory is copied, never linked or hardlinked, so the tree holds bytes and no path of the action's inputs; a sandbox stages input files as links, so inputs are read through links, and a package holds none of its own (the install refuses one that does). Locations are placed in byte order of path, so a parent is copied before a location nested in it, and two packages never write one path (`COPYFILE_EXCL`). Files are 0755 when Yarn's tree has them executable and 0644 otherwise, directories 0755, with the umask pinned to 022; the links the tree holds are created last with Yarn's relative targets, each checked to stay in the tree. Every executable Yarn's tree has must be a file the assembler copied. Nothing depends on the host's clock, user or order of directory entries.
+
+The target's own name, `hoisted`, joins the names a source among `sources` may not take at the project root, as `production` and `store` are, and only when `hoisted` is set, so an install without it refuses no source it accepted before. (Not covered by a test in this change: the integration test gives no `sources`.)
 
 Yarn's records, `node_modules/.yarn-state.yml` and `node_modules/.package-map.json`, are not in the tree: they are not package files, no package-file comparison vouches for their bytes, and the consumer's actions run Node.js, not Yarn, in the tree.
 
