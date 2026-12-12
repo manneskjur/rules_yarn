@@ -3,7 +3,9 @@
 `YarnNodeModulesInfo` is the contract between an install and the rules that
 use it: what `yarn.install` laid out, as Bazel artifacts, and what it was laid
 out for. `YarnProductionInfo` is a workspace's production closure, which an
-image places at Yarn's paths.
+image places at Yarn's paths. `YarnHoistedInfo` is the whole project's
+hoisted tree, one directory artifact an action takes in place of an install
+of its own.
 """
 
 YarnNodeModulesInfo = provider(
@@ -25,6 +27,21 @@ YarnProductionInfo = provider(
         "packages": "list of structs, one per location Yarn installs a package at, sorted by path: `path` (under the project root, `node_modules/…`), `label` (the package's target, `:store/<name>@<version>-<hash>`, shared by every location of one locator), `name`, `version`, `locator` (Yarn's, with its virtual part if it has one), `files` (the install's directory artifact of the package) and `executables` (the files, relative to `path`, whose owner execute bit Yarn's tree has set there, under umask 022).",
         "links": "dict from each link Yarn writes, by its path under the project root, to its relative target exactly as Yarn wrote it: links to workspaces and `link:` directories, and `.bin` entries.",
         "directories": "list of the project directories the links point at that the target does not carry: workspaces in the closure and `link:` directories, whose files the consumer places.",
+        "architectures": "dict with the `os`, `cpu` and `libc` lists the packages were installed for, as `YarnNodeModulesInfo` has it.",
+        "yarn_version": "The Yarn version that laid the tree out.",
+        "node_version": "The Node.js version that ran it, as `process.version` reports it.",
+    },
+)
+
+YarnHoistedInfo = provider(
+    doc = "The whole project's hoisted tree: what `yarn install` writes with Yarn's node-modules linker, dev dependencies included, as one directory artifact of the install's own package files. Its directory stands for the project root: it holds the root's `node_modules` and each workspace's `<workspace>/node_modules` that Yarn writes, and nothing of the project's own files.",
+    fields = {
+        "tree": "The directory artifact (`File`, not a depset), so that an action takes the whole tree as one input. Each package location holds the install's files of its package (the built ones for a package named in `build`), and each link Yarn wrote that leads to a package location in the tree (`.bin` entries, links between locations) is a symlink with Yarn's relative target. Files are 0644, or 0755 where Yarn's tree has them executable, directories 0755; whether an action sees those modes depends on how Bazel stages it, so `executables` gives them as data too.",
+        "links": "dict from each link Yarn wrote that leads into a workspace or a `link:` directory, by its path under the project root, to its relative target exactly as Yarn wrote it. These are not in `tree`: the consumer creates them where it stages the project.",
+        "directories": "list of the project directories `links` lead into: workspaces and `link:` directories, whose files the consumer places.",
+        "built": "list of the package locations, by path under the project root, that hold a package named in `build`: they are in `tree`, built; listed so a consumer can assert them.",
+        "executables": "list of the files, by path under the project root, whose owner execute bit Yarn's tree has set, under umask 022: the files `tree` holds at 0755.",
+        "listing": "A file listing `tree`, one entry per line in byte order of path: `d <path>`, `f <mode> <sha256> <path>`, `l <path> -> <target>`. Two trees with the same listing hold the same bytes, modes and links.",
         "architectures": "dict with the `os`, `cpu` and `libc` lists the packages were installed for, as `YarnNodeModulesInfo` has it.",
         "yarn_version": "The Yarn version that laid the tree out.",
         "node_version": "The Node.js version that ran it, as `process.version` reports it.",

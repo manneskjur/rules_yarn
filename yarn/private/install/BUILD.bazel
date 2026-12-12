@@ -1,14 +1,15 @@
 load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
 
-# The Node.js programs. archive.js, build.js, copy.js and extract.js are also
-# defaults of attributes of the rule each install repository instantiates, so
-# they are visible to them.
+# The Node.js programs. archive.js, build.js, copy.js, extract.js and
+# hoisted.js are also defaults of attributes of the rules each install
+# repository instantiates, so they are visible to them.
 exports_files(
     [
         "archive.js",
         "build.js",
         "copy.js",
         "extract.js",
+        "hoisted.js",
     ],
     visibility = ["//visibility:public"],
 )

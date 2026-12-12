@@ -1,7 +1,9 @@
 "use strict";
 // Derives a production target's layout from the tree Yarn's node-modules
-// linker wrote for `yarn workspaces focus <workspace> --production`, and
-// matches each package in it to the install's own artifact for it.
+// linker wrote for `yarn workspaces focus <workspace> --production`, and the
+// hoisted target's from the tree it wrote for `yarn install` of the whole
+// project, and matches each package in either to the install's own artifact
+// for it.
 //
 // Yarn writes two records beside that tree: `node_modules/.yarn-state.yml`,
 // each locator with the locations it is installed at, and
@@ -22,6 +24,10 @@
 // which must stay in the project and lead to a package location or to a
 // workspace or `link:` directory; the directories they lead to that are not
 // package locations are given too, for the consumer to place.
+//
+// The hoisted tree differs where openspec/changes/hoisted-tree/design.md
+// says: links that stay among the package locations are part of the tree,
+// and a package named in `build` is the install's build of it.
 //
 // design.md, "Locators, from Yarn's two records" and "File modes are
 // provider data, from Yarn's tree", is the account of each choice.
@@ -145,14 +151,39 @@ function readManifest(root, file) {
   return value;
 }
 
-// root: the project the production focus ran in. installRoot: the project
-// the install laid out. installLocators: each of the install's store package
-// directories, relative to installRoot, to its locator. workspaces: every
-// workspace's directory, `.` for the root. linkDirectories: every `link:`
-// directory of the project. focus: the focused workspace's directory.
-// build: the names of the packages the install builds.
-function deriveProduction({root, installRoot, installLocators, workspaces, linkDirectories, focus, build, yaml}) {
-  if (!Array.isArray(build)) throw new Error("deriveProduction needs the names of the packages the install builds, as a list");
+// The two trees derived from a run of Yarn's node-modules linker, and what
+// each takes from it:
+//   production  `yarn workspaces focus <workspace> --production`: every link
+//               is given as data; a package named in `build` is refused; a
+//               workspace in the closure that declares `bin` is refused.
+//   hoisted     `yarn install` of the whole project: a link that stays among
+//               the package locations is part of the tree, any other (into a
+//               workspace or `link:` directory) is data; a package named in
+//               `build` is the install's build of its one store directory.
+const KINDS = ["production", "hoisted"];
+
+// A production tree: deriveTree for kind `production`, focus required.
+function deriveProduction(args) {
+  return deriveTree({...args, kind: "production"});
+}
+
+// The whole project's hoisted tree: deriveTree for kind `hoisted`.
+function deriveHoisted(args) {
+  if (args.focus !== undefined) throw new Error("deriveHoisted takes no focus: the hoisted tree is the whole project's");
+  return deriveTree({...args, kind: "hoisted"});
+}
+
+// root: the project Yarn's node-modules linker ran in. installRoot: the
+// project the install laid out. installLocators: each of the install's store
+// package directories, relative to installRoot, to its locator. workspaces:
+// every workspace's directory, `.` for the root. linkDirectories: every
+// `link:` directory of the project. build: the names of the packages the
+// install builds. kind: one of KINDS. focus: for `production`, the focused
+// workspace's directory.
+function deriveTree({root, installRoot, installLocators, workspaces, linkDirectories, focus, build, yaml, kind}) {
+  if (!KINDS.includes(kind)) throw new Error(`deriveTree needs kind, one of ${KINDS.join(", ")}; it was given ${kind}`);
+  if (kind === "production" && typeof focus !== "string") throw new Error("a production tree needs the focused workspace's directory");
+  if (!Array.isArray(build)) throw new Error(`deriving the ${kind} tree needs the names of the packages the install builds, as a list`);
   const errors = [];
   let state;
   try {
@@ -164,14 +195,14 @@ function deriveProduction({root, installRoot, installLocators, workspaces, linkD
   try {
     map = JSON.parse(fs.readFileSync(path.join(root, "node_modules", ".package-map.json"), "utf8")).packages;
   } catch (e) {
-    return {errors: [`.package-map.json of the production tree cannot be read: ${e.message}`]};
+    return {errors: [`.package-map.json of the ${kind} tree cannot be read: ${e.message}`]};
   }
   const fromMap = Object.keys(map || {}).filter((k) => k !== ".").map((k) => path.normalize(path.join("node_modules", k))).sort(byBytes);
   const fromState = state.locations.map((l) => l.path);
   const onlyState = fromState.filter((l) => !fromMap.includes(l));
   const onlyMap = fromMap.filter((l) => !fromState.includes(l));
   if (onlyState.length > 0 || onlyMap.length > 0) {
-    return {errors: [`Yarn's .yarn-state.yml and .package-map.json disagree on the production tree's locations: ${[...onlyState, ...onlyMap].join(", ")}`]};
+    return {errors: [`Yarn's .yarn-state.yml and .package-map.json disagree on the ${kind} tree's locations: ${[...onlyState, ...onlyMap].join(", ")}`]};
   }
   const locations = new Set(fromState);
 
@@ -179,25 +210,77 @@ function deriveProduction({root, installRoot, installLocators, workspaces, linkD
   // not virtual if there is one, else the first in byte order. Which one does
   // not change what ships: a package that is not built is the same tarball's
   // files in every virtual instance, and each location is compared with the
-  // chosen one below; a built package, whose instances differ by the peers
-  // their builds saw, is refused.
+  // chosen one below. A built package's instances differ by the peers their
+  // builds saw: a production tree refuses it, and a hoisted tree takes it
+  // only when the install has one instance of it (`instances`).
   const byLocator = new Map();
+  const instances = new Map();
   for (const [dir, locator] of Object.entries(installLocators).sort(([a], [b]) => byBytes(a, b))) {
     const base = devirtualize(locator);
     const virtual = base !== locator;
     const known = byLocator.get(base);
     if (!known || (known.virtual && !virtual)) byLocator.set(base, {dir, virtual});
+    instances.set(base, [...(instances.get(base) || []), dir]);
   }
+
+  // The locations that are directories: the packages a tree holds. The
+  // others are Yarn's links to workspaces and `link:` directories.
+  const packageLocations = new Set();
+  for (const l of fromState) {
+    let st;
+    try {
+      st = fs.lstatSync(path.join(root, l));
+    } catch (e) {
+      errors.push(`Yarn's records give the location ${l}, which is not in the ${kind} tree: ${e.message}`);
+      continue;
+    }
+    if (!st.isSymbolicLink()) packageLocations.add(l);
+  }
+  // The location a path is in, the deepest one, or undefined.
+  const locationOf = (p) => {
+    let found;
+    for (const l of locations) if ((p === l || p.startsWith(`${l}/`)) && (found === undefined || l.length > found.length)) found = l;
+    return found;
+  };
 
   const links = linksUnder(root, [".", ...workspaces], locations, errors);
   const workspaceSet = new Set(workspaces);
   const directorySet = new Set([...workspaces, ...linkDirectories]);
   const binTargets = new Set();
   const directories = new Set();
+  // For `hoisted`: the links that stay among the package locations, which
+  // the tree holds; `links` keeps the others.
+  const treeLinks = {};
+  const written = {...links};
   for (const [link, target] of Object.entries(links)) {
     const resolved = path.normalize(path.join(path.dirname(link), target));
     if (resolved === ".." || resolved.startsWith("../") || path.isAbsolute(target)) {
       errors.push(`the link ${link} points outside the project: ${target}`);
+      continue;
+    }
+    const isBin = /(^|\/)node_modules\/\.bin\/[^/]+$/.test(link);
+    if (kind === "hoisted") {
+      // In the tree only when what it leads to is in a package location
+      // itself, not through another link: the tree holds no workspace.
+      if (packageLocations.has(locationOf(resolved))) {
+        treeLinks[link] = target;
+        delete links[link];
+        if (isBin) binTargets.add(resolved);
+        continue;
+      }
+      // Through a location that is itself one of Yarn's links, such as a
+      // `.bin` entry of a `link:` dependency's bin, it leads where that
+      // link does.
+      const via = locationOf(resolved);
+      const through = via !== undefined && written[via] !== undefined
+        ? path.normalize(path.join(path.dirname(via), written[via]) + resolved.slice(via.length))
+        : resolved;
+      const directory = [...directorySet].filter((d) => through === d || (d !== "." && through.startsWith(`${d}/`))).sort((a, b) => b.length - a.length)[0];
+      if (directory === undefined) {
+        errors.push(`the link ${link} points at ${resolved}, which is neither in a package location nor a workspace or link: directory`);
+        continue;
+      }
+      directories.add(directory);
       continue;
     }
     if (locations.has(link) && directorySet.has(resolved)) {
@@ -210,13 +293,14 @@ function deriveProduction({root, installRoot, installLocators, workspaces, linkD
       errors.push(`the link ${link} points at ${resolved}, which is neither a package location nor a workspace or link: directory`);
       continue;
     }
-    if (/(^|\/)node_modules\/\.bin\/[^/]+$/.test(link)) binTargets.add(resolved);
+    if (isBin) binTargets.add(resolved);
   }
 
   // A workspace's own bin is linked only if its file exists, which it does
   // not in the manifests-only copy the focus runs in, and is made executable
-  // in the consumer's files.
-  for (const dir of [focus, ...directories].filter((d) => workspaceSet.has(d)).sort(byBytes)) {
+  // in the consumer's files. The hoisted tree refuses every workspace's bin
+  // before Yarn runs (hoistedRefusals).
+  for (const dir of kind === "production" ? [focus, ...directories].filter((d) => workspaceSet.has(d)).sort(byBytes) : []) {
     let manifest;
     try {
       manifest = readManifest(root, path.join(dir, "package.json"));
@@ -232,9 +316,8 @@ function deriveProduction({root, installRoot, installLocators, workspaces, linkD
   const packages = [];
   const stores = {};
   for (const {locator, path: location} of state.locations) {
+    if (!packageLocations.has(location)) continue;
     const full = path.join(root, location);
-    const st = fs.lstatSync(full);
-    if (st.isSymbolicLink()) continue;
     let manifest;
     try {
       manifest = readManifest(root, path.join(location, "package.json"));
@@ -242,17 +325,26 @@ function deriveProduction({root, installRoot, installLocators, workspaces, linkD
       errors.push(e.message);
       continue;
     }
+    const built = build.includes(manifest.name);
     // A built package's artifact is the output of a build at the install's
     // store directory, which no Yarn run here is compared with, and its
     // virtual instances are built against different peers: until the bytes
-    // it ships can be checked, it is not shipped.
-    if (build.includes(manifest.name)) {
+    // it ships can be checked, a production target does not ship it.
+    if (built && kind === "production") {
       errors.push(`${location} (${locator}) is named in \`build\`, and a production target cannot hold a built package: its built files would not be checked against any Yarn run`);
       continue;
     }
     const install = byLocator.get(devirtualize(locator));
     if (!install) {
       errors.push(`${locator}, at ${location}, is not a package the install laid out`);
+      continue;
+    }
+    // A hoisted tree holds the install's build of a package, which is built
+    // once per store directory, against the peers that directory's links
+    // give it. With several instances there is no one build that is right
+    // for every location.
+    if (built && instances.get(devirtualize(locator)).length > 1) {
+      errors.push(`${location} (${locator}) is named in \`build\`, and the install has ${instances.get(devirtualize(locator)).length} instances of it (${instances.get(devirtualize(locator)).join(", ")}), each built against its own peers, so no one build of it is the hoisted tree's`);
       continue;
     }
     let target;
@@ -284,7 +376,7 @@ function deriveProduction({root, installRoot, installLocators, workspaces, linkD
       // directory and empties it, so files a package ships there are in the
       // install's artifact and not in Yarn's tree.
       const emptied = differing.every((k) => k.startsWith("node_modules/") && !mine.has(k) && theirs.has(k));
-      errors.push(`${location} (${locator}) differs from the install's ${install.dir}: ${differing.slice(0, 10).join(", ")}${emptied ? "; the package ships files in its own node_modules directory, which Yarn's node-modules linker empties, so the install's artifact of it cannot be its production tree" : ""}`);
+      errors.push(`${location} (${locator}) differs from the install's ${install.dir}: ${differing.slice(0, 10).join(", ")}${emptied ? `; the package ships files in its own node_modules directory, which Yarn's node-modules linker empties, so the install's artifact of it cannot be its ${kind} tree` : ""}`);
       continue;
     }
     stores[target] = install.dir;
@@ -295,24 +387,79 @@ function deriveProduction({root, installRoot, installLocators, workspaces, linkD
       version: manifest.version,
       locator,
       executables: [...mine].filter(([, v]) => v.kind === "file" && v.exec).map(([k]) => k).sort(byBytes),
+      ...(kind === "hoisted" ? {built} : {}),
     });
   }
+  const sorted = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => byBytes(a, b)));
   return {
     errors,
     packages,
-    links: Object.fromEntries(Object.entries(links).sort(([a], [b]) => byBytes(a, b))),
+    links: sorted(links),
+    ...(kind === "hoisted" ? {treeLinks: sorted(treeLinks)} : {}),
     directories: [...directories].sort(byBytes),
-    stores: Object.fromEntries(Object.entries(stores).sort(([a], [b]) => byBytes(a, b))),
+    stores: sorted(stores),
   };
 }
 
-// The node-modules linker's settings, which the fork does not carry: a
-// production tree laid out without them would differ from the project's own
-// without saying so.
+// The node-modules linker's settings, which the fork does not carry: a tree
+// laid out without them would differ from the project's own without saying
+// so.
 const LINKER_SETTINGS = ["nmHoistingLimits", "nmSelfReferences", "nmMode"];
 
 // The keys of `supportedArchitectures`.
 const ARCHITECTURE_KEYS = ["os", "cpu", "libc"];
+
+// What `production` and `hoisted` both refuse of the platform before any
+// Yarn run. attribute: the attribute's name; tree: what it gives, for
+// messages ("the production closure"); single: whether each of `os`, `cpu`
+// and `libc` must be one named value, as a tree for one platform needs.
+function architectureRefusals({attribute, tree, single, architectures}) {
+  if (typeof single !== "boolean") throw new Error("architectureRefusals needs `single`, whether each architecture key must be one named value");
+  const errors = [];
+  const given = `\`${attribute}\``;
+  if (Object.keys(architectures || {}).length === 0) {
+    errors.push(`${given} is given without \`supported_architectures\`, which would make ${tree} the host's platform packages; name the architectures ${tree} is for in \`supported_architectures\``);
+  } else {
+    // Yarn takes a key that is not given as `current`, the host's.
+    for (const key of ARCHITECTURE_KEYS) {
+      if (!Object.hasOwn(architectures, key)) {
+        errors.push(single
+          ? `${given} is given and \`supported_architectures\` does not name \`${key}\`, which Yarn then takes as the host's; ${tree} is for one platform, so name exactly one \`os\`, \`cpu\` and \`libc\`, none of them \`current\``
+          : `${given} is given and \`supported_architectures\` does not name \`${key}\`, which Yarn then takes as the host's, so ${tree} would depend on the host; name \`os\`, \`cpu\` and \`libc\`: \`["current"]\` to choose the host's${key === "libc" ? ", or \`[]\` where no libc applies, as on macOS (Yarn then leaves out every package with a libc condition, which is what \`current\` gives there)" : ""}`);
+        continue;
+      }
+      const values = architectures[key];
+      if (single && (!Array.isArray(values) || values.length !== 1 || values[0] === "current")) {
+        errors.push(`${given} is given and \`supported_architectures\` names ${JSON.stringify(values)} for \`${key}\`; ${tree} is for one platform, the same whichever host fetches it, so name exactly one \`${key}\`, and not \`current\``);
+      }
+    }
+  }
+  return errors;
+}
+
+// What `production` and `hoisted` both refuse of the node-modules linker's
+// settings before any Yarn run: the attribute's name, the project's
+// .yarnrc.yml text or null, and each staged manifest by its directory.
+function linkerRefusals({attribute, yarnrc, manifests, yaml}) {
+  const errors = [];
+  const given = `\`${attribute}\``;
+  if (yarnrc !== null && yarnrc !== undefined) {
+    const doc = parseSyml(yarnrc, yaml, ".yarnrc.yml");
+    const layers = [doc];
+    if (doc && typeof doc === "object" && typeof doc.onConflict === "string" && doc.value && typeof doc.value === "object") layers.push(doc.value);
+    for (const setting of LINKER_SETTINGS) {
+      if (layers.some((layer) => layer && typeof layer === "object" && Object.hasOwn(layer, setting))) {
+        errors.push(`.yarnrc.yml sets ${setting}, a setting of the node-modules linker the install does not carry, so ${given} cannot lay the tree out as the project would`);
+      }
+    }
+  }
+  for (const [dir, manifest] of Object.entries(manifests).sort(([a], [b]) => byBytes(a, b))) {
+    if (manifest && typeof manifest === "object" && Object.hasOwn(manifest, "installConfig")) {
+      errors.push(`${dir === "." ? "" : dir + "/"}package.json sets installConfig, a setting of the node-modules linker the install does not carry, so ${given} cannot lay the tree out as the project would`);
+    }
+  }
+  return errors;
+}
 
 // What is refused before any Yarn run when `production` is given, and the
 // name each entry's workspace is given to Yarn by. production: the entries,
@@ -324,16 +471,7 @@ function productionRefusals({production, workspaces, architectures, yarnrc, mani
   const errors = [];
   const names = {};
   if (production.length === 0) return {errors, names};
-  if (Object.keys(architectures || {}).length === 0) {
-    errors.push("`production` is given without `supported_architectures`, which would make the production closure the host's platform packages; name the architectures the production tree is for in `supported_architectures`");
-  } else {
-    // Yarn takes a key that is not given as `current`, the host's.
-    for (const key of ARCHITECTURE_KEYS) {
-      if (!Object.hasOwn(architectures, key)) {
-        errors.push(`\`production\` is given and \`supported_architectures\` does not name \`${key}\`, which Yarn then takes as the host's, so the production closure would depend on the host; name \`os\`, \`cpu\` and \`libc\`: \`["current"]\` to choose the host's${key === "libc" ? ", or \`[]\` where no libc applies, as on macOS (Yarn then leaves out every package with a libc condition, which is what \`current\` gives there)" : ""}`);
-      }
-    }
-  }
+  errors.push(...architectureRefusals({attribute: "production", tree: "the production closure", single: false, architectures}));
   const seen = new Set();
   for (const entry of production) {
     if (seen.has(entry)) errors.push(`\`production\` names ${entry} more than once`);
@@ -352,22 +490,30 @@ function productionRefusals({production, workspaces, architectures, yarnrc, mani
     }
     names[entry] = name;
   }
-  if (yarnrc !== null && yarnrc !== undefined) {
-    const doc = parseSyml(yarnrc, yaml, ".yarnrc.yml");
-    const layers = [doc];
-    if (doc && typeof doc === "object" && typeof doc.onConflict === "string" && doc.value && typeof doc.value === "object") layers.push(doc.value);
-    for (const setting of LINKER_SETTINGS) {
-      if (layers.some((layer) => layer && typeof layer === "object" && Object.hasOwn(layer, setting))) {
-        errors.push(`.yarnrc.yml sets ${setting}, a setting of the node-modules linker the install does not carry, so \`production\` cannot lay the tree out as the project would`);
-      }
-    }
-  }
-  for (const [dir, manifest] of Object.entries(manifests).sort(([a], [b]) => byBytes(a, b))) {
-    if (manifest && typeof manifest === "object" && Object.hasOwn(manifest, "installConfig")) {
-      errors.push(`${dir === "." ? "" : dir + "/"}package.json sets installConfig, a setting of the node-modules linker the install does not carry, so \`production\` cannot lay the tree out as the project would`);
-    }
-  }
+  errors.push(...linkerRefusals({attribute: "production", yarnrc, manifests, yaml}));
   return {errors, names};
 }
 
-module.exports = {byBytes, parseYarnState, devirtualize, storeTarget, deriveProduction, productionRefusals};
+// What is refused before any Yarn run when `hoisted` is true: what
+// `production` refuses of the platform, with each of `os`, `cpu` and `libc`
+// one named value, and of the linker's settings; and a workspace that
+// declares `bin`, which Yarn's node-modules linker links only when the bin's
+// file exists, which it does not in the manifests-only copy Yarn runs on, so
+// the tree would lack the link a checkout's own install may have (design.md,
+// "Workspace bins are refused").
+function hoistedRefusals({hoisted, architectures, yarnrc, manifests, yaml}) {
+  if (typeof hoisted !== "boolean") throw new Error("hoistedRefusals needs `hoisted`, true or false");
+  if (!hoisted) return [];
+  const errors = [
+    ...architectureRefusals({attribute: "hoisted", tree: "the hoisted tree", single: true, architectures}),
+    ...linkerRefusals({attribute: "hoisted", yarnrc, manifests, yaml}),
+  ];
+  for (const [dir, manifest] of Object.entries(manifests).sort(([a], [b]) => byBytes(a, b))) {
+    if (manifest && typeof manifest === "object" && Object.hasOwn(manifest, "bin")) {
+      errors.push(`${dir === "." ? "" : dir + "/"}package.json declares \`bin\`, which \`hoisted\` cannot give: Yarn's node-modules linker links a workspace's bin only when its file exists, which it does not in the copy of the project's manifests Yarn lays the tree out in, so the tree would lack the link`);
+    }
+  }
+  return errors;
+}
+
+module.exports = {byBytes, parseYarnState, devirtualize, storeTarget, deriveTree, deriveProduction, deriveHoisted, productionRefusals, hoistedRefusals};
