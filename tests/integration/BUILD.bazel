@@ -113,6 +113,7 @@ sh_library(
             "requires-network",
         ] + (["no-sandbox"] if name in [
             "install_targets_test",
+            "production_test",
             "run_scripts_test",
         ] else []),
         deps = [
@@ -130,6 +131,8 @@ sh_library(
         "install_tarballs_test",
         "install_targets_test",
         "install_workspaces_test",
+        "production_refusals_test",
+        "production_test",
         "run_scripts_test",
     ]
 ]
@@ -151,6 +154,8 @@ test_suite(
         ":install_tarballs_test",
         ":install_targets_test",
         ":install_workspaces_test",
+        ":production_refusals_test",
+        ":production_test",
         ":run_scripts_test",
     ],
 )

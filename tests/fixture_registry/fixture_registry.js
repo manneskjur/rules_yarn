@@ -66,6 +66,29 @@ const PACKAGES = [
   // dependency, so that Yarn installs no version of it.
   {name: "native-aix", version: "1.0.0", os: ["aix"], scripts: {install: "node-gyp rebuild"}, files: {"index.js": "", "binding.gyp": "{}\n"}},
   {name: "native-aix-user", version: "1.0.0", optionalDependencies: {"native-aix": "1.0.0"}, files: {"index.js": ""}},
+  // The production closure's cases (tests/integration/production_test.sh).
+  // A package with an optional peer, which a workspace's dev dependency
+  // satisfies in the full install only.
+  {name: "peerer", version: "1.0.0", peerDependencies: {"@fx/scoped": "*"}, peerDependenciesMeta: {"@fx/scoped": {optional: true}},
+    files: {"index.js": "let s = null;\ntry { s = require('@fx/scoped'); } catch {}\nmodule.exports = 'peerer ' + s;\n"}},
+  // A package with a bin, whose file the tarball has at 644, and a peer: one
+  // locator that two dependents with other peers place at two locations.
+  {name: "peerbin", version: "1.0.0", bin: {peerbin: "cli.js"}, peerDependencies: {right: "*"},
+    files: {"index.js": "module.exports = 'peerbin ' + require('right');\n", "cli.js": "#!/usr/bin/env node\nconsole.log(require('./index.js'));\n"}},
+  {name: "pb-one", version: "1.0.0", dependencies: {peerbin: "1.0.0", right: "1.0.0"}, files: {"index.js": "module.exports = require('peerbin');\n"}},
+  {name: "pb-two", version: "1.0.0", dependencies: {peerbin: "1.0.0", right: "2.0.0"}, files: {"index.js": "module.exports = require('peerbin');\n"}},
+  // A postinstall that would leave a file, were scripts run.
+  {name: "scripted", version: "1.0.0", scripts: {postinstall: "node -e \"require('fs').writeFileSync('postinstall-ran', '')\""}, files: {"index.js": "module.exports = 'scripted';\n"}},
+  // Packages whose tarballs hold a node_modules directory of their own: below
+  // the package's root, as resolve's tests do, which Yarn's node-modules
+  // linker keeps; and at its root, which that linker empties.
+  {name: "nm-shipper", version: "1.0.0", files: {"index.js": "module.exports = require('./test/node_modules/private');\n", "test/node_modules/private/index.js": "module.exports = 'private';\n"}},
+  {name: "nm-root-shipper", version: "1.0.0", files: {"index.js": "module.exports = require('./node_modules/private');\n", "node_modules/private/index.js": "module.exports = 'private';\n"}},
+  // A native package with an optional peer a dev dependency satisfies, so
+  // that its build's inputs reach beyond a production closure.
+  {name: "native-peer", version: "1.0.0", peerDependencies: {"@fx/other": "*"}, peerDependenciesMeta: {"@fx/other": {optional: true}},
+    scripts: {install: "node-gyp rebuild"},
+    files: {"index.js": "module.exports = require('fs').readFileSync(require('path').join(__dirname, 'build/Release/native.node'), 'utf8');\n", "binding.gyp": "{\"targets\": [{\"target_name\": \"native\", \"sources\": [\"main.c\"]}]}\n", "main.c": "int main(void) { return 0; }\n"}},
 ];
 
 // A ustar archive with every entry under `prefix` (`package/`, as npm packs
@@ -106,7 +129,7 @@ function build(port) {
   const tarballs = new Map();
   for (const p of PACKAGES) {
     const manifest = {name: p.name, version: p.version, main: "index.js"};
-    for (const field of ["bin", "os", "cpu", "dependencies", "optionalDependencies", "scripts"]) if (p[field]) manifest[field] = p[field];
+    for (const field of ["bin", "os", "cpu", "dependencies", "optionalDependencies", "peerDependencies", "peerDependenciesMeta", "scripts"]) if (p[field]) manifest[field] = p[field];
     const bytes = tar({"package.json": JSON.stringify(manifest, null, 2) + "\n", ...p.files}, p.links, p.extra, p.prefix);
     const file = `${p.name.split("/").pop()}-${p.version}.tgz`;
     const tarballPath = `/${p.name}/-/${file}`;

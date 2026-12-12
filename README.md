@@ -231,6 +231,103 @@ Known limits:
 - Two named packages that depend on each other, directly or through other
   packages, form a cycle of actions, which Bazel refuses.
 
+### Production closures
+
+`production` names workspaces, by directory (`.` for the root), to give a
+production closure: exactly what `yarn workspaces focus <workspace>
+--production` installs with Yarn's `node-modules` linker, the packages an
+image of that workspace needs, as the install's own package artifacts and at
+the paths Yarn puts them.
+
+```starlark
+yarn.install(
+    name = "npm",
+    production = ["packages/backend"],
+    supported_architectures = {"os": ["linux"], "cpu": ["x64"], "libc": ["glibc"]},
+    ...
+)
+```
+
+Yarn itself selects the closure: after the install, the selected Yarn runs
+that focus on a fresh copy of the project's manifests, lockfile and patches,
+with the install's settings, cache and loopback registry, lifecycle scripts
+disabled and the `node-modules` linker, whatever the project uses locally.
+Each entry then gives a target, `:packages/backend/production`
+(`:production` for the root), carrying `YarnProductionInfo` from
+`@parkrevil_rules_yarn//yarn:providers.bzl`:
+
+- `packages`: one struct per location Yarn installs a package at, sorted by
+  path: `path` (under the project root, `node_modules/…`, nested where Yarn
+  nests it), `label`, `name`, `version`, `locator`, `files` (the install's
+  directory artifact of the package) and `executables` (the files, relative
+  to `path`, whose owner execute bit Yarn's tree sets there, such as the
+  targets of `.bin` entries, which Yarn makes executable).
+- `links`: each link Yarn writes, by its path under the project root, to its
+  relative target as Yarn wrote it: to workspaces, to `link:` directories,
+  and `.bin` entries.
+- `directories`: the workspaces and `link:` directories those links point at,
+  whose files the target does not carry: the consumer places them.
+- `architectures`, `yarn_version` and `node_version`, as in
+  `YarnNodeModulesInfo`.
+
+Each package the closures hold also has a target of its own,
+`:store/<name>@<version>-<hash>`, the hash taken from its locator without
+Yarn's virtual part, so that it does not move when unrelated dependencies
+change the install; several locations of one package share it. Building a
+production target builds those packages and nothing else.
+
+The same data is in `production.bzl` at the repository's root, for a macro
+that needs it while BUILD files load, such as one writing an image layer's
+`srcs` and `symlinks`:
+
+```starlark
+load("@npm//:production.bzl", "PRODUCTION")
+
+backend = PRODUCTION["packages/backend"]
+srcs = {"/app/" + p.path: p.label for p in backend.packages}
+symlinks = {"/app/" + path: target for path, target in backend.links.items()}
+```
+
+Its labels are written `Label("//:store/…")`, which names this repository
+whatever the consumer calls it, and its bytes do not depend on the output
+base. It is always there: `PRODUCTION = {}` without `production`, and, when
+the install failed, a `fail()` with the install's message.
+
+The modes are data, not artifact bits: Bazel gives every file of an
+installed package mode 555, so a consumer that wants Yarn's tree applies
+`executables` (and 644 to every other file) as it places the packages.
+
+Fetching fails, naming the cause, when an entry is not a workspace, the
+workspace has no `name`, or an entry is given twice; when
+`supported_architectures` does not name each of `os`, `cpu` and `libc`,
+since Yarn takes a missing one as the host's (name `current` to take the
+host's, which then makes the closure the host's); when a package named in
+`build` is in the closure; when
+`.yarnrc.yml` sets `nmHoistingLimits`, `nmSelfReferences` or `nmMode`, or a
+manifest sets `installConfig`; when a workspace in the closure declares
+`bin`; when the focus asks the registry for anything the install did not
+fetch; and when a package's files in Yarn's tree differ from the install's
+artifact of it other than by a `.bin` target's execute bit.
+
+Known limits:
+
+- The production tree is hoisted only, whatever the project's linker.
+- A project that sets any `node-modules` linker setting cannot have a
+  production target, and no workspace's dependencies can be excluded.
+- A dependency whose range a dev dependency of the same workspace overrides
+  in `yarn.lock` (`dependencies: {"x": "^1.0.0"}`, `devDependencies: {"x":
+  "2.0.0"}`) cannot have one: a production focus drops `devDependencies` and
+  resolves the range afresh, which the loopback registry refuses. Give both
+  the same range.
+- A package that ships files in its own root `node_modules` directory cannot
+  be in a closure: Yarn's `node-modules` linker empties that directory, so
+  the install's artifact is not what Yarn lays out there.
+- Changing `production` runs the whole install again, without downloading.
+- A production target holds every architecture the install names.
+- A package named in `build` cannot be in a closure: its built files would
+  be checked against no Yarn run.
+- A package at several locations is one artifact placed at each.
+
 ## Running package scripts
 
 `yarn_run` runs one of a workspace's `package.json` scripts as an action, and
@@ -423,6 +520,7 @@ Repository naming and version selection follow Bazel's
 | `patches` | `[]` | Every patch file a `patch:` entry applies, other than Yarn's built-in ones. |
 | `supported_architectures` | host | Yarn's `supportedArchitectures`: lists under `os`, `cpu` and `libc`. |
 | `build` | `[]` | Packages whose native module node-gyp builds, on Linux; see [Native modules](#native-modules). |
+| `production` | `[]` | Workspace directories (`.` for the root) to give a production closure, which requires `supported_architectures` to name `os`, `cpu` and `libc`; see [Production closures](#production-closures). |
 | `distribution` | `yarn` | The `yarn.distribution` repository whose Yarn lays the packages out. |
 
 The repository provides `:node_modules`, carrying `YarnNodeModulesInfo` from
@@ -466,7 +564,8 @@ the one the install read, which its install state was checked against) or
 one below it (Yarn would take its directory as the project root); and
 naming the link for a `link:` directory holding no file among
 `sources`. A source that is a directory fails its copy action, naming it. When the install fails,
-only `:node_modules`, which reports why, and `:pin` exist.
+only `:node_modules` and each production target, which report why, `:pin`
+and `production.bzl` exist.
 
 ### `yarn_run` (rule)
 

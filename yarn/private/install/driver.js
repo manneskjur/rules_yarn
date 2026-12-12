@@ -9,7 +9,9 @@
 //   node driver.js install <config.json>
 //     Serves the fetched tarballs from a loopback server, runs the pinned Yarn
 //     against them, and writes <out>/layout.json and one archive per installed
-//     package under <out>/archives, or <out>/errors.json.
+//     package under <out>/archives, or <out>/errors.json. Then, for each
+//     workspace named in `production`, runs Yarn's own production focus of
+//     it and writes <out>/production.json (production.js).
 //
 // The configuration is written by the repository rule; design.md, "Yarn
 // computes the layout, offline, from the ruleset's configuration", is the
@@ -27,8 +29,9 @@ const extract = require("./extract.js");
 const {deriveLayout, withWrittenLinks} = require("./layout.js");
 const {buildErrors} = require("./builds.js");
 const {parseLockfile} = require("./lockfile.js");
+const {byBytes, deriveProduction, productionRefusals} = require("./production.js");
 const {candidates} = require("./sources.js");
-const {keepState} = require("./state.js");
+const {installedLocators, keepState} = require("./state.js");
 const {CARRIED, carriedFiles} = require("./yarnrc.js");
 
 const crypto = require("node:crypto");
@@ -171,9 +174,34 @@ function load(config) {
   if (pinsText.trim() === "") {
     errors.unshift(`the pin file is empty; run \`bazel run @${config.installName}//:pin\``);
   }
+  // The workspaces named in `production`, by the name Yarn knows each by.
+  // Refused here, before any Yarn run, are what a production focus cannot
+  // honour (production.js).
+  const manifests = {".": packageJson};
+  for (const workspace of (config.production || []).length > 0 ? config.workspaces : []) {
+    try {
+      manifests[workspace] = readJson(path.join(project, workspace, "package.json"), `${workspace}/package.json`);
+    } catch (e) {
+      errors.push(e.message);
+    }
+  }
+  let production;
+  try {
+    production = productionRefusals({
+      production: config.production || [],
+      workspaces: config.workspaces,
+      architectures: config.architectures,
+      yarnrc: config.yarnrc ? fs.readFileSync(config.yarnrc, "utf8") : null,
+      manifests,
+      yaml,
+    });
+  } catch (e) {
+    return {errors: [`\`production\` could not be checked: ${e.message}`]};
+  }
+  errors.push(...production.errors);
   const host = {os: process.platform, cpu: process.arch, libc: getLibc()};
   const architectures = architectureSet(config.architectures || {}, host);
-  return {errors, lock, pins, carried, architectures, host};
+  return {errors, lock, pins, carried, architectures, host, focusNames: production.names, yaml};
 }
 
 function plan(config) {
@@ -275,6 +303,11 @@ function copyProject(from, to) {
 }
 
 async function install(config) {
+  // Yarn's linkers give files and directories the modes the umask lets
+  // through, so a production tree's modes, which its target reports, would
+  // otherwise follow the host's (design.md, Evidence). Every Yarn run here
+  // is a child of this process and inherits it.
+  process.umask(0o022);
   const loaded = load(config);
   if (loaded.errors.length > 0) return {errors: loaded.errors};
 
@@ -366,6 +399,29 @@ async function install(config) {
     }
     if (result.code !== 0) {
       return {errors: [`Yarn could not lay out the project:\n${result.output}`]};
+    }
+
+    // Each production workspace: Yarn's own focus of it, on a fresh copy of
+    // the project as staged, before any install ran in it (a copy of the
+    // installed tree would hand the focus the pnpm linker's state), with the
+    // install's settings, cache and loopback registry and the node-modules
+    // linker. It must ask the registry only for what the install fetched:
+    // anything else is the focus resolving what the lockfile does not hold
+    // for it, whatever Yarn's exit status.
+    for (const [index, entry] of (config.production || []).entries()) {
+      const dir = path.join(work, `production-${index}`);
+      copyProject(config.project, dir);
+      fs.writeFileSync(path.join(dir, rcName), JSON.stringify(installSettings(loopback, config.architectures), null, 1));
+      const before = refused.length;
+      const focus = await run(dir, {...env, YARN_NODE_LINKER: "node-modules"}, ["workspaces", "focus", loaded.focusNames[entry], "--production"]);
+      const asked = refused.slice(before);
+      if (asked.length > 0) {
+        const metadata = asked.filter((r) => !r.includes("/-/"));
+        return {errors: [`\`production\` entry ${entry}: Yarn's production focus of ${loaded.focusNames[entry]} asked the registry for what the install did not fetch (${asked.join(", ")}), which the install's loopback registry refused. ${metadata.length > 0 ? "A request for registry metadata means the focus resolved a range yarn.lock does not hold: most likely a dependency's range that a dev dependency of the same package overrides in yarn.lock, since a production focus drops devDependencies before resolving. Give the dependency and the dev dependency the same range." : "A request for a tarball means the focus chose a package the install did not; if it is a platform package, name its platform in \`supported_architectures\`."}`, focus.output]};
+      }
+      if (focus.code !== 0) {
+        return {errors: [`\`production\` entry ${entry}: Yarn could not focus ${loaded.focusNames[entry]} for production:\n${focus.output}`]};
+      }
     }
   } finally {
     server.close();
@@ -459,6 +515,14 @@ async function install(config) {
     return {errors: [`Yarn's install state cannot be kept for package scripts: ${e.message}`]};
   }
   fs.writeFileSync(path.join(config.out, "yarnrc_carried.yml"), loaded.carried ? loaded.carried.layered : "");
+
+  let production;
+  try {
+    production = productionLayouts(config, loaded, project, work, layout);
+  } catch (e) {
+    return {errors: [`\`production\` could not be derived: ${e.message}`]};
+  }
+  if (production.errors.length > 0) return {errors: production.errors};
   const scripts = {};
   for (const workspace of [".", ...config.workspaces]) scripts[workspace] = scriptNames(readManifest(workspace));
   fs.rmSync(work, {recursive: true, force: true});
@@ -477,7 +541,36 @@ async function install(config) {
       node: process.version,
       scripts,
     },
+    production: production.production,
   };
+}
+
+// production.json: each production entry's packages, links and directories,
+// and the install's store directory for each store target they name.
+function productionLayouts(config, loaded, project, work, layout) {
+  const entries = {};
+  const stores = {};
+  const errors = [];
+  if ((config.production || []).length === 0) return {errors, production: {entries, stores}};
+  const locators = installedLocators(zlib.gunzipSync(fs.readFileSync(path.join(project, ".yarn", "install-state.gz"))), [fs.realpathSync(project), path.resolve(project)], config.yarnVersion);
+  const workspaces = [".", ...config.workspaces];
+  const linkDirectories = [...new Set(layout.projectLinks.map((l) => l.directory))].filter((d) => !workspaces.includes(d)).sort(byBytes);
+  for (const [index, entry] of config.production.entries()) {
+    const derived = deriveProduction({
+      root: path.join(work, `production-${index}`),
+      installRoot: project,
+      installLocators: locators,
+      workspaces,
+      linkDirectories,
+      focus: entry,
+      build: config.build,
+      yaml: loaded.yaml,
+    });
+    errors.push(...derived.errors.map((e) => `\`production\` entry ${entry}: ${e}`));
+    entries[entry] = {packages: derived.packages, links: derived.links, directories: derived.directories};
+    Object.assign(stores, derived.stores);
+  }
+  return {errors, production: {entries, stores: Object.fromEntries(Object.entries(stores).sort(([a], [b]) => byBytes(a, b)))}};
 }
 
 async function main() {
@@ -503,7 +596,10 @@ async function main() {
       result = unexpected(e);
     }
     if (result.errors.length > 0) writeJson(path.join(config.out, "errors.json"), result.errors);
-    else writeJson(path.join(config.out, "layout.json"), result.layout);
+    else {
+      writeJson(path.join(config.out, "production.json"), result.production);
+      writeJson(path.join(config.out, "layout.json"), result.layout);
+    }
   } else {
     throw new Error("usage: driver.js plan|install <config.json>");
   }

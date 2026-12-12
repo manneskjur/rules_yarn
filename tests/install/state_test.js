@@ -150,3 +150,24 @@ test("a run refuses a state it cannot read, one without the pnpm linker's record
   assert.throws(() => state.restoreState(v8.serialize({...good, linkersCustomData: new Map()}), lockfile, "/p", YARN_VERSION), /holds no record of Yarn's pnpm linker/);
   assert.throws(() => state.restoreState(v8.serialize(good), lockfile + "\n", "/p", YARN_VERSION), /the install state does not match yarn\.lock/);
 });
+
+// Yarn's pnpm linker records each package directory it installed by absolute
+// path (a project without registry packages has none, so the record is made
+// here in that shape); Yarn writes them under the project's real path.
+test("the pnpm linker's record gives each installed directory under the project, relative to it, its locator", () => {
+  const record = {locatorByPath: new Map([
+    ["/real/p/node_modules/.store/x-npm-1.0.0-a/package", "x@npm:1.0.0"],
+    ["/link/p/node_modules/.store/y-npm-1.0.0-b/package", "y@npm:1.0.0"],
+    ["/real/p-sibling/node_modules/z", "z@npm:1.0.0"],
+    ["/elsewhere/node_modules/w", "w@npm:1.0.0"],
+  ])};
+  const gunzipped = v8.serialize({linkersCustomData: new Map([[state.formatOf(YARN_VERSION).pnpmLinkerKey, record]])});
+  assert.deepEqual(state.installedLocators(gunzipped, ["/real/p", "/link/p"], YARN_VERSION), {
+    "node_modules/.store/x-npm-1.0.0-a/package": "x@npm:1.0.0",
+    "node_modules/.store/y-npm-1.0.0-b/package": "y@npm:1.0.0",
+  });
+});
+
+test("a state without the pnpm linker's record of where each package is gives no locators, and says so", () => {
+  assert.throws(() => state.installedLocators(v8.serialize({linkersCustomData: new Map()}), ["/p"], YARN_VERSION), /no pnpm linker record of where each package is/);
+});

@@ -19,7 +19,15 @@ yarn.install(
     package_json = "//:package.json",
     patches = ["//:patches/is-number.patch"],
     pins = "//:yarn_pins.json",
+    # The production closure of workspace app. production requires the
+    # architectures named; current keeps them the host's, as they were.
+    production = ["packages/app"],
     sources = "//:sources",
+    supported_architectures = {
+        "cpu": ["current"],
+        "libc": ["current"],
+        "os": ["current"],
+    },
     workspaces = [
         "//packages/app:package.json",
         "//:packages/lib/package.json",
