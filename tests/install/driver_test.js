@@ -116,6 +116,25 @@ test("the plugin's output is taken only when it is there and of this plugin's ve
   assert.deepEqual(pluginOutput(file, "layout", ""), {version: OUTPUT_VERSION, packages: [], links: []});
 });
 
+// Whether a Yarn run lists the plugin and has it write the layout is said at
+// every call, never left to a default.
+const {installSettings} = require("../../yarn/private/install/driver.js");
+
+test("the install's settings list the plugin and the layout path only when given, and refuse either left unsaid", () => {
+  const given = installSettings({loopback: "http://127.0.0.1:9", architectures: {}, plugin: "/p.cjs", layout: "/l.json"});
+  assert.deepEqual(given.plugins, [{path: "/p.cjs"}]);
+  assert.equal(given.rulesYarnLayoutPath, "/l.json");
+  const none = installSettings({loopback: null, architectures: {}, plugin: null, layout: null});
+  assert.equal("plugins" in none, false);
+  assert.equal("rulesYarnLayoutPath" in none, false);
+  assert.equal("npmRegistryServer" in none, false);
+  assert.equal(none.enableNetwork, false);
+  assert.throws(() => installSettings({loopback: null, architectures: {}, plugin: "/p.cjs"}), /`layout` as a string or null/);
+  assert.throws(() => installSettings({loopback: null, architectures: {}, layout: null}), /`plugin` as a string or null/);
+  assert.throws(() => installSettings({architectures: {}, plugin: null, layout: null}), /`loopback` as a string or null/);
+  assert.throws(() => installSettings({loopback: null, architectures: {}, plugin: null, layout: "/l.json"}), /without the plugin/);
+});
+
 test("whatever the install step throws is written as an error, and the driver exits normally", () => {
   // No tarballs in the configuration makes the install step throw before it
   // starts Yarn.

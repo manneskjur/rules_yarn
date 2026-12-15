@@ -181,10 +181,11 @@ def host_of(os_name, os_arch, ldd, case_sensitive):
     """The host as the install repository's `host` attribute names it.
 
     Its system and CPU as the install repository rule names them, and on Linux
-    its libc as the first step of Yarn 4.18.0's `getLibc` reads it
-    (`nodeUtils.ts`: the header of `/usr/bin/ldd`), `unknown` when that
-    decides nothing; Yarn's second step, Node's process report, cannot run
-    here. Last, `cs` or `ci`: whether the output base's file system tells
+    its libc as our own reading of the header of `/usr/bin/ldd` names it,
+    `unknown` when that decides nothing. This is our policy, not Yarn's code:
+    a module extension cannot run Yarn, so the driver holds the value against
+    the libc Yarn's published `nodeUtils.getArchitecture()` reports for the
+    install. Last, `cs` or `ci`: whether the output base's file system tells
     names apart by case, which decides whether packages whose paths differ
     only by case can sit side by side. The driver checks the value against
     the host it runs on (`reproducibility` in driver.js).

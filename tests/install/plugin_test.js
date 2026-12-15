@@ -20,14 +20,15 @@ const PLUGIN = path.join(__dirname, "../../yarn/private/install/plugin.cjs");
 const RC = ".rules-yarn-test.yml";
 
 // A root with two workspaces, `a` depending on `b`, the root on `link:` to a
-// directory that is no workspace, and `b` with an executable; locked by the
-// pinned Yarn.
+// directory that is no workspace, and `b` with an executable; the root and
+// `a` with scripts, one of the root's not a string; locked by the pinned
+// Yarn.
 function project() {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TEST_TMPDIR || os.tmpdir(), "plugin-")));
   for (const sub of ["home", "global", "cache", "tmp", "project/packages/a", "project/packages/b", "project/vendor/plain"]) fs.mkdirSync(path.join(dir, sub), {recursive: true});
   const root = path.join(dir, "project");
-  fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({name: "root", private: true, workspaces: ["packages/*"], dependencies: {plain: "link:./vendor/plain", a: "workspace:*"}}));
-  fs.writeFileSync(path.join(root, "packages/a/package.json"), JSON.stringify({name: "a", version: "1.0.0", dependencies: {b: "workspace:*"}}));
+  fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({name: "root", private: true, workspaces: ["packages/*"], scripts: {"z-last": "true", build: "true", odd: 1}, dependencies: {plain: "link:./vendor/plain", a: "workspace:*"}}));
+  fs.writeFileSync(path.join(root, "packages/a/package.json"), JSON.stringify({name: "a", version: "1.0.0", scripts: {test: "true"}, dependencies: {b: "workspace:*"}}));
   fs.writeFileSync(path.join(root, "packages/b/package.json"), JSON.stringify({name: "b", version: "1.0.0", bin: {"b-tool": "./tool.js"}}));
   fs.writeFileSync(path.join(root, "packages/b/tool.js"), "");
   yarn(dir, {enableNetwork: false}, ["install"], {YARN_ENABLE_IMMUTABLE_INSTALLS: "false"});
@@ -84,6 +85,8 @@ test("the hook reports what the install laid out: each package where Yarn put it
   assert.deepEqual(reported, linksOnDisk(root));
   assert.ok(Object.keys(reported).length >= 3, JSON.stringify(reported));
   for (const l of layout.links) assert.equal(l.path, `${l.owner === "." ? "" : `${l.owner}/`}node_modules/${l.name}`);
+  // A script that is not a string is not one Yarn can run.
+  assert.deepEqual(layout.scripts, {".": ["build", "z-last"], "packages/a": ["test"], "packages/b": []});
   assert.deepEqual(Object.keys(layout.architecture).sort(), ["cpu", "libc", "os"]);
   assert.equal(layout.architecture.os, process.platform);
 });

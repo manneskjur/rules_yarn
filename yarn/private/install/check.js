@@ -240,6 +240,15 @@ class Checker {
       }
     }
 
+    // Every listed workspace has to be one Yarn takes as a workspace of the
+    // project; the lockfile's are checked against the list below.
+    const known = this.project.workspaces.map((w) => w.relativeCwd).sort();
+    for (const listed of [...this.workspaces].sort()) {
+      if (!known.includes(listed)) {
+        this.errors.push(`the install's \`workspaces\` lists ${listed}/package.json, which Yarn does not take as a workspace of the project; Yarn's workspaces are: ${known.join(", ")}`);
+      }
+    }
+
     const manager = this.project.topLevelWorkspace.manifest.raw.packageManager;
     if (manager !== undefined && typeof manager !== "string") {
       this.errors.push("package.json's `packageManager` is not a string");

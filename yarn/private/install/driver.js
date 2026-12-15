@@ -364,14 +364,6 @@ function keptInstallState(project, out) {
   );
 }
 
-// The names of a workspace's scripts as Yarn reads them: Manifest.load in
-// Yarn 4.18.0 keeps an entry of `scripts` only when its value is a string.
-function scriptNames(manifest) {
-  const scripts = manifest && typeof manifest === "object" ? manifest.scripts : undefined;
-  if (scripts === null || typeof scripts !== "object" || Array.isArray(scripts)) return [];
-  return Object.keys(scripts).filter((name) => typeof scripts[name] === "string").sort();
-}
-
 function copyProject(from, to) {
   fs.cpSync(from, to, {recursive: true, dereference: true});
 }
@@ -617,8 +609,14 @@ async function install(config) {
     return {errors: [`\`hoisted\` could not be derived: ${e.message}`]};
   }
   if (hoisted.errors.length > 0) return {errors: hoisted.errors};
+  // The script names of each listed workspace, as Yarn read its manifest.
   const scripts = {};
-  for (const workspace of [".", ...config.workspaces]) scripts[workspace] = scriptNames(readManifest(workspace));
+  for (const workspace of [".", ...config.workspaces]) {
+    if (!Object.hasOwn(installed.scripts, workspace)) {
+      return {errors: [`${workspace} is listed as a workspace, but Yarn did not install it as one`]};
+    }
+    scripts[workspace] = installed.scripts[workspace];
+  }
   fs.rmSync(work, {recursive: true, force: true});
   return {
     errors: [],
@@ -773,4 +771,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = {plan, install, pluginOutput, hostOf, caseSensitive, reproducibility, withoutPaths, installSettings, keptInstallState, scriptNames, yarnEnvironment};
+module.exports = {plan, install, pluginOutput, hostOf, caseSensitive, reproducibility, withoutPaths, installSettings, keptInstallState, yarnEnvironment};

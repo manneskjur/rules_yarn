@@ -170,11 +170,18 @@ module.exports = {
           for (const scoped of fs.readdirSync(path.join(modules, name)).sort()) read(`${name}/${scoped}`);
         }
       }
+      // Each workspace's script names as Yarn read its manifest.
+      const scripts = Object.fromEntries(
+        project.workspaces
+          .map((workspace) => [relative(workspace.cwd), [...workspace.manifest.scripts.keys()].sort()])
+          .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+      );
       return {
         architecture: nodeUtils.getArchitecture(),
         architectures: configuration.getSupportedArchitectures(),
         packages,
         links,
+        scripts,
       };
     }
 

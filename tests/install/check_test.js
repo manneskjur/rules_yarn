@@ -68,7 +68,18 @@ function planOf(input) {
   const dir = fs.mkdtempSync(path.join(process.env.TEST_TMPDIR || os.tmpdir(), "check-"));
   const project = path.join(dir, "stage", "project");
   fs.mkdirSync(project, {recursive: true});
-  fs.writeFileSync(path.join(project, "package.json"), JSON.stringify(input.packageJson));
+  // The project as it would be on disk: every workspace the lockfile names,
+  // reached by the root's \`workspaces\`, and any stray manifests besides.
+  const named = [...input.lock.matchAll(/^ {2}resolution: "((?:@[^@"/]+\/)?[^@"]+)@workspace:([^"]+)"$/gm)]
+    .map(([, name, dir]) => [dir, name])
+    .filter(([dir]) => dir !== ".");
+  const manifests = [...named, ...Object.entries(input.strays ?? {})];
+  for (const [dir, name] of manifests) {
+    fs.mkdirSync(path.join(project, dir), {recursive: true});
+    fs.writeFileSync(path.join(project, dir, "package.json"), JSON.stringify({name}));
+  }
+  const root = named.length > 0 ? {...input.packageJson, workspaces: named.map(([dir]) => dir)} : input.packageJson;
+  fs.writeFileSync(path.join(project, "package.json"), JSON.stringify(root));
   fs.writeFileSync(path.join(project, "yarn.lock"), input.lock);
   fs.writeFileSync(path.join(dir, "pins.json"), JSON.stringify(input.pins));
   try {
@@ -103,6 +114,15 @@ test("workspaces pass when every one is listed", () => {
   const input = base("workspaces_peers.lock");
   input.workspaces = ["packages/a", "packages/b"];
   assert.deepEqual(errorsOf(input), []);
+});
+
+test("a listed workspace that Yarn does not take as one of the project's is named", () => {
+  const input = base("workspaces_peers.lock");
+  input.workspaces = ["packages/a", "packages/b", "packages/c"];
+  input.strays = {"packages/c": "c"};
+  assert.deepEqual(errorsOf(input), [
+    "the install's `workspaces` lists packages/c/package.json, which Yarn does not take as a workspace of the project; Yarn's workspaces are: ., packages/a, packages/b",
+  ]);
 });
 
 test("a workspace that was not listed is named", () => {
