@@ -107,35 +107,60 @@ function listing(dir, skip) {
   return out;
 }
 
-// A store directory's contents as one SHA-256, from its listing (above):
-// one line per entry in byte order of path, `d <path>`, `f <sha256> <path>`
-// or `l <path> -> <target>`, each line ended by a newline. It depends on the
+// Strings in the order of their UTF-8 bytes, which is not JavaScript's
+// order of UTF-16 code units when a character outside the Basic
+// Multilingual Plane meets one from U+E000 to U+FFFF.
+const byUtf8 = (a, b) => Buffer.compare(Buffer.from(a, "utf8"), Buffer.from(b, "utf8"));
+
+// One line of the digest's input or of the listing: the JSON text, as
+// JSON.stringify writes it, of an array of strings, then a newline. JSON
+// escapes `"`, `\` and every character below U+0020, so no path or link
+// target can end a line or be read as another field.
+const line = (...fields) => `${JSON.stringify(fields)}\n`;
+
+// A store directory's contents as one SHA-256 (hex), over the UTF-8 bytes of
+// one line (above) per entry under `dir`, in the order of a depth-first
+// walk: each directory's names sorted by their UTF-8 bytes, a directory's
+// line followed at once by the lines of what it holds. An entry's line is
+// ["d", <path>] for a directory, ["f", <sha256 of its bytes, hex>, <path>]
+// for a file and ["l", <path>, <target>] for a symbolic link, not followed;
+// <path> is relative to `dir`, its names joined by `/`. It depends on the
 // paths, bytes and link targets a directory holds, and on nothing of the
 // host. Modes are not in it: the directory artifact's modes are its
 // extraction's, which Bazel reports as 555 for an artifact it produced
 // locally, so a digest with them would not describe the artifact wherever
 // it was built; the listing gives Yarn's execute bits on lines of their own.
-function contentDigest(entries) {
-  const lines = [...entries].sort(([a], [b]) => byBytes(a, b)).map(([k, v]) => {
-    if (v.kind === "dir") return `d ${k.slice(0, -1)}`;
-    if (v.kind === "file") return `f ${v.sha} ${k}`;
-    if (v.kind === "link") return `l ${k} -> ${v.target}`;
-    throw new Error(`${k} is neither a file, a directory nor a link`);
-  });
-  return crypto.createHash("sha256").update(lines.map((l) => `${l}\n`).join("")).digest("hex");
+function contentDigest(dir) {
+  const hash = crypto.createHash("sha256");
+  const walk = (rel) => {
+    for (const name of fs.readdirSync(path.join(dir, rel)).sort(byUtf8)) {
+      const r = rel ? `${rel}/${name}` : name;
+      const full = path.join(dir, r);
+      const st = fs.lstatSync(full);
+      if (st.isSymbolicLink()) hash.update(line("l", r, fs.readlinkSync(full)));
+      else if (st.isDirectory()) {
+        hash.update(line("d", r));
+        walk(r);
+      } else if (st.isFile()) hash.update(line("f", crypto.createHash("sha256").update(fs.readFileSync(full)).digest("hex"), r));
+      else throw new Error(`${r} is neither a file, a directory nor a link`);
+    }
+  };
+  walk("");
+  return hash.digest("hex");
 }
 
 // The hoisted layout's listing: what makes two hosts' layouts comparable.
-// One line per entry, in byte order of path within each kind, kinds in this
-// order:
-//   p <path> <store target> <content digest>  each package location
-//   b <path> -> <target>                      each of `bins`
-//   l <path> -> <target>                      each of `links`
-//   d <path>                                  each of `directories`
-//   x <path>                                  each file Yarn's tree has
-//                                             executable
-//   m <path>                                  each of those the install's
-//                                             directory does not
+// One line (above) per entry, kinds in this order, and within a kind in the
+// order of the UTF-8 bytes of the path:
+//   ["p", <path>, <store target>, <content digest>]  each package location
+//   ["b", <path>, <target>]                          each of `bins`
+//   ["l", <path>, <target>]                          each of `links`
+//   ["d", <path>]                                    each of `directories`
+//   ["x", <path>]                                    each file Yarn's tree
+//                                                    has executable
+//   ["m", <path>]                                    each of those the
+//                                                    install's directory
+//                                                    does not
 // The store target is named by the devirtualized locator's hash and the
 // digest by the directory's contents (contentDigest), so neither names a
 // path of the host. With the `x` and `m` lines, which say which files are
@@ -143,19 +168,19 @@ function contentDigest(entries) {
 // directory (every other file is the same in both, deriveTree checks), it
 // gives each package directory's execute bits too.
 function hoistedListing({packages, contents, bins, links, directories}) {
-  const sortedBy = (xs, key) => [...xs].sort((a, b) => byBytes(key(a), key(b)));
-  const lines = [];
+  const sortedBy = (xs, key) => [...xs].sort((a, b) => byUtf8(key(a), key(b)));
+  let out = "";
   for (const p of sortedBy(packages, (p) => p.path)) {
     if (typeof contents[p.target] !== "string") throw new Error(`${p.target}, at ${p.path}, has no content digest`);
-    lines.push(`p ${p.path} ${p.target} ${contents[p.target]}`);
+    out += line("p", p.path, p.target, contents[p.target]);
   }
-  for (const [k, v] of sortedBy(Object.entries(bins), ([k]) => k)) lines.push(`b ${k} -> ${v}`);
-  for (const [k, v] of sortedBy(Object.entries(links), ([k]) => k)) lines.push(`l ${k} -> ${v}`);
-  for (const d of sortedBy(directories, (d) => d)) lines.push(`d ${d}`);
-  const under = (field) => packages.flatMap((p) => p[field].map((f) => `${p.path}/${f}`)).sort(byBytes);
-  for (const f of under("executables")) lines.push(`x ${f}`);
-  for (const f of under("madeExecutable")) lines.push(`m ${f}`);
-  return lines.map((l) => `${l}\n`).join("");
+  for (const [k, v] of sortedBy(Object.entries(bins), ([k]) => k)) out += line("b", k, v);
+  for (const [k, v] of sortedBy(Object.entries(links), ([k]) => k)) out += line("l", k, v);
+  for (const d of sortedBy(directories, (d) => d)) out += line("d", d);
+  const under = (field) => packages.flatMap((p) => p[field].map((f) => `${p.path}/${f}`)).sort(byUtf8);
+  for (const f of under("executables")) out += line("x", f);
+  for (const f of under("madeExecutable")) out += line("m", f);
+  return out;
 }
 
 // The files Yarn's node-modules linker writes into a tree besides packages
@@ -440,7 +465,7 @@ function deriveTree({root, installRoot, installLocators, workspaces, linkDirecto
       continue;
     }
     stores[target] = install.dir;
-    if (kind === "hoisted") contents[target] = contentDigest(theirs);
+    if (kind === "hoisted") contents[target] = contentDigest(path.join(installRoot, install.dir));
     packages.push({
       path: location,
       target,

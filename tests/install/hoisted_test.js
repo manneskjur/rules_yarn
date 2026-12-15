@@ -88,7 +88,7 @@ const WORKSPACE_LINKS = {
 };
 
 test("the whole project's layout: every location, a dev dependency's too, maps to the install's packages; .bin entries among locations are bins, links into workspaces are links", () => {
-  const tool = {...pkg("tool", "1.0.0", {bin: {tool: "cli.js"}}), "cli.js": "#!/usr/bin/env node\n", "run.sh": {content: "#!/bin/sh\n", mode: 0o755}};
+  const tool = {...pkg("tool", "1.0.0", {bin: {tool: "cli.js"}}), "cli.js": "#!/usr/bin/env node\n", "run.sh": {content: "#!/bin/sh\n", mode: 0o755}, "fp.js": "1\n", "fp/index.js": "2\n", "\u{FF61}.js": "3\n", "\u{1F600}.js": "4\n"};
   const p = project({
     state: {...WORKSPACE_STATE, "tool@npm:1.0.0": ["node_modules/tool"], "right@npm:1.0.0": ["node_modules/right"], "right@npm:2.0.0": ["node_modules/pb/node_modules/right"], "pb@npm:1.0.0": ["node_modules/pb"]},
     files: {
@@ -230,66 +230,89 @@ test("hoisted refuses a workspace that declares bin, which Yarn links only when 
   assert.match(refusals({manifests: {".": {bin: "x.js"}}}).join("\n"), /^package\.json declares `bin`/m);
 });
 
-// The digest of a directory, computed here from its own walk by the format
-// production.js documents, not by contentDigest's.
+// The digest of a directory, computed here by the definition production.js
+// and the README give, not by contentDigest: a depth-first walk, each
+// directory's names in the order of their UTF-8 bytes, one JSON array per
+// entry and a newline, hashed as UTF-8.
 function digestOf(dir) {
-  const lines = [];
+  let text = "";
   const walk = (rel) => {
-    for (const name of fs.readdirSync(path.join(dir, rel)).sort()) {
+    const names = fs.readdirSync(path.join(dir, rel)).map((n) => Buffer.from(n, "utf8")).sort(Buffer.compare).map((b) => b.toString("utf8"));
+    for (const name of names) {
       const r = rel ? `${rel}/${name}` : name;
       const st = fs.lstatSync(path.join(dir, r));
-      if (st.isSymbolicLink()) lines.push(`l ${r} -> ${fs.readlinkSync(path.join(dir, r))}`);
+      if (st.isSymbolicLink()) text += JSON.stringify(["l", r, fs.readlinkSync(path.join(dir, r))]) + "\n";
       else if (st.isDirectory()) {
-        lines.push(`d ${r}`);
+        text += JSON.stringify(["d", r]) + "\n";
         walk(r);
-      } else lines.push(`f ${crypto.createHash("sha256").update(fs.readFileSync(path.join(dir, r))).digest("hex")} ${r}`);
+      } else text += JSON.stringify(["f", crypto.createHash("sha256").update(fs.readFileSync(path.join(dir, r))).digest("hex"), r]) + "\n";
     }
   };
   walk("");
-  return crypto.createHash("sha256").update(lines.map((l) => `${l}\n`).join("")).digest("hex");
+  return crypto.createHash("sha256").update(Buffer.from(text, "utf8")).digest("hex");
 }
 
-// contentDigest over a directory's listing, as deriveTree computes it.
-const entriesOf = (dir) => {
-  const out = new Map();
-  const walk = (rel) => {
-    for (const name of fs.readdirSync(path.join(dir, rel))) {
-      const r = rel ? `${rel}/${name}` : name;
-      const st = fs.lstatSync(path.join(dir, r));
-      if (st.isSymbolicLink()) out.set(r, {kind: "link", target: fs.readlinkSync(path.join(dir, r))});
-      else if (st.isDirectory()) {
-        out.set(`${r}/`, {kind: "dir"});
-        walk(r);
-      } else out.set(r, {kind: "file", sha: crypto.createHash("sha256").update(fs.readFileSync(path.join(dir, r))).digest("hex"), exec: (st.mode & 0o100) !== 0});
-    }
-  };
-  walk("");
-  return out;
+// Names where the orders a digest could take part: a directory beside a
+// file sharing its prefix and a character below `/` (lodash ships `fp/` and
+// `fp.js`), U+FF61 and a character outside the Basic Multilingual Plane
+// (UTF-8 puts U+FF61 first, UTF-16 the other), and names holding a newline
+// and ` -> `, which an unescaped line would make ambiguous.
+const ORDERED = {
+  "fp.js": "module.exports = 1;\n",
+  "fp/index.js": "module.exports = 2;\n",
+  "\u{FF61}.js": "halfwidth\n",
+  "\u{1F600}.js": "astral\n",
+  "a\nb.js": "newline\n",
+  "alias -> x": {link: "fp.js"},
 };
 
+test("a content digest is a depth-first walk with names in UTF-8 byte order, each entry a JSON line", () => {
+  const dir = tmp("hoisted-digest-");
+  write(dir, ORDERED);
+  const sha = (t) => crypto.createHash("sha256").update(t).digest("hex");
+  // The input written out by hand: fp's entries come before fp.js, U+FF61
+  // before U+1F600, and the newline is escaped.
+  const expected = [
+    `["f","${sha("newline\n")}","a\\nb.js"]`,
+    `["l","alias -> x","fp.js"]`,
+    `["d","fp"]`,
+    `["f","${sha("module.exports = 2;\n")}","fp/index.js"]`,
+    `["f","${sha("module.exports = 1;\n")}","fp.js"]`,
+    `["f","${sha("halfwidth\n")}","\u{FF61}.js"]`,
+    `["f","${sha("astral\n")}","\u{1F600}.js"]`,
+  ].map((l) => `${l}\n`).join("");
+  assert.equal(contentDigest(dir), sha(Buffer.from(expected, "utf8")));
+  assert.equal(digestOf(dir), contentDigest(dir));
+});
+
 test("a content digest depends on paths, bytes and link targets, and not on modes or where the directory is", () => {
-  const spec = {"package.json": "{}", "lib/x.js": {content: "x\n", mode: 0o755}, "alias.js": {link: "lib/x.js"}};
+  const spec = {"package.json": "{}", "lib/x.js": {content: "x\n", mode: 0o755}, "alias.js": {link: "lib/x.js"}, ...ORDERED};
   const a = tmp("hoisted-digest-"), b = tmp("hoisted-digest-");
   write(a, spec);
   write(b, spec);
-  const base = contentDigest(entriesOf(a));
+  const base = contentDigest(a);
   assert.equal(base, digestOf(a));
-  assert.equal(contentDigest(entriesOf(b)), base);
+  assert.equal(contentDigest(b), base);
   const changed = (edit) => {
     const c = tmp("hoisted-digest-");
     write(c, spec);
     edit(c);
-    return contentDigest(entriesOf(c));
+    return contentDigest(c);
   };
   assert.notEqual(changed((c) => fs.writeFileSync(path.join(c, "package.json"), "{ }")), base, "bytes");
   assert.notEqual(changed((c) => { fs.unlinkSync(path.join(c, "alias.js")); fs.symlinkSync("package.json", path.join(c, "alias.js")); }), base, "link target");
   assert.notEqual(changed((c) => fs.renameSync(path.join(c, "lib"), path.join(c, "lub"))), base, "path");
+  // A link named `a -> b` to `c` and one named `a` to `b -> c`.
+  const one = tmp("hoisted-digest-"), two = tmp("hoisted-digest-");
+  write(one, {"a -> b": {link: "c"}});
+  write(two, {"a": {link: "b -> c"}});
+  assert.notEqual(contentDigest(one), contentDigest(two), "escaping");
   // Modes are not part of it: the artifact's are its extraction's.
   assert.equal(changed((c) => fs.chmodSync(path.join(c, "lib/x.js"), 0o644)), base);
   assert.equal(changed((c) => fs.chmodSync(path.join(c, "package.json"), 0o555)), base);
 });
 
-test("the listing gives each location's store target and digest, then bins, links, directories, executables and those Yarn made executable, each in byte order", () => {
+test("the listing gives each location's store target and digest, then bins, links, directories, executables and those Yarn made executable, each a JSON line in UTF-8 byte order", () => {
   const layout = {
     packages: [
       {path: "node_modules/tool", target: "store/tool@1.0.0-aaaaaaaaaaaa", executables: ["cli.js"], madeExecutable: ["cli.js"]},
@@ -302,16 +325,24 @@ test("the listing gives each location's store target and digest, then bins, link
     directories: ["packages/app"],
   };
   assert.equal(hoistedListing(layout), [
-    `p node_modules/Z store/Z@1.0.0-bbbbbbbbbbbb ${"2".repeat(64)}`,
-    `p node_modules/a/node_modules/b store/b@1.0.0-cccccccccccc ${"3".repeat(64)}`,
-    `p node_modules/tool store/tool@1.0.0-aaaaaaaaaaaa ${"1".repeat(64)}`,
-    "b node_modules/.bin/tool -> ../tool/cli.js",
-    "l node_modules/app -> ../packages/app",
-    "d packages/app",
-    "x node_modules/a/node_modules/b/x.sh",
-    "x node_modules/tool/cli.js",
-    "m node_modules/tool/cli.js",
+    `["p","node_modules/Z","store/Z@1.0.0-bbbbbbbbbbbb","${"2".repeat(64)}"]`,
+    `["p","node_modules/a/node_modules/b","store/b@1.0.0-cccccccccccc","${"3".repeat(64)}"]`,
+    `["p","node_modules/tool","store/tool@1.0.0-aaaaaaaaaaaa","${"1".repeat(64)}"]`,
+    `["b","node_modules/.bin/tool","../tool/cli.js"]`,
+    `["l","node_modules/app","../packages/app"]`,
+    `["d","packages/app"]`,
+    `["x","node_modules/a/node_modules/b/x.sh"]`,
+    `["x","node_modules/tool/cli.js"]`,
+    `["m","node_modules/tool/cli.js"]`,
     "",
   ].join("\n"));
+  // Within a kind, UTF-8 byte order: U+FF61 before U+1F600.
+  const ordered = hoistedListing({packages: [], contents: {}, bins: {}, links: {}, directories: ["node_modules/\u{1F600}", "node_modules/\u{FF61}"]});
+  assert.equal(ordered, `["d","node_modules/\u{FF61}"]\n["d","node_modules/\u{1F600}"]\n`);
+  // Escaped: a bin named `a -> b` to `c` and one named `a` to `b -> c`, or
+  // one whose name holds a newline, give listings of their own.
+  const bins = (b) => hoistedListing({packages: [], contents: {}, bins: b, links: {}, directories: []});
+  assert.notEqual(bins({"a -> b": "c"}), bins({"a": "b -> c"}));
+  assert.equal(bins({"a\n[\"d\",\"x\"]": "c"}).split("\n").length, 2);
   assert.throws(() => hoistedListing({...layout, contents: {}}), /has no content digest/);
 });
