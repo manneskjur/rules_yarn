@@ -264,6 +264,13 @@ test("a patch whose locator Yarn cannot read is named as such, not as a patch of
   assert.ok(!errors.some((e) => /can only apply to an npm: package/.test(e)), errors.join("\n"));
 });
 
+test("a relative patch whose declaring package Yarn reads but cannot make a locator of is named as no workspace's", () => {
+  // patchUtils.parseLocator reads `locator=bad` as bad@unknown, which
+  // structUtils.tryParseLocator throws on rather than returning null.
+  const input = withPatch("lib@patch:lib@npm%3A1.0.0#./p.patch::version=1.0.0&hash=1&locator=bad");
+  assert.match(errorsOf(input).join("\n"), /applies the patch \.\/p\.patch relative to bad@unknown, which is not a workspace/);
+});
+
 test("a patch path starting with ~/ is relative to the project root, as Yarn reads it", () => {
   const input = withPatch("lib@patch:lib@npm%3A1.0.0#~/patches/lib.patch::version=1.0.0&hash=1&locator=a%40workspace%3Apackages%2Fa");
   assert.match(errorsOf(input).join("\n"), /patches\/lib\.patch.*not listed/);
