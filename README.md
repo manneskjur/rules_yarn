@@ -402,29 +402,25 @@ again.
   in it only where Bazel made it so (every file of an artifact Bazel
   produced locally is 555); a consumer that runs one runs it through `node`
   or applies the bit in its own copy.
-- `listing`: a file, also in the `listing` output group, one line per entry:
-  `p <path> <store target> <sha256>` per location, the digest taken over
-  the package directory's paths, file bytes and link targets; `b <path> ->
-  <target>`, `l <path> -> <target>` and `d <path>` per bin, link and
-  directory; `x <path>` per executable and `m <path>` per file of
-  `made_executable`. It names nothing of the host, so two hosts give the
-  same layout exactly when they give the same listing; it is written when
-  the repository is fetched, and no action reads the packages for it.
+- `listing`: a file, also in the `listing` output group, written when the
+  repository is fetched (below).
 - `architectures`, `yarn_version` and `node_version`, as in
   `YarnNodeModulesInfo`.
 
 To stage it, an action takes `files` as inputs and, where it runs, creates
 under its copy of the project:
 
-1. each location of `packages`, in byte order of path, as a symbolic link to
-   its artifact; a location that others lie inside (`node_modules/a` with
+1. each location of `packages`, each before the locations nested in it (as
+   byte order of path gives), as a symbolic link to its artifact; a location that others lie inside (`node_modules/a` with
    `node_modules/a/node_modules/b`) as a directory holding one link per
    entry of its artifact, so that the nested ones can be placed in it
    (fetching refuses a package that ships files in its own root
    `node_modules`, so nothing there is the package's);
 2. each of `bins` and `links` as a symbolic link with the target given;
-3. the workspaces and `link:` directories of `directories`, from its own
-   sources.
+3. every workspace and `link:` directory it uses, from its own sources.
+   `directories` lists only those some link leads into; a workspace no link
+   leads into, such as the root or one nothing depends on, is the
+   consumer's to stage all the same.
 
 Node.js must then resolve through the links rather than to the artifacts'
 real paths, where a package's dependencies are not: run it with
@@ -433,6 +429,44 @@ real paths, where a package's dependencies are not: run it with
 `.bin` entry whose program requires a file beside it is run as
 `node --preserve-symlinks --preserve-symlinks-main <the entry's target>`, the
 entry's path joined with its target, not by the entry's own path.
+
+The listing is how two hosts' layouts are compared: run
+`bazel build @npm//:hoisted --output_groups=listing` on each and compare the
+files. Each line is the JSON text of an array of strings, as JavaScript's
+`JSON.stringify` writes it (no whitespace; `"`, `\` and every character
+below U+0020 escaped, as `\"`, `\\`, `\b`, `\t`, `\n`, `\f`, `\r` or
+`\u00xx` in lower-case hex; every other character as itself), then a
+newline, the whole file UTF-8. So no path or link target can end a line or
+be read as another field. The lines, kinds in this order, and within a kind
+in the order of the UTF-8 bytes of the path:
+
+- `["p", <path>, <store target>, <digest>]` per location of `packages`;
+- `["b", <path>, <target>]` per bin, `["l", <path>, <target>]` per link,
+  `["d", <path>]` per directory;
+- `["x", <path>]` per file of `executables`, `["m", <path>]` per file of
+  `made_executable`.
+
+A location's digest is the lower-case hex SHA-256 of the UTF-8 bytes of one
+line per entry of the package directory, by the same encoding, in the order
+of a depth-first walk: each directory's names sorted by their UTF-8 bytes,
+and a directory's line followed at once by the lines of what it holds.
+An entry's line is `["d", <path>]` for a directory, `["f", <sha256>,
+<path>]` for a file, with the lower-case hex SHA-256 of its bytes, and
+`["l", <path>, <target>]` for a symbolic link, not followed, with its
+target as stored; `<path>` is relative to the package directory, its names
+joined by `/`. Modes are not in it, since an artifact's modes depend on
+where it was extracted; the `x` and `m` lines give the execute bits, Yarn's
+and, with `m`, the package directory's (every file not on an `m` line has
+the same bit in both). The store target is named by the package's
+devirtualized locator, so the listing names nothing of the host.
+
+The listing describes the store directories the install compared with
+Yarn's tree when it fetched the repository, not the artifacts Bazel
+extracts from the same archives in actions. Equal listings on two hosts
+mean the two fetches gave the same layout of the same package contents; they
+do not by themselves show that the artifacts extracted on a remote executor
+hold the same bytes. That the artifacts match the listing is tested on one
+host only (the integration test computes each artifact's digest).
 
 Without `hoisted`, the install is unchanged: no other Yarn run, no other
 target and no listing.
