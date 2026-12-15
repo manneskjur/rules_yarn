@@ -144,16 +144,21 @@ What it guarantees:
   `compressionLevel`: none of your plugins, and no proxy or network setting,
   reaches it.
 - **What is checked is what Yarn reads.** The lockfile, each resolution and
-  patch, the platform conditions, the cache key, the installed layout and each
+  patch, the cache key, which packages are fetched for the declared
+  architectures, the pnpm layout the install builds its targets from and each
   workspace's scripts are read by the selected Yarn itself, through the API
   Yarn gives its plugins: `rules_yarn`'s own plugin, which the install's
   configuration lists, runs inside that Yarn before the install, to check the
-  project and choose the tarballs, and after it, to report where each package
-  was laid out and each workspace's scripts. A `package.json` listed in
-  `workspaces` that Yarn does not take as a workspace is refused. Neither
-  Yarn's private records (its install state, `node_modules/.package-map.json`)
-  nor a copy of Yarn's code decides them. If the plugin is missing, cannot be
-  loaded or reports nothing, the fetch fails, saying so.
+  project and resolve it from the lockfile alone, and after it, to report
+  where each package was laid out, every dependency link held to the one
+  Yarn's model of the project gives it, and each workspace's scripts. A
+  `package.json` listed in `workspaces` that Yarn does not take as a workspace
+  is refused. Neither Yarn's private records (its install state,
+  `node_modules/.package-map.json`) nor a copy of Yarn's code decides them;
+  the `production` and `hoisted` layouts are still read from Yarn's
+  node-modules records (`.yarn-state.yml`). If the plugin is missing, cannot
+  be loaded or reports nothing, or the tree on disk is not the one Yarn laid
+  out, the fetch fails, saying so.
 - **No dependency build script runs**, whatever `dependenciesMeta` says. A
   package named in `build` has its native module built by node-gyp in a Bazel
   action instead; see [Native modules](#native-modules).
