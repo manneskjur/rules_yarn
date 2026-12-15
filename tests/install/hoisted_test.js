@@ -88,7 +88,7 @@ const WORKSPACE_LINKS = {
 };
 
 test("the whole project's layout: every location, a dev dependency's too, maps to the install's packages; .bin entries among locations are bins, links into workspaces are links", () => {
-  const tool = {...pkg("tool", "1.0.0", {bin: {tool: "cli.js"}}), "cli.js": "#!/usr/bin/env node\n"};
+  const tool = {...pkg("tool", "1.0.0", {bin: {tool: "cli.js"}}), "cli.js": "#!/usr/bin/env node\n", "run.sh": {content: "#!/bin/sh\n", mode: 0o755}};
   const p = project({
     state: {...WORKSPACE_STATE, "tool@npm:1.0.0": ["node_modules/tool"], "right@npm:1.0.0": ["node_modules/right"], "right@npm:2.0.0": ["node_modules/pb/node_modules/right"], "pb@npm:1.0.0": ["node_modules/pb"]},
     files: {
@@ -113,12 +113,13 @@ test("the whole project's layout: every location, a dev dependency's too, maps t
   const got = derive(p);
   assert.deepEqual(got.errors, []);
   // tool's cli.js is 755 in Yarn's tree and 644 in the install's
-  // directory: Yarn made it executable as a .bin target.
+  // directory: Yarn made it executable as a .bin target. Its run.sh is 755
+  // in both.
   assert.deepEqual(got.packages.map((x) => [x.path, x.target, x.executables, x.madeExecutable]), [
     ["node_modules/pb", `store/pb@1.0.0-${hash("pb@npm:1.0.0")}`, [], []],
     ["node_modules/pb/node_modules/right", `store/right@2.0.0-${hash("right@npm:2.0.0")}`, [], []],
     ["node_modules/right", `store/right@1.0.0-${hash("right@npm:1.0.0")}`, [], []],
-    ["node_modules/tool", `store/tool@1.0.0-${hash("tool@npm:1.0.0")}`, ["cli.js"], ["cli.js"]],
+    ["node_modules/tool", `store/tool@1.0.0-${hash("tool@npm:1.0.0")}`, ["cli.js", "run.sh"], ["cli.js"]],
   ]);
   assert.deepEqual(got.bins, {"node_modules/.bin/tool": "../tool/cli.js", "node_modules/pb/node_modules/.bin/r": "../right/index.js"});
   assert.deepEqual(got.links, WORKSPACE_LINKS);
