@@ -83,6 +83,10 @@ const PACKAGES = [
   // the package's root, as resolve's tests do, which Yarn's node-modules
   // linker keeps; and at its root, which that linker empties.
   {name: "nm-shipper", version: "1.0.0", files: {"index.js": "module.exports = require('./test/node_modules/private');\n", "test/node_modules/private/index.js": "module.exports = 'private';\n"}},
+  // Names whose orders part: a directory beside a file sharing its prefix
+  // and a character below `/` (lodash ships fp/ and fp.js), and U+FF61 and
+  // U+1F600, which UTF-8 and UTF-16 order differently.
+  {name: "shape-prefix", version: "1.0.0", files: {"index.js": "module.exports = 'prefix';\n", "fp.js": "module.exports = 'fp.js';\n", "fp/index.js": "module.exports = 'fp/';\n", "\u{FF61}.js": "module.exports = 'halfwidth';\n", "\u{1F600}.js": "module.exports = 'astral';\n"}},
   {name: "nm-root-shipper", version: "1.0.0", files: {"index.js": "module.exports = require('./node_modules/private');\n", "node_modules/private/index.js": "module.exports = 'private';\n"}},
   // A native package with an optional peer a dev dependency satisfies, so
   // that its build's inputs reach beyond a production closure.

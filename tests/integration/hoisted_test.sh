@@ -38,6 +38,9 @@ consumer_setup "$@"
 # has a dev dependency, and the root a dev dependency with a bin (tool, whose
 # platform packages are optional dependencies). pb-one and pb-two each get
 # their own peerbin, whose bin requires a file of its own and its peer.
+# backend depends on shape-prefix, whose files are named where the orders
+# of the listing's digest could part (fp/ beside fp.js, U+FF61 and
+# U+1F600).
 p="$ws/proj"
 mkdir -p "$p/packages/app" "$p/packages/backend" || die "creating the project failed"
 cp "$ws/.yarnrc.yml" "$p/.yarnrc.yml" || die "copying .yarnrc.yml failed"
@@ -45,7 +48,7 @@ cp "$ws/.yarnrc.yml" "$p/.yarnrc.yml" || die "copying .yarnrc.yml failed"
 printf '{"version": 1, "packages": {}}\n' >"$p/pins.json"
 printf '{\n  "name": "scenario",\n  "private": true,\n  "packageManager": "yarn@4.18.0",\n  "workspaces": ["packages/*"],\n  "devDependencies": {"tool": "1.0.0"}\n}\n' >"$p/package.json"
 app_manifest='{"name": "app", "version": "1.0.0", "dependencies": {"peerer": "1.0.0", "right": "1.0.0"}, "devDependencies": {"@fx/scoped": "1.0.0"}}'
-backend_manifest='{"name": "backend", "version": "1.0.0", "dependencies": {"app": "link:../app", "pb-one": "1.0.0", "pb-two": "1.0.0", "peerer": "1.0.0"}, "devDependencies": {"cyc-a": "1.0.0"}}'
+backend_manifest='{"name": "backend", "version": "1.0.0", "dependencies": {"app": "link:../app", "pb-one": "1.0.0", "pb-two": "1.0.0", "peerer": "1.0.0", "shape-prefix": "1.0.0"}, "devDependencies": {"cyc-a": "1.0.0"}}'
 printf '%s\n' "$app_manifest" >"$p/packages/app/package.json"
 printf '%s\n' "$backend_manifest" >"$p/packages/backend/package.json"
 printf 'module.exports = "app";\n' >"$p/packages/app/index.js"
@@ -173,22 +176,26 @@ function entries(root) {
   for (const w of workspaces) walk(`packages/${w}/node_modules`);
   return out;
 }
-// A directory's content digest, by the format production.js documents,
-// computed here from a walk of it; `skip(relative)` leaves an entry out.
+// Strings in the order of their UTF-8 bytes.
+const utf8 = (a, b) => Buffer.compare(Buffer.from(a, "utf8"), Buffer.from(b, "utf8"));
+// A directory's content digest, by the definition the README gives,
+// computed here: a depth-first walk, each directory's names in UTF-8 byte
+// order, one JSON array and a newline per entry, hashed as UTF-8;
+// `skip(relative)` leaves an entry out.
 function digest(dir, skip) {
-  const lines = [];
+  let text = "";
   const walk = (rel) => {
-    for (const name of fs.readdirSync(path.join(dir, rel)).sort()) {
+    for (const name of fs.readdirSync(path.join(dir, rel)).sort(utf8)) {
       const r = rel ? `${rel}/${name}` : name;
       if (skip(r)) continue;
       const st = fs.lstatSync(path.join(dir, r));
-      if (st.isSymbolicLink()) lines.push(`l ${r} -> ${fs.readlinkSync(path.join(dir, r))}`);
-      else if (st.isDirectory()) { lines.push(`d ${r}`); walk(r); }
-      else lines.push(`f ${sha(path.join(dir, r))} ${r}`);
+      if (st.isSymbolicLink()) text += JSON.stringify(["l", r, fs.readlinkSync(path.join(dir, r))]) + "\n";
+      else if (st.isDirectory()) { text += JSON.stringify(["d", r]) + "\n"; walk(r); }
+      else text += JSON.stringify(["f", sha(path.join(dir, r)), r]) + "\n";
     }
   };
   walk("");
-  return crypto.createHash("sha256").update(lines.map((l) => `${l}\n`).join("")).digest("hex");
+  return crypto.createHash("sha256").update(Buffer.from(text, "utf8")).digest("hex");
 }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -265,33 +272,42 @@ if (mode === "stage") {
   if (lines.pop() !== "") problems.push("the listing does not end with a newline");
   const truth = entries(truthRoot);
   const kinds = "pbldxm";
+  const arity = {p: 4, b: 3, l: 3, d: 2, x: 2, m: 2};
   let last = 0;
   const of = {p: [], b: [], l: [], d: [], x: [], m: []};
   for (const line of lines) {
-    const k = kinds.indexOf(line[0]);
-    if (k < last || line[1] !== " ") problems.push(`out of order or malformed: ${line}`);
+    let fields;
+    try { fields = JSON.parse(line); } catch { fields = null; }
+    if (!Array.isArray(fields) || JSON.stringify(fields) !== line || !(fields[0] in arity) || fields.length !== arity[fields[0]] || !fields.every((f) => typeof f === "string")) {
+      problems.push(`malformed: ${line}`);
+      continue;
+    }
+    const k = kinds.indexOf(fields[0]);
+    if (k < last) problems.push(`out of order: ${line}`);
     last = Math.max(last, k);
-    of[line[0]].push(line.slice(2));
+    of[fields[0]].push(fields.slice(1));
   }
   for (const kind of kinds) {
-    const sorted = [...of[kind]].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-    if (!same(sorted, of[kind])) problems.push(`${kind} lines not in byte order`);
+    const paths = of[kind].map(([p]) => p);
+    if (!same([...paths].sort(utf8), paths)) problems.push(`${kind} lines not in UTF-8 byte order of path`);
   }
-  const located = of.p.map((l) => l.split(" "));
-  if (!same(located.map(([p]) => p).sort(), Object.keys(d.packages).sort())) problems.push("the listing's locations are not the provider's");
-  for (const [location, target, listed] of located) {
+  if (!same(of.p.map(([p]) => p).sort(), Object.keys(d.packages).sort())) problems.push("the listing's locations are not the provider's");
+  for (const [location, target, listed] of of.p) {
     const artifact = digest(path.join(execroot, d.packages[location]), () => false);
     const yarns = digest(path.join(truthRoot, location), (r) => r === "node_modules");
     if (listed !== artifact) problems.push(`${location} (${target}): listed ${listed}, the artifact's ${artifact}`);
     if (listed !== yarns) problems.push(`${location} (${target}): listed ${listed}, Yarn's location's ${yarns}`);
   }
-  const yarnLinks = [...truth].filter(([, v]) => v.link !== undefined).map(([k, v]) => `${k} -> ${v.link}`).sort();
-  if (!same([...of.b, ...of.l].sort(), yarnLinks)) problems.push(`bins and links ${JSON.stringify([...of.b, ...of.l])}, Yarn's links ${JSON.stringify(yarnLinks)}`);
-  if (!of.b.every((l) => /(^|\/)node_modules\/\.bin\//.test(l))) problems.push(`a b line is not a .bin entry: ${of.b}`);
-  if (!same(of.d, d.directories)) problems.push(`directories ${of.d}, the provider's ${d.directories}`);
-  const exec = [...truth].filter(([, v]) => v.exec).map(([k]) => k).sort();
-  if (!same(of.x, exec)) problems.push(`x lines ${of.x}, Yarn's executables ${exec}`);
-  if (!same(of.m, exec)) problems.push(`m lines ${of.m}, Yarn's executables ${exec} (every file is 644 in the fixture's tarballs)`);
+  const yarnLinks = [...truth].filter(([, v]) => v.link !== undefined).map(([k, v]) => JSON.stringify([k, v.link])).sort();
+  if (!same([...of.b, ...of.l].map((x) => JSON.stringify(x)).sort(), yarnLinks)) problems.push(`bins and links ${JSON.stringify([...of.b, ...of.l])}, Yarn's links ${JSON.stringify(yarnLinks)}`);
+  if (!of.b.every(([l]) => /(^|\/)node_modules\/\.bin\//.test(l))) problems.push(`a b line is not a .bin entry: ${JSON.stringify(of.b)}`);
+  if (!same(of.d.map(([p]) => p), d.directories)) problems.push(`directories ${JSON.stringify(of.d)}, the provider's ${d.directories}`);
+  const exec = [...truth].filter(([, v]) => v.exec).map(([k]) => k).sort(utf8);
+  if (!same(of.x.map(([p]) => p), exec)) problems.push(`x lines ${JSON.stringify(of.x)}, Yarn's executables ${exec}`);
+  if (!same(of.m.map(([p]) => p), exec)) problems.push(`m lines ${JSON.stringify(of.m)}, Yarn's executables ${exec} (every file is 644 in the fixture's tarballs)`);
+  // The fixture's shape-prefix holds fp/ beside fp.js, U+FF61 and U+1F600:
+  // its digest is where the orders a digest could take part.
+  if (!of.p.some(([p]) => p === "node_modules/shape-prefix")) problems.push("shape-prefix is not in the listing, so the digest's order was not exercised");
 } else if (mode === "run") {
   // run <staged> <truth> <workspace> <names...>: requires each name from the
   // workspace, and runs every `.bin` entry of Yarn's tree, in Yarn's tree
@@ -378,7 +394,7 @@ record $? "Provider data: the architectures and Yarn version the install used"
 echo
 echo "# staged beside the workspaces"
 
-helper run "$stage" "$truth_root" packages/backend app pb-one pb-two peerer cyc-a right tool @fx/scoped
+helper run "$stage" "$truth_root" packages/backend app pb-one pb-two peerer cyc-a right tool @fx/scoped shape-prefix shape-prefix/fp shape-prefix/fp.js
 ran=$?
 [ "$ran" = 0 ] && sed 's/^/  /' "$work/build.log"
 record $ran "Requires and bins: under --preserve-symlinks --preserve-symlinks-main the staged layout gives what Yarn's tree gives under plain Node.js, for backend's dependencies, its dev dependency cyc-a, right, tool and @fx/scoped, which it does not declare, and every .bin entry"
