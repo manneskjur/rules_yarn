@@ -1,0 +1,608 @@
+{
+ "packages": [
+  {
+   "locator": "@esbuild/aix-ppc64@npm:0.25.0",
+   "devirtualized": "@esbuild/aix-ppc64@npm:0.25.0",
+   "location": "node_modules/.store/@esbuild-aix-ppc64-npm-0.25.0-e3aca9fae0/package",
+   "linkType": "HARD",
+   "workspace": false,
+   "disabled": true,
+   "bin": {}
+  },
+  {
+   "locator": "@esbuild/android-arm64@npm:0.25.0",
+   "devirtualized": "@esbuild/android-arm64@npm:0.25.0",
+   "location": "node_modules/.store/@esbuild-android-arm64-npm-0.25.0-a540b3aa1f/package",
+   "linkType": "HARD",
+   "workspace": false,
+   "disabled": true,
+   "bin": {}
+  },
+  {
+   "locator": "@esbuild/android-arm@npm:0.25.0",
+   "devirtualized": "@esbuild/android-arm@npm:0.25.0",
+   "location": "node_modules/.store/@esbuild-android-arm-npm-0.25.0-5fe911139e/package",
+   "linkType": "HARD",
+   "workspace": false,
+   "disabled": true,
+   "bin": {}
+  },
+  {
+   "locator": "@esbuild/android-x64@npm:0.25.0",
+   "devirtualized": "@esbuild/android-x64@npm:0.25.0",
+   "location": "node_modules/.store/@esbuild-android-x64-npm-0.25.0-7914a9e5a3/package",
+   "linkType": "HARD",
+   "workspace": false,
+   "disabled": true,
+   "bin": {}
+  },
+  {
+   "locator": "@esbuild/darwin-arm64@npm:0.25.0",
+   "devirtualized": "@esbuild/darwin-arm64@npm:0.25.0",
+   "location": "node_modules/.store/@esbuild-darwin-arm64-npm-0.25.0-06bb50b265/package",
+   "linkType": "HARD",
+   "workspace": false,
+   "disabled": false,
+   "bin": {}
+  },
+  {
+   "locator": "@esbuild/darwin-x64@npm:0.25.0",
+   "devirtualized": "@esbuild/darwin-x64@npm:0.25.0",
+   "location": "node_modules/.store/@esbuild-darwin-x64-npm-0.25.0-615d56df7b/package",
+   "linkType": "HARD",
+   "workspace": false,
+   "disabled": true,
+   "bin": {}
+  },
+  {
+   "locator": "@esbuild/freebsd-arm64@npm:0.25.0",
+   "devirtualized": "@esbuild/freebsd-arm64@npm:0.25.0",
+   "location": "node_modules/.store/@esbuild-freebsd-arm64-npm-0.25.0-20970541ea/package",
+   "linkType": "HARD",
+   "workspace": false,
+   "disabled": true,
+   "bin": {}
+  },
+  {
+   "locator": "@esbuild/freebsd-x64@npm:0.25.0",
+   "devirtualized": "@esbuild/freebsd-x64@npm:0.25.0",
+   "location": "node_modules/.store/@esbuild-freebsd-x64-npm-0.25.0-f09069690a/package",
+   "linkType": "HARD",
+   "workspace": false,
+   "disabled": true,
+   "bin": {}
+  },
+  {
+   "locator": "@esbuild/linux-arm64@npm:0.25.0",
+   "devirtualized": "@esbuild/linux-arm64@npm:0.25.0",
+   "location": "node_modules/.store/@esbuild-linux-arm64-npm-0.25.0-5828713729/package",
+   "linkType": "HARD",
+   "workspace": false,
+   "disabled": true,
+   "bin": {}
+  },
+  {
+   "locator": "@esbuild/linux-arm@npm:0.25.0",
+   "devirtualized": "@esbuild/linux-arm@npm:0.25.0",
+   "location": "node_modules/.store/@esbuild-linux-arm-npm-0.25.0-f326963bb0/package",
+   "linkType": "HARD",
+   "workspace": false,
+   "disabled": true,
+   "bin": {}
+  },
+  {
+   "locator": "@esbuild/linux-ia32@npm:0.25.0",
+   "devirtualized": "@esbuild/linux-ia32@npm:0.25.0",
+   "location": "node_modules/.store/@esbuild-linux-ia32-npm-0.25.0-915daf7a04/package",
+   "linkType": "HARD",
+   "workspace": false,
+   "disabled": true,
+   "bin": {}
+  },
+  {
+   "locator": "@esbuild/linux-loong64@npm:0.25.0",
+   "devirtualized": "@esbuild/linux-loong64@npm:0.25.0",
+   "location": "node_modules/.store/@esbuild-linux-loong64-npm-0.25.0-1b64500d10/package",
+   "linkType": "HARD",
+   "workspace": false,
+   "disabled": true,
+   "bin": {}
+  },
+  {
+   "locator": "@esbuild/linux-mips64el@npm:0.25.0",
+   "devirtualized": "@esbuild/linux-mips64el@npm:0.25.0",
+   "location": "node_modules/.store/@esbuild-linux-mips64el-npm-0.25.0-4b4408dbc1/package",
+   "linkType": "HARD",
+   "workspace": false,
+   "disabled": true,
+   "bin": {}
+  },
+  {
+   "locator": "@esbuild/linux-ppc64@npm:0.25.0",
+   "devirtualized": "@esbuild/linux-ppc64@npm:0.25.0",
+   "location": "node_modules/.store/@esbuild-linux-ppc64-npm-0.25.0-20764be6c2/package",
+   "linkType": "HARD",
+   "workspace": false,
+   "disabled": true,
+   "bin": {}
+  },
+  {
+   "locator": "@esbuild/linux-riscv64@npm:0.25.0",
+   "devirtualized": "@esbuild/linux-riscv64@npm:0.25.0",
+   "location": "node_modules/.store/@esbuild-linux-riscv64-npm-0.25.0-f1f4c97e75/package",
+   "linkType": "HARD",
+   "workspace": false,
+   "disabled": true,
+   "bin": {}
+  },
+  {
+   "locator": "@esbuild/linux-s390x@npm:0.25.0",
+   "devirtualized": "@esbuild/linux-s390x@npm:0.25.0",
+   "location": "node_modules/.store/@esbuild-linux-s390x-npm-0.25.0-fd7585160c/package",
+   "linkType": "HARD",
+   "workspace": false,
+   "disabled": true,
+   "bin": {}
+  },
+  {
+   "locator": "@esbuild/linux-x64@npm:0.25.0",
+   "devirtualized": "@esbuild/linux-x64@npm:0.25.0",
+   "location": "node_modules/.store/@esbuild-linux-x64-npm-0.25.0-cd9596465b/package",
+   "linkType": "HARD",
+   "workspace": false,
+   "disabled": true,
+   "bin": {}
+  },
+  {
+   "locator": "@esbuild/netbsd-arm64@npm:0.25.0",
+   "devirtualized": "@esbuild/netbsd-arm64@npm:0.25.0",
+   "location": "node_modules/.store/@esbuild-netbsd-arm64-npm-0.25.0-0999a35d12/package",
+   "linkType": "HARD",
+   "workspace": false,
+   "disabled": true,
+   "bin": {}
+  },
+  {
+   "locator": "@esbuild/netbsd-x64@npm:0.25.0",
+   "devirtualized": "@esbuild/netbsd-x64@npm:0.25.0",
+   "location": "node_modules/.store/@esbuild-netbsd-x64-npm-0.25.0-441712f290/package",
+   "linkType": "HARD",
+   "workspace": false,
+   "disabled": true,
+   "bin": {}
+  },
+  {
+   "locator": "@esbuild/openbsd-arm64@npm:0.25.0",
+   "devirtualized": "@esbuild/openbsd-arm64@npm:0.25.0",
+   "location": "node_modules/.store/@esbuild-openbsd-arm64-npm-0.25.0-a901bbe38e/package",
+   "linkType": "HARD",
+   "workspace": false,
+   "disabled": true,
+   "bin": {}
+  },
+  {
+   "locator": "@esbuild/openbsd-x64@npm:0.25.0",
+   "devirtualized": "@esbuild/openbsd-x64@npm:0.25.0",
+   "location": "node_modules/.store/@esbuild-openbsd-x64-npm-0.25.0-acc6dbfbb1/package",
+   "linkType": "HARD",
+   "workspace": false,
+   "disabled": true,
+   "bin": {}
+  },
+  {
+   "locator": "@esbuild/sunos-x64@npm:0.25.0",
+   "devirtualized": "@esbuild/sunos-x64@npm:0.25.0",
+   "location": "node_modules/.store/@esbuild-sunos-x64-npm-0.25.0-0627cf593b/package",
+   "linkType": "HARD",
+   "workspace": false,
+   "disabled": true,
+   "bin": {}
+  },
+  {
+   "locator": "@esbuild/win32-arm64@npm:0.25.0",
+   "devirtualized": "@esbuild/win32-arm64@npm:0.25.0",
+   "location": "node_modules/.store/@esbuild-win32-arm64-npm-0.25.0-6d80357735/package",
+   "linkType": "HARD",
+   "workspace": false,
+   "disabled": true,
+   "bin": {}
+  },
+  {
+   "locator": "@esbuild/win32-ia32@npm:0.25.0",
+   "devirtualized": "@esbuild/win32-ia32@npm:0.25.0",
+   "location": "node_modules/.store/@esbuild-win32-ia32-npm-0.25.0-12e81b7db7/package",
+   "linkType": "HARD",
+   "workspace": false,
+   "disabled": true,
+   "bin": {}
+  },
+  {
+   "locator": "@esbuild/win32-x64@npm:0.25.0",
+   "devirtualized": "@esbuild/win32-x64@npm:0.25.0",
+   "location": "node_modules/.store/@esbuild-win32-x64-npm-0.25.0-7e28bfebb7/package",
+   "linkType": "HARD",
+   "workspace": false,
+   "disabled": true,
+   "bin": {}
+  },
+  {
+   "locator": "esbuild@npm:0.25.0",
+   "devirtualized": "esbuild@npm:0.25.0",
+   "location": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/package",
+   "linkType": "HARD",
+   "workspace": false,
+   "disabled": false,
+   "bin": {
+    "esbuild": "bin/esbuild"
+   }
+  },
+  {
+   "locator": "is-number@npm:7.0.0",
+   "devirtualized": "is-number@npm:7.0.0",
+   "location": "node_modules/.store/is-number-npm-7.0.0-060086935c/package",
+   "linkType": "HARD",
+   "workspace": false,
+   "disabled": false,
+   "bin": {}
+  },
+  {
+   "locator": "pn@workspace:.",
+   "devirtualized": "pn@workspace:.",
+   "location": ".",
+   "linkType": "SOFT",
+   "workspace": true,
+   "disabled": false,
+   "bin": {}
+  },
+  {
+   "locator": "typescript@patch:typescript@npm%3A5.6.3#optional!builtin<compat/typescript>::version=5.6.3&hash=8c6c40",
+   "devirtualized": "typescript@patch:typescript@npm%3A5.6.3#optional!builtin<compat/typescript>::version=5.6.3&hash=8c6c40",
+   "location": "node_modules/.store/typescript-patch-8964a48ba3/package",
+   "linkType": "HARD",
+   "workspace": false,
+   "disabled": false,
+   "bin": {
+    "tsc": "bin/tsc",
+    "tsserver": "bin/tsserver"
+   }
+  }
+ ],
+ "links": [
+  {
+   "owner": ".",
+   "name": "esbuild",
+   "path": "node_modules/esbuild",
+   "target": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/package"
+  },
+  {
+   "owner": ".",
+   "name": "is-number",
+   "path": "node_modules/is-number",
+   "target": "node_modules/.store/is-number-npm-7.0.0-060086935c/package"
+  },
+  {
+   "owner": ".",
+   "name": "typescript",
+   "path": "node_modules/typescript",
+   "target": "node_modules/.store/typescript-patch-8964a48ba3/package"
+  },
+  {
+   "owner": "node_modules/.store/@esbuild-aix-ppc64-npm-0.25.0-e3aca9fae0/package",
+   "name": "@esbuild/aix-ppc64",
+   "path": "node_modules/.store/@esbuild-aix-ppc64-npm-0.25.0-e3aca9fae0/node_modules/@esbuild/aix-ppc64",
+   "target": "node_modules/.store/@esbuild-aix-ppc64-npm-0.25.0-e3aca9fae0/package"
+  },
+  {
+   "owner": "node_modules/.store/@esbuild-android-arm-npm-0.25.0-5fe911139e/package",
+   "name": "@esbuild/android-arm",
+   "path": "node_modules/.store/@esbuild-android-arm-npm-0.25.0-5fe911139e/node_modules/@esbuild/android-arm",
+   "target": "node_modules/.store/@esbuild-android-arm-npm-0.25.0-5fe911139e/package"
+  },
+  {
+   "owner": "node_modules/.store/@esbuild-android-arm64-npm-0.25.0-a540b3aa1f/package",
+   "name": "@esbuild/android-arm64",
+   "path": "node_modules/.store/@esbuild-android-arm64-npm-0.25.0-a540b3aa1f/node_modules/@esbuild/android-arm64",
+   "target": "node_modules/.store/@esbuild-android-arm64-npm-0.25.0-a540b3aa1f/package"
+  },
+  {
+   "owner": "node_modules/.store/@esbuild-android-x64-npm-0.25.0-7914a9e5a3/package",
+   "name": "@esbuild/android-x64",
+   "path": "node_modules/.store/@esbuild-android-x64-npm-0.25.0-7914a9e5a3/node_modules/@esbuild/android-x64",
+   "target": "node_modules/.store/@esbuild-android-x64-npm-0.25.0-7914a9e5a3/package"
+  },
+  {
+   "owner": "node_modules/.store/@esbuild-darwin-arm64-npm-0.25.0-06bb50b265/package",
+   "name": "@esbuild/darwin-arm64",
+   "path": "node_modules/.store/@esbuild-darwin-arm64-npm-0.25.0-06bb50b265/node_modules/@esbuild/darwin-arm64",
+   "target": "node_modules/.store/@esbuild-darwin-arm64-npm-0.25.0-06bb50b265/package"
+  },
+  {
+   "owner": "node_modules/.store/@esbuild-darwin-x64-npm-0.25.0-615d56df7b/package",
+   "name": "@esbuild/darwin-x64",
+   "path": "node_modules/.store/@esbuild-darwin-x64-npm-0.25.0-615d56df7b/node_modules/@esbuild/darwin-x64",
+   "target": "node_modules/.store/@esbuild-darwin-x64-npm-0.25.0-615d56df7b/package"
+  },
+  {
+   "owner": "node_modules/.store/@esbuild-freebsd-arm64-npm-0.25.0-20970541ea/package",
+   "name": "@esbuild/freebsd-arm64",
+   "path": "node_modules/.store/@esbuild-freebsd-arm64-npm-0.25.0-20970541ea/node_modules/@esbuild/freebsd-arm64",
+   "target": "node_modules/.store/@esbuild-freebsd-arm64-npm-0.25.0-20970541ea/package"
+  },
+  {
+   "owner": "node_modules/.store/@esbuild-freebsd-x64-npm-0.25.0-f09069690a/package",
+   "name": "@esbuild/freebsd-x64",
+   "path": "node_modules/.store/@esbuild-freebsd-x64-npm-0.25.0-f09069690a/node_modules/@esbuild/freebsd-x64",
+   "target": "node_modules/.store/@esbuild-freebsd-x64-npm-0.25.0-f09069690a/package"
+  },
+  {
+   "owner": "node_modules/.store/@esbuild-linux-arm-npm-0.25.0-f326963bb0/package",
+   "name": "@esbuild/linux-arm",
+   "path": "node_modules/.store/@esbuild-linux-arm-npm-0.25.0-f326963bb0/node_modules/@esbuild/linux-arm",
+   "target": "node_modules/.store/@esbuild-linux-arm-npm-0.25.0-f326963bb0/package"
+  },
+  {
+   "owner": "node_modules/.store/@esbuild-linux-arm64-npm-0.25.0-5828713729/package",
+   "name": "@esbuild/linux-arm64",
+   "path": "node_modules/.store/@esbuild-linux-arm64-npm-0.25.0-5828713729/node_modules/@esbuild/linux-arm64",
+   "target": "node_modules/.store/@esbuild-linux-arm64-npm-0.25.0-5828713729/package"
+  },
+  {
+   "owner": "node_modules/.store/@esbuild-linux-ia32-npm-0.25.0-915daf7a04/package",
+   "name": "@esbuild/linux-ia32",
+   "path": "node_modules/.store/@esbuild-linux-ia32-npm-0.25.0-915daf7a04/node_modules/@esbuild/linux-ia32",
+   "target": "node_modules/.store/@esbuild-linux-ia32-npm-0.25.0-915daf7a04/package"
+  },
+  {
+   "owner": "node_modules/.store/@esbuild-linux-loong64-npm-0.25.0-1b64500d10/package",
+   "name": "@esbuild/linux-loong64",
+   "path": "node_modules/.store/@esbuild-linux-loong64-npm-0.25.0-1b64500d10/node_modules/@esbuild/linux-loong64",
+   "target": "node_modules/.store/@esbuild-linux-loong64-npm-0.25.0-1b64500d10/package"
+  },
+  {
+   "owner": "node_modules/.store/@esbuild-linux-mips64el-npm-0.25.0-4b4408dbc1/package",
+   "name": "@esbuild/linux-mips64el",
+   "path": "node_modules/.store/@esbuild-linux-mips64el-npm-0.25.0-4b4408dbc1/node_modules/@esbuild/linux-mips64el",
+   "target": "node_modules/.store/@esbuild-linux-mips64el-npm-0.25.0-4b4408dbc1/package"
+  },
+  {
+   "owner": "node_modules/.store/@esbuild-linux-ppc64-npm-0.25.0-20764be6c2/package",
+   "name": "@esbuild/linux-ppc64",
+   "path": "node_modules/.store/@esbuild-linux-ppc64-npm-0.25.0-20764be6c2/node_modules/@esbuild/linux-ppc64",
+   "target": "node_modules/.store/@esbuild-linux-ppc64-npm-0.25.0-20764be6c2/package"
+  },
+  {
+   "owner": "node_modules/.store/@esbuild-linux-riscv64-npm-0.25.0-f1f4c97e75/package",
+   "name": "@esbuild/linux-riscv64",
+   "path": "node_modules/.store/@esbuild-linux-riscv64-npm-0.25.0-f1f4c97e75/node_modules/@esbuild/linux-riscv64",
+   "target": "node_modules/.store/@esbuild-linux-riscv64-npm-0.25.0-f1f4c97e75/package"
+  },
+  {
+   "owner": "node_modules/.store/@esbuild-linux-s390x-npm-0.25.0-fd7585160c/package",
+   "name": "@esbuild/linux-s390x",
+   "path": "node_modules/.store/@esbuild-linux-s390x-npm-0.25.0-fd7585160c/node_modules/@esbuild/linux-s390x",
+   "target": "node_modules/.store/@esbuild-linux-s390x-npm-0.25.0-fd7585160c/package"
+  },
+  {
+   "owner": "node_modules/.store/@esbuild-linux-x64-npm-0.25.0-cd9596465b/package",
+   "name": "@esbuild/linux-x64",
+   "path": "node_modules/.store/@esbuild-linux-x64-npm-0.25.0-cd9596465b/node_modules/@esbuild/linux-x64",
+   "target": "node_modules/.store/@esbuild-linux-x64-npm-0.25.0-cd9596465b/package"
+  },
+  {
+   "owner": "node_modules/.store/@esbuild-netbsd-arm64-npm-0.25.0-0999a35d12/package",
+   "name": "@esbuild/netbsd-arm64",
+   "path": "node_modules/.store/@esbuild-netbsd-arm64-npm-0.25.0-0999a35d12/node_modules/@esbuild/netbsd-arm64",
+   "target": "node_modules/.store/@esbuild-netbsd-arm64-npm-0.25.0-0999a35d12/package"
+  },
+  {
+   "owner": "node_modules/.store/@esbuild-netbsd-x64-npm-0.25.0-441712f290/package",
+   "name": "@esbuild/netbsd-x64",
+   "path": "node_modules/.store/@esbuild-netbsd-x64-npm-0.25.0-441712f290/node_modules/@esbuild/netbsd-x64",
+   "target": "node_modules/.store/@esbuild-netbsd-x64-npm-0.25.0-441712f290/package"
+  },
+  {
+   "owner": "node_modules/.store/@esbuild-openbsd-arm64-npm-0.25.0-a901bbe38e/package",
+   "name": "@esbuild/openbsd-arm64",
+   "path": "node_modules/.store/@esbuild-openbsd-arm64-npm-0.25.0-a901bbe38e/node_modules/@esbuild/openbsd-arm64",
+   "target": "node_modules/.store/@esbuild-openbsd-arm64-npm-0.25.0-a901bbe38e/package"
+  },
+  {
+   "owner": "node_modules/.store/@esbuild-openbsd-x64-npm-0.25.0-acc6dbfbb1/package",
+   "name": "@esbuild/openbsd-x64",
+   "path": "node_modules/.store/@esbuild-openbsd-x64-npm-0.25.0-acc6dbfbb1/node_modules/@esbuild/openbsd-x64",
+   "target": "node_modules/.store/@esbuild-openbsd-x64-npm-0.25.0-acc6dbfbb1/package"
+  },
+  {
+   "owner": "node_modules/.store/@esbuild-sunos-x64-npm-0.25.0-0627cf593b/package",
+   "name": "@esbuild/sunos-x64",
+   "path": "node_modules/.store/@esbuild-sunos-x64-npm-0.25.0-0627cf593b/node_modules/@esbuild/sunos-x64",
+   "target": "node_modules/.store/@esbuild-sunos-x64-npm-0.25.0-0627cf593b/package"
+  },
+  {
+   "owner": "node_modules/.store/@esbuild-win32-arm64-npm-0.25.0-6d80357735/package",
+   "name": "@esbuild/win32-arm64",
+   "path": "node_modules/.store/@esbuild-win32-arm64-npm-0.25.0-6d80357735/node_modules/@esbuild/win32-arm64",
+   "target": "node_modules/.store/@esbuild-win32-arm64-npm-0.25.0-6d80357735/package"
+  },
+  {
+   "owner": "node_modules/.store/@esbuild-win32-ia32-npm-0.25.0-12e81b7db7/package",
+   "name": "@esbuild/win32-ia32",
+   "path": "node_modules/.store/@esbuild-win32-ia32-npm-0.25.0-12e81b7db7/node_modules/@esbuild/win32-ia32",
+   "target": "node_modules/.store/@esbuild-win32-ia32-npm-0.25.0-12e81b7db7/package"
+  },
+  {
+   "owner": "node_modules/.store/@esbuild-win32-x64-npm-0.25.0-7e28bfebb7/package",
+   "name": "@esbuild/win32-x64",
+   "path": "node_modules/.store/@esbuild-win32-x64-npm-0.25.0-7e28bfebb7/node_modules/@esbuild/win32-x64",
+   "target": "node_modules/.store/@esbuild-win32-x64-npm-0.25.0-7e28bfebb7/package"
+  },
+  {
+   "owner": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/package",
+   "name": "@esbuild/aix-ppc64",
+   "path": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/node_modules/@esbuild/aix-ppc64",
+   "target": "node_modules/.store/@esbuild-aix-ppc64-npm-0.25.0-e3aca9fae0/package"
+  },
+  {
+   "owner": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/package",
+   "name": "@esbuild/android-arm",
+   "path": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/node_modules/@esbuild/android-arm",
+   "target": "node_modules/.store/@esbuild-android-arm-npm-0.25.0-5fe911139e/package"
+  },
+  {
+   "owner": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/package",
+   "name": "@esbuild/android-arm64",
+   "path": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/node_modules/@esbuild/android-arm64",
+   "target": "node_modules/.store/@esbuild-android-arm64-npm-0.25.0-a540b3aa1f/package"
+  },
+  {
+   "owner": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/package",
+   "name": "@esbuild/android-x64",
+   "path": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/node_modules/@esbuild/android-x64",
+   "target": "node_modules/.store/@esbuild-android-x64-npm-0.25.0-7914a9e5a3/package"
+  },
+  {
+   "owner": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/package",
+   "name": "@esbuild/darwin-arm64",
+   "path": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/node_modules/@esbuild/darwin-arm64",
+   "target": "node_modules/.store/@esbuild-darwin-arm64-npm-0.25.0-06bb50b265/package"
+  },
+  {
+   "owner": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/package",
+   "name": "@esbuild/darwin-x64",
+   "path": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/node_modules/@esbuild/darwin-x64",
+   "target": "node_modules/.store/@esbuild-darwin-x64-npm-0.25.0-615d56df7b/package"
+  },
+  {
+   "owner": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/package",
+   "name": "@esbuild/freebsd-arm64",
+   "path": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/node_modules/@esbuild/freebsd-arm64",
+   "target": "node_modules/.store/@esbuild-freebsd-arm64-npm-0.25.0-20970541ea/package"
+  },
+  {
+   "owner": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/package",
+   "name": "@esbuild/freebsd-x64",
+   "path": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/node_modules/@esbuild/freebsd-x64",
+   "target": "node_modules/.store/@esbuild-freebsd-x64-npm-0.25.0-f09069690a/package"
+  },
+  {
+   "owner": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/package",
+   "name": "@esbuild/linux-arm",
+   "path": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/node_modules/@esbuild/linux-arm",
+   "target": "node_modules/.store/@esbuild-linux-arm-npm-0.25.0-f326963bb0/package"
+  },
+  {
+   "owner": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/package",
+   "name": "@esbuild/linux-arm64",
+   "path": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/node_modules/@esbuild/linux-arm64",
+   "target": "node_modules/.store/@esbuild-linux-arm64-npm-0.25.0-5828713729/package"
+  },
+  {
+   "owner": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/package",
+   "name": "@esbuild/linux-ia32",
+   "path": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/node_modules/@esbuild/linux-ia32",
+   "target": "node_modules/.store/@esbuild-linux-ia32-npm-0.25.0-915daf7a04/package"
+  },
+  {
+   "owner": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/package",
+   "name": "@esbuild/linux-loong64",
+   "path": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/node_modules/@esbuild/linux-loong64",
+   "target": "node_modules/.store/@esbuild-linux-loong64-npm-0.25.0-1b64500d10/package"
+  },
+  {
+   "owner": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/package",
+   "name": "@esbuild/linux-mips64el",
+   "path": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/node_modules/@esbuild/linux-mips64el",
+   "target": "node_modules/.store/@esbuild-linux-mips64el-npm-0.25.0-4b4408dbc1/package"
+  },
+  {
+   "owner": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/package",
+   "name": "@esbuild/linux-ppc64",
+   "path": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/node_modules/@esbuild/linux-ppc64",
+   "target": "node_modules/.store/@esbuild-linux-ppc64-npm-0.25.0-20764be6c2/package"
+  },
+  {
+   "owner": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/package",
+   "name": "@esbuild/linux-riscv64",
+   "path": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/node_modules/@esbuild/linux-riscv64",
+   "target": "node_modules/.store/@esbuild-linux-riscv64-npm-0.25.0-f1f4c97e75/package"
+  },
+  {
+   "owner": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/package",
+   "name": "@esbuild/linux-s390x",
+   "path": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/node_modules/@esbuild/linux-s390x",
+   "target": "node_modules/.store/@esbuild-linux-s390x-npm-0.25.0-fd7585160c/package"
+  },
+  {
+   "owner": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/package",
+   "name": "@esbuild/linux-x64",
+   "path": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/node_modules/@esbuild/linux-x64",
+   "target": "node_modules/.store/@esbuild-linux-x64-npm-0.25.0-cd9596465b/package"
+  },
+  {
+   "owner": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/package",
+   "name": "@esbuild/netbsd-arm64",
+   "path": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/node_modules/@esbuild/netbsd-arm64",
+   "target": "node_modules/.store/@esbuild-netbsd-arm64-npm-0.25.0-0999a35d12/package"
+  },
+  {
+   "owner": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/package",
+   "name": "@esbuild/netbsd-x64",
+   "path": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/node_modules/@esbuild/netbsd-x64",
+   "target": "node_modules/.store/@esbuild-netbsd-x64-npm-0.25.0-441712f290/package"
+  },
+  {
+   "owner": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/package",
+   "name": "@esbuild/openbsd-arm64",
+   "path": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/node_modules/@esbuild/openbsd-arm64",
+   "target": "node_modules/.store/@esbuild-openbsd-arm64-npm-0.25.0-a901bbe38e/package"
+  },
+  {
+   "owner": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/package",
+   "name": "@esbuild/openbsd-x64",
+   "path": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/node_modules/@esbuild/openbsd-x64",
+   "target": "node_modules/.store/@esbuild-openbsd-x64-npm-0.25.0-acc6dbfbb1/package"
+  },
+  {
+   "owner": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/package",
+   "name": "@esbuild/sunos-x64",
+   "path": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/node_modules/@esbuild/sunos-x64",
+   "target": "node_modules/.store/@esbuild-sunos-x64-npm-0.25.0-0627cf593b/package"
+  },
+  {
+   "owner": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/package",
+   "name": "@esbuild/win32-arm64",
+   "path": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/node_modules/@esbuild/win32-arm64",
+   "target": "node_modules/.store/@esbuild-win32-arm64-npm-0.25.0-6d80357735/package"
+  },
+  {
+   "owner": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/package",
+   "name": "@esbuild/win32-ia32",
+   "path": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/node_modules/@esbuild/win32-ia32",
+   "target": "node_modules/.store/@esbuild-win32-ia32-npm-0.25.0-12e81b7db7/package"
+  },
+  {
+   "owner": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/package",
+   "name": "@esbuild/win32-x64",
+   "path": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/node_modules/@esbuild/win32-x64",
+   "target": "node_modules/.store/@esbuild-win32-x64-npm-0.25.0-7e28bfebb7/package"
+  },
+  {
+   "owner": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/package",
+   "name": "esbuild",
+   "path": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/node_modules/esbuild",
+   "target": "node_modules/.store/esbuild-npm-0.25.0-239cf019a2/package"
+  },
+  {
+   "owner": "node_modules/.store/is-number-npm-7.0.0-060086935c/package",
+   "name": "is-number",
+   "path": "node_modules/.store/is-number-npm-7.0.0-060086935c/node_modules/is-number",
+   "target": "node_modules/.store/is-number-npm-7.0.0-060086935c/package"
+  },
+  {
+   "owner": "node_modules/.store/typescript-patch-8964a48ba3/package",
+   "name": "typescript",
+   "path": "node_modules/.store/typescript-patch-8964a48ba3/node_modules/typescript",
+   "target": "node_modules/.store/typescript-patch-8964a48ba3/package"
+  }
+ ]
+}

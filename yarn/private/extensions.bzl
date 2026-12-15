@@ -3,7 +3,7 @@
 load("//yarn/private/install:repository.bzl", "yarn_install_repository")
 load("//yarn/private/install:tarball.bzl", "yarn_tarball")
 load(":repositories.bzl", "yarn_distribution")
-load(":versions.bzl", "YARN_CACHE_VERSIONS", "YARN_URL_TEMPLATE", "YARN_VERSIONS")
+load(":versions.bzl", "YARN_URL_TEMPLATE", "YARN_VERSIONS")
 
 visibility(["//tests/...", "//yarn/..."])
 
@@ -256,7 +256,6 @@ def _create_install(module_ctx, name, tag, version, host):
         distribution = tag.distribution,
         hoisted = tag.hoisted,
         host = host,
-        cache_version = YARN_CACHE_VERSIONS[version],
         install_name = name,
         lockfile = tag.lockfile,
         package_json = tag.package_json,

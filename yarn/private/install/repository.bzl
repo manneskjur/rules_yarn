@@ -24,13 +24,11 @@ _PROGRAMS = [
     Label("//yarn/private/install:archive.js"),
     Label("//yarn/private/install:builds.js"),
     Label("//yarn/private/install:check.js"),
-    Label("//yarn/private/install:conditions.js"),
     Label("//yarn/private/install:driver.js"),
     Label("//yarn/private/install:extract.js"),
     Label("//yarn/private/install:layout.js"),
-    Label("//yarn/private/install:lockfile.js"),
+    Label("//yarn/private/install:plugin.cjs"),
     Label("//yarn/private/install:production.js"),
-    Label("//yarn/private/install:sources.js"),
     Label("//yarn/private/install:state.js"),
     Label("//yarn/private/install:syml.js"),
     Label("//yarn/private/install:yarnrc.js"),
@@ -121,6 +119,11 @@ def _yarn_install_repository_impl(repository_ctx):
     bsdtar = repository_ctx.path(_BSDTAR[host])
     driver = repository_ctx.path(Label("//yarn/private/install:driver.js"))
 
+    # rules_yarn's Yarn plugin, which the driver lists in the configuration it
+    # gives Yarn: through it, Yarn reads and checks the project and reports
+    # what it laid out.
+    plugin = repository_ctx.path(Label("//yarn/private/install:plugin.cjs"))
+
     # The driver and the modules it loads decide the installed tree as much as
     # the project does, so a change to any of them — an upgrade of rules_yarn
     # that changes only JavaScript — has to install again. `path` alone does
@@ -184,7 +187,6 @@ def _yarn_install_repository_impl(repository_ctx):
         "architectures": attr.supported_architectures,
         "build": attr.build,
         "bsdtar": str(bsdtar),
-        "cacheVersion": attr.cache_version,
         "hoisted": attr.hoisted,
         "host": attr.host,
         "installName": attr.install_name,
@@ -200,10 +202,12 @@ def _yarn_install_repository_impl(repository_ctx):
             [str(node), "<Node.js>"],
             [str(bsdtar), "<bsdtar>"],
             [str(js_yaml), "<js-yaml>"],
+            [str(plugin), "<rules_yarn plugin>"],
             [str(pins), "<pins file>"],
             [str(yarn), "<Yarn bundle>"],
         ],
         "pins": str(pins),
+        "plugin": str(plugin),
         "production": attr.production,
         "project": str(repository_ctx.path(project)),
         "workspaces": workspaces,
@@ -225,6 +229,10 @@ def _yarn_install_repository_impl(repository_ctx):
             tarballs[resolution] = str(repository_ctx.path(by_resolution[resolution]))
     if not errors:
         config["tarballs"] = tarballs
+
+        # The paths Yarn requests each tarball at, which Yarn computed in the
+        # plan step.
+        config["tarballPaths"] = {resolution: plan["paths"][resolution] for resolution in tarballs}
         repository_ctx.file("install_config.json", json.encode(config))
         _run(repository_ctx, node, [driver, "install", "install_config.json"], timeout = 3600)
         if repository_ctx.path("errors.json").exists:
@@ -529,7 +537,6 @@ yarn_install_repository = repository_rule(
     doc = "Installs a Yarn project's locked dependencies, as directory and symlink artifacts.",
     attrs = {
         "build": attr.string_list(),
-        "cache_version": attr.string(mandatory = True),
         "distribution": attr.string(mandatory = True, doc = "The Yarn distribution's repository, by the name the extension gives it."),
         "hoisted": attr.bool(doc = "Whether to give `:hoisted`, the whole project's hoisted layout."),
         "host": attr.string(mandatory = True, doc = "The host the install is fetched on, from the extension: `<os>_<cpu>`, on Linux `_<libc>`, then `_cs` or `_ci` for whether the output base's file system tells names apart by case. Part of the repository contents cache's key."),

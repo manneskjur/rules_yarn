@@ -1,7 +1,9 @@
 "use strict";
 // The driver's plan step reports every unreadable input as an error instead of
 // throwing: a throw fails the repository fetch, and with it the pin target
-// that repairs a bad pin file.
+// that repairs a bad pin file. The plan is Yarn's: the pinned Yarn reads the
+// project through rules_yarn's plugin, and a plugin that cannot run fails the
+// fetch, naming why.
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -9,7 +11,10 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const {plan} = require("../../yarn/private/install/driver.js");
+const {plan, pluginOutput} = require("../../yarn/private/install/driver.js");
+const {OUTPUT_VERSION} = require("../../yarn/private/install/plugin.cjs");
+
+const PLUGIN = path.join(__dirname, "../../yarn/private/install/plugin.cjs");
 
 const LOCK = "__metadata:\n  version: 10\n  cacheKey: 10c0\n\n\"root@workspace:.\":\n  version: 0.0.0-use.local\n  resolution: \"root@workspace:.\"\n  languageName: unknown\n  linkType: soft\n";
 
@@ -24,13 +29,14 @@ function configFor({packageJson = '{"name": "root"}', pins = "", lock = LOCK, wr
     project,
     pins: path.join(dir, "pins.json"),
     jsYaml: process.env.JS_YAML,
+    yarn: process.env.YARN_JS,
+    plugin: PLUGIN,
     installName: "npm",
     workspaces: [],
     patches: [],
     build: [],
     hoisted: false,
     yarnVersion: "4.18.0",
-    cacheVersion: "10",
     architectures: {},
     out: dir,
     paths: [[dir, "<install repository>"]],
@@ -44,17 +50,71 @@ for (const [what, options, message] of [
   ["a package.json that is not JSON", {packageJson: "{"}, /package\.json cannot be read as JSON/],
   ["a cache key that is not a string", {lock: LOCK.replace("cacheKey: 10c0", "cacheKey:\n    toString: bad")}, /`__metadata\.cacheKey` is missing or not a string/],
   ["a packageManager that is not a string", {packageJson: '{"name": "root", "packageManager": {"toString": "bad"}}'}, /`packageManager` is not a string/],
-  ["a lockfile that is not YAML", {lock: '__metadata:\n  version: "10\n'}, /yarn\.lock cannot be read as YAML/],
+  ["a lockfile that is not YAML", {lock: '__metadata:\n  version: "10\n'}, /yarn\.lock cannot be read by Yarn/],
   ["conditions that cannot be parsed", {
     lock: LOCK + '\n"p@npm:1.0.0":\n  version: 1.0.0\n  resolution: "p@npm:1.0.0"\n  conditions: garbage\n  languageName: node\n  linkType: hard\n',
     pins: JSON.stringify({version: 1, packages: {"p@npm:1.0.0": {url: "https://registry.example/p.tgz", integrity: "sha512-" + "A".repeat(86) + "=="}}}),
-  }, /yarn\.lock entry p@npm:1\.0\.0 has conditions "garbage" cannot be parsed/],
+  }, /yarn\.lock entry p@npm:1\.0\.0 has conditions "garbage", which Yarn cannot read/],
 ]) {
   test(`${what} is reported, not thrown`, () => {
     const result = plan(configFor(options));
     assert.ok(result.errors.some((e) => message.test(e)), result.errors.join("\n"));
   });
 }
+
+// rules_yarn's plugin fails closed: the plan and the layout are taken only
+// from the plugin, and a plugin that is missing, cannot load or wrote nothing
+// fails the fetch, naming why, rather than leaving a step undone.
+test("a missing plugin is refused before Yarn runs", () => {
+  const config = configFor({pins: JSON.stringify({version: 1, packages: {}})});
+  for (const plugin of [path.join(config.out, "absent.cjs"), undefined]) {
+    const result = plan({...config, plugin});
+    assert.equal(result.errors.length, 1, result.errors.join("\n"));
+    assert.match(result.errors[0], /^rules_yarn's Yarn plugin is not at /);
+  }
+});
+
+test("a plugin Yarn cannot load fails the plan, with Yarn's reason", () => {
+  const config = configFor({pins: JSON.stringify({version: 1, packages: {}})});
+  const plugin = path.join(config.out, "broken.cjs");
+  fs.writeFileSync(plugin, 'throw new Error("this plugin is broken");\n');
+  const result = plan({...config, plugin});
+  assert.equal(result.errors.length, 1, result.errors.join("\n"));
+  assert.match(result.errors[0], /^Yarn could not read the project for the install's checks:\n[\s\S]*this plugin is broken/);
+});
+
+test("a plugin that writes no plan fails the plan", () => {
+  // A plugin with the command, which does nothing.
+  const config = configFor({pins: JSON.stringify({version: 1, packages: {}})});
+  const plugin = path.join(config.out, "silent.cjs");
+  fs.writeFileSync(plugin, `module.exports = {name: "silent", factory: (require) => {
+  const {BaseCommand} = require("@yarnpkg/cli");
+  const {Option} = require("clipanion");
+  class Plan extends BaseCommand {
+    static paths = [["rules-yarn-plan"]];
+    input = Option.String("--input");
+    output = Option.String("--output");
+    async execute() { return 0; }
+  }
+  return {commands: [Plan]};
+}};
+`);
+  const result = plan({...config, plugin});
+  assert.equal(result.errors.length, 1, result.errors.join("\n"));
+  assert.match(result.errors[0], /^rules_yarn's Yarn plugin wrote no plan, so Yarn did not run it/);
+});
+
+test("the plugin's output is taken only when it is there and of this plugin's version", () => {
+  const dir = fs.mkdtempSync(path.join(process.env.TEST_TMPDIR || os.tmpdir(), "output-"));
+  const file = path.join(dir, "layout.json");
+  assert.throws(() => pluginOutput(file, "layout", "Yarn's output"), /^Error: rules_yarn's Yarn plugin wrote no layout, so Yarn did not run it:\nYarn's output$/);
+  fs.writeFileSync(file, JSON.stringify({version: OUTPUT_VERSION + 1, packages: [], links: []}));
+  assert.throws(() => pluginOutput(file, "layout", ""), /is not of version/);
+  fs.writeFileSync(file, "{");
+  assert.throws(() => pluginOutput(file, "layout", ""), /cannot be read as JSON/);
+  fs.writeFileSync(file, JSON.stringify({version: OUTPUT_VERSION, packages: [], links: []}));
+  assert.deepEqual(pluginOutput(file, "layout", ""), {version: OUTPUT_VERSION, packages: [], links: []});
+});
 
 test("whatever the install step throws is written as an error, and the driver exits normally", () => {
   // No tarballs in the configuration makes the install step throw before it
