@@ -264,19 +264,22 @@ def _yarn_install_repository_impl(repository_ctx):
     production = json.decode(repository_ctx.read("production.json"))
     repository_ctx.file("production.bzl", _production_bzl(production))
 
-    # The hoisted tree's layout, only when asked for; read here and not kept,
-    # since the generated target carries all of it.
+    # The hoisted layout, only when asked for; read here and not kept, since
+    # the generated target carries all of it, but for its listing, which is
+    # a file of the repository under `_rules_yarn/`, which no copied source
+    # may take.
     hoisted = None
     if attr.hoisted:
         hoisted = json.decode(repository_ctx.read("hoisted.json"))
         repository_ctx.delete("hoisted.json")
+        repository_ctx.file(_HOISTED_LISTING, hoisted["listing"], executable = False)
 
     # One store target per devirtualized locator any production entry or the
-    # hoisted tree holds; both derive its directory the same way.
+    # hoisted layout holds; both derive its directory the same way.
     stores = dict(production["stores"])
     for target, directory in (hoisted["stores"] if hoisted else {}).items():
         if stores.get(target, directory) != directory:
-            fail("rules_yarn: the store target {} is {} for production and {} for the hoisted tree".format(target, stores[target], directory))
+            fail("rules_yarn: the store target {} is {} for production and {} for the hoisted layout".format(target, stores[target], directory))
         stores[target] = directory
 
     # A package is built from its tarball, named by the tarball repository's
@@ -483,32 +486,39 @@ yarn_production(
         ))
     return "\n".join(out)
 
+# The hoisted layout's listing, written by the repository rule from the
+# driver's (production.js, hoistedListing).
+_HOISTED_LISTING = "_rules_yarn/hoisted/listing.txt"
+
 def _hoisted_target(hoisted):
     """The `yarn_hoisted` target, or nothing without `hoisted`."""
     if hoisted == None:
         return ""
     return """
-# The whole project's hoisted tree, one directory artifact (yarn_hoisted).
+# The whole project's hoisted layout, as data over the store targets
+# (yarn_hoisted).
 yarn_hoisted(
     name = "hoisted",
-    built = {built},
+    bins = {bins},
     directories = {directories},
     executables = {executables},
     links = {links},
+    listing = {listing},
+    made_executable = {made_executable},
     node_modules = ":node_modules",
     packages = {packages},
     stores = {stores},
-    tree_links = {tree_links},
     visibility = ["//visibility:public"],
 )
 """.format(
-        built = repr([p["path"] for p in hoisted["packages"] if p["built"]]),
+        bins = repr(hoisted["bins"]),
         directories = repr(hoisted["directories"]),
         executables = repr(hoisted["executables"]),
         links = repr(hoisted["links"]),
-        packages = repr({p["path"]: p["target"] for p in hoisted["packages"]}),
-        stores = repr(sorted({":" + p["target"]: True for p in hoisted["packages"]}.keys())),
-        tree_links = repr(hoisted["treeLinks"]),
+        listing = repr(_HOISTED_LISTING),
+        made_executable = repr(hoisted["madeExecutable"]),
+        packages = repr(hoisted["packages"]),
+        stores = repr(sorted({":" + target: True for target in hoisted["packages"].values()}.keys())),
     )
 
 def _workspace_path(label):
@@ -521,7 +531,7 @@ yarn_install_repository = repository_rule(
         "build": attr.string_list(),
         "cache_version": attr.string(mandatory = True),
         "distribution": attr.string(mandatory = True, doc = "The Yarn distribution's repository, by the name the extension gives it."),
-        "hoisted": attr.bool(doc = "Whether to give `:hoisted`, the whole project's hoisted tree."),
+        "hoisted": attr.bool(doc = "Whether to give `:hoisted`, the whole project's hoisted layout."),
         "host": attr.string(mandatory = True, doc = "The host the install is fetched on, from the extension: `<os>_<cpu>`, on Linux `_<libc>`, then `_cs` or `_ci` for whether the output base's file system tells names apart by case. Part of the repository contents cache's key."),
         "install_name": attr.string(mandatory = True),
         "lockfile": attr.label(mandatory = True, allow_single_file = True),

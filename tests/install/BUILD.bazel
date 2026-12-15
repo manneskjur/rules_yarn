@@ -91,7 +91,6 @@ sh_test(
     ],
     data = [
         "hoisted_test.js",
-        "//yarn/private/install:hoisted.js",
         "//yarn/private/install:layout.js",
         "//yarn/private/install:production.js",
         "//yarn/private/install:syml.js",

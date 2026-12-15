@@ -13,7 +13,7 @@
 //     workspace named in `production`, runs Yarn's own production focus of
 //     it and writes <out>/production.json (production.js); and when
 //     `hoisted` is true, runs Yarn's install of the whole project with the
-//     node-modules linker and writes <out>/hoisted.json.
+//     node-modules linker and writes <out>/hoisted.json, the layout as data.
 //
 // The configuration is written by the repository rule; design.md, "Yarn
 // computes the layout, offline, from the ruleset's configuration", is the
@@ -31,7 +31,7 @@ const extract = require("./extract.js");
 const {deriveLayout, withWrittenLinks} = require("./layout.js");
 const {buildErrors} = require("./builds.js");
 const {parseLockfile} = require("./lockfile.js");
-const {byBytes, deriveHoisted, deriveProduction, hoistedRefusals, productionRefusals} = require("./production.js");
+const {byBytes, deriveHoisted, deriveProduction, hoistedListing, hoistedRefusals, productionRefusals} = require("./production.js");
 const {candidates} = require("./sources.js");
 const {installedLocators, keepState} = require("./state.js");
 const {CARRIED, carriedFiles} = require("./yarnrc.js");
@@ -232,7 +232,7 @@ function load(config) {
   }
   // The workspaces named in `production`, by the name Yarn knows each by.
   // Refused here, before any Yarn run, are what a production focus or the
-  // hoisted tree cannot honour (production.js). An install given neither
+  // hoisted layout cannot honour (production.js). An install given neither
   // reads no workspace manifest here.
   if (typeof config.hoisted !== "boolean") errors.push("the driver configuration gives `hoisted` as neither true nor false");
   const hoisted = config.hoisted === true;
@@ -261,6 +261,7 @@ function load(config) {
   try {
     errors.push(...hoistedRefusals({
       hoisted,
+      build: config.build,
       architectures: config.architectures,
       yarnrc: config.yarnrc ? fs.readFileSync(config.yarnrc, "utf8") : null,
       manifests,
@@ -495,7 +496,7 @@ async function install(config) {
       }
     }
 
-    // The hoisted tree: Yarn's install of the whole project, dev
+    // The hoisted layout: Yarn's install of the whole project, dev
     // dependencies included, with the node-modules linker, on a fresh copy of
     // the project as staged, with the install's settings, cache and loopback
     // registry, as for production. The install above already held the
@@ -674,11 +675,12 @@ function productionLayouts(config, loaded, project, work, layout) {
 }
 
 // hoisted.json, for `hoisted`: each package location of the whole project's
-// hoisted tree with its store target and whether it is built, the links the
-// tree holds, the links into workspace and `link:` directories it gives as
-// data with the directories they lead to, the files Yarn's tree has
-// executable, by path under the project root, and the install's store
-// directory for each store target. Null when `hoisted` is false.
+// hoisted layout with its store target, the `.bin` entries among the package
+// locations, the links into workspace and `link:` directories with the
+// directories they lead to, the files Yarn's tree has executable and those
+// of them the install's directories do not, by path under the project root,
+// the install's store directory for each store target, and the layout's
+// listing (production.js, hoistedListing). Null when `hoisted` is false.
 function hoistedLayout(config, loaded, project, work, layout) {
   if (!config.hoisted) return {errors: [], hoisted: null};
   const locators = installedLocators(zlib.gunzipSync(fs.readFileSync(path.join(project, ".yarn", "install-state.gz"))), [fs.realpathSync(project), path.resolve(project)], config.yarnVersion);
@@ -694,15 +696,18 @@ function hoistedLayout(config, loaded, project, work, layout) {
     yaml: loaded.yaml,
   });
   if (derived.errors.length > 0) return {errors: derived.errors.map((e) => `\`hoisted\`: ${e}`), hoisted: null};
+  const under = (field) => derived.packages.flatMap((p) => p[field].map((f) => `${p.path}/${f}`)).sort(byBytes);
   return {
     errors: [],
     hoisted: {
-      packages: derived.packages.map((p) => ({path: p.path, target: p.target, built: p.built})),
-      treeLinks: derived.treeLinks,
+      packages: Object.fromEntries(derived.packages.map((p) => [p.path, p.target])),
+      bins: derived.bins,
       links: derived.links,
       directories: derived.directories,
-      executables: derived.packages.flatMap((p) => p.executables.map((e) => `${p.path}/${e}`)).sort(byBytes),
+      executables: under("executables"),
+      madeExecutable: under("madeExecutable"),
       stores: derived.stores,
+      listing: hoistedListing(derived),
     },
   };
 }

@@ -4,8 +4,8 @@
 use it: what `yarn.install` laid out, as Bazel artifacts, and what it was laid
 out for. `YarnProductionInfo` is a workspace's production closure, which an
 image places at Yarn's paths. `YarnHoistedInfo` is the whole project's
-hoisted tree, one directory artifact an action takes in place of an install
-of its own.
+hoisted layout, which an action stages at Yarn's paths in place of an
+install of its own.
 """
 
 YarnNodeModulesInfo = provider(
@@ -34,14 +34,16 @@ YarnProductionInfo = provider(
 )
 
 YarnHoistedInfo = provider(
-    doc = "The whole project's hoisted tree: what `yarn install` writes with Yarn's node-modules linker, dev dependencies included, as one directory artifact of the install's own package files. Its directory stands for the project root: it holds the root's `node_modules` and each workspace's `<workspace>/node_modules` that Yarn writes, and nothing of the project's own files.",
+    doc = "The whole project's hoisted layout: what `yarn install` writes with Yarn's node-modules linker, dev dependencies included, given as data over the install's own package artifacts, one directory artifact per package, for the consumer to place at Yarn's paths under the project root. Nothing is laid out and no action copies a package: README, \"Hoisted layout\", says how a consumer stages it.",
     fields = {
-        "tree": "The directory artifact (`File`, not a depset), so that an action takes the whole tree as one input. Each package location holds the install's files of its package (the built ones for a package named in `build`), and each link Yarn wrote that leads to a package location in the tree (`.bin` entries, links between locations) is a symlink with Yarn's relative target. Every file and directory is 0755, whatever Yarn's modes: Bazel digests a tree by its files' contents and execute bits, and uploads a locally produced output as executable while a remote executor reports the modes it finds, so a uniform execute bit is what makes the tree's digest the same wherever the assembly runs. Yarn's modes are in `executables`.",
-        "links": "dict from each link Yarn wrote that leads into a workspace or a `link:` directory, by its path under the project root, to its relative target exactly as Yarn wrote it. These are not in `tree`: the consumer creates them where it stages the project.",
+        "packages": "dict from each location Yarn's node-modules linker installs a package at, by its path under the project root (`node_modules/foo`, `node_modules/@s/bar`, `packages/backend/node_modules/baz`, nested `node_modules/a/node_modules/b`), to the install's directory artifact (`File`) of that package: the store target `:store/<name>@<version>-<hash>` that `YarnProductionInfo` uses too, shared by every location of one devirtualized locator, compared byte for byte with Yarn's tree at fetch. A location may lie inside another (nested), so a consumer that links locations to their directories creates the outer one as a directory of links to the package's entries; fetching refuses a package that ships files in its own root `node_modules`, so the nested locations are the only entries a consumer adds there.",
+        "bins": "dict from each `.bin` entry Yarn writes that leads into a package location, by its path under the project root, to its relative target exactly as Yarn wrote it. The only links Yarn writes among package locations; any other is refused at fetch.",
+        "links": "dict from each link Yarn wrote that leads into a workspace or a `link:` directory, by its path under the project root, to its relative target exactly as Yarn wrote it: the root's links to its workspaces, a workspace's `link:` dependency, and a `.bin` entry leading into one of them.",
         "directories": "list of the project directories `links` lead into: workspaces and `link:` directories, whose files the consumer places.",
-        "built": "list of the package locations, by path under the project root, that hold a package named in `build`: they are in `tree`, built; listed so a consumer can assert them.",
-        "executables": "list of the files, by path under the project root, whose owner execute bit Yarn's tree has set, under umask 022: data, for a consumer that applies Yarn's modes itself, since every file of `tree` is 0755. It covers Yarn's tree only, not files a native build adds to a package named in `build`.",
-        "listing": "A file listing `tree`, one entry per line in byte order of path: `d <path>`, `f <x or -> <sha256> <path>`, `l <path> -> <target>`. It is written from a walk of the assembled tree on disk, each file's owner execute bit as found, not from what the assembly was given, so two trees with the same listing hold the same paths, bytes, execute bits and link targets, which is what Bazel's digest of a tree depends on.",
+        "files": "depset of the package directory artifacts, each once, for an action's inputs. `DefaultInfo.files` is this depset.",
+        "executables": "list of the files, by path under the project root, whose owner execute bit Yarn's tree has set, under umask 022: Yarn's modes, as data. The package artifacts carry the modes of their own extraction, which Bazel reports as 555 for every file of an artifact it produced locally and an executor reports as it found them, so Yarn's modes hold only where a consumer applies them.",
+        "made_executable": "list of the files of `executables` that the install's package directory does not have executable: the `.bin` targets Yarn makes executable. Where a package artifact keeps its tarball's modes, as one produced on a remote executor does, these are not executable in it; a consumer that runs one must run it through `node` or apply the bit in its own copy.",
+        "listing": "A file, the layout's listing, one line per entry, in byte order of path within each kind, kinds in this order: `p <path> <store target> <sha256>` per package location, the digest taken over the package directory's paths, bytes, owner execute bits and link targets; `b <path> -> <target>` per bin; `l <path> -> <target>` per link; `d <path>` per directory; `x <path>` per executable; `m <path>` per file of `made_executable`. It names nothing of the host, so two hosts give the same layout exactly when they give the same listing. Also the `listing` output group.",
         "architectures": "dict with the `os`, `cpu` and `libc` lists the packages were installed for, as `YarnNodeModulesInfo` has it.",
         "yarn_version": "The Yarn version that laid the tree out.",
         "node_version": "The Node.js version that ran it, as `process.version` reports it.",
