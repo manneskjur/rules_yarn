@@ -309,6 +309,8 @@ function serve(tarballs, paths) {
 // project. Each is given explicitly, null where it does not apply:
 //
 // - loopback: the loopback registry's URL, for a run that fetches;
+// - architectures: the install's `supported_architectures`, Yarn's
+//   `supportedArchitectures` when it names any;
 // - plugin: rules_yarn's plugin (plugin.cjs), listed by its path, for a run
 //   that asks the plugin anything;
 // - layout: where the plugin's hook writes the installed layout, for the
@@ -316,6 +318,11 @@ function serve(tarballs, paths) {
 function installSettings({loopback, architectures, plugin, layout}) {
   for (const [name, value] of Object.entries({loopback, plugin, layout})) {
     if (value !== null && typeof value !== "string") throw new Error(`installSettings needs \`${name}\` as a string or null`);
+  }
+  // Left unsaid, Yarn would take the host's architectures: the install's own
+  // are given, as a mapping, or null where none are declared.
+  if (architectures !== null && (typeof architectures !== "object" || Array.isArray(architectures))) {
+    throw new Error("installSettings needs `architectures` as a mapping or null");
   }
   if (layout !== null && plugin === null) throw new Error("installSettings cannot have the layout written without the plugin");
   const rc = {enableNetwork: false};
@@ -325,7 +332,7 @@ function installSettings({loopback, architectures, plugin, layout}) {
     rc.unsafeHttpWhitelist = ["127.0.0.1"];
   }
   rc.injectEnvironmentFiles = [];
-  if (architectures && Object.keys(architectures).length > 0) rc.supportedArchitectures = architectures;
+  if (architectures !== null && Object.keys(architectures).length > 0) rc.supportedArchitectures = architectures;
   if (plugin !== null) rc.plugins = [{path: plugin}];
   if (layout !== null) rc.rulesYarnLayoutPath = layout;
   return rc;
@@ -505,8 +512,14 @@ async function install(config) {
   }
 
   // What Yarn laid out, as the plugin's hook reported it.
-  const installed = pluginOutput(layoutFile, "layout", installOutput);
-  const layout = deriveLayout(installed);
+  let installed;
+  let layout;
+  try {
+    installed = pluginOutput(layoutFile, "layout", installOutput);
+    layout = deriveLayout(installed);
+  } catch (e) {
+    return {errors: [`the install's layout cannot be taken from Yarn: ${e.message}`]};
+  }
   const disabled = new Set(installed.packages.filter((p) => p.disabled).map((p) => p.location));
   const readManifest = (dir) => {
     try {

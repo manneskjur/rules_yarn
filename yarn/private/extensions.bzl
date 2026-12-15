@@ -182,13 +182,17 @@ def host_of(os_name, os_arch, ldd, case_sensitive):
 
     Its system and CPU as the install repository rule names them, and on Linux
     its libc as our own reading of the header of `/usr/bin/ldd` names it,
-    `unknown` when that decides nothing. This is our policy, not Yarn's code:
-    a module extension cannot run Yarn, so the driver holds the value against
-    the libc Yarn's published `nodeUtils.getArchitecture()` reports for the
-    install. Last, `cs` or `ci`: whether the output base's file system tells
-    names apart by case, which decides whether packages whose paths differ
-    only by case can sit side by side. The driver checks the value against
-    the host it runs on (`reproducibility` in driver.js).
+    `unknown` when that decides nothing. This is our policy, not Yarn's code.
+    The extension could ask Yarn (`module_ctx.execute`), but only with Node.js
+    available at extension time, for this one value; instead the driver holds
+    the value against the libc Yarn's published `nodeUtils.getArchitecture()`
+    reports for the install, and a mismatch fails closed: the install
+    repository is not marked reproducible (`repo_metadata`), so Bazel does not
+    cache its contents as reproducible. Last,
+    `cs` or `ci`: whether the output base's file system tells names apart by
+    case, which decides whether packages whose paths differ only by case can
+    sit side by side. The driver checks the whole value against the host it
+    runs on (`reproducibility` in driver.js).
 
     Args:
         os_name: `module_ctx.os.name`.

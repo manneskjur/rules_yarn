@@ -1,10 +1,19 @@
 "use strict";
 // The layout is derived from what rules_yarn's plugin reports of an install
 // (plugin.cjs), and the links it produces must be the ones Yarn itself
-// writes. The `.layout.json` fixtures are the plugin's report of installs of
-// these projects by the pinned Yarn 4.18.0 with the pnpm linker; the golden
-// `.links.tsv` files hold every symlink Yarn's pnpm linker wrote for the same
-// projects, read back from disk with readlink.
+// writes. Each case says what its expectation rests on (its witness):
+//
+// - the golden `.links.tsv` files: every symlink Yarn 4.18.0's pnpm linker
+//   wrote for these projects, read back from disk with readlink when they
+//   were recorded, before the plugin existed;
+// - the `.layout.json` fixtures: the packages, their locations, executables
+//   and locators, as the plugin reported them for installs of the same
+//   projects by the same Yarn. They hold no links: a case's links are the
+//   golden ones, so no expectation about links comes from the plugin's own
+//   output (that the plugin reports the links Yarn wrote is held against
+//   readlink by plugin_test.js, on live installs);
+// - the cases' own synthetic layouts (`layoutOf`), for what no fixture holds,
+//   with expectations from the rules the case states.
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -13,9 +22,23 @@ const path = require("node:path");
 const {deriveLayout} = require("../../yarn/private/install/layout.js");
 
 const data = (name) => path.join(__dirname, "testdata", name);
-const installed = (name) => JSON.parse(fs.readFileSync(data(`${name}.layout.json`), "utf8"));
 const golden = (name) => fs.readFileSync(data(`${name}.links.tsv`), "utf8").trim().split("\n")
   .map((line) => line.split("\t")).map(([p, target]) => ({path: p, target}));
+
+// The layout the plugin reports, its links taken from the golden recording:
+// each link's owner is the directory whose node_modules holds it (a store
+// package's owner its `package` directory beside them), its target resolved
+// under the project.
+function installed(name) {
+  const report = JSON.parse(fs.readFileSync(data(`${name}.layout.json`), "utf8"));
+  const links = golden(name).map(({path: p, target}) => {
+    const m = /^(?:(.*)\/)?node_modules\/((?:@[^/]+\/)?[^/]+)$/.exec(p);
+    const above = m[1] ?? ".";
+    const owner = above.startsWith("node_modules/.store/") ? `${above}/package` : above;
+    return {owner, name: m[2], path: p, target: path.posix.normalize(path.posix.join(path.posix.dirname(p), target))};
+  });
+  return {...report, links};
+}
 
 const sortLinks = (links) => [...links].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 
@@ -40,12 +63,14 @@ function layoutOf({workspaces = ["."], stores = {}, directories = [], links = {}
 }
 
 test("every link Yarn writes for a project with patched and platform packages", () => {
+  // Witness: the golden links, which are also the input's; this holds that the derivation keeps every one, relativised as Yarn wrote it.
   const layout = deriveLayout(installed("esbuild_typescript"));
   assert.deepEqual(sortLinks(layout.links), sortLinks(golden("esbuild_typescript")));
   assert.deepEqual(layout.projectLinks, []);
 });
 
 test("every link Yarn writes for workspaces with a peer dependency, workspace links held apart", () => {
+  // Witness: the golden links; which one is a workspace link is read from the project's layout (packages/b is a workspace).
   const layout = deriveLayout(installed("workspaces_peers"));
   const all = golden("workspaces_peers");
   assert.deepEqual(sortLinks(layout.projectLinks), [{path: "packages/a/node_modules/b", target: "../../b", directory: "packages/b"}]);
@@ -53,6 +78,7 @@ test("every link Yarn writes for workspaces with a peer dependency, workspace li
 });
 
 test("every package directory Yarn wrote is a package directory, platform packages Yarn disabled included", () => {
+  // Witness: the golden links' self-links, against the fixture's package locations.
   // Each package the pnpm linker writes links to itself from beside its
   // directory (`<store>/node_modules/<name>` to `../package`, or two levels
   // up for a scoped name): those links, read from disk, name every one.
@@ -65,6 +91,7 @@ test("every package directory Yarn wrote is a package directory, platform packag
 });
 
 test("executables of the root's direct dependencies are linked under .bin, as Yarn reads each package's bin", () => {
+  // Witness: the packages' published `bin` fields (esbuild 0.25.0: esbuild; typescript 5.6.3: tsc, tsserver).
   const layout = deriveLayout(installed("esbuild_typescript"));
   assert.deepEqual(sortLinks(layout.bins), [
     {path: "node_modules/.bin/esbuild", target: "../esbuild/bin/esbuild"},
@@ -74,6 +101,7 @@ test("executables of the root's direct dependencies are linked under .bin, as Ya
 });
 
 test("each package location names its locator, and without its virtual part the locator its tarball is pinned for", () => {
+  // Witness: Yarn's locator syntax (`<name>@virtual:<hash>#<reference>`) and the lockfile's resolutions.
   const layout = deriveLayout(installed("workspaces_peers"));
   const dom = Object.keys(layout.locators).find((p) => p.includes("/react-dom-virtual-"));
   assert.match(layout.locators[dom], /^react-dom@virtual:[0-9a-f]+#npm:18\.3\.1$/);
@@ -114,6 +142,7 @@ test("a command named __proto__ is a command like any other", () => {
 // what it reaches through Yarn's links; the layout records which installed
 // packages and `.bin` entries that is.
 test("each direct dependency reaches the installed packages Yarn links it to, each once; a workspace link is no dependency's", () => {
+  // Witness: the packages' published dependencies (react 18.3.1 needs loose-envify, which needs js-tokens; react-dom adds scheduler) and the golden links' store names.
   const layout = deriveLayout(installed("workspaces_peers"));
   assert.deepEqual(layout.dependencies, [
     {path: "packages/a/node_modules/react", packages: [
@@ -165,6 +194,7 @@ test("a link a Bazel target name cannot hold is refused, naming it", () => {
 });
 
 test("every installed package's link to itself ends the walk where it starts", () => {
+  // Witness: typescript 5.6.3 has no dependencies, so its walk is itself alone.
   const layout = deriveLayout(installed("esbuild_typescript"));
   for (const dependency of layout.dependencies) assert.equal(new Set(dependency.packages).size, dependency.packages.length);
   const typescript = layout.dependencies.find((d) => d.path === "node_modules/typescript");
@@ -179,6 +209,7 @@ test("a dependency name that is not `name` or `@scope/name` is refused", () => {
 });
 
 test("links to a workspace and to a link: directory are project links, as Yarn writes them", () => {
+  // Witness: the golden links and the project's manifests (backend links app and plain, the root rootplain).
   const layout = deriveLayout(installed("links"));
   assert.deepEqual(sortLinks(layout.projectLinks), [
     {path: "node_modules/rootplain", target: "../vendor/plain", directory: "vendor/plain"},

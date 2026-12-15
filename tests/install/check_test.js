@@ -44,7 +44,27 @@ function entry(resolution, lines = []) {
 
 // The lockfile's entries, each a block of text, for a test to drop or change.
 const blocks = (lock) => lock.split(/\n(?=\n)/);
-const withoutEntries = (lock, drop) => blocks(lock).filter((b) => !resolutionsOf(b).some(drop)).join("\n");
+// Without the entries whose resolution `drop` picks, and without the
+// dependency lines that named them, as Yarn would write the lockfile of a
+// project without those dependencies.
+function withoutEntries(lock, drop) {
+  const kept = [];
+  const named = [];
+  for (const b of blocks(lock)) {
+    if (!resolutionsOf(b).some(drop)) {
+      kept.push(b);
+      continue;
+    }
+    const key = /^\n?"(.*)":$/m.exec(b);
+    for (const descriptor of key ? key[1].split(", ") : []) {
+      const m = /^((?:@[^@/]+\/)?[^@]+)@(.*?)(?:::.*)?$/.exec(descriptor);
+      if (m) named.push(`    ${m[1]}: ${JSON.stringify(m[2])}`);
+    }
+  }
+  return kept
+    .map((b) => b.split("\n").filter((l) => !named.includes(l)).join("\n").replace(/^ {2}dependencies:\n(?! {4})/m, ""))
+    .join("\n");
+}
 const withResolution = (lock, prefix, to) => blocks(lock).map((b) => {
   const [resolution] = resolutionsOf(b);
   return resolution && resolution.startsWith(prefix) ? b.replace(`resolution: ${JSON.stringify(resolution)}`, `resolution: ${JSON.stringify(to)}`) : b;
@@ -63,23 +83,49 @@ function base(lockName) {
   };
 }
 
+// The manifests of the workspaces a lockfile records, by directory, as the
+// project Yarn would have written that lockfile for: each with its name, and
+// the dependencies the lockfile records for it, those it marks optional as
+// optional dependencies; read by js-yaml, not by Yarn. The root has `input.packageJson` under it and lists
+// the others. A lockfile js-yaml cannot read, or without a root, gives the
+// root `input.packageJson` alone.
+function manifestsOf(input) {
+  let entries;
+  try {
+    entries = require(process.env.JS_YAML).load(input.lock);
+  } catch {
+    entries = null;
+  }
+  const out = new Map();
+  for (const entry of Object.values(entries && typeof entries === "object" ? entries : {})) {
+    const m = entry && typeof entry.resolution === "string" ? /^((?:@[^@/]+\/)?[^@]+)@workspace:(.+)$/.exec(entry.resolution) : null;
+    if (!m) continue;
+    const manifest = {name: m[1]};
+    for (const [dep, range] of Object.entries(entry.dependencies ?? {})) {
+      const optional = entry.dependenciesMeta?.[dep]?.optional === true;
+      const field = optional ? "optionalDependencies" : "dependencies";
+      manifest[field] = {...manifest[field], [dep]: range};
+    }
+    if (entry.peerDependencies) manifest.peerDependencies = entry.peerDependencies;
+    out.set(m[2], manifest);
+  }
+  const others = [...out.keys()].filter((d) => d !== ".");
+  out.set(".", {...input.packageJson, ...out.get("."), ...(others.length > 0 ? {workspaces: others} : {})});
+  return out;
+}
+
 // The driver's plan for `input`, as the repository rule asks for it.
 function planOf(input) {
   const dir = fs.mkdtempSync(path.join(process.env.TEST_TMPDIR || os.tmpdir(), "check-"));
   const project = path.join(dir, "stage", "project");
   fs.mkdirSync(project, {recursive: true});
-  // The project as it would be on disk: every workspace the lockfile names,
-  // reached by the root's \`workspaces\`, and any stray manifests besides.
-  const named = [...input.lock.matchAll(/^ {2}resolution: "((?:@[^@"/]+\/)?[^@"]+)@workspace:([^"]+)"$/gm)]
-    .map(([, name, dir]) => [dir, name])
-    .filter(([dir]) => dir !== ".");
-  const manifests = [...named, ...Object.entries(input.strays ?? {})];
-  for (const [dir, name] of manifests) {
+  // The project as it would be on disk when Yarn wrote the lockfile: each
+  // workspace the lockfile records, with the dependencies it records for it,
+  // reached by the root's `workspaces`, and any stray manifests besides.
+  for (const [dir, manifest] of [...manifestsOf(input), ...Object.entries(input.strays ?? {}).map(([d, name]) => [d, {name}])]) {
     fs.mkdirSync(path.join(project, dir), {recursive: true});
-    fs.writeFileSync(path.join(project, dir, "package.json"), JSON.stringify({name}));
+    fs.writeFileSync(path.join(project, dir, "package.json"), JSON.stringify(manifest));
   }
-  const root = named.length > 0 ? {...input.packageJson, workspaces: named.map(([dir]) => dir)} : input.packageJson;
-  fs.writeFileSync(path.join(project, "package.json"), JSON.stringify(root));
   fs.writeFileSync(path.join(project, "yarn.lock"), input.lock);
   fs.writeFileSync(path.join(dir, "pins.json"), JSON.stringify(input.pins));
   try {
@@ -206,6 +252,18 @@ test("a patch on something other than an npm package is named", () => {
   assert.match(errorsOf(input).join("\n"), /patch.*not supported/);
 });
 
+test("a patch path starting with ~/ that leaves the project is named as the lockfile writes it", () => {
+  const input = withPatch("lib@patch:lib@npm%3A1.0.0#~/../evil.patch::version=1.0.0&hash=1&locator=root%40workspace%3A.");
+  assert.match(errorsOf(input).join("\n"), /applies the patch ~\/\.\.\/evil\.patch, which is not inside the project/);
+});
+
+test("a patch whose locator Yarn cannot read is named as such, not as a patch of something other than npm", () => {
+  const input = withPatch("lib@patch:lib@npm%3A1.0.0#./p.patch::version=1.0.0&hash=1&locator=a%40");
+  const errors = errorsOf(input);
+  assert.ok(errors.some((e) => /^yarn\.lock entry lib@patch:.* is a patch Yarn cannot read: ./.test(e)), errors.join("\n"));
+  assert.ok(!errors.some((e) => /can only apply to an npm: package/.test(e)), errors.join("\n"));
+});
+
 test("a patch path starting with ~/ is relative to the project root, as Yarn reads it", () => {
   const input = withPatch("lib@patch:lib@npm%3A1.0.0#~/patches/lib.patch::version=1.0.0&hash=1&locator=a%40workspace%3Apackages%2Fa");
   assert.match(errorsOf(input).join("\n"), /patches\/lib\.patch.*not listed/);
@@ -314,8 +372,9 @@ test("a resolution with a malformed escape is reported as unreadable, where Yarn
   assert.ok(errors.some((e) => /without a recognisable resolution: "is-number@npm:%ZZ"/.test(e)), errors.join("\n"));
 });
 
-// The lockfile, as the install reads it: what Yarn itself reads, held to the
-// shape Yarn 2 and later write.
+// The lockfile, as the install reads it: what Yarn itself reads. Yarn reads
+// a Yarn 1 lockfile, and one without __metadata, as a lockfile without
+// packages, telling them apart by `Project.lockfileLastVersion`.
 test("a Yarn 1 lockfile is refused, by its header", () => {
   const input = base("esbuild_typescript.lock");
   input.lock = "# THIS IS AN AUTOGENERATED FILE. DO NOT EDIT THIS FILE DIRECTLY.\n# yarn lockfile v1\n\n\nis-number@^7.0.0:\n  version \"7.0.0\"\n  resolved \"https://registry.yarnpkg.com/is-number/-/is-number-7.0.0.tgz\"\n";
@@ -338,16 +397,22 @@ test("a lockfile Yarn cannot read is refused, with Yarn's reason", () => {
   }
 });
 
-test("a lockfile entry that is not a mapping is refused", () => {
+test("a lockfile entry that is not a mapping is refused, naming it, with Yarn's reason", () => {
   const input = base("esbuild_typescript.lock");
   input.lock += '\n"x@npm:1.0.0": text\n';
-  assert.deepEqual(errorsOf(input), ['yarn.lock entry "x@npm:1.0.0" is not a mapping']);
+  const errors = errorsOf(input);
+  assert.equal(errors.length, 1, errors.join("\n"));
+  assert.match(errors[0], /^yarn\.lock entry "x@npm:1\.0\.0" cannot be read by Yarn: .*resolution/);
 });
 
-test("a lockfile entry Yarn cannot read is refused, with Yarn's reason", () => {
+test("every lockfile entry Yarn cannot read is named, though Yarn stops at the first", () => {
   const input = base("esbuild_typescript.lock");
   input.lock += '\n"x@npm:1.0.0":\n  version: 1.0.0\n  languageName: node\n  linkType: hard\n';
-  assert.match(errorsOf(input).join("\n"), /^Yarn cannot read the project: .*resolution/);
+  input.lock += '\n"y@npm:1.0.0":\n  version: 1.0.0\n  languageName: node\n  linkType: hard\n';
+  const errors = errorsOf(input);
+  assert.equal(errors.length, 2, errors.join("\n"));
+  assert.match(errors[0], /^yarn\.lock entry "x@npm:1\.0\.0" cannot be read by Yarn: .*resolution/);
+  assert.match(errors[1], /^yarn\.lock entry "y@npm:1\.0\.0" cannot be read by Yarn: .*resolution/);
 });
 
 // A project whose root depends on two versions of a native package (each with
@@ -381,7 +446,7 @@ const BUILD_LOCK = `__metadata:
   languageName: node
   linkType: hard
 
-"native@npm:0.9.0":
+"native-old@npm:native@0.9.0":
   version: 0.9.0
   resolution: "native@npm:0.9.0"
   dependencies:
@@ -427,7 +492,7 @@ test("a package named for building without a locked node-gyp is refused, naming 
   assert.deepEqual(errorsOf(buildInput(["is-number"])), [
     "`build` names is-number, but yarn.lock entry is-number@npm:7.0.0 has no node-gyp dependency to build it with",
   ]);
-  const oneVersionWithout = BUILD_LOCK.replace(/("native@npm:0\.9\.0":\n(?:.*\n)*?)  dependencies:\n    node-gyp: "npm:latest"\n/, "$1");
+  const oneVersionWithout = BUILD_LOCK.replace(/("native-old@npm:native@0\.9\.0":\n(?:.*\n)*?)  dependencies:\n    node-gyp: "npm:latest"\n/, "$1");
   assert.deepEqual(errorsOf(buildInput(["native"], oneVersionWithout)), [
     "`build` names native, but yarn.lock entry native@npm:0.9.0 has no node-gyp dependency to build it with",
   ]);
@@ -567,10 +632,12 @@ test("a conditional package some dependent needs without marking it optional is 
 test("a conditional package that is a patch's source is fetched whatever the platform, as Yarn fetches it", () => {
   // fsevents is darwin-only, but Yarn's built-in patch takes it as a source,
   // which is not an optional dependency: Yarn records its checksum and fetches
-  // it on every platform. Measured on a project depending on jest and webpack.
+  // it on every platform. Measured on a project depending on jest and webpack;
+  // the entries' shape is as Yarn 4.18.0 writes them for a project with an
+  // optional dependency on fsevents ~2.3.2 (its node-gyp dependency left out).
   const lock = [
     "__metadata:", "  version: 10", "  cacheKey: 10c0", "",
-    '"app@workspace:.":', "  version: 0.0.0-use.local", '  resolution: "app@workspace:."', "  dependencies:", '    fsevents: "patch:fsevents@npm%3A~2.3.2#optional!builtin<compat/fsevents>"', "  dependenciesMeta:", "    fsevents:", "      optional: true", "  languageName: unknown", "  linkType: soft", "",
+    '"app@workspace:.":', "  version: 0.0.0-use.local", '  resolution: "app@workspace:."', "  dependencies:", '    fsevents: "npm:~2.3.2"', "  dependenciesMeta:", "    fsevents:", "      optional: true", "  languageName: unknown", "  linkType: soft", "",
     '"fsevents@npm:~2.3.2":', "  version: 2.3.3", '  resolution: "fsevents@npm:2.3.3"', "  checksum: 10c0/" + "a".repeat(128), "  conditions: os=darwin", "  languageName: node", "  linkType: hard", "",
     '"fsevents@patch:fsevents@npm%3A~2.3.2#optional!builtin<compat/fsevents>":', "  version: 2.3.3", '  resolution: "fsevents@patch:fsevents@npm%3A2.3.3#optional!builtin<compat/fsevents>::version=2.3.3&hash=df0bf1"', "  conditions: os=darwin", "  languageName: node", "  linkType: hard", "",
   ].join("\n");

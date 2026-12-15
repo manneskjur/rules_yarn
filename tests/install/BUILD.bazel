@@ -372,6 +372,7 @@ sh_test(
     ],
     data = [
         "plugin_test.js",
+        "//tests/fixture_registry:harness",
         "//yarn/private/install:archive.js",
         "//yarn/private/install:builds.js",
         "//yarn/private/install:check.js",

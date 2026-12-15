@@ -17,16 +17,20 @@
 // - `yarn rules-yarn-plan --input <file> --output <file>`: before any
 //   install, reads the project as Yarn reads it (`Project.find`, which parses
 //   the lockfile and nothing else: no cache, no install state, no network),
-//   applies the ruleset's refusals (check.js) and chooses the tarballs to
-//   fetch for the configured architectures.
+//   applies the ruleset's refusals (check.js), and resolves it from the
+//   lockfile alone (`Project.resolveEverything` with `lockfileOnly`, which
+//   neither fetches nor writes) to take the tarballs Yarn fetches for the
+//   configured architectures.
 // - `yarn rules-yarn-lockfile --output <file>`: the lockfile's `npm:` entries
 //   as Yarn reads them, for the pin target.
 // - The `afterAllInstalled` hook: when the configuration sets
 //   `rulesYarnLayoutPath`, writes there what the install laid out — every
 //   installed package's locator and location as the linker that installed it
 //   reports them (`Linker.findPackageLocation`), its executables as Yarn
-//   reads them (`Package.bin`), and the dependency links the pnpm linker
-//   wrote, read from disk, which is the tree Node.js resolves through.
+//   reads them (`Package.bin`), each workspace's scripts, and the dependency
+//   links the pnpm linker wrote, read from disk, which is the tree Node.js
+//   resolves through, each held to the link Yarn's model of the project
+//   gives it.
 //
 // Every output is written to a file the driver names and has removed first,
 // and carries OUTPUT_VERSION, so that the driver can tell an output of this
@@ -44,9 +48,9 @@ module.exports = {
   OUTPUT_VERSION,
   factory: (yarnRequire) => {
     const {BaseCommand} = yarnRequire("@yarnpkg/cli");
-    const {Cache, Configuration, Project, SettingsType, ThrowReport, nodeUtils, structUtils} = yarnRequire("@yarnpkg/core");
+    const {Cache, Configuration, InstallMode, LinkType, Project, SettingsType, ThrowReport, nodeUtils, structUtils} = yarnRequire("@yarnpkg/core");
     const {npath} = yarnRequire("@yarnpkg/fslib");
-    const {parseSyml} = yarnRequire("@yarnpkg/parsers");
+    const {parseSyml, stringifySyml} = yarnRequire("@yarnpkg/parsers");
     const {patchUtils} = yarnRequire("@yarnpkg/plugin-patch");
     const {NpmSemverFetcher} = yarnRequire("@yarnpkg/plugin-npm");
     const {Option} = yarnRequire("clipanion");
@@ -58,22 +62,57 @@ module.exports = {
     };
 
     // The project at the command's working directory, read by Yarn, or the
-    // reason it cannot be: the lockfile is first held to the ruleset's own
-    // policy (check.js, `readLockfile`), since Project.find accepts some
-    // lockfiles the install must not.
+    // reasons it cannot be, with the lockfile's `__metadata` (whose cache key
+    // Yarn does not keep). Yarn reads a lockfile without `__metadata` as one
+    // without packages, and sets `lockfileLastVersion` to -1 when it is a
+    // Yarn 1 lockfile and leaves it null otherwise; both are refused.
     async function readProject(context) {
       const configuration = await Configuration.find(context.cwd, context.plugins);
       if (configuration.projectCwd === null) return {errors: ["Yarn finds no project in the install's copy of it"]};
-      const text = fs.readFileSync(path.join(npath.fromPortablePath(configuration.projectCwd), "yarn.lock"), "utf8");
-      const lockfile = check.readLockfile(api, text);
-      if (lockfile.errors.length > 0) return {errors: lockfile.errors};
+      const lockfile = path.join(npath.fromPortablePath(configuration.projectCwd), "yarn.lock");
+      if (!fs.existsSync(lockfile)) return {errors: ["the project has no yarn.lock"]};
       let project;
       try {
         ({project} = await Project.find(configuration, context.cwd));
       } catch (e) {
-        return {errors: [`Yarn cannot read the project: ${e.message}`]};
+        return {errors: await unreadable(configuration, context.cwd, lockfile, e)};
       }
-      return {errors: [], configuration, project, lockfile};
+      if (project.lockfileLastVersion === -1) return {errors: ["yarn.lock is a Yarn 1 lockfile; only lockfiles written by Yarn 2 or later can be installed"]};
+      if (project.lockfileLastVersion === null) return {errors: ["yarn.lock has no __metadata block; it was not written by Yarn 2 or later"]};
+      const metadata = parseSyml(fs.readFileSync(lockfile, "utf8")).__metadata;
+      return {errors: [], configuration, project, metadata};
+    }
+
+    // Why Project.find failed. It stops at the first entry it cannot read, so
+    // each entry is read by it alone, with the lockfile's `__metadata`, in a
+    // lockfile written in its place (the command runs in a copy of the
+    // project) and put back after; each entry Yarn refuses is named. A
+    // lockfile Yarn cannot parse, or one whose entries Yarn reads alone, gives
+    // Yarn's reason.
+    async function unreadable(configuration, cwd, lockfile, error) {
+      const text = fs.readFileSync(lockfile, "utf8");
+      let root;
+      try {
+        root = parseSyml(text);
+      } catch {
+        return [`yarn.lock cannot be read by Yarn: ${error.message}`];
+      }
+      const errors = [];
+      if (root !== null && typeof root === "object" && Object.hasOwn(root, "__metadata")) {
+        try {
+          for (const key of Object.keys(root).filter((k) => k !== "__metadata").sort()) {
+            fs.writeFileSync(lockfile, stringifySyml({__metadata: root.__metadata, [key]: root[key]}));
+            try {
+              await Project.find(configuration, cwd);
+            } catch (e) {
+              errors.push(`yarn.lock entry ${JSON.stringify(key)} cannot be read by Yarn: ${e.message}`);
+            }
+          }
+        } finally {
+          fs.writeFileSync(lockfile, text);
+        }
+      }
+      return errors.length > 0 ? errors : [`Yarn cannot read the project: ${error.message}`];
     }
 
     class PlanCommand extends BaseCommand {
@@ -88,10 +127,17 @@ module.exports = {
           writeOutput(this.output, {errors: read.errors});
           return 0;
         }
-        const {configuration, project, lockfile} = read;
-        const architectures = configuration.getSupportedArchitectures();
-        const planned = check.plan(api, {configuration, project, lockfile, architectures, input});
-        writeOutput(this.output, {...planned, architectures});
+        const {configuration, project, metadata} = read;
+        const errors = check.refusals(api, {configuration, project, metadata, input});
+        let fetched = null;
+        try {
+          await project.resolveEverything({lockfileOnly: true, report: new ThrowReport()});
+          fetched = check.tarballs(api, project);
+          errors.push(...fetched.errors);
+        } catch (e) {
+          errors.push(...check.unresolvable(api, project, e));
+        }
+        writeOutput(this.output, errors.length > 0 ? {errors} : {errors: [], tarballs: fetched.tarballs, paths: fetched.paths});
         return 0;
       }
     }
@@ -122,16 +168,22 @@ module.exports = {
       if (linker !== "pnpm") throw new Error(`the install runs the pnpm linker, but Yarn ran ${linker}`);
       const report = new ThrowReport();
       const root = npath.fromPortablePath(project.cwd);
-      const relative = (p) => path.relative(root, npath.fromPortablePath(p)).split(path.sep).join("/") || ".";
+      const relative = (p) => path.relative(root, p).split(path.sep).join("/") || ".";
+      const byText = ([a], [b]) => (a < b ? -1 : a > b ? 1 : 0);
+
+      // Each installed package's location, from the linker that installed it.
+      const accessible = [...project.accessibleLocators].map((hash) => {
+        const pkg = project.storedPackages.get(hash);
+        if (pkg === undefined) throw new Error(`Yarn installed a package it did not store (${hash})`);
+        return [structUtils.stringifyLocator(pkg), pkg];
+      }).sort(byText);
+      const locations = new Map();
       const packages = [];
-      const sorted = [...project.storedPackages.values()]
-        .map((pkg) => [structUtils.stringifyLocator(pkg), pkg])
-        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-      for (const [locator, pkg] of sorted) {
-        if (!project.accessibleLocators.has(pkg.locatorHash)) continue;
+      for (const [locator, pkg] of accessible) {
         const owner = configuration.getLinkers().find((l) => l.supportsPackage(pkg, {project}));
         if (!owner) throw new Error(`no linker of the install's Yarn supports ${locator}`);
-        const location = await owner.findPackageLocation(pkg, {project, report});
+        const location = npath.fromPortablePath(await owner.findPackageLocation(pkg, {project, report}));
+        locations.set(pkg.locatorHash, location);
         packages.push({
           locator,
           devirtualized: structUtils.stringifyLocator(structUtils.isVirtualLocator(pkg) ? structUtils.devirtualizeLocator(pkg) : pkg),
@@ -139,42 +191,89 @@ module.exports = {
           linkType: pkg.linkType,
           workspace: project.tryWorkspaceByLocator(pkg) !== null,
           disabled: project.disabledLocators.has(pkg.locatorHash),
-          bin: Object.fromEntries([...pkg.bin].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
+          bin: Object.fromEntries([...pkg.bin].sort(byText)),
         });
       }
+      const locationOf = (pkg) => {
+        const location = locations.get(pkg.locatorHash);
+        if (location === undefined) throw new Error(`${structUtils.stringifyLocator(pkg)} is a dependency Yarn did not install`);
+        return location;
+      };
 
-      // The dependency links of the root, each workspace and each package the
-      // linker wrote to disk, each a link or refused.
-      const links = [];
-      const owners = new Map();
-      for (const workspace of project.workspaces) owners.set(relative(workspace.cwd), path.join(npath.fromPortablePath(workspace.cwd), "node_modules"));
-      for (const pkg of packages) {
-        if (pkg.linkType !== "HARD") continue;
-        owners.set(pkg.location, path.join(root, path.dirname(pkg.location), "node_modules"));
+      // The dependency links of each installed package and workspace, as
+      // Yarn's model of the project gives them to the pnpm linker
+      // (`Project.linkEverything`): in the `node_modules` a workspace or a
+      // HARD package has for its dependencies (a `link:` directory has
+      // none, and a workspace's peer instance shares its workspace's), one
+      // per dependency, named as the dependency is declared, to where the
+      // package it resolves to is installed — a workspace's peer instance
+      // devirtualized, as the linker places it — and, for a package that is
+      // not a workspace and does not depend on its own name, one to itself.
+      const owners = [];
+      for (const [, pkg] of accessible) {
+        const isWorkspace = project.tryWorkspaceByLocator(pkg) !== null;
+        if (isWorkspace ? structUtils.isVirtualLocator(pkg) : pkg.linkType !== LinkType.HARD) continue;
+        const location = locationOf(pkg);
+        const modules = isWorkspace ? path.join(location, "node_modules") : path.join(path.dirname(location), "node_modules");
+        const expected = new Map();
+        let self = false;
+        for (const descriptor of pkg.dependencies.values()) {
+          const hash = project.storedResolutions.get(descriptor.descriptorHash);
+          const dependency = hash === undefined ? undefined : project.storedPackages.get(hash);
+          if (dependency === undefined) throw new Error(`Yarn resolved no package for ${structUtils.stringifyDescriptor(descriptor)}, a dependency of ${structUtils.stringifyLocator(pkg)}`);
+          if (descriptor.identHash === pkg.identHash) self = true;
+          const placed = structUtils.isVirtualLocator(dependency) && project.tryWorkspaceByLocator(dependency) !== null ? structUtils.devirtualizeLocator(dependency) : dependency;
+          expected.set(structUtils.stringifyIdent(descriptor), locationOf(placed));
+        }
+        if (!self && !isWorkspace) expected.set(structUtils.stringifyIdent(pkg), location);
+        owners.push([relative(location), modules, expected]);
       }
-      for (const [owner, modules] of [...owners].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
-        if (!fs.existsSync(modules)) continue;
-        const read = (name) => {
-          const link = path.join(modules, name);
-          if (!fs.lstatSync(link).isSymbolicLink()) {
-            throw new Error(`${relative(link)} is not a link, though Yarn's pnpm linker writes a link for every dependency`);
+
+      // Every link on disk, each held to the one Yarn's model gives: a link
+      // missing, pointing elsewhere, or not Yarn's, is refused, so the layout
+      // reports the tree Node.js resolves through only when it is Yarn's.
+      const links = [];
+      const wrong = [];
+      for (const [owner, modules, expected] of owners.sort(byText)) {
+        const onDisk = new Map();
+        if (fs.existsSync(modules)) {
+          const read = (name) => {
+            const link = path.join(modules, name);
+            onDisk.set(name, fs.lstatSync(link).isSymbolicLink() ? path.resolve(path.dirname(link), fs.readlinkSync(link)) : null);
+          };
+          // Names starting with `.` are the linker's own (`.store`, `.bin`).
+          for (const name of fs.readdirSync(modules).filter((n) => !n.startsWith(".")).sort()) {
+            if (!name.startsWith("@")) {
+              read(name);
+              continue;
+            }
+            for (const scoped of fs.readdirSync(path.join(modules, name)).sort()) read(`${name}/${scoped}`);
           }
-          links.push({owner, name, path: relative(link), target: relative(path.resolve(modules, path.dirname(name), fs.readlinkSync(link)))});
-        };
-        // Names starting with `.` are the linker's own (`.store`, `.bin`).
-        for (const name of fs.readdirSync(modules).filter((n) => !n.startsWith(".")).sort()) {
-          if (!name.startsWith("@")) {
-            read(name);
-            continue;
+        }
+        for (const name of [...new Set([...expected.keys(), ...onDisk.keys()])].sort()) {
+          const link = relative(path.join(modules, name));
+          const want = expected.get(name);
+          const have = onDisk.get(name);
+          if (want === undefined) {
+            wrong.push(`${link} is on disk, but Yarn gives ${owner} no dependency ${name}`);
+          } else if (have === undefined) {
+            wrong.push(`${link} is missing, though Yarn links ${owner}'s dependency ${name} to ${relative(want)}`);
+          } else if (have === null) {
+            wrong.push(`${link} is not a link, though Yarn links ${owner}'s dependency ${name} to ${relative(want)}`);
+          } else if (have !== want) {
+            wrong.push(`${link} links to ${relative(have)}, though Yarn links ${owner}'s dependency ${name} to ${relative(want)}`);
+          } else {
+            links.push({owner, name, path: link, target: relative(have)});
           }
-          for (const scoped of fs.readdirSync(path.join(modules, name)).sort()) read(`${name}/${scoped}`);
         }
       }
+      if (wrong.length > 0) throw new Error(`the installed tree is not the one Yarn laid out:\n${wrong.join("\n")}`);
+
       // Each workspace's script names as Yarn read its manifest.
       const scripts = Object.fromEntries(
         project.workspaces
-          .map((workspace) => [relative(workspace.cwd), [...workspace.manifest.scripts.keys()].sort()])
-          .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+          .map((workspace) => [relative(npath.fromPortablePath(workspace.cwd)), [...workspace.manifest.scripts.keys()].sort()])
+          .sort(byText),
       );
       return {
         architecture: nodeUtils.getArchitecture(),
@@ -196,9 +295,17 @@ module.exports = {
       hooks: {
         // Runs after the linkers, with the project as installed; Yarn does not
         // run it when the install fails.
-        async afterAllInstalled(project) {
+        async afterAllInstalled(project, options) {
           const file = project.configuration.get("rulesYarnLayoutPath");
           if (file === null) return;
+          // Only an install that links reports a layout: the default mode,
+          // and `skip-build`, which links without running builds. Any other
+          // mode (`update-lockfile` writes the lockfile and links nothing) is
+          // refused, so no unlinked tree is reported.
+          const mode = options && options.mode;
+          if (mode !== undefined && mode !== null && mode !== InstallMode.SkipBuild) {
+            throw new Error(`rules_yarn's layout is taken only from an install that links, not one in mode ${mode}`);
+          }
           writeOutput(npath.fromPortablePath(file), await layoutOf(project));
         },
       },

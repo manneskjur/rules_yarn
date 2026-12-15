@@ -19,53 +19,18 @@
 // Yarn hands its plugins (`api`): the packages are `Project.find`'s, each
 // reference is read by `structUtils.parseRange`, a patch by
 // `patchUtils.parseLocator`, a tarball's path by
-// `NpmSemverFetcher.getLocatorUrl`, the cache key by `Cache.getCacheKey`, a
-// platform condition by `structUtils.isPackageCompatible` against
-// `Configuration.getSupportedArchitectures`. What is left here is the
-// ruleset's own policy; where Yarn publishes nothing for a question, the
-// answer here is the ruleset's own rule, not a copy of Yarn's code, and says
-// so.
+// `NpmSemverFetcher.getLocatorUrl`, the cache key by `Cache.getCacheKey`, and
+// which packages are fetched is what Yarn's own lockfile-only resolution
+// (`Project.resolveEverything`) leaves enabled for the configured
+// architectures. What is left here is the ruleset's own policy; where Yarn
+// publishes nothing for a question, the answer here is the ruleset's own
+// rule, not a copy of Yarn's code, and says so.
 
 const path = require("node:path").posix;
 
 const SHA512 = /^sha512-[A-Za-z0-9+/]{86}==$/;
 
 const byString = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-
-// The ruleset's own rule, not Yarn's: a lockfile written by Yarn 1 starts
-// with comment lines, one of them `# yarn lockfile v1`. Yarn's `parseSyml`
-// reads such a file with an older grammar, and `Project.find` then finds no
-// `__metadata` and reads no package from it, without failing, so the install
-// refuses it here, by its header, and refuses any lockfile without a
-// `__metadata` mapping below.
-function isYarn1Lockfile(text) {
-  for (const line of text.split(/\r?\n/)) {
-    if (!line.startsWith("#")) return false;
-    if (/^#\s*yarn\s+lockfile\s+v1\s*$/i.test(line)) return true;
-  }
-  return false;
-}
-
-// The lockfile as Yarn's own parser reads it (`parseSyml`, which
-// `Project.find` reads it with), held to the shape Yarn 2 and later write: a
-// `__metadata` mapping and a mapping per entry.
-function readLockfile(api, text) {
-  if (isYarn1Lockfile(text)) return {errors: ["yarn.lock is a Yarn 1 lockfile; only lockfiles written by Yarn 2 or later can be installed"]};
-  let root;
-  try {
-    root = api.parseSyml(text);
-  } catch (e) {
-    return {errors: [`yarn.lock cannot be read by Yarn: ${e.message}`]};
-  }
-  const isMapping = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
-  if (!isMapping(root) || !isMapping(root.__metadata)) {
-    return {errors: ["yarn.lock has no __metadata block; it was not written by Yarn 2 or later"]};
-  }
-  for (const [key, entry] of Object.entries(root)) {
-    if (!isMapping(entry)) return {errors: [`yarn.lock entry ${JSON.stringify(key)} is not a mapping`]};
-  }
-  return {errors: [], metadata: root.__metadata};
-}
 
 // A project-relative path that stays inside the project, or null.
 function insideProject(from, file) {
@@ -83,20 +48,22 @@ function insideProject(from, file) {
 // path from the project's root when it starts with `~/`, absolute, or
 // relative to the package declaring the patch, which Yarn's exported
 // `patchUtils.isParentRequired` tells.
+// Each kind but `builtin` gives the path as the lockfile writes it
+// (`written`) and the path it names (`path`).
 function patchPathKind(api, file) {
-  if (api.patchUtils.isParentRequired(file)) return {kind: "relative", path: file.slice(file.lastIndexOf("!") + 1)};
   const bare = file.slice(file.lastIndexOf("!") + 1);
+  if (api.patchUtils.isParentRequired(file)) return {kind: "relative", path: bare, written: bare};
   if (/^builtin<[^>]+>$/.test(bare)) return {kind: "builtin"};
-  if (bare.startsWith("~/")) return {kind: "project", path: bare.slice(2)};
-  return {kind: "absolute", path: bare};
+  if (bare.startsWith("~/")) return {kind: "project", path: bare.slice(2), written: bare};
+  return {kind: "absolute", path: bare, written: bare};
 }
 
 class Checker {
-  constructor(api, {configuration, project, lockfile, input}) {
+  constructor(api, {configuration, project, metadata, input}) {
     this.api = api;
     this.configuration = configuration;
     this.project = project;
-    this.lockfile = lockfile;
+    this.metadata = metadata;
     this.input = input;
     this.workspaces = new Set([".", ...input.workspaces]);
     this.patches = new Set(input.patches);
@@ -116,7 +83,14 @@ class Checker {
 
   // The workspace directory a locator names, or null.
   workspaceOf(locatorText) {
-    const locator = this.api.structUtils.tryParseLocator(locatorText);
+    let locator;
+    try {
+      locator = this.api.structUtils.tryParseLocator(locatorText);
+    } catch {
+      // tryParseLocator throws, rather than returning null, for a reference
+      // it cannot make (`bad@unknown`).
+      return null;
+    }
     const range = locator && this.range(locator);
     return range && range.protocol === "workspace:" ? range.selector : null;
   }
@@ -160,13 +134,13 @@ class Checker {
     let patch;
     try {
       patch = patchUtils.parseLocator(pkg);
-    } catch {
-      patch = null;
+    } catch (e) {
+      this.errors.push(`yarn.lock entry ${resolution} is a patch Yarn cannot read: ${e.message}`);
+      return;
     }
-    const sourceRange = patch && this.range(patch.sourceLocator);
+    const sourceRange = this.range(patch.sourceLocator);
     if (!sourceRange || sourceRange.protocol !== "npm:") {
-      const source = this.range(pkg);
-      this.errors.push(`yarn.lock entry ${resolution} patches ${source ? source.source : pkg.reference}, which is not supported: a patch can only apply to an npm: package`);
+      this.errors.push(`yarn.lock entry ${resolution} patches ${structUtils.stringifyLocator(patch.sourceLocator)}, which is not supported: a patch can only apply to an npm: package`);
       return;
     }
     if (!this.npm(resolution, sourceRange)) return;
@@ -185,13 +159,13 @@ class Checker {
         // which has to be a workspace for the file to be part of the project.
         const owner = parent ? this.workspaceOf(parent) : null;
         if (owner === null) {
-          this.errors.push(`yarn.lock entry ${resolution} applies the patch ${read.path} relative to ${parent ?? "an unknown package"}, which is not a workspace`);
+          this.errors.push(`yarn.lock entry ${resolution} applies the patch ${read.written} relative to ${parent ?? "an unknown package"}, which is not a workspace`);
           continue;
         }
         inside = insideProject(owner, read.path);
       }
       if (inside === null) {
-        this.errors.push(`yarn.lock entry ${resolution} applies the patch ${read.path}, which is not inside the project`);
+        this.errors.push(`yarn.lock entry ${resolution} applies the patch ${read.written}, which is not inside the project`);
       } else if (!this.patches.has(inside)) {
         this.errors.push(`yarn.lock entry ${resolution} applies the patch ${inside}, which is not listed in the install's \`patches\``);
       }
@@ -230,7 +204,7 @@ class Checker {
 
   run() {
     const {structUtils, Cache} = this.api;
-    const cacheKey = this.lockfile.metadata.cacheKey;
+    const cacheKey = this.metadata.cacheKey;
     if (typeof cacheKey !== "string") {
       this.errors.push("yarn.lock's `__metadata.cacheKey` is missing or not a string");
     } else {
@@ -325,73 +299,61 @@ class Checker {
       }
     }
   }
-
-  // The npm: entries to fetch for an architecture set. Yarn leaves out a
-  // conditional package only when it is incompatible and in `optionalBuilds` —
-  // reached through optional dependencies (Project.ts) — and those are exactly
-  // the packages whose checksum Cache.ts keeps out of the lockfile
-  // (`unstablePackages`). So this leaves one out only when it has conditions, no
-  // recorded checksum, every dependency on it marked optional, and is
-  // incompatible: never more than Yarn leaves out. A package reached another way
-  // — as a patch's source, like the darwin-only fsevents Yarn's built-in patch
-  // takes — keeps its checksum and is fetched on every platform, as Yarn fetches
-  // it. Fetching a package Yarn ends up not needing costs a download; missing
-  // one it does need fails the install loudly when the loopback server refuses
-  // the request.
-  tarballs(architectures) {
-    const {structUtils} = this.api;
-    const project = this.project;
-    const required = new Set();
-    for (const pkg of project.originalPackages.values()) {
-      for (const descriptor of pkg.dependencies.values()) {
-        const target = project.storedResolutions.get(descriptor.descriptorHash);
-        const meta = pkg.dependenciesMeta.get(structUtils.stringifyIdent(descriptor));
-        const optional = meta !== undefined && meta.get(null) !== undefined && meta.get(null).optional === true;
-        if (target !== undefined && !optional) required.add(target);
-      }
-    }
-    const tarballs = [];
-    const paths = {};
-    for (const pkg of project.originalPackages.values()) {
-      if (!pkg.reference.startsWith("npm:")) continue;
-      const resolution = structUtils.stringifyLocator(pkg);
-      if (pkg.conditions && !project.storedChecksums.has(pkg.locatorHash) && !required.has(pkg.locatorHash)) {
-        let compatible;
-        try {
-          compatible = structUtils.isPackageCompatible(pkg, architectures);
-        } catch (e) {
-          this.errors.push(`yarn.lock entry ${resolution} has conditions ${JSON.stringify(pkg.conditions)}, which Yarn cannot read: ${e.message}`);
-          continue;
-        }
-        if (!compatible) continue;
-      }
-      let url;
-      try {
-        url = this.api.NpmSemverFetcher.getLocatorUrl(pkg);
-      } catch (e) {
-        this.errors.push(`yarn.lock entry ${resolution} names no tarball Yarn can fetch: ${e.message}`);
-        continue;
-      }
-      tarballs.push(resolution);
-      // Yarn asks for the tarball at this path, and if that fails at the same
-      // path with `%2f` spelled `/` (NpmSemverFetcher.fetchFromNetwork, a
-      // private method); the loopback server answers both.
-      const fallback = url.replace(/%2f/g, "/");
-      paths[resolution] = fallback === url ? [url] : [url, fallback];
-    }
-    return {tarballs, paths};
-  }
 }
 
-// The install's plan: every refusal, and when there is none, the npm: entries
-// to fetch for `architectures` and the paths Yarn requests each at.
-// input: {workspaces, patches, pins, build, installName, yarnVersion}.
-function plan(api, {configuration, project, lockfile, architectures, input}) {
-  const checker = new Checker(api, {configuration, project, lockfile, input});
-  const errors = checker.run();
-  const {tarballs, paths} = checker.tarballs(architectures);
-  if (errors.length > 0) return {errors};
-  return {errors: [], tarballs, paths};
+// The refusals of the project as Yarn read it (`Project.find`, before any
+// resolution). input: {workspaces, patches, pins, build, installName,
+// yarnVersion}; metadata: the lockfile's `__metadata`.
+function refusals(api, {configuration, project, metadata, input}) {
+  return new Checker(api, {configuration, project, metadata, input}).run();
+}
+
+// Why Yarn's lockfile-only resolution failed: each entry whose conditions
+// Yarn cannot evaluate, by name, or else Yarn's own reason.
+function unresolvable(api, project, error) {
+  const errors = [];
+  for (const pkg of project.originalPackages.values()) {
+    if (pkg.conditions == null) continue;
+    try {
+      api.structUtils.isPackageCompatible(pkg, {os: [], cpu: [], libc: []});
+    } catch (e) {
+      errors.push(`yarn.lock entry ${api.structUtils.stringifyLocator(pkg)} has conditions ${JSON.stringify(pkg.conditions)}, which Yarn cannot read: ${e.message}`);
+    }
+  }
+  return errors.length > 0 ? errors.sort(byString) : [`Yarn cannot resolve the project from its lockfile: ${error.message}`];
+}
+
+// The npm: tarballs Yarn fetches for the project, after its lockfile-only
+// resolution: what Yarn's fetch step takes (every stored resolution but the
+// virtual packages, which are not fetched, and the packages Yarn disabled
+// for the configured architectures, `Project.disabledLocators`, which it
+// mocks instead), of those the ones the registry serves. With the paths Yarn
+// requests each at.
+function tarballs(api, project) {
+  const {structUtils} = api;
+  const errors = [];
+  const out = [];
+  const paths = {};
+  for (const hash of new Set(project.storedResolutions.values())) {
+    const pkg = project.storedPackages.get(hash);
+    if (pkg === undefined) throw new Error(`Yarn resolved a package it did not store (${hash})`);
+    if (structUtils.isVirtualLocator(pkg) || project.disabledLocators.has(hash) || !pkg.reference.startsWith("npm:")) continue;
+    const resolution = structUtils.stringifyLocator(pkg);
+    let url;
+    try {
+      url = api.NpmSemverFetcher.getLocatorUrl(pkg);
+    } catch (e) {
+      errors.push(`yarn.lock entry ${resolution} names no tarball Yarn can fetch: ${e.message}`);
+      continue;
+    }
+    out.push(resolution);
+    // Yarn asks for the tarball at this path, and if that fails at the same
+    // path with `%2f` spelled `/` (NpmSemverFetcher.fetchFromNetwork, a
+    // private method); the loopback server answers both.
+    const fallback = url.replace(/%2f/g, "/");
+    paths[resolution] = fallback === url ? [url] : [url, fallback];
+  }
+  return {errors: errors.sort(byString), tarballs: out.sort(byString), paths};
 }
 
 // The lockfile's npm: entries the pin target pins: each with its ident and
@@ -413,4 +375,4 @@ function npmEntries(api, project) {
   return out.sort((a, b) => byString(a.resolution, b.resolution));
 }
 
-module.exports = {isYarn1Lockfile, npmEntries, patchPathKind, plan, readLockfile};
+module.exports = {npmEntries, patchPathKind, refusals, tarballs, unresolvable};

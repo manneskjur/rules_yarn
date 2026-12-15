@@ -2,8 +2,9 @@
 // rules_yarn's Yarn plugin (plugin.cjs), run by the pinned Yarn as the driver
 // runs it: listed by path in the configuration the driver writes, with the
 // driver's environment. The ground truth is what Yarn writes to disk, read
-// back here with readlink, and the lockfile Yarn reads. Each project here
-// needs no registry: its packages are workspaces and `link:` directories.
+// back here with readlink, and the lockfile Yarn reads. The first projects
+// need no registry: their packages are workspaces and `link:` directories;
+// the last is installed from the fixture registry.
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -150,4 +151,144 @@ test("the lockfile command lists each npm: entry with its name and version, and 
     {resolution: "@s/x@npm:1.0.0-beta.1", ident: "@s/x", version: "1.0.0-beta.1"},
     {resolution: "is-number@npm:7.0.0", ident: "is-number", version: "7.0.0"},
   ]});
+});
+
+// A project of registry packages, installed by the pinned Yarn from the
+// fixture registry (tests/fixture_registry), so that the store layout is
+// exercised: a scoped package, an alias, a cycle, platform packages of which
+// the declared architectures disable some, one package with a peer placed at
+// two locations by two dependents with other peers, and a workspace with a
+// peer, which Yarn instantiates virtually.
+const REGISTRY = path.join(__dirname, "../fixture_registry/fixture_registry.js");
+let registry = null;
+function registryUrl() {
+  if (registry === null) {
+    const state = fs.mkdtempSync(path.join(process.env.TEST_TMPDIR || os.tmpdir(), "registry-"));
+    const child = cp.spawn(process.execPath, [REGISTRY, state], {stdio: "ignore"});
+    registry = {child, port: null};
+    const portFile = path.join(state, "port");
+    const deadline = Date.now() + 20000;
+    while (!(fs.existsSync(portFile) && fs.readFileSync(portFile, "utf8").trim() !== "")) {
+      if (Date.now() > deadline) throw new Error("the fixture registry did not start");
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    }
+    registry.port = fs.readFileSync(portFile, "utf8").trim();
+  }
+  return `http://127.0.0.1:${registry.port}`;
+}
+test.after(() => {
+  if (registry !== null) registry.child.kill();
+});
+
+const ARCHITECTURES = {os: ["linux"], cpu: ["x64"], libc: ["glibc"]};
+const registrySettings = (layout, plugins = [PLUGIN]) => ({
+  ...installSettings({loopback: registryUrl(), architectures: ARCHITECTURES, plugin: PLUGIN, layout}),
+  plugins: plugins.map((p) => ({path: p})),
+});
+
+function registryProject() {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TEST_TMPDIR || os.tmpdir(), "plugin-registry-")));
+  for (const sub of ["home", "global", "cache", "tmp", "project/packages/w"]) fs.mkdirSync(path.join(dir, sub), {recursive: true});
+  const root = path.join(dir, "project");
+  fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({
+    name: "root", private: true, workspaces: ["packages/*"],
+    dependencies: {"left": "1.0.0", "al": "npm:left@1.0.0", "@fx/scoped": "1.0.0", "tool": "1.0.0", "cyc-a": "1.0.0", "pb-one": "1.0.0", "pb-two": "1.0.0", "w": "workspace:*"},
+  }));
+  fs.writeFileSync(path.join(root, "packages/w/package.json"), JSON.stringify({name: "w", version: "1.0.0", peerDependencies: {left: "*"}, dependencies: {right: "1.0.0"}}));
+  yarn(dir, registrySettings(null), ["install"], {YARN_ENABLE_IMMUTABLE_INSTALLS: "false", YARN_NODE_LINKER: "pnpm"});
+  fs.rmSync(path.join(root, "node_modules"), {recursive: true, force: true});
+  return {dir, root};
+}
+
+const installFrom = (dir, settings, allowFailure = false) => yarn(dir, settings, ["install", "--immutable", "--mode=skip-build"], {YARN_NODE_LINKER: "pnpm"}, allowFailure);
+
+// Every entry of every `node_modules` under the project, the store's
+// included, read from disk: a link by its path to its target, resolved, both
+// under the project; anything else by its path to null.
+function treeOnDisk(root) {
+  const out = {};
+  const read = (modules) => {
+    if (!fs.existsSync(modules)) return;
+    for (const name of fs.readdirSync(modules).filter((n) => !n.startsWith("."))) {
+      const names = name.startsWith("@") ? fs.readdirSync(path.join(modules, name)).map((s) => `${name}/${s}`) : [name];
+      for (const n of names) {
+        const link = path.join(modules, n);
+        out[path.relative(root, link)] = fs.lstatSync(link).isSymbolicLink() ? path.relative(root, path.resolve(path.dirname(link), fs.readlinkSync(link))) : null;
+      }
+    }
+  };
+  read(path.join(root, "node_modules"));
+  read(path.join(root, "packages/w/node_modules"));
+  const store = path.join(root, "node_modules/.store");
+  for (const slug of fs.existsSync(store) ? fs.readdirSync(store) : []) read(path.join(store, slug, "node_modules"));
+  return out;
+}
+
+test("the hook reports every link of an install from a registry, the store's included, as Yarn wrote them", () => {
+  const {dir, root} = registryProject();
+  const file = path.join(dir, "layout.json");
+  installFrom(dir, registrySettings(file));
+  const layout = pluginOutput(file, "layout", "");
+  const reported = Object.fromEntries(layout.links.map((l) => [l.path, l.target]));
+  // The witness: readlink over every node_modules Yarn wrote.
+  assert.deepEqual(reported, treeOnDisk(root));
+  // What the fixture registry's packages make of the tree, said without the
+  // plugin: the alias is left's own package; the cycle links both ways; the
+  // peer package sits at two locations, one per peer set; the platform
+  // packages the architectures disable are still laid out.
+  const at = (p) => reported[p];
+  assert.equal(at("node_modules/al"), at("node_modules/left"));
+  const cycA = at("node_modules/cyc-a");
+  const cycB = reported[`${path.dirname(cycA)}/node_modules/cyc-b`];
+  assert.equal(reported[`${path.dirname(cycB)}/node_modules/cyc-a`], cycA);
+  const peerOf = (dependent) => reported[`${path.dirname(at(`node_modules/${dependent}`))}/node_modules/peerbin`];
+  assert.notEqual(peerOf("pb-one"), peerOf("pb-two"));
+  assert.ok(at("packages/w/node_modules/right").startsWith("node_modules/.store/right-npm-1.0.0"), at("packages/w/node_modules/right"));
+  assert.ok(at("node_modules/w") === "packages/w", at("node_modules/w"));
+  const disabled = layout.packages.filter((p) => p.disabled).map((p) => p.locator).sort();
+  assert.deepEqual(disabled, ["tool-darwin-arm64@npm:1.0.0", "tool-darwin-x64@npm:1.0.0", "tool-linux-arm64@npm:1.0.0"]);
+  for (const p of layout.packages.filter((q) => q.disabled)) assert.ok(fs.existsSync(path.join(root, p.location)), p.location);
+});
+
+// A plugin listed before rules_yarn's, whose hook changes the tree after Yarn
+// linked it and before rules_yarn's hook reads it.
+function tamper(dir, action) {
+  const file = path.join(dir, "tamper.cjs");
+  fs.writeFileSync(file, `const fs = require("node:fs");
+const path = require("node:path");
+module.exports = {name: "tamper", factory: () => ({hooks: {async afterAllInstalled(project) {
+  const store = path.join(project.cwd, "node_modules", ".store");
+  const slug = (prefix) => fs.readdirSync(store).find((n) => n.startsWith(prefix));
+  const modules = path.join(store, slug("cyc-a-npm-1.0.0"), "node_modules");
+  ${action}
+}}})};
+`);
+  return file;
+}
+
+for (const [what, action, message] of [
+  ["a link removed", `fs.unlinkSync(path.join(modules, "cyc-b"));`, /node_modules\/\.store\/cyc-a-npm-1\.0\.0[^/]*\/node_modules\/cyc-b is missing, though Yarn links/],
+  ["a link pointing elsewhere", `fs.unlinkSync(path.join(modules, "cyc-b")); fs.symlinkSync(path.join("..", "..", slug("left-npm-1.0.0"), "package"), path.join(modules, "cyc-b"));`, /\/node_modules\/cyc-b links to node_modules\/\.store\/left-npm-1\.0\.0[^,]*, though Yarn links/],
+  ["a link Yarn did not write", `fs.symlinkSync("../package", path.join(modules, "extra"));`, /\/node_modules\/extra is on disk, but Yarn gives .* no dependency extra/],
+  ["a directory where a link belongs", `fs.unlinkSync(path.join(modules, "cyc-b")); fs.mkdirSync(path.join(modules, "cyc-b"));`, /\/node_modules\/cyc-b is not a link, though Yarn links/],
+  ["a package's dependency directory removed", `fs.rmSync(modules, {recursive: true});`, /\/node_modules\/cyc-a is missing, though Yarn links/],
+]) {
+  test(`${what} in the store fails the install, naming it, and no layout is written`, () => {
+    const {dir} = registryProject();
+    const file = path.join(dir, "layout.json");
+    const result = installFrom(dir, registrySettings(file, [tamper(dir, action), PLUGIN]), true);
+    assert.notEqual(result.status, 0, `${result.stdout}${result.stderr}`);
+    assert.match(`${result.stdout}${result.stderr}`, /the installed tree is not the one Yarn laid out/);
+    assert.match(`${result.stdout}${result.stderr}`, message);
+    assert.equal(fs.existsSync(file), false);
+  });
+}
+
+test("an install that links nothing reports no layout: update-lockfile is refused", () => {
+  const {dir} = project();
+  const file = path.join(dir, "layout.json");
+  const result = yarn(dir, withLayout(file), ["install", "--mode=update-lockfile"], {YARN_NODE_LINKER: "pnpm"}, true);
+  assert.notEqual(result.status, 0, `${result.stdout}${result.stderr}`);
+  assert.match(`${result.stdout}${result.stderr}`, /rules_yarn's layout is taken only from an install that links, not one in mode update-lockfile/);
+  assert.equal(fs.existsSync(file), false);
 });
