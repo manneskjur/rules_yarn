@@ -108,15 +108,17 @@ function listing(dir, skip) {
 }
 
 // A store directory's contents as one SHA-256, from its listing (above):
-// one line per entry in byte order of path, `d <path>`, `f <x or -> <sha256>
-// <path>` with the owner execute bit, or `l <path> -> <target>`, each line
-// ended by a newline. It depends on the paths, bytes, execute bits and link
-// targets a directory holds, which are what Bazel digests a directory
-// artifact by, and on nothing of the host.
+// one line per entry in byte order of path, `d <path>`, `f <sha256> <path>`
+// or `l <path> -> <target>`, each line ended by a newline. It depends on the
+// paths, bytes and link targets a directory holds, and on nothing of the
+// host. Modes are not in it: the directory artifact's modes are its
+// extraction's, which Bazel reports as 555 for an artifact it produced
+// locally, so a digest with them would not describe the artifact wherever
+// it was built; the listing gives Yarn's execute bits on lines of their own.
 function contentDigest(entries) {
   const lines = [...entries].sort(([a], [b]) => byBytes(a, b)).map(([k, v]) => {
     if (v.kind === "dir") return `d ${k.slice(0, -1)}`;
-    if (v.kind === "file") return `f ${v.exec ? "x" : "-"} ${v.sha} ${k}`;
+    if (v.kind === "file") return `f ${v.sha} ${k}`;
     if (v.kind === "link") return `l ${k} -> ${v.target}`;
     throw new Error(`${k} is neither a file, a directory nor a link`);
   });
@@ -136,7 +138,10 @@ function contentDigest(entries) {
 //                                             directory does not
 // The store target is named by the devirtualized locator's hash and the
 // digest by the directory's contents (contentDigest), so neither names a
-// path of the host.
+// path of the host. With the `x` and `m` lines, which say which files are
+// executable in Yarn's tree and which of them are not in the install's
+// directory (every other file is the same in both, deriveTree checks), it
+// gives each package directory's execute bits too.
 function hoistedListing({packages, contents, bins, links, directories}) {
   const sortedBy = (xs, key) => [...xs].sort((a, b) => byBytes(key(a), key(b)));
   const lines = [];
@@ -224,9 +229,9 @@ function deriveProduction(args) {
   return deriveTree({...args, kind: "production"});
 }
 
-// The whole project's hoisted tree: deriveTree for kind `hoisted`.
+// The whole project's hoisted layout: deriveTree for kind `hoisted`.
 function deriveHoisted(args) {
-  if (args.focus !== undefined) throw new Error("deriveHoisted takes no focus: the hoisted tree is the whole project's");
+  if (args.focus !== undefined) throw new Error("deriveHoisted takes no focus: the hoisted layout is the whole project's");
   return deriveTree({...args, kind: "hoisted"});
 }
 
@@ -359,7 +364,7 @@ function deriveTree({root, installRoot, installLocators, workspaces, linkDirecto
 
   // A workspace's own bin is linked only if its file exists, which it does
   // not in the manifests-only copy the focus runs in, and is made executable
-  // in the consumer's files. The hoisted tree refuses every workspace's bin
+  // in the consumer's files. The hoisted layout refuses every workspace's bin
   // before Yarn runs (hoistedRefusals).
   for (const dir of kind === "production" ? [focus, ...directories].filter((d) => workspaceSet.has(d)).sort(byBytes) : []) {
     let manifest;

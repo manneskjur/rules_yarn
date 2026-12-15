@@ -242,7 +242,7 @@ function digestOf(dir) {
       else if (st.isDirectory()) {
         lines.push(`d ${r}`);
         walk(r);
-      } else lines.push(`f ${(st.mode & 0o100) ? "x" : "-"} ${crypto.createHash("sha256").update(fs.readFileSync(path.join(dir, r))).digest("hex")} ${r}`);
+      } else lines.push(`f ${crypto.createHash("sha256").update(fs.readFileSync(path.join(dir, r))).digest("hex")} ${r}`);
     }
   };
   walk("");
@@ -267,7 +267,7 @@ const entriesOf = (dir) => {
   return out;
 };
 
-test("a content digest depends on paths, bytes, execute bits and link targets, and not on where the directory is", () => {
+test("a content digest depends on paths, bytes and link targets, and not on modes or where the directory is", () => {
   const spec = {"package.json": "{}", "lib/x.js": {content: "x\n", mode: 0o755}, "alias.js": {link: "lib/x.js"}};
   const a = tmp("hoisted-digest-"), b = tmp("hoisted-digest-");
   write(a, spec);
@@ -282,11 +282,11 @@ test("a content digest depends on paths, bytes, execute bits and link targets, a
     return contentDigest(entriesOf(c));
   };
   assert.notEqual(changed((c) => fs.writeFileSync(path.join(c, "package.json"), "{ }")), base, "bytes");
-  assert.notEqual(changed((c) => fs.chmodSync(path.join(c, "lib/x.js"), 0o644)), base, "execute bit");
   assert.notEqual(changed((c) => { fs.unlinkSync(path.join(c, "alias.js")); fs.symlinkSync("package.json", path.join(c, "alias.js")); }), base, "link target");
   assert.notEqual(changed((c) => fs.renameSync(path.join(c, "lib"), path.join(c, "lub"))), base, "path");
-  // Group and other bits are not part of it.
-  assert.equal(changed((c) => fs.chmodSync(path.join(c, "lib/x.js"), 0o700)), base);
+  // Modes are not part of it: the artifact's are its extraction's.
+  assert.equal(changed((c) => fs.chmodSync(path.join(c, "lib/x.js"), 0o644)), base);
+  assert.equal(changed((c) => fs.chmodSync(path.join(c, "package.json"), 0o555)), base);
 });
 
 test("the listing gives each location's store target and digest, then bins, links, directories, executables and those Yarn made executable, each in byte order", () => {
