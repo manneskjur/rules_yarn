@@ -1,0 +1,29 @@
+## 1. Plan
+
+- [x] 1.1 The rule, from the repository owner: no private implementation where a published API exists; reading a tool's documented output is fine, its private state files or copies of its internal functions are not. Scope of this layer: the install core (`yarn/private/install/`), not production, hoisted, the run, `.yarnrc.yml` carrying, workspace discovery or project plugins.
+- [x] 1.2 Spike, before code (design.md, Evidence): a plugin listed by path loads offline and is given the bundle's modules; `afterAllInstalled` runs after linking and not after a failed install; `findPackageLocation` over `accessibleLocators`; `Project.find` reads the lockfile offline; the three gaps with no published API.
+
+## 2. Tests first
+
+- [x] 2.1 `tests/install/check_test.js`: every refusal and the tarball choice through the driver's plan step and the pinned Yarn (64 cases), the cases of `lockfile_test.js` and `conditions_test.js` among them, and the messages that change.
+- [x] 2.2 `tests/install/plugin_test.js`: the hook's report of an install by the pinned Yarn against the links on disk; nothing written without a layout path, nor after a failed install; a missing plugin stops Yarn; a plugin without the hook leaves no layout, which is refused; each workspace's scripts as Yarn read them; the lockfile command's list.
+- [x] 2.3 `tests/install/driver_test.js`: a missing plugin, a plugin Yarn cannot load, a plugin that writes no plan, and the output's presence and version.
+- [x] 2.4 `tests/install/layout_test.js` over the plugin's report of `esbuild_typescript`, `workspaces_peers` and `links`, installed again by the pinned Yarn with the plugin, against the golden `.links.tsv`; the `withWrittenLinks` regression case kept; the new refusals.
+
+## 3. Implementation
+
+- [x] 3.1 `plugin.cjs`: `rules-yarn-plan`, `rules-yarn-lockfile`, the `afterAllInstalled` hook and `rulesYarnLayoutPath`.
+- [x] 3.2 `check.js` over Yarn's API; `conditions.js`, `lockfile.js`, `sources.js` removed.
+- [x] 3.3 `layout.js` over the plugin's report; `binsOf` and `withWrittenLinks` removed.
+- [x] 3.4 `driver.js`: the plan runs Yarn; the install lists the plugin and takes the hook's layout; `getLibc` and the cache key re-implementation removed; `installSettings` with every setting explicit; `scriptNames` removed, each workspace's scripts taken from the hook. `state.js`: `installedLocators` removed.
+- [x] 3.5 `repository.bzl`, `extensions.bzl`, `versions.bzl`: the plugin's path, `tarballPaths`; `cache_version` and `YARN_CACHE_VERSIONS` removed.
+- [x] 3.6 `pin.cjs` and the pin entry: the lockfile's entries through the plugin.
+- [x] 3.7 README.
+
+## 4. Verification
+
+- [x] 4.1 `bazel test //tests/install:all` on macOS arm64: 14 of 14 pass (`check_test` 64 of 64).
+- [x] 4.2 `bazel test` of `//tests/integration:install_targets_test`, `install_workspaces_test`, `install_tarballs_test`, `install_refusals_test`, `install_reproducible_test`, `production_test`, `hoisted_test`, `install_pin_file_test` and `run_scripts_test` on macOS arm64: 9 of 9 pass, on the plugin commit and again on the scripts follow-up.
+- [x] 4.3 Each new guard seen red by reverting it alone, failing its own case: the plugin missing, the plugin's output missing and of another version, Yarn's plan status, `installSettings`' explicit arguments and layout-needs-plugin, `isYarn1Lockfile`, the listed workspace Yarn does not take, and `deriveLayout`'s HARD-outside-`node_modules`, shared location, link type, link owner and unknown target. The `$` of `patchPathKind`'s `builtin<name>` test stays green reverted: Yarn's `patchUtils.isParentRequired` already reads `builtin<x>/…` as relative, so the case is refused as outside the project before the test runs (moving the loose test ahead of Yarn's turns its case red).
+- [ ] 4.4 A reviewer without this conversation reviews the change. (The parent session.)
+- [ ] 4.5 The full gate (`AGENTS.md`, "Before commit") and Linux. (The parent session.)

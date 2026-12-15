@@ -141,7 +141,19 @@ What it guarantees:
   your own and Yarn's built-in ones — work as Yarn does them. Yarn sees none of
   the host's configuration, and nothing from your `.yarnrc.yml` but
   `packageExtensions`, `enableTransparentWorkspaces`, `defaultProtocol` and
-  `compressionLevel`: no plugin, proxy or network setting reaches it.
+  `compressionLevel`: none of your plugins, and no proxy or network setting,
+  reaches it.
+- **What is checked is what Yarn reads.** The lockfile, each resolution and
+  patch, the platform conditions, the cache key, the installed layout and each
+  workspace's scripts are read by the selected Yarn itself, through the API
+  Yarn gives its plugins: `rules_yarn`'s own plugin, which the install's
+  configuration lists, runs inside that Yarn before the install, to check the
+  project and choose the tarballs, and after it, to report where each package
+  was laid out and each workspace's scripts. A `package.json` listed in
+  `workspaces` that Yarn does not take as a workspace is refused. Neither
+  Yarn's private records (its install state, `node_modules/.package-map.json`)
+  nor a copy of Yarn's code decides them. If the plugin is missing, cannot be
+  loaded or reports nothing, the fetch fails, saying so.
 - **No dependency build script runs**, whatever `dependenciesMeta` says. A
   package named in `build` has its native module built by node-gyp in a Bazel
   action instead; see [Native modules](#native-modules).
