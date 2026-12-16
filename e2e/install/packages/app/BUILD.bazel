@@ -1,8 +1,6 @@
 load("@parkrevil_rules_yarn//yarn:defs.bzl", "yarn_run", "yarn_run_test")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 
-exports_files(["package.json"])
-
 # This workspace's files, for the root's `sources`.
 filegroup(
     name = "files",

@@ -121,8 +121,10 @@ function planOf(input) {
   fs.mkdirSync(project, {recursive: true});
   // The project as it would be on disk when Yarn wrote the lockfile: each
   // workspace the lockfile records, with the dependencies it records for it,
-  // reached by the root's `workspaces`, and any stray manifests besides.
+  // reached by the root's `workspaces`, but those in `input.omitted`, and
+  // any stray manifests besides.
   for (const [dir, manifest] of [...manifestsOf(input), ...Object.entries(input.strays ?? {}).map(([d, name]) => [d, {name}])]) {
+    if ((input.omitted ?? []).includes(dir)) continue;
     fs.mkdirSync(path.join(project, dir), {recursive: true});
     fs.writeFileSync(path.join(project, dir, "package.json"), JSON.stringify(manifest));
   }
@@ -157,26 +159,29 @@ test("a lockfile with npm, patch and builtin patches, and matching pins, passes"
   assert.deepEqual(errorsOf(base("esbuild_typescript.lock")), []);
 });
 
-test("workspaces pass when every one is listed", () => {
+test("workspaces pass when the ones discovered are the ones Yarn takes in the install's copy", () => {
   const input = base("workspaces_peers.lock");
   input.workspaces = ["packages/a", "packages/b"];
   assert.deepEqual(errorsOf(input), []);
 });
 
-test("a listed workspace that Yarn does not take as one of the project's is named", () => {
+test("workspaces discovered in the project that Yarn does not take in the install's copy are named, with both lists", () => {
+  // Discovery in the checkout found c, which the copy, holding a manifest at
+  // packages/c that the root's `workspaces` does not reach, does not take.
   const input = base("workspaces_peers.lock");
   input.workspaces = ["packages/a", "packages/b", "packages/c"];
   input.strays = {"packages/c": "c"};
   assert.deepEqual(errorsOf(input), [
-    "the install's `workspaces` lists packages/c/package.json, which Yarn does not take as a workspace of the project; Yarn's workspaces are: ., packages/a, packages/b",
+    "Yarn takes the workspaces ., packages/a, packages/b in the install's copy of the project, but ., packages/a, packages/b, packages/c in the project itself",
   ]);
 });
 
-test("a workspace that was not listed is named", () => {
+test("a workspace the lockfile resolves that is not one of the project's is named", () => {
   const input = base("workspaces_peers.lock");
   input.workspaces = ["packages/a"];
+  input.omitted = ["packages/b"];
   assert.deepEqual(errorsOf(input), [
-    'yarn.lock resolves workspace "packages/b" (b@workspace:packages/b), but its package.json is not listed in the install\'s `workspaces`',
+    'yarn.lock resolves workspace "packages/b" (b@workspace:packages/b), which is not a workspace of the project',
   ]);
 });
 
@@ -395,32 +400,17 @@ test("a lockfile without __metadata is refused, though Yarn reads it as one with
   assert.deepEqual(errorsOf(input), ["yarn.lock has no __metadata block; it was not written by Yarn 2 or later"]);
 });
 
+// The workspaces step reads the same lockfile through Project.find before the
+// plan step runs, and fails the fetch on what Yarn cannot read; the plan step
+// gives Yarn's reason alone.
 test("a lockfile Yarn cannot read is refused, with Yarn's reason", () => {
-  for (const lock of ['__metadata:\n  version: "10\n', "__metadata:\n\tversion: 10\n"]) {
+  for (const lock of ['__metadata:\n  version: "10\n', "__metadata:\n\tversion: 10\n", '__metadata:\n  version: 8\n\n"x@npm:1.0.0": text\n']) {
     const input = base("esbuild_typescript.lock");
     input.lock = lock;
     const errors = errorsOf(input);
     assert.equal(errors.length, 1, errors.join("\n"));
-    assert.match(errors[0], /^yarn\.lock cannot be read by Yarn: ./);
+    assert.match(errors[0], /^Yarn cannot read the project: ./);
   }
-});
-
-test("a lockfile entry that is not a mapping is refused, naming it, with Yarn's reason", () => {
-  const input = base("esbuild_typescript.lock");
-  input.lock += '\n"x@npm:1.0.0": text\n';
-  const errors = errorsOf(input);
-  assert.equal(errors.length, 1, errors.join("\n"));
-  assert.match(errors[0], /^yarn\.lock entry "x@npm:1\.0\.0" cannot be read by Yarn: .*resolution/);
-});
-
-test("every lockfile entry Yarn cannot read is named, though Yarn stops at the first", () => {
-  const input = base("esbuild_typescript.lock");
-  input.lock += '\n"x@npm:1.0.0":\n  version: 1.0.0\n  languageName: node\n  linkType: hard\n';
-  input.lock += '\n"y@npm:1.0.0":\n  version: 1.0.0\n  languageName: node\n  linkType: hard\n';
-  const errors = errorsOf(input);
-  assert.equal(errors.length, 2, errors.join("\n"));
-  assert.match(errors[0], /^yarn\.lock entry "x@npm:1\.0\.0" cannot be read by Yarn: .*resolution/);
-  assert.match(errors[1], /^yarn\.lock entry "y@npm:1\.0\.0" cannot be read by Yarn: .*resolution/);
 });
 
 // A project whose root depends on two versions of a native package (each with
@@ -560,7 +550,7 @@ test("link: with a trailing slash to the declaring workspace or an ancestor is n
   assert.equal(errors.length, 3, errors.join("\n"));
 });
 
-test("link: declared by a workspace the install does not list is named", () => {
+test("link: declared by a directory that is not among the workspaces is named", () => {
   const input = linkInput("links.lock");
   input.workspaces = ["packages/app"];
   const errors = errorsOf(input).filter((e) => e.startsWith("yarn.lock entry ") && e.includes("@link:"));

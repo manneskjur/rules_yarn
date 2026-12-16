@@ -28,10 +28,6 @@ yarn.install(
         "libc": ["current"],
         "os": ["current"],
     },
-    workspaces = [
-        "//packages/app:package.json",
-        "//:packages/lib/package.json",
-    ],
     yarnrc = "//:.yarnrc.yml",
 )
 use_repo(yarn, "npm", "yarn")

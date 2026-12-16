@@ -36,9 +36,9 @@ Installation SHALL take what it checks of the project — the lockfile, each res
 - **WHEN** one workspace depends on another through `link:` and the other has dependencies of its own
 - **THEN** the other workspace's dependency links are installed
 
-#### Scenario: Listed workspace that Yarn does not take
-- **WHEN** the install's `workspaces` lists a `package.json` that the selected Yarn does not take as a workspace of the project
-- **THEN** fetching fails, naming it and the workspaces Yarn takes
+#### Scenario: Workspaces the install's copy disagrees on
+- **WHEN** the workspaces the selected Yarn takes in the install's copy of the project are not the ones it discovered in the project
+- **THEN** fetching fails, naming both
 
 #### Scenario: Scripts as Yarn reads them
 - **WHEN** a workspace's `package.json` has a `scripts` entry whose value is not a string

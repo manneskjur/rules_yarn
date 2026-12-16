@@ -271,7 +271,6 @@ def _create_install(module_ctx, name, tag, version, host):
         supported_architectures = tag.supported_architectures,
         tarballs = tarballs,
         verify_links = tag.verify_links,
-        workspaces = tag.workspaces,
         yarn = "@{}//:yarn.js".format(tag.distribution),
         yarn_version = version,
         yarnrc = tag.yarnrc,
@@ -335,7 +334,9 @@ and each package becomes its own Bazel artifact.
             default = DEFAULT_REPOSITORY_NAME,
         ),
         "package_json": attr.label(
-            doc = "The project's root package.json.",
+            doc = """The project's root package.json.
+
+The project's workspaces are the ones the selected Yarn discovers from its `workspaces` field, nested workspaces' included, in the directory of this file, reading none of the project's configuration; nothing lists them. Each workspace's `package.json` is a recorded input of the install, and so is every directory listing and path through which a workspace could appear, so adding, removing, moving or editing a workspace fetches again. Fetching fails, naming the cause, and is not kept, when Yarn cannot read the workspaces or takes one outside the project, when a `workspaces` pattern is absolute, reaches outside the project or goes up after a glob, and when a symbolic link to a directory, or to a file outside the project, is anywhere a pattern could pass through, which the install does not follow. See the README's "Workspaces".""",
             mandatory = True,
         ),
         "lockfile": attr.label(
@@ -348,9 +349,6 @@ and each package becomes its own Bazel artifact.
         ),
         "yarnrc": attr.label(
             doc = "The project's .yarnrc.yml, if it has one. Only the settings that shape a locked install are taken from it; the file itself never reaches Yarn.",
-        ),
-        "workspaces": attr.label_list(
-            doc = "The package.json of every workspace other than the root.",
         ),
         "sources": attr.label(
             doc = """A target whose files are the project's own files, typically a `filegroup` globbing the project.

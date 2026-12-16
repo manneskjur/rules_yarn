@@ -68,9 +68,374 @@ def _copy(repository_ctx, label, destination):
     repository or the output base, which the repository contents cache cannot
     carry to another one.
     """
-    path = repository_ctx.path(label)
+    _copy_path(repository_ctx, repository_ctx.path(label), destination)
+
+def _copy_path(repository_ctx, path, destination):
     repository_ctx.watch(path)
     repository_ctx.file(destination, repository_ctx.read(path), executable = False)
+
+# Starlark has no unbounded loop, so each loop below runs to a bound no
+# project reaches, and fails the fetch, rather than return a partial answer,
+# if it ever does.
+_BOUND = 10000000
+
+# The most patterns one entry's braces may expand to before the walk takes the
+# braces for a glob instead (which only watches more).
+_MAX_ALTERNATIVES = 1000
+
+# A character that makes a segment of a workspace pattern something other than
+# a literal name to the glob Yarn expands it with (fast-glob 3.3.2, through
+# `Workspace.setup`): wildcards, classes, braces, extended-glob groups and
+# escapes. An extended glob (`@(`, `+(`, `!(`, `?(`, `*(`) always holds `(`; a
+# `!` that does not start the pattern, a `@` or a `+` is otherwise a literal
+# character to fast-glob (`isDynamicPattern`). Taking one for magic where the
+# glob would not only watches more.
+_GLOB_MAGIC = ["*", "?", "[", "]", "{", "}", "(", ")", "\\"]
+
+# Directories Yarn's workspace glob ignores: `Workspace.setup` expands the
+# patterns with `ignore: ["**/node_modules", "**/.git", "**/.yarn"]` (Yarn
+# 4.18.0). fast-glob 3.3.2 matches that list twice, against paths relative to
+# the declaring workspace: to decide whether to enter a directory (its deep
+# filter, without `dot`, so `**` crosses no segment starting with `.`), and
+# whether to return an entry (its entry filter, with `dot`, so `**` crosses
+# any such segment but `..`). So one of these names is entered only when an
+# earlier segment of its path starts with `.` (`.h/node_modules/a`), and is
+# itself a match only when an earlier segment is `..`; a base that names one
+# (`node_modules/*`) is read, as nothing comes before it. Our own reading of
+# Yarn's and fast-glob's, which publish none.
+_NOT_ENTERED = ["node_modules", ".git", ".yarn"]
+
+# The characters at which a name can start in the text of a pattern: after
+# these, a character that could match a leading `.` (below) makes the walk
+# enter names starting with `.`.
+_NAME_BOUNDARY = ["/", "{", ",", "(", "|"]
+
+# What can match a name's leading `.` without fast-glob's `dot` option, which
+# `Workspace.setup` does not set: a literal `.`, and, taken broadly, a class,
+# an escape or an extended glob. `*`, `?` and `**` never do.
+_DOT_CAPABLE = [".", "[", "\\", "@", "!", "+"]
+
+def _is_magic(segment):
+    for c in _GLOB_MAGIC:
+        if c in segment:
+            return True
+    return False
+
+def _is_negated(pattern):
+    """fast-glob's own test (`utils.pattern.isNegativePattern`, 3.3.2)."""
+    return pattern.startswith("!") and pattern[1:2] != "("
+
+def _may_match_dot(text):
+    """Whether the pattern text could match a name starting with `.`."""
+    for i in range(len(text)):
+        if (i == 0 or text[i - 1] in _NAME_BOUNDARY) and text[i] in _DOT_CAPABLE:
+            return True
+    return False
+
+def _expand_braces(pattern):
+    """The patterns fast-glob expands `pattern` into, or None.
+
+    fast-glob expands braces before anything else (`expandPatternsWithBraceExpansion`,
+    through micromatch's `braces`), and then takes each result as its own
+    pattern, negation included. This expands comma lists, nested ones too,
+    innermost first; a brace without a comma (a range, `{1..3}`, or a literal)
+    or a pattern holding an escape, a class or a quote, which could quote a
+    brace or a comma (`{"a,b",x}` is `a,b` and `x` to micromatch), is not
+    expanded, and None says so: the walk then takes the braces for a glob,
+    which only watches more.
+    """
+    if "{" not in pattern and "}" not in pattern:
+        return [pattern]
+    if "\\" in pattern or "[" in pattern or "\"" in pattern or "'" in pattern:
+        return None
+    work = [pattern]
+    done = {}
+    for _ in range(_BOUND):
+        if not work:
+            return sorted(done.keys())
+        current = work.pop()
+        opener = -1
+        pair = None
+        for i in range(len(current)):
+            if current[i] == "{":
+                opener = i
+            elif current[i] == "}" and opener >= 0:
+                pair = (opener, i)
+                break
+        if pair == None:
+            if "}" in current:
+                return None
+            done[current] = True
+            continue
+        inner = current[pair[0] + 1:pair[1]]
+        if "," not in inner:
+            return None
+        for alternative in inner.split(","):
+            work.append(current[:pair[0]] + alternative + current[pair[1] + 1:])
+        if len(work) + len(done) > _MAX_ALTERNATIVES:
+            return None
+    fail("rules_yarn: the braces of the workspaces pattern {} did not finish expanding".format(repr(pattern)))
+
+def _declarer(workspace):
+    return "the root package.json" if workspace == "." else "the workspace " + workspace
+
+def _join(relative, name):
+    return name if relative == "." else relative + "/" + name
+
+def _watch_reach(repository_ctx, source, source_real, workspace, pattern):
+    """Watches every place where a change could change what `pattern` matches.
+
+    Which directories a glob reaches is decided by the glob, which Yarn does
+    not publish; this over-approximates fast-glob's from the pattern's shape.
+    Braces are expanded first, as fast-glob does, and each alternative is
+    walked on its own; a negated one only removes matches and is not walked.
+    The literal segments before the first glob segment are the base, followed
+    from the project's directory one by one. From there, each directory a
+    glob segment could enter has its listing watched (`readdir(watch =
+    "yes")`: names only, not contents), down to as many levels as the pattern
+    has segments, every level under a `**`; a literal segment is followed
+    without listing its parent, unless the alternative still holds braces or
+    groups, which are then taken for globs throughout. Each directory the
+    pattern could match has its `package.json` watched, existing or not.
+
+    Below the base, a name starting with `.` is skipped unless that level's
+    segment could match it, and `node_modules`, `.git` and `.yarn` are
+    skipped as fast-glob skips them (_NOT_ENTERED). Every other entry the walk
+    passes over is watched for what could make it matter: a file at a level
+    the glob could only match has its `<name>/package.json` watched (which
+    appears only once it is a directory holding one), a file at a level the
+    glob could enter is watched itself, so that it becoming a directory
+    fetches again, and a path the walk stops at because it does not exist, a
+    dangling link included, is watched for appearing. A symbolic link to a
+    file inside the project is such a file. A symbolic link to a directory,
+    or to a file outside the project, anywhere the glob could pass through —
+    a base segment, a level it lists, a literal segment it follows — is
+    refused: fast-glob follows links, but the install does not, so it could
+    not see the place a link leads to change.
+
+    Args:
+        repository_ctx: The repository context.
+        source: The project's directory in its checkout.
+        source_real: That directory with every symbolic link resolved.
+        workspace: The declaring workspace's directory relative to the
+            project, `.` for the root.
+        pattern: One entry of its manifest's `workspaces`.
+
+    Returns:
+        A tuple of a list of error messages and the `package.json` paths,
+        relative to the project, whose appearance the watches would notice.
+    """
+    alternatives = _expand_braces(pattern)
+    if alternatives == None:
+        alternatives = [pattern]
+    errors = []
+    candidates = []
+    for alternative in alternatives:
+        error, found = _walk_alternative(repository_ctx, source, source_real, workspace, pattern, alternative)
+        if error:
+            errors.append(error)
+        candidates.extend(found)
+    return errors, candidates
+
+def _walk_alternative(repository_ctx, source, source_real, workspace, pattern, alternative):
+    named = repr(pattern) if alternative == pattern else "{} (its alternative {})".format(repr(pattern), repr(alternative))
+    if _is_negated(alternative):
+        # A negated pattern only takes matches away, which the positive
+        # patterns' watches already cover.
+        return None, []
+    if alternative.startswith("/"):
+        return "{} has the absolute workspaces pattern {}; the install builds only the project's own files".format(_declarer(workspace), named), []
+    base = [] if workspace == "." else workspace.split("/")
+    segments = [s for s in alternative.split("/") if s not in ["", "."]]
+
+    # Whether the pattern's literal leading segments, as written after any
+    # leading `./`, hold one starting with `.` (`..` included), and whether
+    # they go up: what decides fast-glob's ignore list below (_NOT_ENTERED).
+    written = [s for s in alternative.split("/") if s != ""]
+    for _ in range(len(written)):
+        if not written or written[0] != ".":
+            break
+        written.pop(0)
+    dotted = False
+    for segment in written:
+        if _is_magic(segment):
+            break
+        if segment.startswith("."):
+            dotted = True
+    upward = False
+    rest = []
+    for i, segment in enumerate(segments):
+        if _is_magic(segment):
+            rest = segments[i:]
+            break
+        if segment == "..":
+            upward = True
+            if not base:
+                return "the workspaces pattern {} of {} reaches outside the project; the install builds only the project's own files".format(named, _declarer(workspace)), []
+            base.pop()
+        else:
+            base.append(segment)
+    if ".." in rest:
+        return "the workspaces pattern {} of {} goes up after a glob, which the install cannot watch".format(named, _declarer(workspace)), []
+    grouped = False
+    for c in ["{", "}", "(", ")"]:
+        if c in alternative:
+            grouped = True
+    unbounded = False
+    for segment in rest:
+        if "**" in segment:
+            unbounded = True
+    loose = unbounded or grouped
+    dots_anywhere = _may_match_dot("/".join(rest))
+
+    def link_error(relative, what):
+        return "the workspaces pattern {} of {} passes through {}, which is a symbolic link {}; the install does not follow links, so it could not see what one leads to change".format(named, _declarer(workspace), relative, what)
+
+    def examine(directory, relative):
+        """None for a directory the walk may enter, else why it stops: `missing`, `file` or an error.
+
+        A path that does not exist, a dangling link included, is watched for
+        appearing (a watch follows a link, and sees its target appear, inside
+        the project or not, under 8.3.0 and 9.2.0). A link to a file inside
+        the project is a file to the walk, watched by the caller, so that it
+        becoming a link to a directory fetches again and is refused then. A
+        link to a directory, or to a file outside the project, is refused.
+        """
+        if not directory.exists:
+            repository_ctx.watch(directory)
+            return "missing"
+        real = str(directory.realpath)
+        if real != (source_real if relative == "." else source_real + "/" + relative):
+            if directory.is_dir:
+                return link_error(relative, "to a directory")
+            if not real.startswith(source_real + "/"):
+                return link_error(relative, "to a file outside the project")
+            return "file"
+        if not directory.is_dir:
+            return "file"
+        return None
+
+    # The base, segment by segment from the project's directory.
+    start = source
+    relative = "."
+    for segment in base:
+        child = start.get_child(segment)
+        child_relative = _join(relative, segment)
+        stop = examine(child, child_relative)
+        if stop == "missing":
+            return None, []
+        if stop == "file":
+            # Watched itself: it becoming a directory fetches again.
+            repository_ctx.watch(child)
+            return None, []
+        if stop != None:
+            return stop, []
+        start = child
+        relative = child_relative
+    candidates = []
+
+    # Each entry: a directory the walk has examined and may enter, its path
+    # relative to the project, the index in `rest` of the segment its
+    # children would match, whether a segment of its path relative to the
+    # declaring workspace starts with `.`, and whether it could be a match
+    # (one of _NOT_ENTERED is not, unless the pattern goes up).
+    queue = [(start, relative, 0, dotted, True)]
+    for _ in range(_BOUND):
+        if not queue:
+            return None, candidates
+        directory, relative, index, dotted, matchable = queue.pop()
+        if matchable and (loose or index == len(rest)):
+            repository_ctx.watch(directory.get_child("package.json"))
+            candidates.append(_join(relative, "package.json"))
+        if not unbounded and index == len(rest):
+            continue
+        if not loose and not _is_magic(rest[index]):
+            name = rest[index]
+            ignored = name in _NOT_ENTERED
+            if ignored and not dotted:
+                continue
+            child = directory.get_child(name)
+            child_relative = _join(relative, name)
+            stop = examine(child, child_relative)
+            if stop == "file":
+                repository_ctx.watch(child if index + 1 < len(rest) else child.get_child("package.json"))
+            elif stop == None:
+                queue.append((child, child_relative, index + 1, dotted or name.startswith("."), upward or not ignored))
+            elif stop != "missing":
+                return stop, []
+            continue
+        dots = dots_anywhere if loose else _may_match_dot(rest[index])
+
+        # Whether an entry here could be entered by the glob, not only
+        # matched: then a file among them could become a directory to enter.
+        enterable = unbounded or index + 1 < len(rest)
+        for child in directory.readdir(watch = "yes"):
+            name = child.basename
+            ignored = name in _NOT_ENTERED
+            if (ignored and not dotted) or (name.startswith(".") and not dots):
+                continue
+            child_relative = _join(relative, name)
+            stop = examine(child, child_relative)
+            if stop == "file":
+                repository_ctx.watch(child if enterable else child.get_child("package.json"))
+            elif stop == None:
+                queue.append((child, child_relative, index if unbounded else index + 1, dotted or name.startswith("."), upward or not ignored))
+            elif stop != "missing":
+                return stop, []
+    fail("rules_yarn: the walk of the workspaces pattern {} of {} did not finish".format(named, _declarer(workspace)))
+
+def _discover_workspaces(repository_ctx, node, driver, plugin, yarn, source, paths):
+    """The project's workspaces, from Yarn, each watched where it could change.
+
+    Yarn discovers them in the checkout (driver.js, `workspaces`). Each
+    workspace's manifest is a recorded input, and so is every place where a
+    workspace could appear or disappear (`_watch_reach`), so that adding,
+    removing, moving or editing a workspace fetches again.
+
+    Any refusal here fails the fetch itself rather than becoming the
+    repository's error targets: a failed fetch is never kept, so the next
+    build discovers again whatever was fixed, wherever it was, with no
+    recorded input to have missed it.
+
+    Returns:
+        The workspace directories other than the root, sorted.
+    """
+    repository_ctx.file("workspaces_config.json", json.encode({
+        "out": str(repository_ctx.path(".")),
+        "paths": paths,
+        "plugin": str(plugin),
+        "project": str(source),
+        "yarn": str(yarn),
+    }))
+    _run(repository_ctx, node, [driver, "workspaces", "workspaces_config.json"], timeout = 600)
+    discovered = json.decode(repository_ctx.read("workspaces.json"))
+    repository_ctx.delete("workspaces_config.json")
+    repository_ctx.delete("workspaces.json")
+    errors = list(discovered["errors"])
+    workspaces = []
+    if not errors:
+        source_real = str(source.realpath)
+        reachable = {}
+        for workspace in discovered["workspaces"]:
+            for pattern in workspace["patterns"]:
+                pattern_errors, candidates = _watch_reach(repository_ctx, source, source_real, workspace["path"], pattern)
+                errors.extend(pattern_errors)
+                for candidate in candidates:
+                    reachable[candidate] = True
+        for workspace in discovered["workspaces"]:
+            directory = workspace["path"]
+            if directory == ".":
+                continue
+            if directory + "/package.json" not in reachable:
+                errors.append("Yarn takes {} as a workspace, but the install cannot watch the directories it was found through (a pattern form the install does not follow), so it would not see it change".format(directory))
+                continue
+            workspaces.append(directory)
+    if errors:
+        fail(_refusal(repository_ctx.attr.install_name, errors))
+    return sorted(workspaces)
+
+def _refusal(install_name, errors):
+    return "yarn.install(name = \"{}\") cannot install the project:\n  - {}".format(install_name, "\n  - ".join(errors))
 
 def _run(repository_ctx, node, arguments, timeout):
     # Nothing from Bazel's environment reaches the driver; it gives Yarn an
@@ -163,13 +528,23 @@ def _yarn_install_repository_impl(repository_ctx):
     project = "stage/project"
     _copy(repository_ctx, root, project + "/package.json")
     _copy(repository_ctx, attr.lockfile, project + "/yarn.lock")
-    workspaces = []
-    for label in attr.workspaces:
-        relative = _project_path(label, root)
-        if not relative.endswith("/package.json"):
-            fail("{} in `workspaces` is not a package.json".format(label))
-        workspaces.append(relative[:-len("/package.json")])
-        _copy(repository_ctx, label, project + "/" + relative)
+
+    # The project's directory in its checkout, where Yarn discovers the
+    # workspaces; each discovered manifest is staged beside the root's.
+    # Its messages name no path of this host: the project's own directory,
+    # wherever it is (in another repository, under the output base, too), and
+    # the output base itself, are replaced as the install's other paths are.
+    source = repository_ctx.path(root).dirname
+    workspaces = _discover_workspaces(repository_ctx, node, driver, plugin, yarn, source, [
+        [str(repository_ctx.path(".")), "<install repository>"],
+        [str(source), "<project>"],
+        [str(repository_ctx.workspace_root), "<workspace>"],
+        [str(repository_ctx.path(".").dirname.dirname), "<output base>"],
+        [str(plugin), "<rules_yarn plugin>"],
+        [str(yarn), "<Yarn bundle>"],
+    ])
+    for workspace in workspaces:
+        _copy_path(repository_ctx, source.get_child(workspace).get_child("package.json"), project + "/" + workspace + "/package.json")
     patches = []
     for label in attr.patches:
         relative = _project_path(label, root)
@@ -216,10 +591,10 @@ def _yarn_install_repository_impl(repository_ctx):
         "verifyLinks": attr.verify_links,
         "yarnrc": yarnrc,
     }
+    reproducible = None
     repository_ctx.file("plan_config.json", json.encode(config))
     _run(repository_ctx, node, [driver, "plan", "plan_config.json"], timeout = 600)
     plan = json.decode(repository_ctx.read("plan.json"))
-    reproducible = None
     errors = plan["errors"]
     tarballs = {}
     if not errors:
@@ -247,7 +622,7 @@ def _yarn_install_repository_impl(repository_ctx):
         repository_ctx.delete(name)
 
     if errors:
-        message = "yarn.install(name = \"{}\") cannot install the project:\n  - {}".format(attr.install_name, "\n  - ".join(errors))
+        message = _refusal(attr.install_name, errors)
 
         # A consumer loading production.bzl gets the install's own message,
         # not a missing file that hides it.
@@ -551,7 +926,6 @@ yarn_install_repository = repository_rule(
         "supported_architectures": attr.string_list_dict(),
         "tarballs": attr.label_keyed_string_dict(allow_files = True),
         "verify_links": attr.bool(mandatory = True, doc = "Whether the install holds every dependency link on disk to Yarn's model of the project; from the extension, whose tag gives the default."),
-        "workspaces": attr.label_list(allow_files = True),
         "yarn": attr.label(mandatory = True, allow_single_file = True),
         "yarn_version": attr.string(mandatory = True),
         "yarnrc": attr.label(allow_single_file = True),

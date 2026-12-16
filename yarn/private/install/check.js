@@ -214,13 +214,14 @@ class Checker {
       }
     }
 
-    // Every listed workspace has to be one Yarn takes as a workspace of the
-    // project; the lockfile's are checked against the list below.
-    const known = this.project.workspaces.map((w) => w.relativeCwd).sort();
-    for (const listed of [...this.workspaces].sort()) {
-      if (!known.includes(listed)) {
-        this.errors.push(`the install's \`workspaces\` lists ${listed}/package.json, which Yarn does not take as a workspace of the project; Yarn's workspaces are: ${known.join(", ")}`);
-      }
+    // The workspaces Yarn takes in the install's copy of the project, which
+    // holds only the manifests staged from the ones Yarn discovered in the
+    // checkout, have to be those same workspaces; the lockfile's are checked
+    // against them below.
+    const known = this.project.workspaces.map((w) => w.relativeCwd).sort(byString);
+    const discovered = [...this.workspaces].sort(byString);
+    if (known.join("\n") !== discovered.join("\n")) {
+      this.errors.push(`Yarn takes the workspaces ${known.join(", ")} in the install's copy of the project, but ${discovered.join(", ")} in the project itself`);
     }
 
     const manager = this.project.topLevelWorkspace.manifest.raw.packageManager;
@@ -253,7 +254,7 @@ class Checker {
         this.patch(resolution, pkg);
       } else if (range.protocol === "workspace:") {
         if (!this.workspaces.has(range.selector)) {
-          this.errors.push(`yarn.lock resolves workspace ${JSON.stringify(range.selector)} (${resolution}), but its package.json is not listed in the install's \`workspaces\``);
+          this.errors.push(`yarn.lock resolves workspace ${JSON.stringify(range.selector)} (${resolution}), which is not a workspace of the project`);
         }
       } else if (range.protocol === "link:") {
         this.link(resolution, range);
@@ -299,6 +300,27 @@ class Checker {
       }
     }
   }
+}
+
+// The project's workspaces as Yarn discovered them (`project.workspaces`
+// after `Project.find`), the root's included: each by its
+// directory relative to the project (`.` for the root), with the patterns of
+// its own manifest's `workspaces` (`Manifest.workspaceDefinitions`), sorted.
+// A workspace outside the project is refused: the install stages and builds
+// only the project's own files.
+function workspaces(api, project) {
+  const errors = [];
+  const out = [];
+  for (const workspace of project.workspaces) {
+    const relative = workspace.relativeCwd;
+    if (path.isAbsolute(relative) || relative === ".." || relative.startsWith("../")) {
+      errors.push(`Yarn takes ${relative}, outside the project, as a workspace; the install builds only the project's own files`);
+      continue;
+    }
+    out.push({path: relative, patterns: workspace.manifest.workspaceDefinitions.map((d) => d.pattern)});
+  }
+  if (errors.length > 0) return {errors: errors.sort(byString)};
+  return {errors: [], workspaces: out.sort((a, b) => byString(a.path, b.path))};
 }
 
 // The refusals of the project as Yarn read it (`Project.find`, before any
@@ -375,4 +397,4 @@ function npmEntries(api, project) {
   return out.sort((a, b) => byString(a.resolution, b.resolution));
 }
 
-module.exports = {npmEntries, patchPathKind, refusals, tarballs, unresolvable};
+module.exports = {npmEntries, patchPathKind, refusals, tarballs, unresolvable, workspaces};
