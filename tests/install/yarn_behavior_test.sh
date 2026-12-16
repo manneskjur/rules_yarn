@@ -62,7 +62,8 @@ printf 'cacheKey by default found: %s; with mixed found: %s\n' "$default_key" "$
 record $? "The cache key Yarn writes: 10c0 by default, 10 with compressionLevel mixed"
 
 
-# Why the pin target checks every answer's name and version.
+# Why the pin target does not use `yarn npm info`, and asks for each locked
+# version's metadata itself (plugin.cjs, `rules-yarn-npm-info`).
 answer() { "$node" -e '
 const lines = require("fs").readFileSync(process.argv[1], "utf8").trim().split("\n");
 const a = JSON.parse(lines[lines.length - 1]);

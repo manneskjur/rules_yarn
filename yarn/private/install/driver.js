@@ -40,9 +40,11 @@
 //     Records the network requests the project's plugins make while Yarn
 //     resolves the project from its lockfile, in a copy of the project
 //     staged as the install stages it, under the install's settings and
-//     environment: exactly the conditions the install answers them in, so
-//     that what is recorded is what the install requests. Only rules_yarn's
-//     recorder reaches the network, with the developer's transport settings.
+//     environment, then resolves again in a fresh copy as the install's plan
+//     does, answering only what was recorded: a request that check refuses
+//     fails the pin, and a recorded one it never makes is not pinned, so the
+//     pins are what the install's plan requests. Only rules_yarn's recorder
+//     reaches the network, with the developer's transport settings.
 //
 // The configuration is written by the repository rule; design.md, "Yarn
 // computes the layout, offline, from the ruleset's configuration", is the
@@ -381,32 +383,44 @@ function plugins(config) {
 
 // The file rules_yarn's hook answers requests from in a run that loads the
 // project's plugins, under `work`, or null for an install that loads none:
-// the file pinned for each URL (`config.requests`), the loopback registry's
-// origin, whose requests the hook passes on to Yarn, and a file it writes
-// the URL of every other request to, which `refused` reads back. A refused
+// the file pinned for each URL (`served`, by default `config.requests`), the
+// loopback registry's origin, whose requests the hook passes on to Yarn, and
+// two files it writes URLs to: of every other request, which `refused` reads
+// back, and of every one it answered, which `used` reads back. A refused
 // request fails the install even when the plugin that made it recovers.
-function servedRequests(work, loopback, config) {
+function servedRequests(work, loopback, config, served = config.requests) {
   if (config.projectPlugins.length === 0) return null;
   const file = path.join(work, "requests.json");
   const refused = path.join(work, "refused-requests.txt");
+  const used = path.join(work, "used-requests.txt");
   fs.writeFileSync(refused, "");
-  fs.writeFileSync(file, JSON.stringify({loopback: loopback === null ? null : new URL(loopback).origin, served: config.requests, refused}));
-  return {file, refused: () => [...new Set(fs.readFileSync(refused, "utf8").split("\n").filter((l) => l !== ""))]};
+  fs.writeFileSync(used, "");
+  fs.writeFileSync(file, JSON.stringify({loopback: loopback === null ? null : new URL(loopback).origin, served, refused, used}));
+  return {file, refused: () => urlsIn(refused), used: () => urlsIn(used)};
 }
+
+// The distinct URLs written to `file`, one per line, in order.
+const urlsIn = (file) => [...new Set(fs.readFileSync(file, "utf8").split("\n").filter((l) => l !== ""))];
 
 function refusedRequests(urls, config) {
   const [them, they, are] = urls.length > 1 ? ["them", "they", "are"] : ["it", "it", "is"];
-  return `Yarn, or a Yarn plugin of the project, requested ${urls.join(", ")}, which the pin file records no answer for, and the install refused ${them}. The install answers only the requests \`bazel run @${config.installName}//:pin\` recorded, under the install's own settings and environment, while Yarn resolved the project from its lockfile. If the project, its plugins or what they read changed since the pin file was written, run the pin target. Otherwise the pin target did not record ${them} because ${they} failed when it ran (it reports each such request), or ${they} ${are} made only while Yarn fetches or links, or with a URL that differs from run to run, which the install cannot answer.`;
+  return `Yarn, or a Yarn plugin of the project, requested ${urls.join(", ")}, which the pin file records no answer for, and the install refused ${them}. The install answers only the requests \`bazel run @${config.installName}//:pin\` recorded, under the install's own settings and environment, while Yarn resolved the project from its lockfile, and that Yarn made again resolving it with only those answers. If the project, its plugins or what they read changed since the pin file was written, run the pin target. Otherwise ${they} ${are} made only while Yarn fetches or links, or with a URL that differs from run to run, which the pin target does not record and the install cannot answer.`;
 }
 
 // The requests the project's plugins make while Yarn resolves the project
-// from its lockfile, recorded by rules_yarn's plugin (`rules-yarn-record`),
-// for the pin target. `config`:
+// from its lockfile, for the pin target, pinned by construction: recorded by
+// rules_yarn's plugin (`rules-yarn-record`), then checked by resolving again
+// as the install's plan does (`rules-yarn-resolve`), in a fresh copy, with
+// only the recorded answers served. A request the check refuses fails the
+// pin, naming why it was not recorded when it failed then; a recorded one the
+// check never made is dropped, so the pin file holds exactly what the check
+// requested. A request made after Yarn finished resolving, which neither run
+// waits for, fails the pin too. `config`:
 //
 // - out: a scratch directory, which is emptied;
 // - project: the project, staged as the install stages it (pin.cjs);
 // - yarnrc: the project's `.yarnrc.yml`, or null, whose carried settings
-//   the run is given as the install's are (yarnrc.js);
+//   the runs are given as the install's are (yarnrc.js);
 // - jsYaml, plugin, yarn: as for `plan`;
 // - projectPlugins: the project's plugins, by their paths in `project`;
 // - architectures: the install's `supported_architectures`;
@@ -414,7 +428,8 @@ function refusedRequests(urls, config) {
 //   which only the recorder's own requests are made with.
 //
 // Returns {errors} or {errors: [], requests: {<url>: {sha256}}, failed:
-// [{url, error}]}, the requests that failed, which are not recorded.
+// [{url, error}], dropped: [<url>]}: the requests that failed when recorded,
+// which the check did not make again, and those it did not make at all.
 function record(config) {
   if (typeof config.plugin !== "string" || !fs.existsSync(config.plugin)) {
     return {errors: [`rules_yarn's Yarn plugin is not at ${config.plugin}, so Yarn cannot record the project's requests`]};
@@ -429,36 +444,73 @@ function record(config) {
   }
   const work = path.join(config.out, "record");
   fs.rmSync(work, {recursive: true, force: true});
-  const project = path.join(work, "project");
-  copyProject(config.project, project);
-  for (const dir of ["home", "global", "cache", "tmp"]) fs.mkdirSync(path.join(work, dir), {recursive: true});
-  const rcName = rcFilename();
-  const requests = path.join(work, "requests.json");
-  fs.writeFileSync(requests, JSON.stringify({record: true}));
-  writeSettings(work, project, rcName, carried, installSettings({
-    loopback: null,
-    architectures: config.architectures,
-    plugin: config.plugin,
-    layout: null,
-    verifyLinks: null,
-    projectPlugins: config.projectPlugins.map((p) => path.join(project, p)),
-    requests,
-  }));
-  const input = path.join(work, "input.json");
-  const output = path.join(work, "output.json");
-  fs.writeFileSync(input, JSON.stringify({transport: config.transport}));
-  const result = cp.spawnSync(process.execPath, [config.yarn, "rules-yarn-record", "--input", input, "--output", output], {
-    cwd: project,
-    env: yarnEnvironment(work, rcName),
-    encoding: "utf8",
-    maxBuffer: 1 << 30,
-  });
-  const yarnOutput = `${result.stdout ?? ""}${result.stderr ?? ""}${result.error ? result.error.message : ""}`;
+  const answers = path.join(work, "answers");
+  fs.mkdirSync(answers, {recursive: true});
   try {
-    if (result.status !== 0) throw new Error(`Yarn could not record the requests made while it resolves the project:\n${yarnOutput}`);
-    const recorded = pluginOutput(output, "record of requests", yarnOutput);
+    // A run of `command` in a fresh copy of the project under `work/<name>`,
+    // with the install's settings, whose requests file `writeRequests(dir)`
+    // writes; returns the plugin's output.
+    const run = (name, command, writeRequests, input) => {
+      const dir = path.join(work, name);
+      const project = path.join(dir, "project");
+      copyProject(config.project, project);
+      for (const sub of ["home", "global", "cache", "tmp"]) fs.mkdirSync(path.join(dir, sub), {recursive: true});
+      const rcName = rcFilename();
+      const requests = writeRequests(dir, project);
+      writeSettings(dir, project, rcName, carried, installSettings({
+        loopback: null,
+        architectures: config.architectures,
+        plugin: config.plugin,
+        layout: null,
+        verifyLinks: null,
+        projectPlugins: config.projectPlugins.map((p) => path.join(project, p)),
+        requests,
+      }));
+      const output = path.join(dir, "output.json");
+      const args = [config.yarn, command, "--output", output];
+      if (input !== undefined) {
+        fs.writeFileSync(path.join(dir, "input.json"), JSON.stringify(input));
+        args.push("--input", path.join(dir, "input.json"));
+      }
+      const result = cp.spawnSync(process.execPath, args, {cwd: project, env: yarnEnvironment(dir, rcName), encoding: "utf8", maxBuffer: 1 << 30});
+      const yarnOutput = `${result.stdout ?? ""}${result.stderr ?? ""}${result.error ? result.error.message : ""}`;
+      if (result.status !== 0) throw new Error(`Yarn could not resolve the project from its lockfile for the pin target:\n${yarnOutput}`);
+      return pluginOutput(output, `${command} output`, yarnOutput);
+    };
+
+    const lateFile = path.join(work, "late-requests.txt");
+    fs.writeFileSync(lateFile, "");
+    const recorded = run("record", "rules-yarn-record", (dir) => {
+      const file = path.join(dir, "requests.json");
+      fs.writeFileSync(file, JSON.stringify({record: true, answers, late: lateFile}));
+      return file;
+    }, {transport: config.transport});
+    const lateUrls = urlsIn(lateFile);
+    if (lateUrls.length > 0) {
+      return {errors: [...recorded.errors, `Yarn, or a Yarn plugin of the project, requested ${lateUrls.join(", ")} after Yarn finished resolving the project, without Yarn waiting for it; the pin target records only what Yarn waits for while it resolves, so the install could not answer it`]};
+    }
     if (recorded.errors.length > 0) return {errors: recorded.errors};
-    return {errors: [], requests: recorded.requests, failed: recorded.failed};
+
+    let served = null;
+    const checked = run("check", "rules-yarn-resolve", (dir) => {
+      served = servedRequests(dir, null, config, Object.fromEntries(Object.entries(recorded.requests).map(([url, {sha256}]) => [url, path.join(answers, sha256)])));
+      return served.file;
+    });
+    const refused = served.refused();
+    if (refused.length > 0) {
+      const why = new Map(recorded.failed.map(({url, error}) => [url, error]));
+      const told = refused.map((url) => (why.has(url) ? `${url}, which failed when the pin target made it (${why.get(url)})` : `${url}, which was not requested while recording`));
+      return {errors: [`resolving the project again with only the answers it recorded, Yarn, or a Yarn plugin of the project, requested ${told.join("; ")}; the install would refuse ${refused.length > 1 ? "them" : "it"}, so the pin target pins nothing. Run it again once ${refused.length > 1 ? "they succeed" : "it succeeds"}; a request whose URL differs from run to run cannot be pinned`]};
+    }
+    if (checked.errors.length > 0) return {errors: checked.errors};
+    const used = new Set(served.used());
+    const requests = Object.fromEntries(Object.entries(recorded.requests).filter(([url]) => used.has(url)));
+    return {
+      errors: [],
+      requests,
+      failed: recorded.failed,
+      dropped: Object.keys(recorded.requests).filter((url) => !used.has(url)),
+    };
   } catch (e) {
     return {errors: [e.message]};
   } finally {

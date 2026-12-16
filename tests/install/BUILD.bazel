@@ -407,6 +407,7 @@ sh_test(
         "//yarn/private/install:driver.js",
         "//yarn/private/install:extract.js",
         "//yarn/private/install:layout.js",
+        "//yarn/private/install:pin.cjs",
         "//yarn/private/install:plugin.cjs",
         "//yarn/private/install:production.js",
         "//yarn/private/install:state.js",

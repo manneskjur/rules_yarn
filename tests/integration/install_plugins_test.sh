@@ -8,8 +8,10 @@
 # unpinned request refused, during resolution, after it, in a production
 # focus and in the hoisted run; a changed manifest or checksum refetched or
 # refused; a pinned download fetched only when the install uses it, and a
-# stale one refused naming the pin target; `plugin_inputs` that are not
-# source files of the project refused.
+# stale one refused naming the pin target, which still builds and repairs
+# it; the pin target holding to the trust gate and writing nothing to the
+# checkout; `plugin_inputs` that are not source files of the project
+# refused.
 #
 # The plugin is the bundle `yarn plugin import
 # https://versions.backstage.io/v1/tags/main/yarn-plugin` wrote with Yarn
@@ -19,9 +21,10 @@
 # then (fixtures/backstage_manifest_1.58.0.json). Nothing here reaches either
 # host: the fixture registry is the developer's HTTPS proxy, which terminates
 # TLS with a certificate made here, which the developer's Yarn is given as
-# its certificate authority, and serves both URLs; Bazel's downloader is
-# blocked from both hosts and takes their files from a distdir. The Backstage
-# package the manifest names is the registry's stand-in.
+# its certificate authority, and serves both URLs; Bazel's downloader, in
+# every Bazel command here, the pin target's included, is blocked from both
+# hosts and takes their files from a distdir. The Backstage package the
+# manifest names is the registry's stand-in.
 #
 # Usage: install_plugins_test.sh <rlocation of the Bazel binary> <of Node.js>
 #          <of install_consumer/MODULE.bazel>
@@ -73,6 +76,16 @@ developer() {
 }
 dev_lock() { last_log="$work/lock.log"; developer_args=(run //:yarn -- install --mode=update-lockfile); developer >"$last_log" 2>&1; }
 dev_pin() { last_log="$work/pin.log"; developer_args=(run @npm//:pin); developer BACKSTAGE_VERSIONS_BASE_URL="http://127.0.0.1:$port/elsewhere" >"$last_log" 2>&1; }
+# The pin target with both plugin attributes on, as a project trusting its
+# plugins would pin, the attributes then restored: it pins every download
+# and request, which the cases after switch between.
+dev_pin_trusting() {
+  cp "$ws/MODULE.bazel" "$work/MODULE.saved"
+  attribute local_plugins True && attribute external_plugins True && dev_pin
+  local status=$?
+  cp "$work/MODULE.saved" "$ws/MODULE.bazel"
+  return "$status"
+}
 # A section of the pin file, `requests` or `plugins`: each URL and digest,
 # one per line.
 pinned() { "$node" -e 'const p = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); for (const [u, v] of Object.entries(p[process.argv[2]] || {})) console.log(u, v.sha256)' "$ws/pins.json" "$1"; }
@@ -84,10 +97,13 @@ checkout() { (cd "$ws" && find . -path ./pins.json -prune -o -path './bazel-*' -
 # reaches neither host, its URLs for them rewritten to a closed port of
 # 127.0.0.1, keeping the basename the distdir is searched by (a `block`
 # leaves no URL to take one from). The registry, on 127.0.0.1, it may reach.
+# Set in the consumer's .bazelrc, so that every command, the pin target's
+# included, is held to it.
 distdir="$work/distdir"
 mkdir -p "$distdir" && cp "$manifest" "$distdir/manifest.json" || die "making the distdir failed"
 printf 'rewrite versions.backstage.io/(.*) 127.0.0.1:9/$1\nrewrite raw.githubusercontent.com/(.*) 127.0.0.1:9/$1\n' >"$work/downloader.cfg"
-dist_build() { last_log="$work/build.log"; b build @npm//:node_modules --distdir="$distdir" --downloader_config="$work/downloader.cfg" >"$last_log" 2>&1; }
+printf 'common --distdir=%s\ncommon --downloader_config=%s\n' "$distdir" "$work/downloader.cfg" >>"$ws/.bazelrc" || die "configuring the downloader failed"
+dist_build() { last_log="$work/build.log"; b build @npm//:node_modules >"$last_log" 2>&1; }
 attribute() {
   edit "$ws/MODULE.bazel" "(s) => s.replace(/$1 = (True|False),/, '$1 = $2,')"
   grep -qF "$1 = $2," "$ws/MODULE.bazel" || die "setting $1 to $2 failed"
@@ -119,11 +135,25 @@ dev_lock && grep -qF '"@backstage/errors@backstage:^::backstage=1.58.0&npm=1.4.1
 
 echo "# pinning"
 
+# Both off, as the attributes default: the pin target, holding to the
+# install's trust gate, downloads and runs no plugin of the project.
+seen=$(https_requests)
+before=$(checkout)
+dev_pin && [ -z "$(pinned requests)" ] && [ -z "$(pinned plugins)" ] && [ "$(https_requests)" = "$seen" ] && [ "$(checkout)" = "$before" ] \
+  && grep -qF "the install loads none (\`local_plugins\` and \`external_plugins\` are off), so the pin target downloads and runs none of them" "$last_log"
+status=$?
+[ "$status" -eq 0 ] || { cat "$last_log"; cat "$ws/pins.json"; } | sed 's/^/    /'
+record "$status" "local_plugins and external_plugins off: the pin target downloads and runs none of the project's plugins, and pins nothing for them"
+
+attribute local_plugins True
+attribute external_plugins True
 before=$(checkout)
 dev_pin && [ "$(pinned requests)" = "$MANIFEST_URL $(sha256 "$manifest")" ] && [ "$(pinned plugins)" = "$IMPORTED_SPEC $(sha256 "$served_spec")" ] && [ "$(checkout)" = "$before" ]
 status=$?
 [ "$status" -eq 0 ] || { cat "$last_log"; cat "$ws/pins.json"; } | sed 's/^/    /'
-record "$status" "The pin target records the manifest request as the install makes it, whatever the developer's environment says, through the developer's proxy and certificate authority; pins what the plugin's spec serves; and writes nothing to the checkout but the pin file"
+record "$status" "The pin target records the manifest request as the install makes it, whatever the developer's environment says, through the developer's proxy and certificate authority, pinning only what resolving again with the recorded answers requests; pins what the plugin's spec serves; and writes nothing to the checkout but the pin file"
+attribute external_plugins False
+attribute local_plugins False
 
 echo "# local plugins"
 
@@ -147,7 +177,7 @@ cp "$work/pins.saved" "$ws/pins.json"
 echo "# a changed manifest or checksum"
 
 printf '\n' >>"$manifest"
-dev_pin && [ "$(pinned requests)" = "$MANIFEST_URL $(sha256 "$manifest")" ] && ! dist_build && log_has "needs $MANIFEST_URL with the SHA-256 the pin file records for it" && log_has "\`bazel run @npm//:pin\` pins what it serves now"
+dev_pin_trusting && [ "$(pinned requests)" = "$MANIFEST_URL $(sha256 "$manifest")" ] && ! dist_build && log_has "needs $MANIFEST_URL with the SHA-256 the pin file records for it" && log_has "\`bazel run @npm//:pin\` pins what it serves now"
 record $? "A changed manifest: the pin records its new digest, and the install, which Bazel cannot fetch it for, says the pin may be stale and names the pin target"
 # An install that loads no plugin never fetches the pinned answers, stale
 # or not: it refuses only for the plugin it does not load.
@@ -155,10 +185,25 @@ attribute local_plugins False
 ! dist_build && log_has "which the install loads only with \`local_plugins = True\`" && ! log_has "needs $MANIFEST_URL"
 record $? "... and with local_plugins off, the install fetches no pinned answer, and refuses only naming the attribute"
 attribute local_plugins True
+! dist_build && refetch=$(grep -o 'bazel fetch --force --repo=@@[^`]*' "$last_log" | head -1) && [ -n "$refetch" ]
+record $? "... and the failure, which Bazel keeps until the pin changes, names the command that fetches the file again"
 cp "$manifest" "$distdir/manifest.json"
 t0=$(layout_time)
-dist_build && [ "$(layout_time)" != "$t0" ] && [ "$(installed)" = "$INSTALLED" ]
-record $? "... and with the new bytes at hand, the install fetches again and succeeds"
+last_log="$work/fetch.log"
+b ${refetch#bazel } >"$last_log" 2>&1 && dist_build && [ "$(layout_time)" != "$t0" ] && [ "$(installed)" = "$INSTALLED" ]
+status=$?
+[ "$status" -eq 0 ] || sed 's/^/    /' "$last_log"
+record "$status" "... and with the new bytes at hand, fetching that again, the install succeeds"
+
+# A stale pin: the pin file records a digest the URL no longer serves, and
+# Bazel can download nothing from the host. The install refuses, and the pin
+# target, in the same install repository, still builds and repairs it.
+edit "$ws/pins.json" "(s) => { const p = JSON.parse(s); p.requests['$MANIFEST_URL'].sha256 = '0'.repeat(64); return JSON.stringify(p, null, 2) + '\\n'; }"
+! dist_build && log_has "needs $MANIFEST_URL with the SHA-256 the pin file records for it, $(printf '0%.0s' $(seq 64))" \
+  && dev_pin_trusting && [ "$(pinned requests)" = "$MANIFEST_URL $(sha256 "$manifest")" ] && dist_build && [ "$(installed)" = "$INSTALLED" ]
+status=$?
+[ "$status" -eq 0 ] || sed 's/^/    /' "$last_log"
+record "$status" "A stale pin, downloads blocked: the install says the pin may be stale, and the pin target, which still builds, pins what the URL serves, after which the install succeeds"
 
 yarnrc "$(plugin_entry "${CHECKSUM%?}0" "$IMPORTED_SPEC")"
 ! dist_build && log_has "does not have the checksum .yarnrc.yml records for it"
@@ -179,6 +224,14 @@ attribute local_plugins False
 attribute external_plugins True
 ! dist_build && log_has "needs $IMPORTED_SPEC with the SHA-256 the pin file records for it" && log_has "\`bazel run @npm//:pin\` pins what it serves now"
 record $? "... with external_plugins alone, which compares the file with its spec's pinned download: the stale download cannot be fetched, and the install says the pin may be stale, naming the pin target"
+
+# The pin target only warns when it cannot download a local plugin's spec,
+# and pins none.
+cp "$ws/pins.json" "$work/pins.saved"
+edit "$ws/pins.json" "(s) => { const p = JSON.parse(s); delete p.plugins; return JSON.stringify(p, null, 2) + '\\n'; }"
+! dist_build && log_has "the pin file pins no download of it, so run \`bazel run @npm//:pin\`, which pins it when it can download it"
+record $? "... with no download of the spec pinned: the install names the missing pin and the pin target"
+cp "$work/pins.saved" "$ws/pins.json"
 
 cp "$served_spec" "$distdir/yarn-plugin"
 dev_pin && grep -qF "the Yarn plugin $PLUGIN_PATH in the checkout is not what $IMPORTED_SPEC serves now" "$last_log" && [ "$(pinned plugins)" = "$IMPORTED_SPEC $(sha256 "$served_spec")" ] \
@@ -251,15 +304,13 @@ attribute external_plugins True
 ! dist_build && log_has "the pin file pins no download of the Yarn plugin $PLUGIN_PATH from $spec; run \`bazel run @npm//:pin\`"
 record $? "external_plugins on, unpinned: the install refuses, naming the pin target"
 
-# Yarn, run by the pin target in the checkout, downloads the plugin there as
-# it does for any command, so the checkout then holds the download.
-dev_pin && [ "$(pinned plugins)" = "$spec $(sha256 "$served_plugin")" ] && cmp -s "$ws/$PLUGIN_PATH" "$served_plugin" && dist_build && [ "$(installed)" = "$INSTALLED" ]
-record $? "external_plugins on, pinned: the pin target pins the plugin's download by SHA-256, and the download Yarn left in the checkout loads as that plugin, local_plugins off"
-
-rm "$ws/$PLUGIN_PATH"
-t0=$(layout_time)
-dist_build && [ "$(installed)" = "$INSTALLED" ] && [ ! -e "$ws/$PLUGIN_PATH" ] && [ "$(layout_time)" != "$t0" ]
-record $? "... and in a checkout without it, which fetches again, the install loads it from Bazel's repository cache"
+# Yarn never runs in the checkout for the pin target, so nothing downloads
+# the plugin there: the install loads it from Bazel's download of the pin.
+before=$(checkout)
+dev_pin && [ "$(pinned plugins)" = "$spec $(sha256 "$served_plugin")" ] && [ ! -e "$ws/$PLUGIN_PATH" ] && [ "$(checkout)" = "$before" ] && dist_build && [ "$(installed)" = "$INSTALLED" ]
+status=$?
+[ "$status" -eq 0 ] || sed 's/^/    /' "$last_log"
+record "$status" "external_plugins on, pinned: the pin target pins the plugin's download by SHA-256 without downloading it into the checkout, and the install loads it from Bazel's repository cache, local_plugins off"
 
 yarnrc "$(plugin_entry "${CHECKSUM%?}0" "$spec")"
 ! dist_build && log_has "pinned from $spec does not have the checksum .yarnrc.yml records for it"

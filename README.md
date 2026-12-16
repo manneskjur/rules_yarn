@@ -308,11 +308,13 @@ wraps it, loads nothing.
   where Yarn would have downloaded it to; nothing is fetched live. Its path in
   the checkout is watched either way.
 
-The pin target pins what every entry's http(s) `spec` serves, which is what
-a clean checkout's Yarn would download, a local plugin's included, and warns
-when a local plugin's file is not that. Yarn writes what it downloads into
-the checkout, the pin target's own runs of Yarn there included, so a plugin
-kept out of version control has a file wherever Yarn has run: a local plugin
+With `external_plugins` on, the pin target pins what every entry's http(s)
+`spec` serves, which is what a clean checkout's Yarn would download, a local
+plugin's included, and warns when a local plugin's file is not that, or when
+it cannot download a local plugin's `spec` (an install that needs that pin
+then names it and the pin target). Yarn writes what it downloads into the
+checkout whenever you run it there, so a plugin kept out of version control
+has a file wherever Yarn has run: a local plugin
 whose file is byte for byte the pinned download of its `spec` is that
 download, and `external_plugins` loads it too. A committed plugin whose
 `spec` now serves something else, as a moving tag such as Backstage's
@@ -321,8 +323,12 @@ download, and `external_plugins` loads it too. A committed plugin whose
 uses it — an external plugin's under `external_plugins`, a local plugin's
 when `external_plugins` alone compares the file with it — so a tag that has
 moved since the pin breaks no install that does not need it. One that is
-needed and that Bazel cannot fetch by its pinned SHA-256 fails the fetch,
-saying that the pin may be stale and naming the pin target.
+needed and that Bazel cannot fetch by its pinned SHA-256 fails the install's
+targets, saying that the pin may be stale and naming the pin target, which
+still builds, so that running it repairs the pin. Bazel keeps such a failure
+until the pin changes, as it keeps any repository it fetched; when the file
+was only unreachable, the message names the `bazel fetch --force` command
+that fetches it again.
 
 An entry's `checksum`, Yarn's SHA-512 of the plugin, is checked by Yarn's own
 function for either kind, and a plugin that does not have it fails the fetch.
@@ -349,24 +355,31 @@ is, passes through `rules_yarn`'s plugin by Yarn's published
   carries from `.yarnrc.yml`, and its environment, none of yours. So a
   request is recorded as the install will make it, even when your
   environment would point the plugin elsewhere (the Backstage plugin's
-  `BACKSTAGE_VERSIONS_BASE_URL`), and recording writes nothing to your
-  checkout. Only `rules_yarn`'s recorder reaches the network, with your
-  Yarn's transport settings as it reads them in the checkout — its proxies,
-  certificate authority, client certificate, strict TLS, per-host network
-  settings and plain-HTTP hosts — and nothing else of yours; the plugin
-  downloads above are made the same way. Each request that succeeds is
-  pinned, by URL and the SHA-256 of what it returned, under `requests`. One
-  that fails is not pinned but reported, and does not fail the pin, since
-  the plugin may recover from it (the Backstage plugin falls back to GitHub
-  when its first host is slow); only Yarn failing to resolve the project
-  does. So what is pinned can be more than the install requests, and the
-  install fetches a pinned answer only when it loads project plugins.
-- A request whose URL holds a user name, a password, or a query parameter
-  named like a credential (`token`, `access_token`, `key`, `sig`,
-  `password` and the like) is refused rather than written to the pin file,
-  which is committed; Bazel's downloader authenticates through a credential
-  helper or `.netrc` instead. So is a request that is not a plain `GET`
-  without a body or headers of its own, which no pinned file can answer.
+  `BACKSTAGE_VERSIONS_BASE_URL`). Only `rules_yarn`'s recorder reaches the
+  network, with your Yarn's transport settings for the checkout — its
+  proxies, certificate authority, client certificate, strict TLS, per-host
+  network settings and plain-HTTP hosts — and nothing else of yours; the
+  plugin downloads above are made the same way.
+- It then checks the recording as the install's plan would use it: Yarn
+  resolves again, in a fresh copy, answered only from what was recorded.
+  Exactly the requests that check makes are pinned, by URL and the SHA-256
+  of what each returned, under `requests`, so a recorded request it never
+  makes (a fallback raced against a slow answer) is not pinned. A request
+  it makes that was not recorded — one that failed while recording, even
+  when the plugin recovered from it, as the Backstage plugin goes on with
+  its GitHub fallback — fails the pin, naming it and why it failed, since
+  the install would refuse it; run the pin target again once it succeeds.
+  A request a plugin starts after Yarn finished resolving, which Yarn does
+  not wait for, fails the pin too.
+- A request whose URL may carry a credential is refused rather than written
+  to the pin file, which is committed: one with a user name or password, or
+  whose query or fragment holds any of `token`, `key`, `secret`, `sig`,
+  `auth`, `pass`, `cred`, `session` or `jwt`, whatever it is really for.
+  The check is best-effort — a credential elsewhere in a URL is not seen —
+  and applies to plugin `spec`s and package tarball URLs too. Bazel's
+  downloader authenticates through a credential helper (`--credential_helper`)
+  or `.netrc` instead. So is a request that is not a plain `GET` without a
+  body or headers of its own, which no pinned file can answer.
 - The install fetches each through Bazel's downloader by that SHA-256, and the
   hook answers exactly those URLs with those bytes. Any other request is
   refused, and fails the fetch naming the URL and the pin target, even when
@@ -375,8 +388,9 @@ is, passes through `rules_yarn`'s plugin by Yarn's published
   registry passes as before.
 
 A request a plugin makes only while Yarn fetches or links, not while it
-resolves, is not recorded, and is refused; so is one whose URL differs from
-run to run. Files a plugin reads from the project, such as the Backstage
+resolves, is not recorded, and is refused; one whose URL differs from run to
+run fails the pin target's check, or, if it happens to repeat then, is
+refused by the install. Files a plugin reads from the project, such as the Backstage
 plugin's `backstage.json`, go in `plugin_inputs`, each a source file of the
 project named by its own label: Yarn publishes no way to learn which files a
 plugin reads, and a repository rule reads only source files, so a directory,
@@ -384,6 +398,17 @@ a `filegroup` or another rule, or a file outside the project, fails the
 fetch naming the attribute. A file a plugin reads that is not listed is
 missing in the install's copy of the project. The project's plugins are not
 loaded by `yarn_run` and `yarn_run_test`.
+
+The pin target holds to the same attributes. With neither on it downloads
+and runs none of the project's plugins and pins nothing for them; when the
+install would refuse a listed plugin, it records no request and says why.
+It never runs Yarn in your checkout: it reads your settings for the checkout
+— registries and their authentication for the lockfile's packages, and the
+transport settings above — through Yarn's `Configuration.find`, from a Yarn
+started in a scratch directory with your environment, loading no plugin the
+project's `.yarnrc.yml` lists, so none runs or is downloaded. It writes
+nothing to the checkout but the pin file. Plugins your own home
+`.yarnrc.yml` lists are loaded by that Yarn, as by any `yarn` you run.
 
 #### What the gate does not isolate
 

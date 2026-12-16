@@ -35,3 +35,15 @@
 - [x] 5.7 Tests for the production and hoisted refusals, body and header refusals serving and recording, `installSettings`' invariants, `pinned_files` and its collision.
 - [x] 5.8 `spec`/`checksum` as Yarn takes them; a directory refused; `plugin_inputs` outside the project or not a file refused; a late request refused cleanly; plugin downloads through Yarn's transport settings; spec scenarios for `plugin_inputs` and the production and hoisted refusals.
 - [x] 5.9 Each new guard seen red by reverting it alone (listed in the change's report).
+
+## 6. Second review
+
+- [x] 6.1 A stale pin repairable: `yarn_pinned_file` writes `failure` instead of failing, the install turns it into its error targets, and the pin target still builds; the integration test fully offline, with a stale pin repaired with downloads blocked.
+- [x] 6.2 Pins checked by construction: the pin target resolves again serving only what it recorded, fails on a refusal, drops what that never requests; a request made after resolution fails the pin.
+- [x] 6.3 The trust gate held to at pin time; the developer's settings read from a Yarn in a scratch directory loading no rc plugin; registry questions through `npmHttpUtils`; no global `fetch`.
+- [x] 6.4 The spec, design and comments say what the code does.
+- [x] 6.5 The merge's lockfile message asserted; `workspaces_test`'s `installSettings` call given the layer-3 fields.
+- [x] 6.6 Credential detection by words, failing closed, applied to tarball URLs too; documented as best-effort.
+- [x] 6.7 A local plugin's missing pin named by the install with the pin target.
+- [x] 6.8 Unit tests for the pin target's guards; `TRANSPORT` justified and its drift failing loudly.
+- [ ] 6.9 Each new guard seen red by reverting it alone (listed in the change's report).

@@ -1,51 +1,58 @@
 "use strict";
 // `bazel run @<name>//:pin`: writes an install's pin file.
 //
-// For every npm: entry of the lockfile it asks the registry, through the pinned
-// Yarn running in the developer's checkout with the project's own
-// configuration and the developer's environment, for the tarball URL and its
-// published SHA-512 integrity, and writes them as a version 1 pin file. Yarn
-// answers a version that does not exist with the latest one, so an answer whose
-// name or version differs from the request is refused. A package whose registry
-// publishes no SHA-512 integrity is downloaded and its bytes hashed, and named
-// in the output. Bazel's downloader checks every pinned integrity when the
-// install fetches.
+// For every npm: entry of the lockfile it asks the registry, through
+// rules_yarn's plugin in the pinned Yarn (plugin.cjs, `rules-yarn-npm-info`),
+// for the tarball URL and SHA-512 integrity it publishes for exactly that
+// version, with the developer's settings for the checkout — registries,
+// their authentication, proxies — and writes them as a version 1 pin file. A
+// package whose registry publishes no SHA-512 integrity is downloaded the
+// same way and its bytes hashed, and named in the output. Bazel's downloader
+// checks every pinned integrity when the install fetches. A tarball URL that
+// may carry a credential is refused (plugin.cjs, `credentialsIn`): the pin
+// file is committed.
 //
 // The lockfile's npm: entries are read by the pinned Yarn itself, through
-// rules_yarn's plugin (plugin.cjs, `rules-yarn-lockfile`), on a copy of the
-// lockfile and the root manifest in a scratch directory, with only the
-// plugin configured: reading a lockfile needs none of the project's settings,
-// and Yarn must not load the project's own plugins to do it.
+// rules_yarn's plugin (`rules-yarn-lockfile`), on a copy of the lockfile and
+// the root manifest in a scratch directory, with only the plugin configured.
 //
-// When the project's `.yarnrc.yml` lists Yarn plugins, it also pins what the
-// install needs to load them offline (the README's "Project plugins"):
+// Yarn never runs in the checkout, and never loads a plugin of the project
+// to read the developer's settings: the developer's settings are read by
+// Yarn's published `Configuration.find` on the checkout from a Yarn started
+// in a scratch directory with the developer's environment (`developerYarn`),
+// loading no plugin an rc file lists, so neither runs nor downloads one. The
+// pin target writes nothing to the checkout but the pin file.
 //
-// - the download of every entry's http(s) `spec`, by the SHA-256 of its
-//   bytes: what a clean checkout's Yarn would download. An external
-//   plugin's must have the entry's `checksum` when one is given, as Yarn's
-//   own `hashUtils.makeHash` reads it. A local plugin's is pinned too, so
-//   that the install can tell whether the file is that download; when it is
-//   not, this says so;
-// - every network request that succeeds while the pinned Yarn resolves the
-//   project from its lockfile — which is where a plugin's
-//   `reduceDependency` runs — by URL and the SHA-256 of what it returned.
-//   They are recorded under exactly the install's conditions (driver.js,
-//   `record`): in a copy of the project staged as the install stages it
-//   (the install repository's `stage` list, the plugins and the carried
-//   settings), with the install's settings and environment, so that what is
-//   recorded is what the install will request. rules_yarn's plugin records
-//   them through Yarn's published `wrapNetworkRequest` hook, and the
-//   install answers exactly those URLs from the pinned files through the
-//   same hook. A request that fails is not pinned but reported: the plugin
-//   may recover from it. What is recorded may be more than the install
-//   requests, and the install fetches only what it uses.
+// When the project's `.yarnrc.yml` lists Yarn plugins, it pins what the
+// install needs to load them offline (the README's "Project plugins"), held
+// to the install's trust gate, `local_plugins` and `external_plugins`
+// (`pin_config.json`): with neither on it downloads and runs no plugin and
+// pins nothing for them. Otherwise:
 //
-// Only the recorder's requests, and the downloads, reach the network: with
-// the developer's transport settings (proxies, certificate authority,
-// client certificate, strict TLS, per-host network settings), as their
-// Yarn reads them in the checkout (plugin.cjs, `rules-yarn-transport`), and
-// nothing else of theirs. A URL carrying a credential is refused: the pin
-// file is committed.
+// - with `external_plugins` on, the download of every entry's http(s)
+//   `spec`, by the SHA-256 of its bytes: what a clean checkout's Yarn would
+//   download. An external plugin's must have the entry's `checksum` when one
+//   is given, as Yarn's own `hashUtils.makeHash` reads it. A local plugin's
+//   is pinned too, so that the install can tell whether the file is that
+//   download; when it is not, this says so, and when it cannot be
+//   downloaded this warns and the install, needing it, names the pin
+//   target;
+// - when the install would load every listed plugin, the network requests
+//   made while the pinned Yarn resolves the project from its lockfile —
+//   which is where a plugin's `reduceDependency` runs — by URL and the
+//   SHA-256 of what each returned, recorded under exactly the install's
+//   conditions and checked by resolving again with only those answers
+//   (driver.js, `record`), so that the pins are what the install requests.
+//   When it would refuse one of them, nothing is recorded, and this says
+//   why.
+//
+// What reaches the network: the registry questions and tarball downloads,
+// with the developer's settings for the checkout; and the recorder's
+// requests and the plugin downloads, with only the developer's transport
+// settings (proxies, certificate authority, client certificate, strict TLS,
+// per-host network settings), the plugin's other requests being the
+// project's own plugins', made under the install's settings. A URL that may
+// carry a credential is refused.
 //
 // Which plugins the file lists, and of what kind, the pinned Yarn reads
 // (plugin.cjs, `rules-yarn-plugins`) with no plugin of the project loaded.
@@ -63,8 +70,6 @@ const path = require("node:path");
 
 const {OUTPUT_VERSION, credentialsIn} = require("./plugin.cjs");
 const {record} = require("./driver.js");
-
-const BATCH = 100;
 
 function fail(message) {
   console.error(`pin: ${message}`);
@@ -137,21 +142,46 @@ function projectPlugins(yarn, plugin, rc, project, downloads) {
   }).plugins;
 }
 
-// The developer's transport settings, as their Yarn reads them in the
-// checkout (`project`), with the developer's environment and rules_yarn's
-// plugin added through `YARN_PLUGINS` (Yarn's documented variable for
-// loading a plugin by path); `YARN_IGNORE_PATH` keeps a `yarnPath` from
-// running another Yarn. Reading them writes nothing. Throws naming why not.
-function transportSettings(yarn, plugin, project) {
-  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "rules_yarn-transport-"));
+// Runs the pinned Yarn from a scratch directory of its own, with the
+// developer's environment, rules_yarn's plugin added through `YARN_PLUGINS`
+// (Yarn's documented variable for loading a plugin by path) and
+// `YARN_IGNORE_PATH`, so that no `yarnPath` runs another Yarn, and returns
+// what the plugin's command wrote: `args` are the command's, `--output
+// <file>` added. Only rc files above the scratch directory, and the
+// developer's home one, configure that run; the plugin's command reads the
+// checkout's settings itself, loading none of its plugins. Throws naming
+// why not.
+function developerYarn(yarn, plugin, what, args) {
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "rules_yarn-developer-"));
   try {
     const output = path.join(scratch, "output.json");
-    const result = cp.spawnSync(process.execPath, [yarn, "rules-yarn-transport", "--output", output], {
-      cwd: project,
+    const result = cp.spawnSync(process.execPath, [yarn, ...args, "--output", output], {
+      cwd: scratch,
       encoding: "utf8",
+      maxBuffer: 1 << 30,
       env: {...process.env, YARN_PLUGINS: plugin, YARN_IGNORE_PATH: "1"},
     });
-    return pluginOutput(output, "read the developer's network settings", result).settings;
+    return pluginOutput(output, what, result);
+  } finally {
+    fs.rmSync(scratch, {recursive: true, force: true});
+  }
+}
+
+// The developer's transport settings for the checkout at `project`.
+function transportSettings(yarn, plugin, project) {
+  return developerYarn(yarn, plugin, "read the developer's network settings", ["rules-yarn-transport", "--project", project]).settings;
+}
+
+// The registry's tarball URL and integrity for each of `wanted` (the
+// lockfile's npm: entries), asked with the developer's settings for the
+// checkout at `project`: {packages: {<resolution>: {url, integrity}},
+// hashed: [<resolution>]}.
+function registryAnswers(yarn, plugin, project, wanted) {
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "rules_yarn-npm-info-"));
+  try {
+    const input = path.join(scratch, "input.json");
+    fs.writeFileSync(input, JSON.stringify({entries: wanted}));
+    return developerYarn(yarn, plugin, "ask the registry for the lockfile's packages", ["rules-yarn-npm-info", "--project", project, "--input", input]);
   } finally {
     fs.rmSync(scratch, {recursive: true, force: true});
   }
@@ -198,35 +228,16 @@ async function main(files) {
     fail(e.message);
   }
 
-  const answers = new Map();
-  for (let i = 0; i < wanted.length; i += BATCH) {
-    const batch = wanted.slice(i, i + BATCH);
-    const result = cp.spawnSync(process.execPath, [
-      yarn, "npm", "info", ...batch.map((w) => `${w.ident}@${w.version}`), "--fields", "name,version,dist", "--json",
-    ], {cwd: project, encoding: "utf8", maxBuffer: 1 << 30, stdio: ["ignore", "pipe", "inherit"]});
-    if (result.status !== 0) fail(`yarn npm info failed with status ${result.status}`);
-    for (const line of result.stdout.split("\n")) {
-      if (line.trim() === "") continue;
-      const answer = JSON.parse(line);
-      answers.set(`${answer.name}@${answer.version}`, answer);
-    }
+  let packages;
+  let hashed;
+  try {
+    ({packages, hashed} = registryAnswers(yarn, files.plugin, project, wanted));
+  } catch (e) {
+    fail(e.message);
   }
-
-  const packages = {};
-  const hashed = [];
-  for (const w of wanted) {
-    const answer = answers.get(`${w.ident}@${w.version}`);
-    if (!answer || !answer.dist || typeof answer.dist.tarball !== "string") {
-      fail(`the registry gave no tarball for ${w.ident}@${w.version} (${w.resolution}); it may have answered for another version`);
-    }
-    let integrity = typeof answer.dist.integrity === "string" ? answer.dist.integrity.split(/\s+/).find((s) => s.startsWith("sha512-")) : undefined;
-    if (!integrity) {
-      const response = await fetch(answer.dist.tarball);
-      if (!response.ok) fail(`downloading ${answer.dist.tarball} to hash it failed with ${response.status}`);
-      integrity = "sha512-" + crypto.createHash("sha512").update(Buffer.from(await response.arrayBuffer())).digest("base64");
-      hashed.push(w.resolution);
-    }
-    packages[w.resolution] = {url: answer.dist.tarball, integrity};
+  for (const [resolution, {url}] of Object.entries(packages)) {
+    const why = credentialsIn(url);
+    if (why !== null) fail(`the registry gives ${url} as the tarball of ${resolution}, which the pin file cannot record: ${why}`);
   }
 
   // The project's plugins: every entry's download, and the requests made
@@ -254,42 +265,66 @@ async function main(files) {
   }
 }
 
-// Pins the plugins `listed` (`rules-yarn-plugins`) into `plugins`, and
-// returns {requests}, the requests recorded with them loaded. Throws naming
-// why not.
-function pinProjectPlugins({config, files, yarn, workspace, project, rc, listed, plugins}) {
-  const specs = [...new Set(listed.map((e) => e.spec).filter((spec) => /^https?:/.test(spec)))];
+const isHttp = (spec) => /^https?:/.test(spec);
+
+// Pins the plugins `listed` (`rules-yarn-plugins`) into `plugins`, held to
+// the install's trust gate (`config.localPlugins`, `config.externalPlugins`),
+// and returns {requests}, the requests checked with them loaded, or none
+// when the install would not load every one of them. Throws naming why not.
+// `seams` replaces the steps that run Yarn, for tests.
+function pinProjectPlugins({config, files, yarn, workspace, project, rc, listed, plugins}, seams = {transportSettings, downloads, projectPlugins, record}) {
+  const {localPlugins, externalPlugins} = config;
+  if (typeof localPlugins !== "boolean" || typeof externalPlugins !== "boolean") throw new Error("the pin configuration gives `localPlugins` and `externalPlugins` as no booleans");
+  if (!localPlugins && !externalPlugins) {
+    console.error("pin: the project's .yarnrc.yml lists Yarn plugins, and the install loads none (`local_plugins` and `external_plugins` are off), so the pin target downloads and runs none of them and pins nothing for them");
+    return {requests: {}};
+  }
+  // A plugin download only `external_plugins` uses: an external plugin
+  // loads from it, and a local one is compared with it.
+  const specs = externalPlugins ? [...new Set(listed.map((e) => e.spec).filter(isHttp))] : [];
   for (const entry of listed) {
-    const why = /^https?:/.test(entry.spec) ? credentialsIn(entry.spec) : null;
+    const why = externalPlugins && isHttp(entry.spec) ? credentialsIn(entry.spec) : null;
     if (why !== null) throw new Error(`.yarnrc.yml lists the Yarn plugin ${entry.given} with the spec ${entry.spec}, which the pin file cannot record: ${why}`);
   }
-  const transport = transportSettings(yarn, files.plugin, project);
+  const transport = seams.transportSettings(yarn, files.plugin, project);
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "rules_yarn-plugins-"));
   try {
-    const fetched = specs.length > 0 ? downloads(yarn, files.plugin, transport, specs, scratch) : {files: {}, failed: {}};
+    const fetched = specs.length > 0 ? seams.downloads(yarn, files.plugin, transport, specs, scratch) : {files: {}, failed: {}};
     // An external plugin cannot load without its download; a local one's
     // failing leaves it unpinned, which only the install's comparison of the
     // file under `external_plugins` alone needs, and refuses naming this.
     for (const entry of listed) {
-      if (entry.kind === "external" && !Object.hasOwn(fetched.files, entry.spec)) throw new Error(`downloading the Yarn plugin ${entry.given} from ${entry.spec} failed: ${fetched.failed[entry.spec]}`);
+      if (externalPlugins && entry.kind === "external" && !Object.hasOwn(fetched.files, entry.spec)) throw new Error(`downloading the Yarn plugin ${entry.given} from ${entry.spec} failed: ${fetched.failed[entry.spec]}`);
     }
     for (const [spec, why] of Object.entries(fetched.failed)) {
-      console.error(`pin: warning: downloading ${spec} failed (${why}), so it is not pinned; the install cannot compare the local plugin with what it serves`);
+      console.error(`pin: warning: downloading ${spec} failed (${why}), so it is not pinned; with \`local_plugins\` off, the install cannot compare the local plugin with what it serves, and refuses it`);
     }
     for (const [spec, file] of Object.entries(fetched.files)) plugins[spec] = {sha256: sha256(fs.readFileSync(file))};
-    projectPlugins(yarn, files.plugin, rc, project, fetched.files);
-    for (const entry of listed) {
-      if (entry.kind === "local" && Object.hasOwn(fetched.files, entry.spec) && !fs.readFileSync(entry.source).equals(fs.readFileSync(fetched.files[entry.spec]))) {
+    if (specs.length > 0) seams.projectPlugins(yarn, files.plugin, rc, project, fetched.files);
+
+    // What the install loads each plugin from, as repository.bzl decides it,
+    // or null when it refuses it.
+    const sources = listed.map((entry) => {
+      if (entry.kind === "external") return externalPlugins ? fetched.files[entry.spec] : null;
+      const download = Object.hasOwn(fetched.files, entry.spec) ? fetched.files[entry.spec] : null;
+      const same = download !== null && fs.readFileSync(entry.source).equals(fs.readFileSync(download));
+      if (download !== null && !same) {
         console.error(`pin: warning: the Yarn plugin ${entry.given} in the checkout is not what ${entry.spec} serves now; the install loads it only with \`local_plugins = True\`, and a clean checkout's Yarn would download the other`);
       }
+      return localPlugins ? entry.source : same ? download : null;
+    });
+    const refused = listed.filter((_, i) => sources[i] === null).map((e) => e.given);
+    if (refused.length > 0) {
+      console.error(`pin: the install refuses the Yarn plugin${refused.length > 1 ? "s" : ""} ${refused.join(", ")} under its \`local_plugins\` and \`external_plugins\`, so the pin target runs none of the project's plugins and records no requests`);
+      return {requests: {}};
     }
 
     // The project staged as the install stages it, the plugins at their
-    // paths: a local one from its file, an external one from its download.
+    // paths, from what the install loads them from.
     const staged = path.join(scratch, "stage");
     for (const [from, to] of config.stage) stage(path.join(workspace, from), path.join(staged, to));
-    for (const entry of listed) stage(entry.kind === "local" ? entry.source : fetched.files[entry.spec], path.join(staged, entry.path));
-    const recorded = record({
+    for (const [i, entry] of listed.entries()) stage(sources[i], path.join(staged, entry.path));
+    const recorded = seams.record({
       out: path.join(scratch, "out"),
       project: staged,
       yarnrc: rc,
@@ -302,7 +337,10 @@ function pinProjectPlugins({config, files, yarn, workspace, project, rc, listed,
     });
     if (recorded.errors.length > 0) throw new Error(recorded.errors.join("\n"));
     for (const {url, error} of recorded.failed) {
-      console.error(`pin: warning: the request to ${url}, made while Yarn resolved the project, failed (${error}), so it is not pinned; the install refuses it if it is made again`);
+      console.error(`pin: warning: the request to ${url}, made while Yarn resolved the project, failed (${error}); Yarn did not make it again resolving with the recorded answers, so it is not pinned`);
+    }
+    for (const url of recorded.dropped) {
+      console.error(`pin: the request to ${url} was recorded, but Yarn did not make it again resolving with the recorded answers, so it is not pinned`);
     }
     return {requests: recorded.requests};
   } finally {
@@ -313,4 +351,6 @@ function pinProjectPlugins({config, files, yarn, workspace, project, rc, listed,
 module.exports = {
   main: (files) => main(files).catch((e) => fail(e.stack || String(e))),
   pinProjectPlugins,
+  registryAnswers,
+  transportSettings,
 };

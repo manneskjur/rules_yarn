@@ -8,10 +8,13 @@
 // - its `reduceDependency` hook makes, once, every request listed one per
 //   line in the file beside it named `<this file>.urls`, and waits for them:
 //   a line is a URL, fetched with `httpUtils.get`, or a JSON object
-//   {url, method, body, headers, optional, then, late} — `optional`: a
-//   failure is recovered from; `then`: a URL fetched, not waited for, once
+//   {url, method, body, headers, optional, then, late, once} — `optional`:
+//   a failure is recovered from; `then`: a URL fetched, not waited for, once
 //   `url` answers; `late`: a file to write, a second after, what a request
-//   to `url` then gave (`ok` or the error). When the environment sets
+//   to `url` then gave (`ok` or the error); `once`: a file whose existence
+//   skips the request, written when it is made, so that only the first run
+//   makes it, as a fallback raced against a slow answer is made in one run
+//   and not another. When the environment sets
 //   RULES_YARN_TEST_REDIRECT, every request goes to that URL instead, as a
 //   plugin whose URL depends on the environment would;
 // - it defines a setting, `rulesYarnTestSetting`, so that a `.yarnrc.yml`
@@ -49,6 +52,10 @@ module.exports = {
     const listed = `${__filename}.urls`;
     let fetched = null;
     const made = (configuration, entry) => {
+      if (entry.once) {
+        if (fs.existsSync(entry.once)) return null;
+        fs.writeFileSync(entry.once, "");
+      }
       const url = process.env.RULES_YARN_TEST_REDIRECT ?? entry.url;
       const answer = httpUtils.request(url, entry.body ?? null, {configuration, method: entry.method ?? "GET", headers: entry.headers});
       if (entry.then) answer.then(() => httpUtils.get(entry.then, {configuration}).catch(() => null), () => null);

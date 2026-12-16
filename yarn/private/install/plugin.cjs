@@ -40,23 +40,35 @@
 //   the install's settings and environment and the project's plugins
 //   (driver.js, `record`), Yarn's lockfile-only resolution of the project,
 //   recording every network request made meanwhile that succeeds, by URL,
-//   with the SHA-256 of what it returned.
-// - `yarn rules-yarn-transport --output <file>`: for the pin target, in the
-//   developer's checkout, the settings by which the developer's Yarn reaches
-//   the network — its proxies, certificate authority and client certificate,
-//   strict TLS, per-host network settings and plain-HTTP hosts — which
-//   alone the pin target lends its own requests.
+//   with the SHA-256 of what it returned, whose bytes it keeps for the
+//   check.
+// - `yarn rules-yarn-resolve --output <file>`: for the pin target, the same
+//   resolution with the hook serving only what was recorded, as the
+//   install's plan resolves, which checks the recording.
+// - `yarn rules-yarn-transport --project <dir> --output <file>` and `yarn
+//   rules-yarn-npm-info --project <dir> --input <file> --output <file>`:
+//   for the pin target, run from a scratch directory with the developer's
+//   environment, the settings by which the developer's Yarn reaches the
+//   network for the checkout at `<dir>` — its proxies, certificate
+//   authority and client certificate, strict TLS, per-host network settings
+//   and plain-HTTP hosts — which alone the pin target lends its own
+//   requests; and the tarball URL and integrity the registry publishes for
+//   each npm: entry given, asked with the developer's settings. Both read
+//   the checkout's settings through `Configuration.find` loading no plugin
+//   an rc file lists, so no project plugin runs or is downloaded.
 // - `yarn rules-yarn-download --input <file> --output <file>`: for the pin
-//   target, downloads each URL given through `httpUtils.get` with those
-//   settings, as Yarn downloads a plugin.
+//   target, downloads each URL given through `httpUtils.get` with only the
+//   developer's transport settings, as Yarn downloads a plugin.
 // - The `wrapNetworkRequest` hook, Yarn's published hook around every
 //   request made through `httpUtils` (Plugin.ts, `Hooks`), when the
 //   configuration sets `rulesYarnRequests`: while `rules-yarn-record` runs
 //   on a file that says so, it makes each request itself, with the
-//   developer's network settings, and records it; otherwise it answers each
-//   request from the file pinned for its URL, passes one to the install's
-//   loopback registry on to Yarn, and refuses any other, writing its URL
-//   where the driver reads it. It sees only requests made through
+//   developer's network settings, and records it, and refuses one made when
+//   no recording runs, writing its URL where the driver reads it; otherwise
+//   it answers each request from the file pinned for its URL, passes one to
+//   the install's loopback registry on to Yarn, and refuses any other,
+//   writing down the URL of each it answered and each it refused, where the
+//   driver reads them. It sees only requests made through
 //   `httpUtils` with a configuration that loaded this plugin; a plugin that
 //   reaches the network another way is not stopped (the README's "What it
 //   does not isolate").
@@ -114,22 +126,28 @@ function unpinnable(extra) {
 
 const urlOf = (extra) => new URL(String(extra.target)).href;
 
-// The query parameters whose names say they carry a credential, compared
-// without case and without `-` or `_`: a URL holding one, or a user name or
-// password, cannot be written to the pin file, which is committed.
-const CREDENTIAL_PARAMETERS = new Set([
-  "accesstoken", "apikey", "apitoken", "auth", "authtoken", "awsaccesskeyid", "clientsecret", "credential", "credentials",
-  "key", "passwd", "password", "privatetoken", "secret", "sig", "signature", "token", "xamzcredential", "xamzsecuritytoken",
-  "xamzsignature", "xgoogcredential", "xgoogsignature",
-]);
+// Words that, anywhere in a URL's query string or fragment, compared without
+// case, may carry a credential. Detection is best-effort and fails closed: a
+// URL with a query or fragment holding any of them is refused, as is one
+// with a user name or password, whatever the parameter is really for; the
+// pin file is committed, and Bazel's downloader authenticates through a
+// credential helper instead.
+const CREDENTIAL_WORDS = ["token", "key", "secret", "sig", "auth", "pass", "cred", "session", "jwt"];
 
 // Why `url` cannot be written to the pin file, or null.
 function credentialsIn(url) {
   const parsed = new URL(url);
-  const where = "Bazel's downloader authenticates a download through a credential helper (`--credential_helper`) or `.netrc`, so the URL need not carry the credential";
+  const where = "Bazel's downloader authenticates a download through a credential helper (`--credential_helper`) or `.netrc`, so the URL need not carry the credential; the check is best-effort, so a URL refused that carries none needs another URL, without such a word in its query or fragment";
   if (parsed.username !== "" || parsed.password !== "") return `it carries a user name or password, which the pin file, being committed, must not hold; ${where}`;
-  const named = [...parsed.searchParams.keys()].filter((k) => CREDENTIAL_PARAMETERS.has(k.toLowerCase().replace(/[-_]/g, "")));
-  if (named.length > 0) return `its query parameter${named.length > 1 ? "s" : ""} ${[...new Set(named)].join(", ")} look${named.length > 1 ? "" : "s"} like a credential, which the pin file, being committed, must not hold; ${where}`;
+  const text = `${parsed.search}${parsed.hash}`.toLowerCase();
+  let decoded = text;
+  try {
+    decoded = decodeURIComponent(text);
+  } catch {
+    // An undecodable escape is looked for as written.
+  }
+  const words = CREDENTIAL_WORDS.filter((w) => text.includes(w) || decoded.includes(w));
+  if (words.length > 0) return `its query or fragment holds ${words.map((w) => `"${w}"`).join(", ")}, which may be a credential, which the pin file, being committed, must not hold; ${where}`;
   return null;
 }
 
@@ -138,7 +156,13 @@ function credentialsIn(url) {
 // certificate authority, client certificate and strict TLS, its per-host
 // network settings, and the hosts it reaches over plain HTTP
 // (`unsafeHttpWhitelist`, which `httpUtils` checks before a request). None
-// of them decides what a plugin requests.
+// of them decides what a plugin requests. Yarn publishes no classification
+// of its settings, so the list is kept here, from the core settings
+// `httpUtils` reads in Yarn 4.18.0 (`getNetworkSettings`, `request`); each
+// must be one of the running Yarn's core settings, so that a Yarn that
+// renames or drops one fails the pin target loudly instead of lending
+// nothing (`transportSettingsOf`). A setting a later Yarn adds is not lent
+// until it is listed.
 const TRANSPORT = ["enableStrictSsl", "httpProxy", "httpsProxy", "httpsCaFilePath", "httpsCertFilePath", "httpsKeyFilePath", "networkSettings", "unsafeHttpWhitelist"];
 
 // A setting's value as JSON: Yarn gives a map setting, and each shape in
@@ -148,17 +172,32 @@ function plain(value) {
   return value;
 }
 
+// TRANSPORT, as `configuration` gives them, maps as JSON; refused for a
+// setting the running Yarn does not define (TRANSPORT's comment).
+function transportSettingsOf(configuration) {
+  const unknown = TRANSPORT.filter((key) => !configuration.settings.has(key));
+  if (unknown.length > 0) throw new Error(`rules_yarn lends the pin target's requests the network settings ${TRANSPORT.join(", ")}, but this Yarn defines no ${unknown.join(", ")}; rules_yarn's list of network settings must be updated for it`);
+  const settings = {};
+  for (const key of TRANSPORT) {
+    const value = plain(configuration.get(key));
+    if (value !== null && value !== undefined) settings[key] = value;
+  }
+  return settings;
+}
+
 module.exports = {
   name: "@rules_yarn/plugin-install",
   OUTPUT_VERSION,
   credentialsIn,
+  TRANSPORT,
+  transportSettingsOf,
   factory: (yarnRequire) => {
     const {BaseCommand} = yarnRequire("@yarnpkg/cli");
     const {Cache, Configuration, InstallMode, LEGACY_PLUGINS, LinkType, Project, SettingsType, ThrowReport, hashUtils, httpUtils, nodeUtils, structUtils} = yarnRequire("@yarnpkg/core");
     const {npath} = yarnRequire("@yarnpkg/fslib");
     const {parseSyml} = yarnRequire("@yarnpkg/parsers");
     const {patchUtils} = yarnRequire("@yarnpkg/plugin-patch");
-    const {NpmSemverFetcher} = yarnRequire("@yarnpkg/plugin-npm");
+    const {NpmSemverFetcher, npmHttpUtils} = yarnRequire("@yarnpkg/plugin-npm");
     const {Option} = yarnRequire("clipanion");
 
     const api = {Cache, LEGACY_PLUGINS, NpmSemverFetcher, hashUtils, parseSyml, patchUtils, structUtils};
@@ -258,20 +297,94 @@ module.exports = {
       return configuration;
     }
 
-    // The developer's transport settings, as their Yarn reads them where
-    // this runs (the checkout); maps as JSON.
+    // The developer's settings for the checkout at `--project`, as Yarn reads
+    // them there with the environment this runs in, the developer's — their
+    // rc files, the project's and the home's, and their `YARN_*` variables —
+    // through the published `Configuration.find`, run from a scratch
+    // directory (pin.cjs, `developerYarn`). `pluginConfiguration` decides
+    // which plugins it loads: given null, none, so that neither a project
+    // plugin nor a plugin of the developer's runs, and none is downloaded
+    // (Configuration.ts, `find`); given the running Yarn's own, Yarn's
+    // bundled plugins, whose settings (the npm registries and their
+    // authentication) are then read, and with `useRc: false` none that an rc
+    // file lists. Unknown settings, a project plugin's, are left unread
+    // (`strict: false`).
+    function developerConfiguration(project, pluginConfiguration) {
+      const cwd = npath.toPortablePath(path.resolve(project));
+      return Configuration.find(cwd, pluginConfiguration, {strict: false, useRc: false});
+    }
+
+    // The developer's transport settings for the checkout at `--project`,
+    // read with no plugin loaded.
     class TransportCommand extends BaseCommand {
       static paths = [["rules-yarn-transport"]];
+      project = Option.String("--project", {required: true});
       output = Option.String("--output", {required: true});
 
       async execute() {
-        const configuration = await Configuration.find(this.context.cwd, this.context.plugins);
-        const settings = {};
-        for (const key of TRANSPORT) {
-          const value = plain(configuration.get(key));
-          if (value !== null && value !== undefined) settings[key] = value;
+        let settings;
+        try {
+          settings = transportSettingsOf(await developerConfiguration(this.project, null));
+        } catch (e) {
+          writeOutput(this.output, {errors: [e.message]});
+          return 0;
         }
         writeOutput(this.output, {errors: [], settings});
+        return 0;
+      }
+    }
+
+    // For each of the input's `entries`, {resolution, ident, version}, the
+    // tarball URL and SHA-512 integrity the registry publishes for exactly
+    // that version, asked of the registry the developer's settings for the
+    // checkout at `--project` name for its scope, with their authentication,
+    // through Yarn's own `npmHttpUtils.get`, as Yarn asks: in a
+    // configuration with Yarn's bundled plugins and none an rc file lists
+    // (`developerConfiguration`). A version the registry does not publish,
+    // or publishes without a tarball, is an error. One published without a
+    // SHA-512 integrity is downloaded the same way and its bytes hashed, and
+    // named in `hashed`.
+    class NpmInfoCommand extends BaseCommand {
+      static paths = [["rules-yarn-npm-info"]];
+      project = Option.String("--project", {required: true});
+      input = Option.String("--input", {required: true});
+      output = Option.String("--output", {required: true});
+
+      async execute() {
+        const {entries} = JSON.parse(fs.readFileSync(this.input, "utf8"));
+        const errors = [];
+        const packages = {};
+        const hashed = [];
+        let configuration;
+        try {
+          configuration = await developerConfiguration(this.project, this.context.plugins);
+        } catch (e) {
+          writeOutput(this.output, {errors: [`Yarn cannot read the developer's settings for the project: ${e.message}`]});
+          return 0;
+        }
+        const metadata = new Map();
+        const ask = async (entry) => {
+          const ident = structUtils.parseIdent(entry.ident);
+          const key = structUtils.stringifyIdent(ident);
+          if (!metadata.has(key)) metadata.set(key, npmHttpUtils.get(npmHttpUtils.getIdentUrl(ident), {configuration, ident, jsonResponse: true}));
+          const published = (await metadata.get(key)).versions?.[entry.version];
+          const tarball = published?.dist?.tarball;
+          if (typeof tarball !== "string") throw new Error(`the registry publishes no tarball for ${entry.ident}@${entry.version} (${entry.resolution})`);
+          let integrity = typeof published.dist.integrity === "string" ? published.dist.integrity.split(/\s+/).find((i) => i.startsWith("sha512-")) : undefined;
+          if (integrity === undefined) {
+            const bytes = await npmHttpUtils.get(tarball, {configuration, ident});
+            integrity = `sha512-${crypto.createHash("sha512").update(bytes).digest("base64")}`;
+            hashed.push(entry.resolution);
+          }
+          packages[entry.resolution] = {url: tarball, integrity};
+        };
+        for (let i = 0; i < entries.length; i += 16) {
+          const settled = await Promise.allSettled(entries.slice(i, i + 16).map(ask));
+          for (const [j, result] of settled.entries()) {
+            if (result.status === "rejected") errors.push(`asking the registry for ${entries[i + j].ident}@${entries[i + j].version} failed: ${result.reason.message}`);
+          }
+        }
+        writeOutput(this.output, errors.length > 0 ? {errors} : {errors: [], packages, hashed: hashed.sort()});
         return 0;
       }
     }
@@ -303,16 +416,45 @@ module.exports = {
       }
     }
 
+    // Yarn's lockfile-only resolution of the project read in `read`, which
+    // is where a plugin's `reduceDependency` runs, with every request made
+    // meanwhile awaited, those started while others were awaited included,
+    // when `pending` holds them; errors pushed to `errors`.
+    async function resolveFromLockfile(read, errors, pending) {
+      try {
+        await read.project.resolveEverything({lockfileOnly: true, report: new ThrowReport()});
+      } catch (e) {
+        errors.push(`Yarn cannot resolve the project from its lockfile: ${e.message}`);
+      }
+      for (let settled = 0; settled < pending.length;) {
+        const batch = pending.slice(settled);
+        settled = pending.length;
+        await Promise.allSettled(batch);
+      }
+    }
+
+    // The `rulesYarnRequests` file of the project read in `read`, which must
+    // say `mode`: errors pushed to `errors` otherwise.
+    function requestsFileIn(read, mode, command, errors) {
+      if (read.errors.length > 0) return null;
+      const setting = read.configuration.get("rulesYarnRequests");
+      const file = setting === null ? null : npath.fromPortablePath(setting);
+      if (file === null || (requestsOf(file).record === true) !== (mode === "record")) {
+        errors.push(`${command} runs only in a configuration whose \`rulesYarnRequests\` file says to ${mode}`);
+        return null;
+      }
+      return file;
+    }
+
     // The requests the project's plugins make while Yarn resolves the
-    // project from its lockfile, which is where a plugin's `reduceDependency`
-    // runs, recorded by the hook, in a configuration whose
-    // `rulesYarnRequests` file says to record (driver.js, `record`). Every
-    // request is awaited, those made while others were awaited included,
-    // before the output is written. Only a request that succeeded is
-    // recorded: one that failed is reported, not an error, since the plugin
-    // that made it may recover from it, as the Backstage plugin recovers from
-    // its fallback's; the install refuses it if it is made again. Resolution
-    // failing, or a request that cannot be pinned, is an error.
+    // project from its lockfile, recorded by the hook, in a configuration
+    // whose `rulesYarnRequests` file says to record (driver.js, `record`):
+    // each request that succeeded, by URL, with the SHA-256 of its bytes,
+    // which are written to the file's `answers` directory, named by that
+    // digest. One that failed is reported, not an error: the driver then
+    // resolves again, answering only what was recorded (`rules-yarn-resolve`),
+    // and that decides. Resolution failing, or a request that cannot be
+    // pinned, is an error.
     class RecordCommand extends BaseCommand {
       static paths = [["rules-yarn-record"]];
       input = Option.String("--input", {required: true});
@@ -322,27 +464,11 @@ module.exports = {
         const input = JSON.parse(fs.readFileSync(this.input, "utf8"));
         const read = await readProject(this.context);
         const errors = [...read.errors];
-        if (errors.length === 0) {
-          const file = read.configuration.get("rulesYarnRequests");
-          if (file === null || requestsOf(npath.fromPortablePath(file)).record !== true) {
-            errors.push("rules-yarn-record runs only in a configuration whose `rulesYarnRequests` file says to record");
-          }
-        }
-        const own = {requests: new Map(), failed: [], errors: [], pending: [], open: true, transport: transportConfiguration(this.context, input.transport)};
+        const file = requestsFileIn(read, "record", "rules-yarn-record", errors);
+        const own = {requests: new Map(), failed: [], errors: [], pending: [], open: true, file, transport: transportConfiguration(this.context, input.transport)};
         recorder = own;
         try {
-          if (errors.length === 0) {
-            try {
-              await read.project.resolveEverything({lockfileOnly: true, report: new ThrowReport()});
-            } catch (e) {
-              errors.push(`Yarn cannot resolve the project from its lockfile: ${e.message}`);
-            }
-          }
-          for (let settled = 0; settled < own.pending.length;) {
-            const batch = own.pending.slice(settled);
-            settled = own.pending.length;
-            await Promise.allSettled(batch);
-          }
+          if (errors.length === 0) await resolveFromLockfile(read, errors, own.pending);
         } finally {
           own.open = false;
           recorder = null;
@@ -354,14 +480,39 @@ module.exports = {
       }
     }
 
+    // Yarn's lockfile-only resolution of the project in a configuration
+    // whose `rulesYarnRequests` file says to serve, as the install's plan
+    // resolves it: the hook answers what the file pins and writes down what
+    // it refused and what it answered, which the driver reads.
+    class ResolveCommand extends BaseCommand {
+      static paths = [["rules-yarn-resolve"]];
+      output = Option.String("--output", {required: true});
+
+      async execute() {
+        const read = await readProject(this.context);
+        const errors = [...read.errors];
+        requestsFileIn(read, "serve", "rules-yarn-resolve", errors);
+        if (errors.length === 0) await resolveFromLockfile(read, errors, []);
+        writeOutput(this.output, {errors});
+        return 0;
+      }
+    }
+
+    // A request made after a recording ended, or with none running, for the
+    // recording configuration's `file`: written to the file's `late` list,
+    // which the driver reads once Yarn has exited and fails on, and refused.
+    function late(file, url) {
+      fs.appendFileSync(requestsOf(file).late, `${url}\n`);
+      return new Error(`rules_yarn refused the request to ${url}: it was made while the pin target was not recording`);
+    }
+
     // A request made while recording, for `own`, the recording it was made
     // in: made here, through Yarn's own `httpUtils.request` with the
     // developer's transport settings, for the bytes themselves, and recorded
-    // with their SHA-256. One made after the recording ended is refused,
-    // touching nothing.
+    // with their SHA-256.
     async function record(own, extra) {
       const url = urlOf(extra);
-      if (!own.open) throw new Error(`rules_yarn refused the request to ${url}: it was made while the pin target was not recording`);
+      if (!own.open) throw late(own.file, url);
       const why = unpinnable(extra) ?? credentialsIn(url);
       if (why !== null) {
         own.errors.push(`a request to ${url} was made while Yarn resolved the project, and cannot be pinned: ${why}`);
@@ -375,26 +526,32 @@ module.exports = {
         throw e;
       }
       const bytes = Buffer.isBuffer(response.body) ? response.body : Buffer.from(response.body);
-      if (own.open) own.requests.set(url, {sha256: crypto.createHash("sha256").update(bytes).digest("hex")});
+      const sha256 = crypto.createHash("sha256").update(bytes).digest("hex");
+      fs.writeFileSync(path.join(requestsOf(own.file).answers, sha256), bytes);
+      own.requests.set(url, {sha256});
       return responseOf(bytes, extra);
     }
 
-    // What a `rulesYarnRequests` file says: {record: true}, or {loopback,
-    // served, refused} for serving.
+    // What a `rulesYarnRequests` file says: {record: true, answers, late}
+    // for recording, or {loopback, served, refused, used} for serving.
     function requestsOf(file) {
       if (!requestsBy.has(file)) requestsBy.set(file, JSON.parse(fs.readFileSync(file, "utf8")));
       return requestsBy.get(file);
     }
 
     // A request in a serving configuration: `file` holds {loopback, served,
-    // refused}, the loopback registry's origin or null, the file pinned for
-    // each URL, and where to write the URL of a request that is refused.
+    // refused, used}, the loopback registry's origin or null, the file pinned
+    // for each URL, and where to write the URL of a request that is refused,
+    // and of one that is answered.
     async function serve(file, extra, executor) {
-      const {loopback, served, refused} = requestsOf(file);
+      const {loopback, served, refused, used} = requestsOf(file);
       const url = urlOf(extra);
       if (loopback !== null && new URL(url).origin === loopback) return executor();
       const why = unpinnable(extra);
-      if (why === null && Object.hasOwn(served, url)) return responseOf(fs.readFileSync(served[url]), extra);
+      if (why === null && Object.hasOwn(served, url)) {
+        fs.appendFileSync(used, `${url}\n`);
+        return responseOf(fs.readFileSync(served[url]), extra);
+      }
       fs.appendFileSync(refused, `${url}\n`);
       throw new Error(`rules_yarn refused the request to ${url}: ${why ?? "the pin file records no such request"}`);
     }
@@ -632,7 +789,7 @@ module.exports = {
           default: null,
         },
         rulesYarnRequests: {
-          description: "A file saying how rules_yarn's wrapNetworkRequest hook handles the requests of a configuration that loads the project's plugins: recorded, for the pin target, or answered from the file pinned for each URL, passed on to the loopback registry, or refused and written down; unset, where no project plugin is loaded, the hook passes every request on",
+          description: "A file saying how rules_yarn's wrapNetworkRequest hook handles the requests of a configuration that loads the project's plugins: recorded, for the pin target, or answered from the file pinned for each URL, passed on to the loopback registry, or refused, each answer and refusal written down; unset, where no project plugin is loaded, the hook passes every request on",
           type: SettingsType.ABSOLUTE_PATH,
           default: null,
         },
@@ -655,7 +812,7 @@ module.exports = {
           if (requestsOf(file).record === true) {
             const own = recorder;
             return () => {
-              if (own === null) throw new Error(`rules_yarn refused the request to ${urlOf(extra)}: it was made while the pin target was not recording`);
+              if (own === null || !own.open) throw late(file, urlOf(extra));
               const made = record(own, extra);
               own.pending.push(made);
               return made;
@@ -679,7 +836,7 @@ module.exports = {
           writeOutput(npath.fromPortablePath(file), await layoutOf(project));
         },
       },
-      commands: [WorkspacesCommand, PlanCommand, LockfileCommand, PluginsCommand, RecordCommand, TransportCommand, DownloadCommand],
+      commands: [WorkspacesCommand, PlanCommand, LockfileCommand, PluginsCommand, RecordCommand, ResolveCommand, TransportCommand, NpmInfoCommand, DownloadCommand],
     };
   },
 };

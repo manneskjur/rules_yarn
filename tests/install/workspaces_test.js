@@ -108,7 +108,7 @@ test("discovery reads none of the checkout's configuration, even under the rc fi
   const poisoned = "plugins:\n  - path: ./absent-plugin.cjs\nyarnPath: ./absent-yarn.cjs\nenableTransparentWorkspaces: false\n";
   const c = checkout({...PROJECT, [rcName]: poisoned, "plugins/catalog/backend/.rules-yarn-witness.yml": poisoned});
   for (const sub of ["home", "global", "cache", "tmp", "run"]) fs.mkdirSync(path.join(c.dir, sub));
-  fs.writeFileSync(path.join(c.dir, "run", rcName), JSON.stringify(installSettings({loopback: null, architectures: null, plugin: PLUGIN, layout: null, verifyLinks: null})));
+  fs.writeFileSync(path.join(c.dir, "run", rcName), JSON.stringify(installSettings({loopback: null, architectures: null, plugin: PLUGIN, layout: null, verifyLinks: null, projectPlugins: [], requests: null})));
   const output = path.join(c.dir, "output.json");
   const run = cp.spawnSync(process.execPath, [YARN, "rules-yarn-workspaces", "--project", c.project, "--output", output], {cwd: path.join(c.dir, "run"), env: yarnEnvironment(c.dir, rcName), encoding: "utf8"});
   assert.equal(run.status, 0, `${run.stdout}${run.stderr}`);
