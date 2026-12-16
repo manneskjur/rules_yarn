@@ -46,4 +46,4 @@
 - [x] 6.6 Credential detection by words, failing closed, applied to tarball URLs too; documented as best-effort.
 - [x] 6.7 A local plugin's missing pin named by the install with the pin target.
 - [x] 6.8 Unit tests for the pin target's guards; `TRANSPORT` justified and its drift failing loudly.
-- [ ] 6.9 Each new guard seen red by reverting it alone (listed in the change's report).
+- [x] 6.9 Each new guard seen red by reverting it alone (listed in the change's report).
