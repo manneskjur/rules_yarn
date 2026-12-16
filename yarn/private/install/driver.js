@@ -34,6 +34,16 @@
 //     `hoisted` is true, runs Yarn's install of the whole project with the
 //     node-modules linker and writes <out>/hoisted.json, the layout as data.
 //
+// And for the pin target (pin.cjs), which calls it in-process:
+//
+//   record(config)
+//     Records the network requests the project's plugins make while Yarn
+//     resolves the project from its lockfile, in a copy of the project
+//     staged as the install stages it, under the install's settings and
+//     environment: exactly the conditions the install answers them in, so
+//     that what is recorded is what the install requests. Only rules_yarn's
+//     recorder reaches the network, with the developer's transport settings.
+//
 // The configuration is written by the repository rule; design.md, "Yarn
 // computes the layout, offline, from the ruleset's configuration", is the
 // account of every step.
@@ -385,7 +395,75 @@ function servedRequests(work, loopback, config) {
 }
 
 function refusedRequests(urls, config) {
-  return `Yarn, or a Yarn plugin of the project, requested ${urls.join(", ")}, which the pin file records no answer for, and the install refused ${urls.length > 1 ? "them" : "it"}. The install answers only the requests \`bazel run @${config.installName}//:pin\` recorded while Yarn resolved the project from its lockfile: run it again. A request still not recorded is one made only while Yarn fetches or links, which the install cannot answer.`;
+  const [them, they, are] = urls.length > 1 ? ["them", "they", "are"] : ["it", "it", "is"];
+  return `Yarn, or a Yarn plugin of the project, requested ${urls.join(", ")}, which the pin file records no answer for, and the install refused ${them}. The install answers only the requests \`bazel run @${config.installName}//:pin\` recorded, under the install's own settings and environment, while Yarn resolved the project from its lockfile. If the project, its plugins or what they read changed since the pin file was written, run the pin target. Otherwise the pin target did not record ${them} because ${they} failed when it ran (it reports each such request), or ${they} ${are} made only while Yarn fetches or links, or with a URL that differs from run to run, which the install cannot answer.`;
+}
+
+// The requests the project's plugins make while Yarn resolves the project
+// from its lockfile, recorded by rules_yarn's plugin (`rules-yarn-record`),
+// for the pin target. `config`:
+//
+// - out: a scratch directory, which is emptied;
+// - project: the project, staged as the install stages it (pin.cjs);
+// - yarnrc: the project's `.yarnrc.yml`, or null, whose carried settings
+//   the run is given as the install's are (yarnrc.js);
+// - jsYaml, plugin, yarn: as for `plan`;
+// - projectPlugins: the project's plugins, by their paths in `project`;
+// - architectures: the install's `supported_architectures`;
+// - transport: the developer's transport settings (`rules-yarn-transport`),
+//   which only the recorder's own requests are made with.
+//
+// Returns {errors} or {errors: [], requests: {<url>: {sha256}}, failed:
+// [{url, error}]}, the requests that failed, which are not recorded.
+function record(config) {
+  if (typeof config.plugin !== "string" || !fs.existsSync(config.plugin)) {
+    return {errors: [`rules_yarn's Yarn plugin is not at ${config.plugin}, so Yarn cannot record the project's requests`]};
+  }
+  let carried = null;
+  if (config.yarnrc) {
+    try {
+      carried = carriedFiles(fs.readFileSync(config.yarnrc, "utf8"), require(config.jsYaml));
+    } catch (e) {
+      return {errors: [e.message]};
+    }
+  }
+  const work = path.join(config.out, "record");
+  fs.rmSync(work, {recursive: true, force: true});
+  const project = path.join(work, "project");
+  copyProject(config.project, project);
+  for (const dir of ["home", "global", "cache", "tmp"]) fs.mkdirSync(path.join(work, dir), {recursive: true});
+  const rcName = rcFilename();
+  const requests = path.join(work, "requests.json");
+  fs.writeFileSync(requests, JSON.stringify({record: true}));
+  writeSettings(work, project, rcName, carried, installSettings({
+    loopback: null,
+    architectures: config.architectures,
+    plugin: config.plugin,
+    layout: null,
+    verifyLinks: null,
+    projectPlugins: config.projectPlugins.map((p) => path.join(project, p)),
+    requests,
+  }));
+  const input = path.join(work, "input.json");
+  const output = path.join(work, "output.json");
+  fs.writeFileSync(input, JSON.stringify({transport: config.transport}));
+  const result = cp.spawnSync(process.execPath, [config.yarn, "rules-yarn-record", "--input", input, "--output", output], {
+    cwd: project,
+    env: yarnEnvironment(work, rcName),
+    encoding: "utf8",
+    maxBuffer: 1 << 30,
+  });
+  const yarnOutput = `${result.stdout ?? ""}${result.stderr ?? ""}${result.error ? result.error.message : ""}`;
+  try {
+    if (result.status !== 0) throw new Error(`Yarn could not record the requests made while it resolves the project:\n${yarnOutput}`);
+    const recorded = pluginOutput(output, "record of requests", yarnOutput);
+    if (recorded.errors.length > 0) return {errors: recorded.errors};
+    return {errors: [], requests: recorded.requests, failed: recorded.failed};
+  } catch (e) {
+    return {errors: [e.message]};
+  } finally {
+    fs.rmSync(work, {recursive: true, force: true});
+  }
 }
 
 // The settings that load the project's plugins in a run in `project`, a copy
@@ -444,8 +522,9 @@ function serve(tarballs, paths) {
 //   and rules_yarn's `wrapNetworkRequest` is the innermost (Configuration
 //   activates plugins in the order it loads them, and `reduceHook` wraps in
 //   that order); empty for a run that loads none;
-// - requests: with project plugins, the file rules_yarn's hook answers their
-//   requests from (servedRequests), which needs `plugin`; without, null.
+// - requests: with project plugins, the file that says how rules_yarn's
+//   hook handles their requests: answered (servedRequests) or, for the pin
+//   target, recorded (record); it needs `plugin`. Without, null.
 function installSettings({loopback, architectures, plugin, layout, verifyLinks, projectPlugins, requests}) {
   if (!Array.isArray(projectPlugins)) throw new Error("installSettings needs `projectPlugins` as a list");
   if (requests !== null && typeof requests !== "string") throw new Error("installSettings needs `requests` as a string or null");
@@ -955,4 +1034,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = {workspaces, plugins, plan, install, servedRequests, pluginOutput, hostOf, caseSensitive, reproducibility, withoutPaths, installSettings, keptInstallState, yarnEnvironment};
+module.exports = {workspaces, plugins, plan, record, install, servedRequests, refusedRequests, pluginOutput, hostOf, caseSensitive, reproducibility, withoutPaths, installSettings, keptInstallState, yarnEnvironment};

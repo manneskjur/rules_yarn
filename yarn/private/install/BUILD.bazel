@@ -66,13 +66,23 @@ filegroup(
 )
 
 # The pin program and the modules it loads, which each install repository's
-# pin target takes into its runfiles (node_modules.bzl, yarn_pin_entry).
+# pin target takes into its runfiles (node_modules.bzl, yarn_pin_entry): the
+# driver's among them, whose `record` runs Yarn as the install does.
 filegroup(
     name = "pin_program",
     srcs = [
+        "archive.js",
+        "builds.js",
         "check.js",
+        "driver.js",
+        "extract.js",
+        "layout.js",
         "pin.cjs",
         "plugin.cjs",
+        "production.js",
+        "state.js",
+        "syml.js",
+        "yarnrc.js",
     ],
     visibility = ["//visibility:public"],
 )

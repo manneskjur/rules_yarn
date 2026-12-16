@@ -21,5 +21,17 @@
 - [x] 4.1 `bazel test //tests/install/...` on macOS arm64.
 - [x] 4.2 `install_plugins_test` and `install_host_test` on macOS arm64; `e2e/install` `bazel test //...`.
 - [x] 4.3 Guards seen red by reverting each alone (listed in the change's report).
-- [ ] 4.4 A reviewer without this conversation reviews the change. (The parent session.)
+- [x] 4.4 A reviewer without this conversation reviews the change: nine findings, resolved in section 5.
 - [ ] 4.5 The full gate (`AGENTS.md`, "Before commit") and Linux. (The parent session.)
+
+## 5. Review findings
+
+- [x] 5.1 Pinned downloads fetched only when used; `yarn_pinned_file` fails naming the stale pin and the pin target.
+- [x] 5.2 Recording under the install's conditions in a staged copy, the developer's transport settings lent to the recorder only; nothing written to the checkout; the refusal says what is true.
+- [x] 5.3 Only successful requests recorded; a failed one reported; resolution failing fails the pin.
+- [x] 5.4 Every http(s) `spec` pinned; a local file that differs warned about.
+- [x] 5.5 URLs carrying credentials refused, pointing at Bazel's credential helper.
+- [x] 5.6 The README and spec scoped to what the hook sees; "What the gate does not isolate".
+- [x] 5.7 Tests for the production and hoisted refusals, body and header refusals serving and recording, `installSettings`' invariants, `pinned_files` and its collision.
+- [x] 5.8 `spec`/`checksum` as Yarn takes them; a directory refused; `plugin_inputs` outside the project or not a file refused; a late request refused cleanly; plugin downloads through Yarn's transport settings; spec scenarios for `plugin_inputs` and the production and hoisted refusals.
+- [ ] 5.9 Each new guard seen red by reverting it alone (listed in the change's report).

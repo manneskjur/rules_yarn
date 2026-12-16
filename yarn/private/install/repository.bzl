@@ -266,6 +266,79 @@ def _project_plugins(repository_ctx, node, driver, plugin, yarn, source, yarnrc,
         repository_ctx.watch(repository_ctx.path(entry["source"]))
     return [], read["plugins"]
 
+def _stage_project_plugins(repository_ctx, node, driver, plugin, yarn, source, project, plugin_labels):
+    """Stages the project's plugins whose kind is enabled, and refuses the rest.
+
+    The plugins are read first with no download, which decides their kinds;
+    then, when any is to be loaded from, or compared with, its pinned
+    download, again with exactly those downloads, fetched now, whose
+    checksums Yarn checks. A download no enabled plugin needs is never
+    fetched.
+
+    Returns:
+        A tuple of errors and the staged plugins' paths in the project, in
+        the file's order.
+    """
+    attr = repository_ctx.attr
+    yarnrc = repository_ctx.path(attr.yarnrc) if attr.yarnrc else None
+    paths = [
+        [str(repository_ctx.path(".")), "<install repository>"],
+        [str(repository_ctx.workspace_root), "<workspace>"],
+        [str(plugin), "<rules_yarn plugin>"],
+        [str(yarn), "<Yarn bundle>"],
+    ]
+    errors, listed = _project_plugins(repository_ctx, node, driver, plugin, yarn, source, yarnrc, {}, paths)
+    if errors:
+        return errors, []
+
+    # An external plugin loads from its download when `external_plugins` is
+    # on; a local one is compared with its spec's download when only
+    # `external_plugins` is.
+    needed = {}
+    for entry in listed:
+        uses = attr.external_plugins and (entry["kind"] == "external" or not attr.local_plugins)
+        if uses and entry["spec"] and entry["spec"] in plugin_labels:
+            needed[entry["spec"]] = str(repository_ctx.path(plugin_labels[entry["spec"]]))
+    if needed:
+        errors, listed = _project_plugins(repository_ctx, node, driver, plugin, yarn, source, yarnrc, needed, paths)
+        if errors:
+            return errors, []
+
+    staged = []
+    for entry in listed:
+        if entry["kind"] == "local":
+            # A file that is byte for byte the pinned download of its
+            # entry's URL is that download, as Yarn leaves it in a
+            # checkout, and so loads as an external plugin too.
+            download = needed.get(entry["spec"]) if entry["spec"] else None
+            if attr.local_plugins:
+                _copy_path(repository_ctx, repository_ctx.path(entry["source"]), project + "/" + entry["path"])
+            elif attr.external_plugins and download and repository_ctx.read(repository_ctx.path(entry["source"])) == repository_ctx.read(repository_ctx.path(download)):
+                _copy_path(repository_ctx, repository_ctx.path(download), project + "/" + entry["path"])
+            else:
+                errors.append("the project's .yarnrc.yml loads the Yarn plugin {} from a file in the project, which the install loads only with `local_plugins = True`{}".format(
+                    entry["given"],
+                    ", or with `external_plugins = True` when the file is the download the pin file pins for {}".format(entry["spec"]) if entry["spec"] else "",
+                ))
+                continue
+        else:
+            if not attr.external_plugins:
+                errors.append("the project's .yarnrc.yml loads the Yarn plugin {}, which is not in the project and Yarn would download from {}; the install loads it only with `external_plugins = True`".format(entry["given"], entry["spec"]))
+                continue
+            if entry["spec"] not in needed:
+                errors.append("the pin file pins no download of the Yarn plugin {} from {}; run `bazel run @{}//:pin`".format(entry["given"], entry["spec"], attr.install_name))
+                continue
+            _copy_path(repository_ctx, repository_ctx.path(needed[entry["spec"]]), project + "/" + entry["path"])
+        staged.append(entry["path"])
+    return errors, staged
+
+def _plugin_input(label, root):
+    """The path in the project of a `plugin_inputs` file, or a list holding why it is refused."""
+    full = _workspace_path(label)
+    if label.repo_name != root.repo_name or (root.package and not full.startswith(root.package + "/")):
+        return ["`plugin_inputs` names {}, which is not inside the project at {}; the install stages only the project's own files".format(label, root)]
+    return full[len(root.package) + 1:] if root.package else full
+
 def _run(repository_ctx, node, arguments, timeout):
     # Nothing from Bazel's environment reaches the driver; it gives Yarn an
     # environment of its own. Its temporary directory is inside the
@@ -344,20 +417,15 @@ def _yarn_install_repository_impl(repository_ctx):
     # to its package, so it is loaded from this repository's own.
     _copy(repository_ctx, Label("//yarn/private/install:node_modules.bzl"), "node_modules.bzl")
 
-    # The pin target runs in the developer's checkout, so it is given paths
-    # relative to the workspace root; the program, the Yarn bundle and the YAML
-    # parser it takes by label (yarn_pin_entry).
-    repository_ctx.file("pin_config.json", json.encode({
-        "installName": attr.install_name,
-        "lockfile": _workspace_path(attr.lockfile),
-        "pins": _workspace_path(attr.pins),
-        "project": root.package,
-        "yarnrc": _workspace_path(attr.yarnrc) if attr.yarnrc else None,
-    }))
-
     project = "stage/project"
     _copy(repository_ctx, root, project + "/package.json")
     _copy(repository_ctx, attr.lockfile, project + "/yarn.lock")
+
+    # What is staged in the project, each file's path in the workspace and in
+    # the project, which the pin target stages again to record the project's
+    # plugins' requests as the install makes them; the plugins themselves it
+    # stages from the files it pins.
+    staged = [[_workspace_path(root), "package.json"], [_workspace_path(attr.lockfile), "yarn.lock"]]
 
     # The project's directory in its checkout, where Yarn discovers the
     # workspaces; each discovered manifest is staged beside the root's.
@@ -370,11 +438,13 @@ def _yarn_install_repository_impl(repository_ctx):
     ])
     for workspace in workspaces:
         _copy_path(repository_ctx, source.get_child(workspace).get_child("package.json"), project + "/" + workspace + "/package.json")
+        staged.append([(root.package + "/" if root.package else "") + workspace + "/package.json", workspace + "/package.json"])
     patches = []
     for label in attr.patches:
         relative = _project_path(label, root)
         patches.append(relative)
         _copy(repository_ctx, label, project + "/" + relative)
+        staged.append([_workspace_path(label), relative])
     yarnrc = None
     if attr.yarnrc:
         _copy(repository_ctx, attr.yarnrc, "stage/yarnrc.yml")
@@ -386,53 +456,41 @@ def _yarn_install_repository_impl(repository_ctx):
     # enabled: a local one from its file, staged at its path; an external one
     # from the file the pin file pins for its URL, staged where Yarn would
     # download it to. The files its plugins read are staged at their paths.
-    downloads = {url: str(repository_ctx.path(label)) for label, url in attr.plugin_files.items()}
+    # A pinned download is fetched only when it is used, so that a pin the
+    # install does not need never fails it.
+    plugin_labels = {url: label for label, url in attr.plugin_files.items()}
     plugin_errors = []
     project_plugins = []
     if not discovery_errors:
-        plugin_errors, listed = _project_plugins(
-            repository_ctx,
-            node,
-            driver,
-            plugin,
-            yarn,
-            source,
-            repository_ctx.path(attr.yarnrc) if attr.yarnrc else None,
-            downloads,
-            [
-                [str(repository_ctx.path(".")), "<install repository>"],
-                [str(repository_ctx.workspace_root), "<workspace>"],
-                [str(plugin), "<rules_yarn plugin>"],
-                [str(yarn), "<Yarn bundle>"],
-            ],
-        )
-        for entry in listed:
-            if entry["kind"] == "local":
-                # A file that is byte for byte the pinned download of its
-                # entry's URL is that download, as Yarn leaves it in a
-                # checkout, and so loads as an external plugin too.
-                download = downloads.get(entry["spec"]) if entry["spec"] else None
-                if attr.local_plugins:
-                    _copy_path(repository_ctx, repository_ctx.path(entry["source"]), project + "/" + entry["path"])
-                elif attr.external_plugins and download and repository_ctx.read(repository_ctx.path(entry["source"])) == repository_ctx.read(repository_ctx.path(download)):
-                    _copy_path(repository_ctx, repository_ctx.path(download), project + "/" + entry["path"])
-                else:
-                    plugin_errors.append("the project's .yarnrc.yml loads the Yarn plugin {} from a file in the project, which the install loads only with `local_plugins = True`{}".format(
-                        entry["given"],
-                        ", or with `external_plugins = True` when the file is the download the pin file pins for {}".format(entry["spec"]) if entry["spec"] else "",
-                    ))
-                    continue
-            else:
-                if not attr.external_plugins:
-                    plugin_errors.append("the project's .yarnrc.yml loads the Yarn plugin {}, which is not in the project and Yarn would download from {}; the install loads it only with `external_plugins = True`".format(entry["given"], entry["spec"]))
-                    continue
-                if entry["spec"] not in downloads:
-                    plugin_errors.append("the pin file pins no download of the Yarn plugin {} from {}; run `bazel run @{}//:pin`".format(entry["given"], entry["spec"], attr.install_name))
-                    continue
-                _copy_path(repository_ctx, repository_ctx.path(downloads[entry["spec"]]), project + "/" + entry["path"])
-            project_plugins.append(entry["path"])
+        plugin_errors, project_plugins = _stage_project_plugins(repository_ctx, node, driver, plugin, yarn, source, project, plugin_labels)
     for label in attr.plugin_inputs:
-        _copy(repository_ctx, label, project + "/" + _project_path(label, root))
+        relative = _plugin_input(label, root)
+        if type(relative) == "list":
+            plugin_errors.append(relative[0])
+            continue
+
+        # A label is read as a source file, which a repository rule alone can
+        # read: one naming a rule, such as a filegroup, has no file there.
+        path = repository_ctx.path(label)
+        repository_ctx.watch(path)
+        if not path.exists or path.is_dir:
+            plugin_errors.append("`plugin_inputs` names {}, which is not a source file; name each file the project's plugins read, not a directory, a filegroup or another rule, which a repository rule cannot read".format(label))
+            continue
+        _copy(repository_ctx, label, project + "/" + relative)
+        staged.append([_workspace_path(label), relative])
+
+    # The pin target runs in the developer's checkout, so it is given paths
+    # relative to the workspace root; the program, the Yarn bundle and the YAML
+    # parser it takes by label (yarn_pin_entry).
+    repository_ctx.file("pin_config.json", json.encode({
+        "architectures": attr.supported_architectures,
+        "installName": attr.install_name,
+        "lockfile": _workspace_path(attr.lockfile),
+        "pins": _workspace_path(attr.pins),
+        "project": root.package,
+        "stage": staged,
+        "yarnrc": _workspace_path(attr.yarnrc) if attr.yarnrc else None,
+    }))
 
     by_resolution = {resolution: label for label, resolution in attr.tarballs.items()}
     config = {
@@ -463,7 +521,9 @@ def _yarn_install_repository_impl(repository_ctx):
         "production": attr.production,
         "project": str(repository_ctx.path(project)),
         "projectPlugins": project_plugins,
-        "requests": {url: str(repository_ctx.path(label)) for label, url in attr.request_files.items()},
+        # The pinned answers are fetched only for an install that loads
+        # project plugins, which alone asks for them.
+        "requests": {url: str(repository_ctx.path(label)) for label, url in attr.request_files.items()} if project_plugins else {},
         "workspaces": workspaces,
         "yarn": str(yarn),
         "yarnVersion": attr.yarn_version,

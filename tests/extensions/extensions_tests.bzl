@@ -1,7 +1,7 @@
-"""Unit tests for selecting Yarn distributions in the `yarn` module extension."""
+"""Unit tests for selecting Yarn distributions in the `yarn` module extension, and the repositories it names for pinned files."""
 
 load("@rules_testing//lib:analysis_test.bzl", "analysis_test")
-load("//yarn/private:extensions.bzl", "root_repositories", "select_distributions", "select_installs")
+load("//yarn/private:extensions.bzl", "pinned_file_repository_name", "pinned_files", "root_repositories", "select_distributions", "select_installs")
 
 _SUPPORTED_VERSIONS = ["1.0.0", "2.0.0"]
 
@@ -282,6 +282,37 @@ def _test_install_is_reported_like_a_distribution(env):
     env.expect.that_collection(result.direct).contains_exactly(["npm"])
     env.expect.that_collection(result.dev).contains_exactly(["yarn"])
 
+def _test_pinned_files_names_a_repository_for_each_well_formed_pin(env):
+    errors = []
+    files = pinned_files("npm", "request", {
+        "https://b.example/x?y=1": {"sha256": "bb"},
+        "https://a.example/manifest.json": {"sha256": "aa"},
+        "https://c.example/no-digest": {},
+        "https://d.example/not-a-mapping": "dd",
+    }, _fail = errors.append)
+
+    env.expect.that_collection(errors).contains_exactly([])
+    env.expect.that_dict(files).contains_exactly({
+        pinned_file_repository_name("npm", "request", "https://a.example/manifest.json"): ("https://a.example/manifest.json", "aa"),
+        pinned_file_repository_name("npm", "request", "https://b.example/x?y=1"): ("https://b.example/x?y=1", "bb"),
+    })
+    env.expect.that_bool(pinned_file_repository_name("npm", "plugin", "https://a.example/x") != pinned_file_repository_name("npm", "request", "https://a.example/x")).equals(True)
+    env.expect.that_dict(pinned_files("npm", "plugin", None, _fail = errors.append)).contains_exactly({})
+    env.expect.that_dict(pinned_files("npm", "plugin", ["https://a.example/x"], _fail = errors.append)).contains_exactly({})
+
+def _test_pinned_files_refuses_two_urls_given_one_name(env):
+    # Two URLs alike in their first 64 safe characters whose hashes are
+    # equal: Starlark hashes a string as Java's String.hashCode does, under
+    # which "Aa" and "BB" are equal.
+    prefix = "https://data.example/" + "a" * 64
+    errors = []
+    files = pinned_files("npm", "request", {prefix + "Aa": {"sha256": "1"}, prefix + "BB": {"sha256": "2"}}, _fail = errors.append)
+
+    env.expect.that_collection(errors).contains_exactly([
+        "yarn.install(name = \"npm\"): the pin file's {} and {} are given the same repository name; report this to rules_yarn.".format(prefix + "Aa", prefix + "BB"),
+    ])
+    env.expect.that_bool(files == None).equals(True)
+
 # `rules_testing`'s `unit_test` takes no size, so its tests default to
 # MODERATE and every run warns that a test finishing instantly is oversized.
 # Driving `analysis_test` directly is the same thing with the size set, over
@@ -307,6 +338,8 @@ def extensions_test_suite(name):
         "test_install_is_reported_like_a_distribution": _test_install_is_reported_like_a_distribution,
         "test_install_named_like_a_distribution_fails": _test_install_named_like_a_distribution_fails,
         "test_install_naming_an_unknown_distribution_fails": _test_install_naming_an_unknown_distribution_fails,
+        "test_pinned_files_names_a_repository_for_each_well_formed_pin": _test_pinned_files_names_a_repository_for_each_well_formed_pin,
+        "test_pinned_files_refuses_two_urls_given_one_name": _test_pinned_files_refuses_two_urls_given_one_name,
         "test_development_declaration_is_reported_as_development": _test_development_declaration_is_reported_as_development,
         "test_each_repository_is_reported_once": _test_each_repository_is_reported_once,
         "test_identical_declarations_create_one_repository": _test_identical_declarations_create_one_repository,

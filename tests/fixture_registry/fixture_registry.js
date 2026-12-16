@@ -10,15 +10,24 @@
 // <state-dir>/requests. Two control files change its behaviour while it runs:
 // <state-dir>/require-auth makes tarball requests need
 // `Authorization: Bearer <the file's content>`, and <state-dir>/proxy makes it
-// answer every request as a refusing proxy would, after recording it. A
-// CONNECT request is always recorded and refused. A GET of /static/<path> is
-// answered with <state-dir>/static/<path> when that file exists, so that a
-// test can serve a file other than a package, such as what a Yarn plugin
-// fetches.
+// answer every request as a refusing proxy would, after recording it. A GET
+// of /static/<path> is answered with <state-dir>/static/<path> when that file
+// exists, so that a test can serve a file other than a package, such as what
+// a Yarn plugin fetches.
+//
+// A CONNECT request is recorded and refused, unless <state-dir>/tls holds
+// key.pem and cert.pem and <state-dir>/hosts/<host> is a directory: then, as
+// a proxy that terminates TLS would, it opens the tunnel and serves HTTPS on
+// it with that certificate, answering a GET of https://<host>/<path> with
+// <state-dir>/hosts/<host>/<path>, recorded as `GET https://<host>/<path>`,
+// and anything else with 404. A client given that certificate as its
+// certificate authority and this server as its HTTPS proxy reaches no real
+// host: so a test can serve a real URL, such as a Backstage manifest's.
 
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const http = require("node:http");
+const https = require("node:https");
 const path = require("node:path");
 const zlib = require("node:zlib");
 
@@ -206,11 +215,37 @@ function main() {
     res.end();
   });
   // A client going through a proxy may open a tunnel with CONNECT, which Node
-  // hands to this event rather than to the request handler; it is recorded
-  // and refused the same way.
-  server.on("connect", (req, socket) => {
+  // hands to this event rather than to the request handler: recorded, and
+  // refused, or terminated with the test's certificate for a host served.
+  let secure = null;
+  server.on("connect", (req, socket, head) => {
     log(`CONNECT ${req.url}`);
-    socket.end("HTTP/1.1 502 Bad Gateway\r\n\r\n");
+    const [host, port] = req.url.split(":");
+    const tls = path.join(state, "tls");
+    const root = path.join(state, "hosts", host);
+    const served = port === "443" && !fs.existsSync(path.join(state, "proxy")) && fs.existsSync(path.join(tls, "cert.pem")) && fs.existsSync(root) && fs.statSync(root).isDirectory();
+    if (!served) {
+      socket.end("HTTP/1.1 502 Bad Gateway\r\n\r\n");
+      return;
+    }
+    if (secure === null) {
+      secure = https.createServer({key: fs.readFileSync(path.join(tls, "key.pem")), cert: fs.readFileSync(path.join(tls, "cert.pem"))}, (inner, res) => {
+        const name = String(inner.headers.host || "").split(":")[0];
+        const p = new URL(inner.url, "https://localhost").pathname;
+        log(`${inner.method} https://${name}${p}`);
+        const base = path.join(state, "hosts", name);
+        const file = path.join(base, decodeURIComponent(p));
+        if (inner.method === "GET" && file.startsWith(base + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile()) {
+          res.writeHead(200, {"content-type": "application/octet-stream"});
+          return res.end(fs.readFileSync(file));
+        }
+        res.writeHead(404);
+        res.end();
+      });
+    }
+    socket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
+    if (head && head.length > 0) socket.unshift(head);
+    secure.emit("connection", socket);
   });
   server.listen(0, "127.0.0.1", () => {
     const {port} = server.address();

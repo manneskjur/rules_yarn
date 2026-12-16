@@ -309,7 +309,7 @@ def _create_install(module_ctx, name, tag, version, host):
         files = pinned_files(name, kind, pins.get(section) if type(pins) == "dict" and pins.get("version") == 1 else None)
         downloads[kind] = {}
         for repository, (url, sha256) in files.items():
-            yarn_pinned_file(name = repository, url = url, sha256 = sha256)
+            yarn_pinned_file(name = repository, install_name = name, url = url, sha256 = sha256)
             downloads[kind]["@{}//:file".format(repository)] = url
     yarn_install_repository(
         name = name,
@@ -405,22 +405,22 @@ The project's workspaces are the ones the selected Yarn discovers from its `work
             mandatory = True,
         ),
         "pins": attr.label(
-            doc = "The pin file `bazel run @<name>//:pin` writes, recording a tarball URL and SHA-512 integrity for every npm: entry of the lockfile, and, for a project whose `.yarnrc.yml` lists Yarn plugins, the SHA-256 of each external plugin's download and of the answer to each network request made while Yarn resolves the project (see the README's \"Project plugins\").",
+            doc = "The pin file `bazel run @<name>//:pin` writes, recording a tarball URL and SHA-512 integrity for every npm: entry of the lockfile, and, for a project whose `.yarnrc.yml` lists Yarn plugins, the SHA-256 of what each plugin entry's `spec` serves and of the answer to each network request made while Yarn resolves the project under the install's conditions, each fetched only when the install uses it (see the README's \"Project plugins\").",
             mandatory = True,
         ),
         "yarnrc": attr.label(
             doc = "The project's .yarnrc.yml, if it has one. Only the settings that shape a locked install are taken from it, and the plugins its `plugins` lists when `local_plugins` or `external_plugins` enables them; the file itself never reaches Yarn.",
         ),
         "local_plugins": attr.bool(
-            doc = """Whether to load the project's local Yarn plugins: each entry of `.yarnrc.yml`'s `plugins` whose path, resolved against the file's directory, is inside the project and has a file there, which is what Yarn loads (as `yarn plugin import` leaves a plugin under `.yarn/plugins`). The file is an input of the install, loaded by the install's Yarn as Yarn loads it, after rules_yarn's own plugin, with its entry's `checksum`, when given, checked. Off, a project that lists one fails to fetch, naming this attribute. The plugin runs inside the install with its network gated: each request it makes is answered from the pin file (see the README's "Project plugins"). A plugin is code the install runs, so this is off by default.""",
+            doc = """Whether to load the project's local Yarn plugins: each entry of `.yarnrc.yml`'s `plugins` whose path, resolved against the file's directory, is inside the project and has a file there, which is what Yarn loads (as `yarn plugin import` leaves a plugin under `.yarn/plugins`). The file is an input of the install, loaded by the install's Yarn as Yarn loads it, after rules_yarn's own plugin, with its entry's `checksum`, when given, checked. Off, a project that lists one fails to fetch, naming this attribute. Each request the plugin makes through Yarn's `httpUtils` is answered from the pin file (see the README's "Project plugins"); one it makes another way is not gated, and the repository rule is not sandboxed, so enabling this trusts the plugin's code, the network included. Off by default.""",
             default = False,
         ),
         "external_plugins": attr.bool(
-            doc = """Whether to load the project's external Yarn plugins: each entry of `.yarnrc.yml`'s `plugins` whose path is inside the project with no file there, which Yarn downloads from the entry's `spec`. The pin target pins that URL by its SHA-256; the install takes the file through Bazel's downloader and repository cache, checks the entry's `checksum` with Yarn's own function, and puts it where Yarn would have downloaded it to; it is never fetched live. A file at the plugin's path that is byte for byte that download, as Yarn leaves one in the checkout, is loaded as this plugin too. Off, a project that lists one fails to fetch, naming this attribute. An entry whose path is outside the project is refused whatever this says: Yarn would load it from, or download it to, a file the install cannot declare. Off by default.""",
+            doc = """Whether to load the project's external Yarn plugins: each entry of `.yarnrc.yml`'s `plugins` whose path is inside the project with no file there, which Yarn downloads from the entry's `spec`. The pin target pins that URL by its SHA-256; the install takes the file through Bazel's downloader and repository cache, checks the entry's `checksum` with Yarn's own function, and puts it where Yarn would have downloaded it to; it is never fetched live. A file at the plugin's path that is byte for byte that download, as Yarn leaves one in the checkout, is loaded as this plugin too. Off, a project that lists one fails to fetch, naming this attribute. An entry whose path is outside the project is refused whatever this says: Yarn would load it from, or download it to, a file the install cannot declare. Like `local_plugins`, enabling this trusts the plugin's code, the network included. Off by default.""",
             default = False,
         ),
         "plugin_inputs": attr.label_list(
-            doc = "Files of the project its Yarn plugins read, such as a `backstage.json`, each staged into the install's copy of the project at its path relative to `package_json` and an input of the install.",
+            doc = "Source files of the project its Yarn plugins read, such as a `backstage.json`, each staged into the install's copy of the project at its path relative to `package_json` and an input of the install, and staged again by the pin target when it records the plugins' requests. Each label names a file: a directory, a `filegroup` or another rule is refused, since a repository rule reads only source files, and so is a file outside the project. Yarn publishes no way to learn which files a plugin reads, so they are listed here.",
         ),
         "sources": attr.label(
             doc = """A target whose files are the project's own files, typically a `filegroup` globbing the project.

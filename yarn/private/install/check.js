@@ -418,21 +418,28 @@ function npmEntries(api, project) {
 //   would download it from `spec`; the install takes the bytes the pin file
 //   pins for that URL instead (`downloads`, URL to file).
 //
+// `spec` and `checksum` are taken as Yarn takes them (`entry?.spec ?? ""`):
+// a value that is not a string is kept, so that a missing file whose `spec`
+// is not a string cannot be loaded, as Yarn cannot (it calls `match` on it),
+// and a `checksum` that is not a string matches no plugin.
+//
 // Refused whatever the attributes: a path outside the project, which Yarn
 // would load from, or download to, a file the install cannot declare; an
 // entry Yarn cannot load (no path, a missing file without an http(s) `spec`);
-// and a `checksum` the plugin's bytes do not have. Yarn checks `checksum`
+// a directory at the path, which Yarn would load as a module directory the
+// install does not take apart; and a `checksum` the plugin's bytes do not
+// have. Yarn checks `checksum`
 // only on a download; the install checks it for a local plugin too, since a
 // committed plugin that differs from the one its entry records was changed
 // after `yarn plugin import` wrote both.
 //
-// input: {text, rcDir, project, exists, read, downloads}: the file's text,
-// its directory and the project's, both absolute, whether a path exists, its
-// bytes, and the pinned download of each external plugin's URL there is one
+// input: {text, rcDir, project, exists, directory, read, downloads}: the
+// file's text, its directory and the project's, both absolute, whether a
+// path exists, whether it is a directory, its bytes, and the pinned download of each external plugin's URL there is one
 // for. Returns {errors, plugins: [{path, given, kind, spec, checksum,
 // source}]}, in the file's order: `path` relative to the project, `given` as
 // the entry says it, `source` absolute.
-function projectPlugins(api, {text, rcDir, project, exists, read, downloads}) {
+function projectPlugins(api, {text, rcDir, project, exists, directory, read, downloads}) {
   let document;
   try {
     document = api.parseSyml(text);
@@ -445,8 +452,8 @@ function projectPlugins(api, {text, rcDir, project, exists, read, downloads}) {
   for (const entry of listed) {
     const mapping = entry !== null && typeof entry === "object" && !Array.isArray(entry);
     const given = typeof entry === "string" ? entry : mapping ? entry.path : undefined;
-    const spec = mapping && typeof entry.spec === "string" ? entry.spec : "";
-    const checksum = mapping && typeof entry.checksum === "string" ? entry.checksum : "";
+    const spec = mapping ? (entry.spec ?? "") : "";
+    const checksum = mapping ? (entry.checksum ?? "") : "";
     if (api.LEGACY_PLUGINS.has(spec)) continue;
     if (typeof given !== "string" || given === "") {
       errors.push(`.yarnrc.yml lists a plugin with no path (${JSON.stringify(entry)}), which Yarn cannot load`);
@@ -459,16 +466,25 @@ function projectPlugins(api, {text, rcDir, project, exists, read, downloads}) {
       continue;
     }
     const sum = (file) => api.hashUtils.makeHash(read(file));
+    const known = typeof spec === "string" ? spec : "";
+    if (exists(source) && directory(source)) {
+      errors.push(`.yarnrc.yml lists the Yarn plugin ${given}, which is a directory; the install loads a plugin only from a file`);
+      continue;
+    }
     if (exists(source)) {
       if (checksum !== "" && sum(source) !== checksum) {
         errors.push(`the Yarn plugin ${given} does not have the checksum .yarnrc.yml records for it; it changed after it was imported. Import it again, or correct its checksum`);
         continue;
       }
-      plugins.push({path: relative, given, kind: "local", spec, checksum, source});
+      plugins.push({path: relative, given, kind: "local", spec: known, checksum: String(checksum), source});
       continue;
     }
     if (spec === "") {
       errors.push(`the Yarn plugin ${given} that .yarnrc.yml lists is not in the project, and its entry has no \`spec\` to download it from, so Yarn cannot load it`);
+      continue;
+    }
+    if (typeof spec !== "string") {
+      errors.push(`the Yarn plugin ${given} that .yarnrc.yml lists is not in the project, and its \`spec\` is ${JSON.stringify(spec)}, not a URL, so Yarn cannot load it`);
       continue;
     }
     if (!/^https?:/.test(spec)) {
@@ -480,7 +496,7 @@ function projectPlugins(api, {text, rcDir, project, exists, read, downloads}) {
       errors.push(`the Yarn plugin ${given} pinned from ${spec} does not have the checksum .yarnrc.yml records for it`);
       continue;
     }
-    plugins.push({path: relative, given, kind: "external", spec, checksum, source});
+    plugins.push({path: relative, given, kind: "external", spec, checksum: String(checksum), source});
   }
   return {errors, plugins};
 }
