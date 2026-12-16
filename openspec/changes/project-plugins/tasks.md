@@ -34,4 +34,4 @@
 - [x] 5.6 The README and spec scoped to what the hook sees; "What the gate does not isolate".
 - [x] 5.7 Tests for the production and hoisted refusals, body and header refusals serving and recording, `installSettings`' invariants, `pinned_files` and its collision.
 - [x] 5.8 `spec`/`checksum` as Yarn takes them; a directory refused; `plugin_inputs` outside the project or not a file refused; a late request refused cleanly; plugin downloads through Yarn's transport settings; spec scenarios for `plugin_inputs` and the production and hoisted refusals.
-- [ ] 5.9 Each new guard seen red by reverting it alone (listed in the change's report).
+- [x] 5.9 Each new guard seen red by reverting it alone (listed in the change's report).
