@@ -310,12 +310,19 @@ def _test_pinned_files_names_a_repository_for_each_well_formed_pin(env):
         "https://a.example/manifest.json": {"sha256": "aa"},
         "https://c.example/no-digest": {},
         "https://d.example/not-a-mapping": "dd",
+        "https://e.example/fallback": {"optional": True, "sha256": "ee"},
+        "https://f.example/not-optional": {"optional": "yes", "sha256": "ff"},
     }, _fail = errors.append)
 
     env.expect.that_collection(errors).contains_exactly([])
     env.expect.that_dict(files).contains_exactly({
-        pinned_file_repository_name("npm", "request", "https://a.example/manifest.json"): ("https://a.example/manifest.json", "aa"),
-        pinned_file_repository_name("npm", "request", "https://b.example/x?y=1"): ("https://b.example/x?y=1", "bb"),
+        pinned_file_repository_name("npm", "request", "https://a.example/manifest.json"): ("https://a.example/manifest.json", "aa", False),
+        pinned_file_repository_name("npm", "request", "https://b.example/x?y=1"): ("https://b.example/x?y=1", "bb", False),
+        pinned_file_repository_name("npm", "request", "https://e.example/fallback"): ("https://e.example/fallback", "ee", True),
+        pinned_file_repository_name("npm", "request", "https://f.example/not-optional"): ("https://f.example/not-optional", "ff", False),
+    })
+    env.expect.that_dict(pinned_files("npm", "plugin", {"https://a.example/x": {"optional": True, "sha256": "aa"}}, _fail = errors.append)).contains_exactly({
+        pinned_file_repository_name("npm", "plugin", "https://a.example/x"): ("https://a.example/x", "aa", False),
     })
     env.expect.that_bool(pinned_file_repository_name("npm", "plugin", "https://a.example/x") != pinned_file_repository_name("npm", "request", "https://a.example/x")).equals(True)
     env.expect.that_dict(pinned_files("npm", "plugin", None, _fail = errors.append)).contains_exactly({})

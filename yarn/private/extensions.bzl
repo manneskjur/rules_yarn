@@ -218,14 +218,16 @@ def pinned_files(install, kind, pinned, _fail = fail):
     Args:
         install: The install's repository name.
         kind: `plugin` or `request`, which pin file section `pinned` is.
-        pinned: That section: each URL to `{"sha256": <hex>}`. A missing or
-            malformed section, or entry, pins nothing; the install then
-            refuses what needs it, naming the pin target.
+        pinned: That section: each URL to `{"sha256": <hex>}`, a request's
+            with `"optional": true` when the pin target did not request it
+            again while checking. A missing or malformed section, or entry,
+            pins nothing; the install then refuses what needs it, naming the
+            pin target. Only `true` makes an entry optional.
         _fail: Called with an error message instead of `fail` in unit tests.
 
     Returns:
-        A dict of repository names to `(url, sha256)`, or None after `_fail`
-        is called.
+        A dict of repository names to `(url, sha256, optional)`, or None
+        after `_fail` is called.
     """
     out = {}
     if type(pinned) != "dict":
@@ -237,7 +239,7 @@ def pinned_files(install, kind, pinned, _fail = fail):
         if name in out:
             _fail("yarn.install(name = \"{}\"): the pin file's {} and {} are given the same repository name; report this to rules_yarn.".format(install, out[name][0], url))
             return None
-        out[name] = (url, pin["sha256"])
+        out[name] = (url, pin["sha256"], kind == "request" and pin.get("optional") == True)
     return out
 
 def host_of(os_name, os_arch, ldd, case_sensitive):
@@ -321,13 +323,18 @@ def _create_install(module_ctx, name, tag, version, host):
 
     # The external plugins' downloads and the network requests' answers the
     # pin file pins, each fetched by Bazel by its SHA-256.
-    downloads = {}
+    # An optional answer's repository is named by its status, which says
+    # whether Bazel could fetch it.
+    downloads = {"optional": {}}
     for kind, section in [("plugin", "plugins"), ("request", "requests")]:
         files = pinned_files(name, kind, pins.get(section) if type(pins) == "dict" and pins.get("version") == 1 else None)
         downloads[kind] = {}
-        for repository, (url, sha256) in files.items():
-            yarn_pinned_file(name = repository, install_name = name, url = url, sha256 = sha256)
-            downloads[kind]["@{}//:file".format(repository)] = url
+        for repository, (url, sha256, optional) in files.items():
+            yarn_pinned_file(name = repository, install_name = name, url = url, sha256 = sha256, optional = optional)
+            if optional:
+                downloads["optional"]["@{}//:status.json".format(repository)] = url
+            else:
+                downloads[kind]["@{}//:file".format(repository)] = url
     yarn_pin_repository(
         name = pin_repository_name(name),
         distribution = tag.distribution,
@@ -340,6 +347,7 @@ def _create_install(module_ctx, name, tag, version, host):
         pins = tag.pins,
         plugin_inputs = tag.plugin_inputs,
         supported_architectures = tag.supported_architectures,
+        yarn = "@{}//:yarn.js".format(tag.distribution),
         yarnrc = tag.yarnrc,
     )
     yarn_install_repository(
@@ -358,6 +366,7 @@ def _create_install(module_ctx, name, tag, version, host):
         plugin_files = downloads["plugin"],
         plugin_inputs = tag.plugin_inputs,
         production = tag.production,
+        optional_request_files = downloads["optional"],
         request_files = downloads["request"],
         sources = str(tag.sources) if tag.sources else "",
         supported_architectures = tag.supported_architectures,

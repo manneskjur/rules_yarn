@@ -73,7 +73,8 @@
 //   no recording runs, writing its URL where the driver reads it; otherwise
 //   it answers each request from the file pinned for its URL, passes one to
 //   the install's loopback registry on to Yarn, and refuses any other,
-//   writing down the URL of each it refused, where the driver reads them. It sees only requests made through
+//   writing down the URL of each it answered and each it refused, where
+//   the driver reads them. It sees only requests made through
 //   `httpUtils` with a configuration that loaded this plugin; a plugin that
 //   reaches the network another way is not stopped (the README's "What it
 //   does not isolate").
@@ -131,17 +132,18 @@ function unpinnable(extra) {
 
 const urlOf = (extra) => new URL(String(extra.target)).href;
 
-// Words that, as a token of the name of a parameter in a URL's query string
-// or fragment, compared without case, may name a credential: a name is split
-// into tokens at every character that is not a letter or digit and at every
-// change from lower to upper case, so `access_token`, `X-Amz-Signature` and
-// `apiKey` are caught while `monkey`, and any value, is not. Detection is
-// best-effort and fails closed: a URL with such a parameter is refused,
-// whatever it is really for, as is one with a user name or password, or one
-// holding the value of one of the developer's credential settings
-// (`credentialsIn`); the pin file is committed, and Bazel's downloader
-// authenticates through a credential helper or `.netrc` instead.
-const CREDENTIAL_WORDS = new Set(["accesstoken", "apikey", "auth", "authorization", "authtoken", "bearer", "cred", "creds", "credential", "credentials", "jwt", "key", "keys", "pass", "passwd", "password", "privatekey", "pwd", "secret", "secrets", "session", "sessionid", "sig", "signature", "token", "tokens"]);
+// Words that, anywhere in the name of a parameter in a URL's query string or
+// fragment, compared without case, may name a credential: `access_token`,
+// `X-Amz-Signature`, `apiKey`, `apitoken`, `clientsecret` and `token2` are
+// caught, and so is `monkey`. Only names are looked at, never values, so
+// `?text=author:x` passes. Detection is best-effort and fails closed: a URL
+// with such a parameter is refused, whatever it is really for, as is one
+// with a user name or password, or one holding the value of one of the
+// developer's secret settings (`credentialsIn`); the pin file is committed,
+// and Bazel's downloader authenticates through a credential helper or
+// `.netrc` instead. A false positive is the price of failing closed, so
+// there is no list of exceptions.
+const CREDENTIAL_WORDS = ["auth", "bearer", "cred", "jwt", "key", "pass", "pwd", "secret", "session", "sig", "token"];
 
 // `text` decoded as a URL component again and again until it no longer
 // changes, `+` taken as a space, so that a credential escaped more than once
@@ -161,17 +163,18 @@ function decodedFully(text) {
   return current;
 }
 
-// The tokens of a parameter name, lower case (CREDENTIAL_WORDS).
-const tokensOf = (name) => name.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9]+/).filter((t) => t !== "");
-
-// The npm settings that hold a credential, which `rules-yarn-secrets` reads
-// at the top level and for each scope and registry.
-const CREDENTIALS = ["npmAuthToken", "npmAuthIdent", "npmPassword"];
+// The credential words in the parameter names of `text`, a query string or
+// fragment or one parameter of it, decoded until stable first, so that a
+// parameter escaped into another's value is a parameter too.
+function credentialWordsIn(text) {
+  const names = decodedFully(text).split(/[&;?#]/).map((part) => part.split("=")[0].toLowerCase());
+  return CREDENTIAL_WORDS.filter((word) => names.some((name) => name.includes(word)));
+}
 
 // Why `url` cannot be written to the pin file, or null. `secrets` are the
-// developer's credential settings, each {name, value} (`rules-yarn-secrets`):
-// a URL holding one of the values anywhere, decoded or not, is refused,
-// naming the setting and never the value.
+// developer's secret settings, each {name, value} (`rules-yarn-secrets`): a
+// URL holding one of the values anywhere, decoded or not, is refused, naming
+// the setting and never the value.
 function credentialsIn(url, secrets = []) {
   const parsed = new URL(url);
   const where = "Bazel's downloader authenticates a download through a credential helper (`--credential_helper`) or `.netrc`, so the URL need not carry the credential; the check is best-effort, so a URL refused that carries none needs another URL";
@@ -179,15 +182,71 @@ function credentialsIn(url, secrets = []) {
   const whole = [url, decodedFully(url)];
   for (const {name, value} of secrets) {
     if (typeof value === "string" && value !== "" && whole.some((text) => text.includes(value))) {
-      return `it holds the value of your Yarn setting ${name}, a credential, which the pin file, being committed, must not hold; ${where}`;
+      return `it holds the value of your Yarn setting ${name}, a secret, which the pin file, being committed, must not hold; ${where}`;
     }
   }
-  const names = decodedFully(`${parsed.search.slice(1)}&${parsed.hash.slice(1)}`)
-    .split(/[&;?#]/)
-    .map((part) => part.split("=")[0]);
-  const words = [...new Set(names.flatMap(tokensOf).filter((t) => CREDENTIAL_WORDS.has(t)))];
-  if (words.length > 0) return `its query or fragment has a parameter named with ${words.map((w) => `"${w}"`).join(", ")}, which may carry a credential, which the pin file, being committed, must not hold; ${where}, without such a parameter`;
+  const words = credentialWordsIn(`${parsed.search.slice(1)}&${parsed.hash.slice(1)}`);
+  if (words.length > 0) return `its query or fragment has a parameter whose name holds ${words.map((w) => `"${w}"`).join(", ")}, which may carry a credential, which the pin file, being committed, must not hold; ${where}, without such a parameter`;
   return null;
+}
+
+const REDACTED = "<redacted>";
+
+// `text` with every value of `secrets` (the developer's secret settings,
+// each {name, value}) replaced by REDACTED, as written and escaped once or
+// twice, the escapes compared without case; when a value is still found
+// once `text` is decoded until it is stable (escaped some other way), the
+// decoded text is given instead, so that no form of it is shown.
+function redactSecrets(text, secrets = []) {
+  const values = secrets.map(({value}) => value).filter((value) => typeof value === "string" && value !== "");
+  const replaced = (from) => {
+    let out = from;
+    for (const value of values) {
+      const once = encodeURIComponent(value);
+      const twice = encodeURIComponent(once);
+      for (const form of [...new Set([value, once, twice])]) {
+        out = out.replace(new RegExp(form.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), form === value ? "g" : "gi"), REDACTED);
+      }
+    }
+    return out;
+  };
+  const out = replaced(String(text));
+  const decoded = decodedFully(out);
+  return values.some((value) => decoded.includes(value)) ? replaced(decoded) : out;
+}
+
+// `url` as a message may show it: a user name and password, the value of
+// every query or fragment parameter whose name holds a credential word
+// (`credentialWordsIn`), and every value of `secrets`, as written, escaped,
+// or once the URL is decoded, replaced by REDACTED. Every URL that reaches a
+// message or warning goes through this.
+function redacted(url, secrets = []) {
+  let text = String(url);
+  try {
+    const parsed = new URL(text);
+    if (parsed.username !== "") parsed.username = "redacted";
+    if (parsed.password !== "") parsed.password = "redacted";
+    text = parsed.href;
+  } catch {
+    // Not a URL: only the secrets are looked for.
+  }
+  const hash = text.indexOf("#");
+  const beforeHash = hash < 0 ? text : text.slice(0, hash);
+  const query = beforeHash.indexOf("?");
+  const redactPart = (part) => part.split(/([&;])/).map((segment) => {
+    if (segment === "&" || segment === ";") return segment;
+    const eq = segment.indexOf("=");
+    return eq >= 0 && credentialWordsIn(segment).length > 0 ? `${segment.slice(0, eq)}=${REDACTED}` : segment;
+  }).join("");
+  text = (query < 0 ? beforeHash : `${beforeHash.slice(0, query)}?${redactPart(beforeHash.slice(query + 1))}`) + (hash < 0 ? "" : `#${redactPart(text.slice(hash + 1))}`);
+  return redactSecrets(text, secrets);
+}
+
+// `text`, a message that may quote URLs it did not write itself (an error
+// Yarn or a server gave), with each http(s) URL in it `redacted` and every
+// value of `secrets` replaced by REDACTED.
+function redactMessage(text, secrets = []) {
+  return redactSecrets(String(text).replace(/\bhttps?:\/\/[^\s"'<>()]*[^\s"'<>().,;:]/gi, (url) => redacted(url, secrets)), secrets);
 }
 
 // The settings by which the developer's Yarn reaches the network, which the
@@ -228,6 +287,9 @@ module.exports = {
   name: "@rules_yarn/plugin-install",
   OUTPUT_VERSION,
   credentialsIn,
+  redacted,
+  redactMessage,
+  redactSecrets,
   TRANSPORT,
   transportSettingsOf,
   factory: (yarnRequire) => {
@@ -432,13 +494,19 @@ module.exports = {
       }
     }
 
-    // The developer's credential settings for the checkout at `--project`,
-    // read as `rules-yarn-npm-info` reads its settings: each of CREDENTIALS
-    // this Yarn defines, at the top level and for each scope (`npmScopes`)
-    // and registry (`npmRegistries`), as {name, value}, and for an
-    // `npmAuthIdent` its password too, whether given as `user:password` or
-    // base64-encoded. The pin target refuses a URL holding any of the values
-    // (`credentialsIn`).
+    // The values of the developer's secret settings for the checkout at
+    // `--project`, read as `rules-yarn-npm-info` reads its settings, with the
+    // plugins `YARN_PLUGINS` names loaded, so that a plugin's own secret
+    // settings count: every value whose definition is
+    // `SettingsType.SECRET`, Yarn's published marking of a secret, which
+    // `yarn config get` redacts by (plugin-npm declares `npmAuthToken` and
+    // `npmAuthIdent` so), found by walking `configuration.settings` into
+    // each MAP and SHAPE definition (`npmScopes`, `npmRegistries`), each as
+    // {name, value}; an `npmAuthIdent`-like value of the form
+    // `user:password`, or its base64, adds the password and the base64. The
+    // pin target refuses a URL holding any of the values (`credentialsIn`),
+    // and redacts them from every message (`redacted`). Written only to a
+    // file only the user can read.
     class SecretsCommand extends BaseCommand {
       static paths = [["rules-yarn-secrets"]];
       project = Option.String("--project", {required: true});
@@ -456,24 +524,33 @@ module.exports = {
         const add = (name, value) => {
           if (typeof value !== "string" || value === "") return;
           secrets.push({name, value});
-          if (!name.endsWith("npmAuthIdent")) return;
-          const decoded = value.includes(":") ? value : Buffer.from(value, "base64").toString("utf8");
+          let decoded = value;
+          if (!value.includes(":")) {
+            const fromBase64 = Buffer.from(value, "base64").toString("utf8");
+            if (Buffer.from(fromBase64, "utf8").toString("base64").replace(/=+$/, "") === value.replace(/=+$/, "")) decoded = fromBase64;
+          }
           if (decoded.includes(":")) {
             secrets.push({name: `${name} (its password)`, value: decoded.slice(decoded.indexOf(":") + 1)});
             secrets.push({name: `${name} (base64)`, value: Buffer.from(decoded).toString("base64")});
           }
         };
-        const from = (where, get) => {
-          for (const key of CREDENTIALS) add(`${where}${key}`, get(key));
-        };
-        from("", (key) => (configuration.settings.has(key) ? configuration.get(key) : null));
-        for (const map of ["npmScopes", "npmRegistries"]) {
-          if (!configuration.settings.has(map)) continue;
-          for (const [name, scoped] of configuration.get(map) ?? new Map()) {
-            if (scoped instanceof Map) from(`${map}[${JSON.stringify(name)}].`, (key) => scoped.get(key) ?? null);
+        const walk = (name, definition, value) => {
+          if (value === null || value === undefined || definition === undefined) return;
+          if (definition.isArray && Array.isArray(value)) {
+            for (const [i, item] of value.entries()) walk(`${name}[${i}]`, {...definition, isArray: false}, item);
+            return;
           }
-        }
-        writeOutput(this.output, {errors: [], secrets});
+          if (definition.type === SettingsType.SECRET) {
+            add(name, value);
+          } else if (definition.type === SettingsType.MAP && value instanceof Map) {
+            for (const [key, item] of value) walk(`${name}[${JSON.stringify(key)}]`, definition.valueDefinition, item);
+          } else if (definition.type === SettingsType.SHAPE && value instanceof Map) {
+            for (const [key, property] of Object.entries(definition.properties ?? {})) walk(`${name}.${key}`, property, value.get(key));
+          }
+        };
+        for (const [name, definition] of configuration.settings) walk(name, definition, configuration.get(name));
+        fs.writeFileSync(this.output, JSON.stringify({version: OUTPUT_VERSION, errors: [], secrets}), {mode: 0o600});
+        fs.chmodSync(this.output, 0o600);
         return 0;
       }
     }
@@ -572,7 +649,7 @@ module.exports = {
     // Yarn's lockfile-only resolution of the project in a configuration
     // whose `rulesYarnRequests` file says to serve, as the install's plan
     // resolves it: the hook answers what the file pins and writes down what
-    // it refused, which the driver reads.
+    // it refused and what it answered, which the driver reads.
     class ResolveCommand extends BaseCommand {
       static paths = [["rules-yarn-resolve"]];
       output = Option.String("--output", {required: true});
@@ -592,7 +669,7 @@ module.exports = {
     // which the driver reads once Yarn has exited and fails on, and refused.
     function late(file, url) {
       fs.appendFileSync(requestsOf(file).late, `${url}\n`);
-      return new Error(`rules_yarn refused the request to ${url}: it was made while the pin target was not recording`);
+      return new Error(`rules_yarn refused the request to ${redacted(url)}: it was made while the pin target was not recording`);
     }
 
     // A request made while recording, for `own`, the recording it was made
@@ -604,8 +681,8 @@ module.exports = {
       if (!own.open) throw late(own.file, url);
       const why = unpinnable(extra) ?? credentialsIn(url);
       if (why !== null) {
-        own.errors.push(`a request to ${url} was made while Yarn resolved the project, and cannot be pinned: ${why}`);
-        throw new Error(`rules_yarn cannot pin the request to ${url}: ${why}`);
+        own.errors.push(`a request to ${redacted(url)} was made while Yarn resolved the project, and cannot be pinned: ${why}`);
+        throw new Error(`rules_yarn cannot pin the request to ${redacted(url)}: ${why}`);
       }
       let response;
       try {
@@ -620,8 +697,8 @@ module.exports = {
       // answer the install could be given.
       const before = own.requests.get(url);
       if (before !== undefined && before.sha256 !== sha256) {
-        own.errors.push(`${url} was requested more than once while Yarn resolved the project, and returned bytes with the SHA-256 ${before.sha256}, then ${sha256}; what it serves is not reproducible, so it cannot be pinned`);
-        throw new Error(`rules_yarn cannot pin the request to ${url}: it returned different bytes each time`);
+        own.errors.push(`${redacted(url)} was requested more than once while Yarn resolved the project, and returned bytes with the SHA-256 ${before.sha256}, then ${sha256}; what it serves is not reproducible, so it cannot be pinned`);
+        throw new Error(`rules_yarn cannot pin the request to ${redacted(url)}: it returned different bytes each time`);
       }
       fs.writeFileSync(path.join(requestsOf(own.file).answers, sha256), bytes);
       own.requests.set(url, {sha256});
@@ -629,25 +706,27 @@ module.exports = {
     }
 
     // What a `rulesYarnRequests` file says: {record: true, answers, late}
-    // for recording, or {loopback, served, refused} for serving.
+    // for recording, or {loopback, served, refused, used} for serving.
     function requestsOf(file) {
       if (!requestsBy.has(file)) requestsBy.set(file, JSON.parse(fs.readFileSync(file, "utf8")));
       return requestsBy.get(file);
     }
 
     // A request in a serving configuration: `file` holds {loopback, served,
-    // refused}, the loopback registry's origin or null, the file pinned for
-    // each URL, and where to write the URL of a request that is refused.
+    // refused, used}, the loopback registry's origin or null, the file pinned
+    // for each URL, and where to write the URL of a request that is refused,
+    // and of one that is answered.
     async function serve(file, extra, executor) {
-      const {loopback, served, refused} = requestsOf(file);
+      const {loopback, served, refused, used} = requestsOf(file);
       const url = urlOf(extra);
       if (loopback !== null && new URL(url).origin === loopback) return executor();
       const why = unpinnable(extra);
       if (why === null && Object.hasOwn(served, url)) {
+        fs.appendFileSync(used, `${url}\n`);
         return responseOf(fs.readFileSync(served[url]), extra);
       }
       fs.appendFileSync(refused, `${url}\n`);
-      throw new Error(`rules_yarn refused the request to ${url}: ${why ?? "the pin file records no such request"}`);
+      throw new Error(`rules_yarn refused the request to ${redacted(url)}: ${why ?? "the pin file records no such request"}`);
     }
 
     class PlanCommand extends BaseCommand {
@@ -883,7 +962,7 @@ module.exports = {
           default: null,
         },
         rulesYarnRequests: {
-          description: "A file saying how rules_yarn's wrapNetworkRequest hook handles the requests of a configuration that loads the project's plugins: recorded, for the pin target, or answered from the file pinned for each URL, passed on to the loopback registry, or refused, each refusal written down; unset, where no project plugin is loaded, the hook passes every request on",
+          description: "A file saying how rules_yarn's wrapNetworkRequest hook handles the requests of a configuration that loads the project's plugins: recorded, for the pin target, or answered from the file pinned for each URL, passed on to the loopback registry, or refused, each answer and refusal written down; unset, where no project plugin is loaded, the hook passes every request on",
           type: SettingsType.ABSOLUTE_PATH,
           default: null,
         },

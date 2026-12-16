@@ -59,7 +59,7 @@ const archive = require("./archive.js");
 const extract = require("./extract.js");
 const {deriveLayout} = require("./layout.js");
 const {buildErrors} = require("./builds.js");
-const {OUTPUT_VERSION} = require("./plugin.cjs");
+const {OUTPUT_VERSION, redacted, redactMessage} = require("./plugin.cjs");
 const {byBytes, deriveHoisted, deriveProduction, hoistedListing, hoistedRefusals, productionRefusals} = require("./production.js");
 const {keepState} = require("./state.js");
 const {CARRIED, carriedFiles} = require("./yarnrc.js");
@@ -160,6 +160,8 @@ function load(config) {
   if (packageJson === null || typeof packageJson !== "object" || Array.isArray(packageJson)) {
     return {errors: ["package.json is not a JSON object"]};
   }
+  const secrets = config.secrets ?? [];
+  const shown = (url) => redacted(url, secrets);
   let carried = null;
   if (config.yarnrc) {
     try {
@@ -194,6 +196,7 @@ function load(config) {
   if (typeof config.verifyLinks !== "boolean") errors.push("the driver configuration gives `verifyLinks` as neither true nor false");
   if (!Array.isArray(config.projectPlugins) || !config.projectPlugins.every((p) => typeof p === "string")) errors.push("the driver configuration gives `projectPlugins` as no list of paths");
   if (config.requests === null || typeof config.requests !== "object" || Array.isArray(config.requests)) errors.push("the driver configuration gives `requests` as no mapping of URLs to files");
+  if (config.unfetchedRequests === null || typeof config.unfetchedRequests !== "object" || Array.isArray(config.unfetchedRequests) || !Object.values(config.unfetchedRequests).every((u) => u !== null && typeof u === "object" && typeof u.why === "string" && typeof u.repository === "string")) errors.push("the driver configuration gives `unfetchedRequests` as no mapping of URLs to {why, repository}");
   const hoisted = config.hoisted === true;
   const manifests = {".": packageJson};
   for (const workspace of (config.production || []).length > 0 || hoisted ? config.workspaces : []) {
@@ -385,24 +388,41 @@ function plugins(config) {
 // project's plugins, under `work`, or null for an install that loads none:
 // the file pinned for each URL (`served`, by default `config.requests`), the
 // loopback registry's origin, whose requests the hook passes on to Yarn, and
-// the file it writes the URL of every other request to, which `refused`
-// reads back. A refused request fails the install even when the plugin that
-// made it recovers.
+// two files it writes URLs to: of every other request, which `refused` reads
+// back, and of every one it answered, which `used` reads back. A refused
+// request fails the install even when the plugin that made it recovers.
 function servedRequests(work, loopback, config, served = config.requests) {
   if (config.projectPlugins.length === 0) return null;
   const file = path.join(work, "requests.json");
   const refused = path.join(work, "refused-requests.txt");
+  const used = path.join(work, "used-requests.txt");
   fs.writeFileSync(refused, "");
-  fs.writeFileSync(file, JSON.stringify({loopback: loopback === null ? null : new URL(loopback).origin, served, refused}));
-  return {file, refused: () => urlsIn(refused)};
+  fs.writeFileSync(used, "");
+  fs.writeFileSync(file, JSON.stringify({loopback: loopback === null ? null : new URL(loopback).origin, served, refused, used}));
+  return {file, refused: () => urlsIn(refused), used: () => urlsIn(used)};
 }
 
 // The distinct URLs written to `file`, one per line, in order.
 const urlsIn = (file) => [...new Set(fs.readFileSync(file, "utf8").split("\n").filter((l) => l !== ""))];
 
+// Why the install refused `urls`: each optional answer Bazel could not fetch
+// (`config.unfetchedRequests`, <url>: {why, repository}, the repository
+// that fetches it) is named so; any other, the pin
+// file records no answer for. Each URL as a message may show it (plugin.cjs,
+// `redacted`).
 function refusedRequests(urls, config) {
-  const [them, they, are] = urls.length > 1 ? ["them", "they", "are"] : ["it", "it", "is"];
-  return `Yarn, or a Yarn plugin of the project, requested ${urls.join(", ")}, which the pin file records no answer for, and the install refused ${them}. The install answers only the requests \`bazel run @${config.installName}_pin//:pin\` recorded, under the install's own settings and environment, while Yarn resolved the project from its lockfile, checked by resolving it again with only those answers. If the project, its plugins or what they read changed since the pin file was written, run the pin target. Otherwise ${they} ${are} made only while Yarn fetches or links, or with a URL that differs from run to run, which the pin target does not record and the install cannot answer.`;
+  const unfetched = config.unfetchedRequests ?? {};
+  const missing = urls.filter((url) => Object.hasOwn(unfetched, url));
+  const unpinned = urls.filter((url) => !Object.hasOwn(unfetched, url));
+  const parts = [];
+  if (unpinned.length > 0) {
+    const [them, they, are] = unpinned.length > 1 ? ["them", "they", "are"] : ["it", "it", "is"];
+    parts.push(`Yarn, or a Yarn plugin of the project, requested ${unpinned.map((u) => redacted(u)).join(", ")}, which the pin file records no answer for, and the install refused ${them}. The install answers only the requests \`bazel run @${config.installName}_pin//:pin\` recorded, under the install's own settings and environment, while Yarn resolved the project from its lockfile, checked by resolving it again with only those answers. If the project, its plugins or what they read changed since the pin file was written, run the pin target. Otherwise ${they} ${are} made only while Yarn fetches or links, or with a URL that differs from run to run, which the pin target does not record and the install cannot answer.`);
+  }
+  for (const url of missing) {
+    parts.push(`Yarn, or a Yarn plugin of the project, requested ${redacted(url)}, whose answer the pin file records as optional, since resolving again while pinning did not request it, and Bazel could not fetch it (${redactMessage(unfetched[url].why)}), so the install refused it. Bazel keeps that outcome: once the URL can be fetched, run \`bazel fetch --force --repo=${unfetched[url].repository}\` and build again, or run \`bazel run @${config.installName}_pin//:pin\`, which pins it as required if resolving requests it.`);
+  }
+  return parts.join(" ");
 }
 
 // The requests the project's plugins make while Yarn resolves the project
@@ -411,11 +431,15 @@ function refusedRequests(urls, config) {
 // as the install's plan does (`rules-yarn-resolve`), in a fresh copy, with
 // only the recorded answers served. A request the check refuses fails the
 // pin, naming why it was not recorded when it failed then. Every recorded
-// request is pinned, those the check did not make again included, since a
-// plugin may make a request in one run and not another, and the install
-// fetches every pinned answer. A request made after Yarn finished resolving,
-// which neither run waits for, fails the pin too, and so does a URL recorded
-// with two different answers (plugin.cjs, `record`). `config`:
+// request is pinned: those the check made again as required, whose answer
+// the install must fetch, and the others, which a plugin made in one run and
+// not another (a fallback raced against a slow answer), as optional, whose
+// answer the install serves only when Bazel could fetch it. A request made
+// after Yarn finished resolving, which neither run waits for, fails the pin
+// too, and so does a URL recorded with two different answers (plugin.cjs,
+// `record`). URLs in messages are redacted of `config.secrets`, the
+// developer's secret settings, and of credential-named parameters'
+// values. `config`:
 //
 // - out: a scratch directory, which is emptied;
 // - project: the project, staged as the install stages it (pin.cjs);
@@ -427,13 +451,15 @@ function refusedRequests(urls, config) {
 // - transport: the developer's transport settings (`rules-yarn-transport`),
 //   which only the recorder's own requests are made with.
 //
-// Returns {errors} or {errors: [], requests: {<url>: {sha256}}, failed:
-// [{url, error}]}, with the requests that failed when recorded, which the
-// check did not make again.
+// Returns {errors} or {errors: [], requests: {<url>: {sha256} or {sha256,
+// optional: true}}, failed: [{url, error}]}, with the requests that failed
+// when recorded, which the check did not make again.
 function record(config) {
   if (typeof config.plugin !== "string" || !fs.existsSync(config.plugin)) {
     return {errors: [`rules_yarn's Yarn plugin is not at ${config.plugin}, so Yarn cannot record the project's requests`]};
   }
+  const secrets = config.secrets ?? [];
+  const shown = (url) => redacted(url, secrets);
   let carried = null;
   if (config.yarnrc) {
     try {
@@ -487,7 +513,7 @@ function record(config) {
     }, {transport: config.transport});
     const lateUrls = urlsIn(lateFile);
     if (lateUrls.length > 0) {
-      return {errors: [...recorded.errors, `Yarn, or a Yarn plugin of the project, requested ${lateUrls.join(", ")} after Yarn finished resolving the project, without Yarn waiting for it; the pin target records only what Yarn waits for while it resolves, so the install could not answer it`]};
+      return {errors: [...recorded.errors, `Yarn, or a Yarn plugin of the project, requested ${lateUrls.map(shown).join(", ")} after Yarn finished resolving the project, without Yarn waiting for it; the pin target records only what Yarn waits for while it resolves, so the install could not answer it`]};
     }
     if (recorded.errors.length > 0) return {errors: recorded.errors};
 
@@ -499,11 +525,13 @@ function record(config) {
     const refused = served.refused();
     if (refused.length > 0) {
       const why = new Map(recorded.failed.map(({url, error}) => [url, error]));
-      const told = refused.map((url) => (why.has(url) ? `${url}, which failed when the pin target made it (${why.get(url)})` : `${url}, which was not requested while recording`));
+      const told = refused.map((url) => (why.has(url) ? `${shown(url)}, which failed when the pin target made it (${why.get(url)})` : `${shown(url)}, which was not requested while recording`));
       return {errors: [`resolving the project again with only the answers it recorded, Yarn, or a Yarn plugin of the project, requested ${told.join("; ")}; the install would refuse ${refused.length > 1 ? "them" : "it"}, so the pin target pins nothing. Run it again once ${refused.length > 1 ? "they succeed" : "it succeeds"}; a request whose URL differs from run to run cannot be pinned`]};
     }
     if (checked.errors.length > 0) return {errors: checked.errors};
-    return {errors: [], requests: recorded.requests, failed: recorded.failed};
+    const used = new Set(served.used());
+    const requests = Object.fromEntries(Object.entries(recorded.requests).map(([url, {sha256}]) => [url, used.has(url) ? {sha256} : {sha256, optional: true}]));
+    return {errors: [], requests, failed: recorded.failed};
   } catch (e) {
     return {errors: [e.message]};
   } finally {

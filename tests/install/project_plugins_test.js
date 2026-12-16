@@ -17,7 +17,7 @@ const os = require("node:os");
 const path = require("node:path");
 
 const {installSettings, plan, plugins, record, refusedRequests, yarnEnvironment} = require("../../yarn/private/install/driver.js");
-const {TRANSPORT, credentialsIn, transportSettingsOf} = require("../../yarn/private/install/plugin.cjs");
+const {TRANSPORT, credentialsIn, redacted, redactMessage, redactSecrets, transportSettingsOf} = require("../../yarn/private/install/plugin.cjs");
 const {developerSecrets, pinProjectPlugins, registryAnswers, tarballCredentials, transportSettings, unsafeScratch, yarnPlugins} = require("../../yarn/private/install/pin.cjs");
 
 const YARN = process.env.YARN_JS;
@@ -165,8 +165,10 @@ function servingProject(served, loopback) {
   fs.writeFileSync(path.join(dir, "project", "package.json"), JSON.stringify({name: "root", private: true}));
   const requests = path.join(dir, "requests.json");
   const refused = path.join(dir, "refused.txt");
+  const used = path.join(dir, "used.txt");
   fs.writeFileSync(refused, "");
-  fs.writeFileSync(requests, JSON.stringify({loopback, served, refused}));
+  fs.writeFileSync(used, "");
+  fs.writeFileSync(requests, JSON.stringify({loopback, served, refused, used}));
   const settings = installSettings({loopback: loopback ?? null, architectures: null, plugin: PLUGIN, layout: null, verifyLinks: null, projectPlugins: [REQUEST_PLUGIN], requests});
   settings.unsafeHttpWhitelist = ["127.0.0.1"];
   fs.writeFileSync(path.join(dir, "project", RC), JSON.stringify(settings));
@@ -359,7 +361,7 @@ test("a request that fails while recording fails the pin when Yarn makes it agai
   }
 });
 
-test("a request that fails while recording, and that Yarn does not make again resolving with the recorded answers, is reported and not pinned; a recorded one it does not make again is pinned all the same, since the install fetches every pinned answer", async () => {
+test("a request that fails while recording, and that Yarn does not make again resolving with the recorded answers, is reported and not pinned; a recorded one it does not make again is pinned all the same, as optional", async () => {
   const s = await server({"/a.json": "a", "/fallback": "f"});
   try {
     const dir = scratch("once-");
@@ -369,7 +371,7 @@ test("a request that fails while recording, and that Yarn does not make again re
       {url: `${s.origin}/flaky`, optional: true, once: path.join(dir, "flaky")},
     ]));
     assert.deepEqual(recorded.errors, []);
-    assert.deepEqual(recorded.requests, {[`${s.origin}/a.json`]: {sha256: sha256("a")}, [`${s.origin}/fallback`]: {sha256: sha256("f")}});
+    assert.deepEqual(recorded.requests, {[`${s.origin}/a.json`]: {sha256: sha256("a")}, [`${s.origin}/fallback`]: {sha256: sha256("f"), optional: true}});
     assert.deepEqual(recorded.failed.map((f) => f.url), [`${s.origin}/flaky`]);
   } finally {
     await s.close();
@@ -395,13 +397,14 @@ test("a request that cannot be pinned fails the pin, naming why: a body, headers
       [{url: `${s.origin}/a`, body: "x", optional: true}, /it carries a body/],
       [{url: `${s.origin}/a`, headers: {"x-token": "1"}, optional: true}, /it sends headers of its own \(x-token\)/],
       [{url: `${s.origin}/a`, method: "POST", optional: true}, /it is a POST request/],
-      [{url: s.origin.replace("http://", "http://user:secret@") + "/a", optional: true}, /it carries a user name or password.*credential helper/],
-      [{url: `${s.origin}/a?access_token=1`, optional: true}, /its query or fragment has a parameter named with "token", which may carry a credential.*credential helper/],
+      [{url: s.origin.replace("http://", "http://user:secret@") + "/a", optional: true}, /^a request to http:\/\/redacted:redacted@127\.0\.0\.1:\d+\/a was made while Yarn resolved the project, and cannot be pinned: it carries a user name or password.*credential helper/],
+      [{url: `${s.origin}/a?access_token=1`, optional: true}, /^a request to http:\/\/127\.0\.0\.1:\d+\/a\?access_token=<redacted> was made while Yarn resolved the project, and cannot be pinned: its query or fragment has a parameter whose name holds "token", which may carry a credential.*credential helper/],
     ]) {
       const recorded = recordIn(recordingProject([entry]));
       assert.equal(recorded.errors.length, 1, JSON.stringify(recorded));
       assert.match(recorded.errors[0], /was made while Yarn resolved the project, and cannot be pinned: /);
       assert.match(recorded.errors[0], why);
+      assert.equal(/user:secret|access_token=1/.test(recorded.errors[0]), false, recorded.errors[0]);
     }
     assert.deepEqual(s.seen(), []);
   } finally {
@@ -409,13 +412,12 @@ test("a request that cannot be pinned fails the pin, naming why: a body, headers
   }
 });
 
-test("a URL may carry a credential when it has a user name or password, a query or fragment parameter whose name has a credential word as a token, however often escaped, or the value of one of the developer's credential settings anywhere: detection fails closed on names, never on values", () => {
+test("a URL may carry a credential when it has a user name or password, a query or fragment parameter whose name holds a credential word anywhere, however often escaped, or the value of one of the developer's secret settings anywhere: detection fails closed on names, never on values", () => {
   for (const url of [
     "https://data.example/v1/releases/1.0.0/manifest.json?version=1",
     "https://data.example/token/key/secret.json",
     "https://data.example/x?text=author:x",
     "https://data.example/x?q=my-session&a=AUTH&x=%73ecret",
-    "https://data.example/x?monkey=1&keyboard=2&passage=3",
     "https://data.example/x#section",
   ]) {
     assert.equal(credentialsIn(url), null, url);
@@ -427,27 +429,45 @@ test("a URL may carry a credential when it has a user name or password, a query 
     ["?Access-Token=v", "token"],
     ["?access_token=v", "token"],
     ["?apiKey=v", "key"],
-    ["?api_key=v", "key"],
-    ["?X-Amz-Signature=v", "signature"],
-    ["?X-Amz-Credential=v", "credential"],
-    ["?password=v", "password"],
+    ["?apitoken=v", "token"],
+    ["?clientsecret=v", "secret"],
+    ["?refreshtoken=v", "token"],
+    ["?secretkey=v", "key"],
+    ["?token2=v", "token"],
+    ["?X-Amz-Signature=v", "sig"],
+    ["?X-Amz-Credential=v", "cred"],
+    ["?password=v", "pass"],
     ["?a=1&sig=v", "sig"],
     ["#jwt=v", "jwt"],
-    ["?credentials", "credentials"],
+    ["?credentials", "cred"],
     ["?%74oken=v", "token"],
     ["?%2574oken=v", "token"],
     ["?x=1%26token%3Dv", "token"],
-    ["?accesstoken=v", "accesstoken"],
+    ["?monkey=1", "key"],
+    ["?passage=1", "pass"],
   ]) {
-    assert.match(credentialsIn(`https://data.example/x${suffix}`), new RegExp(`its query or fragment has a parameter named with .*"${word}".*which may carry a credential.*credential helper.*best-effort`), suffix);
+    assert.match(credentialsIn(`https://data.example/x${suffix}`), new RegExp(`its query or fragment has a parameter whose name holds .*"${word}".*which may carry a credential.*credential helper.*best-effort`), suffix);
   }
   const secrets = [{name: "npmAuthToken", value: "abc-123"}];
   assert.equal(credentialsIn("https://data.example/x?v=1", secrets), null);
   for (const url of ["https://data.example/abc-123/x", "https://data.example/x?v=abc%2D123", "https://data.example/x?v=abc%252D123", "https://data.example/x#abc-123"]) {
     const why = credentialsIn(url, secrets);
-    assert.match(why, /it holds the value of your Yarn setting npmAuthToken, a credential/, url);
+    assert.match(why, /it holds the value of your Yarn setting npmAuthToken, a secret/, url);
     assert.equal(why.includes("abc-123"), false);
   }
+});
+
+test("a URL in a message is redacted: a user name and password, every credential-named parameter's value, and every secret value, as written, escaped or decoded", () => {
+  const secrets = [{name: "npmAuthToken", value: "abc-123"}];
+  assert.equal(redacted("https://u:p@data.example/x", secrets), "https://redacted:redacted@data.example/x");
+  assert.equal(redacted("https://data.example/x?token=v&a=1#jwt=w", secrets), "https://data.example/x?token=<redacted>&a=1#jwt=<redacted>");
+  assert.equal(redacted("https://data.example/x?x=1%26token%3Dv&text=author:x", secrets), "https://data.example/x?x=<redacted>&text=author:x");
+  assert.equal(redacted("https://data.example/abc-123/x?v=abc%2D123", secrets), "https://data.example/<redacted>/x?v=<redacted>");
+  assert.equal(redacted("https://data.example/x?v=abc%252D123", secrets), "https://data.example/x?v=<redacted>");
+  assert.equal(redactSecrets("failed: abc-123 and %61bc-123", secrets), "failed: <redacted> and <redacted>");
+  assert.equal(redactSecrets("failed: abc%252d123", secrets), "failed: <redacted>");
+  assert.equal(redactSecrets("failed: ABC-123", secrets), "failed: ABC-123");
+  assert.equal(redactMessage("GET https://u:p@data.example/x?token=v, then (https://data.example/abc-123). Done", secrets), "GET https://redacted:redacted@data.example/x?token=<redacted>, then (https://data.example/<redacted>). Done");
 });
 
 test("a request made after the recording ended, which Yarn does not wait for, is refused and fails the pin", async () => {
@@ -485,7 +505,7 @@ test("installSettings loads project plugins only with rules_yarn's plugin and a 
 
 // The plan of a staged project loading the test plugin, with `requests`
 // pinned and `.yarnrc.yml` holding `rc`.
-function planWith(urls, requests, rc = "") {
+function planWith(urls, requests, rc = "", unfetchedRequests = {}) {
   const locked = recordingProject([]);
   const dir = scratch("plan-");
   const project = path.join(dir, "stage", "project");
@@ -510,6 +530,7 @@ function planWith(urls, requests, rc = "") {
     verifyLinks: true,
     projectPlugins: [".yarn/plugins/requests.cjs"],
     requests,
+    unfetchedRequests,
     yarnVersion: "4.18.0",
     architectures: {},
     out: dir,
@@ -528,6 +549,15 @@ test("the plan fails on a request the pin file does not record, even when the pl
   const {errors} = planWith(["https://data.example/unpinned"], {});
   assert.equal(errors.length, 1, errors.join("\n"));
   assert.match(errors[0], /^Yarn, or a Yarn plugin of the project, requested https:\/\/data\.example\/unpinned, which the pin file records no answer for, and the install refused it\. .*`bazel run @npm_pin\/\/:pin`/);
+});
+
+test("an optional answer Bazel could not fetch is not served; a request for it is refused, naming the URL and why, and the install succeeds when nothing requests it", () => {
+  const unfetched = {"https://data.example/fallback": {why: "it cannot be downloaded at all", repository: "@@rules_yarn++yarn+npm_request_1"}};
+  assert.deepEqual(planWith([], {}, "", unfetched).errors, []);
+  const {errors} = planWith(["https://data.example/fallback"], {}, "", unfetched);
+  assert.equal(errors.length, 1, errors.join("\n"));
+  assert.equal(errors[0], "Yarn, or a Yarn plugin of the project, requested https://data.example/fallback, whose answer the pin file records as optional, since resolving again while pinning did not request it, and Bazel could not fetch it (it cannot be downloaded at all), so the install refused it. Bazel keeps that outcome: once the URL can be fetched, run `bazel fetch --force --repo=@@rules_yarn++yarn+npm_request_1` and build again, or run `bazel run @npm_pin//:pin`, which pins it as required if resolving requests it.");
+  assert.match(planWith([], {}, "", {"https://data.example/fallback": "why"}).errors.join("\n"), /gives `unfetchedRequests` as no mapping of URLs to \{why, repository\}/);
 });
 
 test("the plan refuses a setting of a project plugin that .yarnrc.yml sets, which the install does not carry", () => {
@@ -556,7 +586,7 @@ function pinWith(listed, gate, seams = {}, catching = false, config = {}) {
   console.error = (line) => warnings.push(String(line));
   try {
     const result = pinProjectPlugins({
-      config: {...gate, packageJson: "package.json", lockfile: "yarn.lock", patches: [], pluginInputs: [], architectures: {}, ...config},
+      config: {...gate, stage: [["package.json", "package.json"], ["yarn.lock", "yarn.lock"]], architectures: {}, ...config},
       files: {plugin: PLUGIN, jsYaml: process.env.JS_YAML},
       yarn: YARN,
       workspace,
@@ -570,13 +600,13 @@ function pinWith(listed, gate, seams = {}, catching = false, config = {}) {
       transportSettings: seams.transportSettings ?? (() => ({})),
       downloads: seams.downloads ?? never("downloads"),
       projectPlugins: seams.projectPlugins ?? (() => []),
-      workspaces: seams.workspaces ?? (() => ({errors: [], workspaces: [{path: ".", patterns: []}]})),
+      developerSecrets: seams.developerSecrets ?? (() => []),
       record: seams.record ?? ((config) => {
         calls.push(Object.fromEntries(config.projectPlugins.map((p) => [p, fs.readFileSync(path.join(config.project, p), "utf8")])));
         return {errors: [], requests: {"https://data.example/a": {sha256: sha256("a")}}, failed: []};
       }),
     });
-    return {result, plugins, warnings, recorded: calls};
+    return {result: result && {requests: result.requests, loaded: result.loaded}, secrets: result.secrets, plugins, warnings, recorded: calls};
   } catch (e) {
     if (catching) return {error: e, plugins, warnings, recorded: calls};
     throw e;
@@ -647,7 +677,7 @@ test("with external_plugins alone, a local plugin that is its spec's download is
   assert.match(other.warnings.join("\n"), /the install refuses the Yarn plugin local\.cjs/);
 });
 
-test("every recorded answer is downloaded once more as Bazel's downloader fetches it, and one that serves other bytes, or cannot be downloaded again, fails the pin, naming it", () => {
+test("as a short-term reproducibility check, every recorded answer is downloaded once more: one that serves other bytes fails the pin, naming it, and a download that fails is a transport failure, to run the pin target again", () => {
   const dir = scratch("again-");
   const urls = [];
   const changed = pinWith([localEntry(dir, "local")], {localPlugins: true, externalPlugins: false}, {
@@ -657,45 +687,44 @@ test("every recorded answer is downloaded once more as Bazel's downloader fetche
     },
   }, true);
   assert.deepEqual(urls, ["https://data.example/a"]);
-  assert.match(changed.error.message, new RegExp(`^what this URL serves is not reproducible, so the pin target cannot pin it: https://data\\.example/a, which returned bytes with the SHA-256 ${sha256("a")} when recorded and ${sha256("changed")} when downloaded again\\. Bazel's downloader fetches each pinned answer by its SHA-256`));
-  assert.throws(() => pinWith([localEntry(dir, "local")], {localPlugins: true, externalPlugins: false}, {downloads: served({})}), /not reproducible, so the pin target cannot pin it: https:\/\/data\.example\/a, which could not be downloaded again \(Response code 404 \(Not Found\)\)/);
+  assert.equal(changed.error.message, `what this URL serves changes from one request to the next, so the pin target cannot pin it: https://data.example/a, which returned bytes with the SHA-256 ${sha256("a")} when recorded and ${sha256("changed")} when downloaded again. The install fetches each pinned answer by its SHA-256`);
+  const failed = pinWith([localEntry(dir, "local")], {localPlugins: true, externalPlugins: false}, {downloads: served({})}, true);
+  assert.equal(failed.error.message, "downloading https://data.example/a (Response code 404 (Not Found)) again, to check that its answer does not change, failed: a transport failure, such as a rate limit, not a different answer. Run the pin target again");
 });
 
-test("a URL holding the value of one of the developer's credential settings is refused, a plugin's spec or a recorded request, naming the setting and not the value", () => {
+test("a URL holding the value of one of the developer's secret settings is refused, a plugin's spec or a recorded request, the whole message naming the setting and redacting the value; secrets read again with the project's plugins loaded count", () => {
   const dir = scratch("secret-");
   const secrets = [{name: "npmScopes[\"corp\"].npmAuthToken", value: "s3cr3t-t0ken"}];
-  assert.throws(() => pinWith([externalEntry("https://plugins.example/s3cr3t-t0ken/x.cjs")], {localPlugins: false, externalPlugins: true}, {secrets}), (e) => /with the spec .*, which the pin file cannot record: it holds the value of your Yarn setting npmScopes\["corp"\]\.npmAuthToken, a credential/.test(e.message) && !e.message.replace(/https:\S+/, "").includes("s3cr3t-t0ken"));
+  const spec = pinWith([externalEntry("https://plugins.example/s3cr3t-t0ken/x.cjs")], {localPlugins: false, externalPlugins: true}, {secrets}, true);
+  assert.equal(spec.error.message, ".yarnrc.yml lists the Yarn plugin external.cjs with the spec https://plugins.example/<redacted>/x.cjs, which the pin file cannot record: it holds the value of your Yarn setting npmScopes[\"corp\"].npmAuthToken, a secret, which the pin file, being committed, must not hold; Bazel's downloader authenticates a download through a credential helper (`--credential_helper`) or `.netrc`, so the URL need not carry the credential; the check is best-effort, so a URL refused that carries none needs another URL");
   const record = () => ({errors: [], requests: {"https://data.example/a?q=s3cr3t%252Dt0ken": {sha256: sha256("a")}}, failed: []});
-  assert.throws(() => pinWith([localEntry(dir, "local")], {localPlugins: true, externalPlugins: false}, {secrets, record}), /^Error: a request to https:\/\/data\.example\/a\?q=s3cr3t%252Dt0ken was made while Yarn resolved the project, and cannot be pinned: it holds the value of your Yarn setting npmScopes\["corp"\]\.npmAuthToken/);
+  const recorded = pinWith([localEntry(dir, "local")], {localPlugins: true, externalPlugins: false}, {secrets, record}, true);
+  assert.equal(recorded.error.message, "a request to https://data.example/a?q=<redacted> was made while Yarn resolved the project, and cannot be pinned: it holds the value of your Yarn setting npmScopes[\"corp\"].npmAuthToken, a secret, which the pin file, being committed, must not hold; Bazel's downloader authenticates a download through a credential helper (`--credential_helper`) or `.netrc`, so the URL need not carry the credential; the check is best-effort, so a URL refused that carries none needs another URL");
+  const record2 = () => ({errors: [], requests: {"https://data.example/plugin-secret": {sha256: sha256("a")}}, failed: []});
+  const late = pinWith([localEntry(dir, "local")], {localPlugins: true, externalPlugins: false}, {record: record2, developerSecrets: (yarn, plugin, project, loaded) => (loaded.length === 1 ? [{name: "pluginSecret", value: "plugin-secret"}] : [])}, true);
+  assert.equal(late.error.message.startsWith("a request to https://data.example/<redacted> was made while Yarn resolved the project, and cannot be pinned: it holds the value of your Yarn setting pluginSecret, a secret"), true, late.error.message);
+  const failing = () => ({errors: ["Yarn could not resolve: s3cr3t-t0ken leaked"], requests: {}, failed: []});
+  assert.equal(pinWith([localEntry(dir, "local")], {localPlugins: true, externalPlugins: false}, {secrets, record: failing}, true).error.message, "Yarn could not resolve: <redacted> leaked");
 });
 
-test("the pin target stages the project as the install does, from the pin configuration: the root manifest, the lockfile, each workspace's manifest Yarn finds in the checkout, the patches and the plugins' inputs", () => {
+test("the pin target stages exactly the list the pin repository wrote with the install's own code", () => {
   const dir = scratch("stage-");
   let staged = null;
   const pinned = pinWith([localEntry(dir, "local")], {localPlugins: true, externalPlugins: false}, {
     downloads: served(DATA),
-    workspaces: (config) => {
-      fs.mkdirSync(path.join(config.project, "packages/app"), {recursive: true});
-      fs.writeFileSync(path.join(config.project, "packages/app/package.json"), '{"name": "app"}');
-      fs.mkdirSync(path.join(config.project, "patches"), {recursive: true});
-      fs.writeFileSync(path.join(config.project, "patches/a.patch"), "patch");
-      fs.writeFileSync(path.join(config.project, "backstage.json"), "{}");
-      return {errors: [], workspaces: [{path: ".", patterns: ["packages/*"]}, {path: "packages/app", patterns: []}]};
-    },
     record: (config) => {
       staged = tree(config.project);
       return {errors: [], requests: {"https://data.example/a": {sha256: sha256("a")}}, failed: []};
     },
-  }, false, {patches: [["patches/a.patch", "patches/a.patch"]], pluginInputs: [["backstage.json", "backstage.json"]]});
+  }, false, {stage: [["package.json", "package.json"], ["yarn.lock", "yarn.lock"], ["package.json", "packages/app/package.json"]]});
   assert.deepEqual(pinned.result.requests, {"https://data.example/a": {sha256: sha256("a")}});
-  assert.deepEqual(Object.keys(staged).sort(), ["backstage.json", "local.cjs", "package.json", "packages/app/package.json", "patches/a.patch", "yarn.lock"]);
-  assert.throws(() => pinWith([localEntry(dir, "local")], {localPlugins: true, externalPlugins: false}, {workspaces: () => ({errors: ["no workspaces"]})}), /^Error: no workspaces$/);
+  assert.deepEqual(Object.keys(staged).sort(), ["local.cjs", "package.json", "packages/app/package.json", "yarn.lock"]);
 });
 
 test("a tarball URL the registry gives that may carry a credential is refused, naming the package", () => {
   assert.doesNotThrow(() => tarballCredentials({"a@npm:1.0.0": {url: "https://registry.example/a/-/a-1.0.0.tgz"}}, []));
-  assert.throws(() => tarballCredentials({"a@npm:1.0.0": {url: "https://registry.example/a/-/a-1.0.0.tgz?X-Amz-Signature=v"}}, []), /^Error: the registry gives https:\/\/registry\.example\/a\/-\/a-1\.0\.0\.tgz\?X-Amz-Signature=v as the tarball of a@npm:1\.0\.0, which the pin file cannot record: its query or fragment has a parameter named with "signature"/);
-  assert.throws(() => tarballCredentials({"a@npm:1.0.0": {url: "https://registry.example/t0ps3cret/a.tgz"}}, [{name: "npmAuthToken", value: "t0ps3cret"}]), /as the tarball of a@npm:1\.0\.0, which the pin file cannot record: it holds the value of your Yarn setting npmAuthToken/);
+  assert.throws(() => tarballCredentials({"a@npm:1.0.0": {url: "https://registry.example/a/-/a-1.0.0.tgz?X-Amz-Signature=v"}}, []), /^Error: the registry gives https:\/\/registry\.example\/a\/-\/a-1\.0\.0\.tgz\?X-Amz-Signature=<redacted> as the tarball of a@npm:1\.0\.0, which the pin file cannot record: its query or fragment has a parameter whose name holds "sig"/);
+  assert.throws(() => tarballCredentials({"a@npm:1.0.0": {url: "https://registry.example/t0ps3cret/a.tgz"}}, [{name: "npmAuthToken", value: "t0ps3cret"}]), /^Error: the registry gives https:\/\/registry\.example\/<redacted>\/a\.tgz as the tarball of a@npm:1\.0\.0, which the pin file cannot record: it holds the value of your Yarn setting npmAuthToken/);
 });
 
 // A checkout whose `.yarnrc.yml` lists a local plugin that writes `marker`
@@ -807,6 +836,26 @@ test("the developer's credential settings are read for the checkout, at the top 
   assert.equal(fs.existsSync(c.marker), false);
 });
 
+test("the secrets file is written so only the user can read it", () => {
+  const c = developerCheckout("http://127.0.0.1:9", 'npmAuthToken: "top-token"\n');
+  const out = path.join(c.dir, "secrets.json");
+  const env = {...process.env, HOME: path.join(c.dir, "home"), YARN_PLUGINS: PLUGIN, YARN_IGNORE_PATH: "1"};
+  const result = cp.spawnSync(process.execPath, [YARN, "rules-yarn-secrets", "--project", c.checkout, "--output", out], {cwd: path.join(c.dir, "home"), env, encoding: "utf8"});
+  assert.equal(result.status, 0, result.stderr + result.stdout);
+  assert.equal(fs.statSync(out).mode & 0o777, 0o600);
+});
+
+test("every setting Yarn declares a secret is read, an admitted plugin's own included, walking maps and shapes; nothing is listed by hand", async () => {
+  const c = developerCheckout("http://127.0.0.1:9", 'pluginSecret: "plugin-s3cret"\npluginShape:\n  inner: "shape-s3cret"\n');
+  const declaring = path.join(c.dir, "declaring.cjs");
+  fs.writeFileSync(declaring, `module.exports = {name: "declaring", factory: (require) => { const {SettingsType} = require("@yarnpkg/core"); return {configuration: {pluginSecret: {description: "a secret", type: SettingsType.SECRET, default: null}, pluginShape: {description: "a shape", type: SettingsType.SHAPE, properties: {inner: {description: "a secret", type: SettingsType.SECRET, default: null}}}}}; }};`);
+  const secrets = await asDeveloper(path.join(c.dir, "home"), () => developerSecrets(YARN, PLUGIN, c.checkout, [declaring]));
+  const byName = Object.fromEntries(secrets.map(({name, value}) => [name, value]));
+  assert.equal(byName.pluginSecret, "plugin-s3cret");
+  assert.equal(byName["pluginShape.inner"], "shape-s3cret");
+  assert.equal(fs.existsSync(c.marker), false);
+});
+
 test("the developer's Yarn starts only in a scratch directory outside the checkout with no rc file above it but the home one; the developer's YARN_PLUGINS is kept, each absolute", async () => {
   const dir = scratch("unsafe-");
   const checkout = path.join(dir, "checkout");
@@ -835,6 +884,29 @@ test("the developer's Yarn starts only in a scratch directory outside the checko
   assert.equal(yarnPlugins("/p/rules.cjs", ["/s/auth.cjs"], {}), "/p/rules.cjs;/s/auth.cjs");
   assert.equal(yarnPlugins("/p/rules.cjs", [], {YARN_PLUGINS: "/home/me/mine.cjs;"}), "/home/me/mine.cjs;/p/rules.cjs");
   assert.throws(() => yarnPlugins("/p/rules.cjs", [], {YARN_PLUGINS: "mine.cjs"}), /your YARN_PLUGINS names mine\.cjs, which Yarn resolves against the directory it starts in; .* give it as an absolute path/);
+});
+
+test("Yarn reads its variables without case, and so do the scratch-directory check and YARN_PLUGINS; a developer plugin named as a project plugin is refused", async () => {
+  const dir = scratch("case-");
+  const checkout = path.join(dir, "checkout");
+  const home = path.join(dir, "home");
+  for (const d of [checkout, path.join(home, "tmp", "s")]) fs.mkdirSync(d, {recursive: true});
+  fs.writeFileSync(path.join(home, ".custom.yml"), "");
+  await asDeveloper(home, () => {
+    assert.match(unsafeScratch(path.join(home, "tmp", "s"), checkout, {yarn_rc_filename: ".custom.yml"}), /has the rc file .*\.custom\.yml above it/);
+    assert.match(unsafeScratch(path.join(home, "tmp", "s"), checkout, {YARN_RC_FILENAME: ".other.yml", Yarn_Rc_Filename: ".custom.yml"}), /has the rc file .*\.custom\.yml above it/);
+  });
+  assert.equal(yarnPlugins("/p/rules.cjs", [], {yarn_plugins: "/home/me/mine.cjs"}), "/home/me/mine.cjs;/p/rules.cjs");
+  assert.throws(() => yarnPlugins("/p/rules.cjs", [], {yarn_plugins: "mine.cjs"}), /your YARN_PLUGINS names mine\.cjs/);
+  assert.throws(() => yarnPlugins("/p/rules.cjs", [], {YARN_PLUGINS: "/a.cjs", yarn_plugins: "/b.cjs"}), /sets YARN_PLUGINS more than once, in different cases and with different values/);
+  const mine = path.join(dir, "mine.cjs");
+  const project = path.join(dir, "project-auth.cjs");
+  const other = path.join(dir, "other.cjs");
+  fs.writeFileSync(mine, 'module.exports = {name: "auth", factory: () => ({})};');
+  fs.writeFileSync(project, 'module.exports = {name: "auth", factory: () => ({})};');
+  fs.writeFileSync(other, 'module.exports = {name: "other", factory: () => ({})};');
+  assert.throws(() => yarnPlugins("/p/rules.cjs", [project], {YARN_PLUGINS: mine}), /your YARN_PLUGINS names .*mine\.cjs, the Yarn plugin auth, and so is one of the project's \(project-auth\.cjs\); Yarn would load yours and skip the project's without a word/);
+  assert.equal(yarnPlugins("/p/rules.cjs", [project], {YARN_PLUGINS: other}), `${other};/p/rules.cjs;${project}`);
 });
 
 test("a network setting rules_yarn lends that the running Yarn does not define fails loudly, naming it", () => {

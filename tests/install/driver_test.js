@@ -39,6 +39,7 @@ function configFor({packageJson = '{"name": "root"}', pins = "", lock = LOCK, wr
     verifyLinks: true,
     projectPlugins: [],
     requests: {},
+    unfetchedRequests: {},
     yarnVersion: "4.18.0",
     architectures: {},
     out: dir,

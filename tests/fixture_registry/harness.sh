@@ -74,6 +74,7 @@ harness_setup() {
   # refuses to start the developer's Yarn below any rc file but the home one,
   # as a developer's own temporary directory has none above it.
   tmp=$(mktemp -d /tmp/rules_yarn_tmp.XXXXXX) || die "cannot make a temporary directory under /tmp"
+  check_ancestors "$tmp" "the pin target would refuse to start the developer's Yarn in this temporary directory, which the tests give it as TMPDIR"
   trap harness_cleanup EXIT
   mkdir -p "$work/tmp" "$work/home" "$work/ancestor" || die "mkdir $work failed"
 }
@@ -83,13 +84,15 @@ harness_setup() {
 # above the scratch directory would reach the cases that run Yarn on its own,
 # and they would measure the host's settings. This stops the test instead,
 # naming the file. Run it before plant_host.
+# The second argument, when given, says what the file would break instead.
 check_ancestors() {
-  local dir name
+  local dir name why="Yarn would read it in the test's scratch directory"
+  [ -z "${2:-}" ] || why=$2
   dir=$(cd "$1" && pwd -P) || die "cannot find $1"
   while [ "$dir" != / ]; do
     dir=$(dirname "$dir")
     for name in .yarnrc.yml .rules-yarn-install.yml; do
-      [ ! -e "$dir/$name" ] || die "$dir/$name is above the test's scratch directory, where Yarn would read it; move it away to run this test"
+      [ ! -e "$dir/$name" ] || die "$dir/$name is above $1: $why; move it away to run this test"
     done
   done
 }

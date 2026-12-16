@@ -43,6 +43,17 @@ last_log=
 lock() { last_log="$work/lock.log"; b run //:yarn -- install --mode=update-lockfile >"$last_log" 2>&1; }
 pin() { last_log="$work/pin.log"; b run @npm_pin//:pin >"$last_log" 2>&1; }
 build() { last_log="$work/build.log"; b build @npm//:node_modules >"$last_log" 2>&1; }
+# Whether the last build, and the pin target run now, both refused the project
+# under the install's heading, each naming every refusal given: the pin
+# repository stages the project with the install's own code (stage.bzl).
+refused_alike() {
+  local refusal heading='yarn.install(name = "npm") cannot install the project:'
+  cp "$work/build.log" "$work/refused-build.log"
+  pin && return 1
+  for refusal in "$heading" "$@"; do
+    grep -qF -- "$refusal" "$work/refused-build.log" && grep -qF -- "$refusal" "$work/pin.log" || return 1
+  done
+}
 built() { echo "$bazel_bin/external/$npm_repo/node_modules"; }
 layout_time() { "$node" -p 'require("fs").statSync(process.argv[1]).mtimeMs' "$output_base/external/$npm_repo/layout.json" 2>/dev/null; }
 store() { ls -d "$(built)"/.store/"$1"*/package 2>/dev/null | head -1; }

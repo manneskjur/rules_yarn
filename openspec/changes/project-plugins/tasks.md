@@ -58,3 +58,16 @@
 - [x] 7.6 A test for the tarball-URL credential refusal.
 - [x] 7.7 Credential detection by parameter-name tokens, decoded until stable, and by the developer's credential values; `.netrc` through `get_auth` for pinned files and tarballs.
 - [x] 7.8 Each new guard seen red by reverting it alone (listed in the change's report).
+
+## 8. Fourth review
+
+- [x] 8.1 Credential words matched as substrings of each parameter name, decoded until stable; names only, never values; no exception list.
+- [x] 8.2 Every URL in a message or warning redacted — user name and password, credential-named parameters' values, secret values raw, escaped or decoded — and each URL in a failure message; whole-message tests.
+- [x] 8.3 Secret settings found by walking `configuration.settings` for `SettingsType.SECRET`, into maps and shapes, with the admitted plugins loaded; no hand-kept list.
+- [x] 8.4 One `project_stage` in stage.bzl for the install and the pin repository: the staged pairs and the refusals, written to `pin_config.json`; integration tests that the pin target and the install refuse alike.
+- [x] 8.5 Required and optional pinned requests, by whether the check requested them; an optional answer's failure fails nothing, and a request for one is refused naming the URL and how to fetch it again.
+- [x] 8.6 The re-download described as a short-term reproducibility check through Yarn's client; a transport failure says so.
+- [x] 8.7 The README says admitted plugins run with the developer's full environment when pinning; the spec no longer says the pin target loads no project plugin to read settings.
+- [x] 8.8 "Upgrading from 0.2.0" in the README.
+- [x] 8.9 `YARN_RC_FILENAME` and `YARN_PLUGINS` read without regard to case; a developer plugin named as a project plugin refused.
+- [x] 8.10 The stale-or-unreachable diagnosis in `yarn_pinned_file`'s message; the secrets file 0600; the harness checks the temporary directory's ancestors; an integration test of the scratch-directory refusal.

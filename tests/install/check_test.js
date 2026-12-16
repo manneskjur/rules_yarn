@@ -145,6 +145,7 @@ function planOf(input) {
       verifyLinks: true,
       projectPlugins: [],
       requests: {},
+      unfetchedRequests: {},
       yarnVersion: "4.18.0",
       architectures: input.architectures,
       out: dir,

@@ -189,7 +189,7 @@ echo "# a changed manifest or checksum"
 
 printf '\n' >>"$manifest"
 dev_pin_trusting && [ "$(pinned requests)" = "$MANIFEST_URL $(sha256 "$manifest")" ] \
-  && ! offline_build && log_has "needs $MANIFEST_URL with the SHA-256 the pin file records for it, $(sha256 "$manifest"), and Bazel could not fetch it so" && log_has "\`bazel run @npm_pin//:pin\` pins what it serves now; the next build tries again" \
+  && ! offline_build && log_has "needs $MANIFEST_URL with the SHA-256 the pin file records for it, $(sha256 "$manifest"), and Bazel could not fetch it so: it cannot be downloaded at all" && log_has "\`bazel run @npm_pin//:pin\` pins what it serves now; the next build tries again" \
   && ! ls "$output_base"/external/*/file 2>/dev/null | grep -q manifest \
   && last_log="$work/pin-build.log" && b build @npm_pin//:pin --downloader_config="$work/offline.cfg" >"$last_log" 2>&1
 status=$?
@@ -212,12 +212,32 @@ record "$status" "... and the next build, the host reachable, fetches the new by
 # target, in a repository of its own that depends on no pinned file, still
 # builds and repairs it.
 edit "$ws/pins.json" "(s) => { const p = JSON.parse(s); p.requests['$MANIFEST_URL'].sha256 = '0'.repeat(64); return JSON.stringify(p, null, 2) + '\\n'; }"
-! dist_build && log_has "needs $MANIFEST_URL with the SHA-256 the pin file records for it, $(printf '0%.0s' $(seq 64)), and Bazel could not fetch it so" && log_has "or it now serves other bytes, so the pin is stale. \`bazel run @npm_pin//:pin\` pins what it serves now" \
+! dist_build && log_has "needs $MANIFEST_URL with the SHA-256 the pin file records for it, $(printf '0%.0s' $(seq 64)), and Bazel could not fetch it so" && log_has "and Bazel could not fetch it so: it now serves bytes with the SHA-256 $(sha256 "$manifest"), so the pin is stale. \`bazel run @npm_pin//:pin\` pins what it serves now" \
   && last_log="$work/pin-build.log" && b build @npm_pin//:pin >"$last_log" 2>&1 \
   && dev_pin_trusting && [ "$(pinned requests)" = "$MANIFEST_URL $(sha256 "$manifest")" ] && dist_build && [ "$(installed)" = "$INSTALLED" ]
 status=$?
 [ "$status" -eq 0 ] || sed 's/^/    /' "$last_log"
 record "$status" "A stale pin: the install fails naming the URL, the digest and the pin target, which, in a repository of its own, still builds and pins what the URL serves, after which the install succeeds"
+
+# Required and optional answers: the manifest, which resolving again
+# requested, is required, and its stale pin fails the fetch (above). An
+# answer recorded but not requested again is optional: one Bazel cannot
+# fetch fails nothing while nothing requests it, and a request for one is
+# refused, naming the URL and how to fetch it again.
+missing="http://127.0.0.1:$port/static/not-served"
+cp "$ws/pins.json" "$work/pins.saved"
+"$node" -e 'const p = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); process.exit(p.requests[process.argv[2]].optional === undefined ? 0 : 1)' "$ws/pins.json" "$MANIFEST_URL" \
+  && edit "$ws/pins.json" "(s) => { const p = JSON.parse(s); p.requests['$missing'] = {sha256: '1'.repeat(64), optional: true}; return JSON.stringify(p, null, 2) + '\\n'; }" \
+  && dist_build && [ "$(installed)" = "$INSTALLED" ]
+status=$?
+[ "$status" -eq 0 ] || sed 's/^/    /' "$last_log"
+record "$status" "The pin target pins the manifest, which resolving again requested, as required; an optional answer Bazel cannot fetch, which nothing requests, fails nothing, and the install succeeds"
+edit "$ws/pins.json" "(s) => { const p = JSON.parse(s); p.requests['$MANIFEST_URL'] = {sha256: '0'.repeat(64), optional: true}; return JSON.stringify(p, null, 2) + '\\n'; }"
+! dist_build && log_has "requested $MANIFEST_URL, whose answer the pin file records as optional" && log_has "it now serves bytes with the SHA-256 $(sha256 "$manifest"), so the pin is stale" && log_has "run \`bazel fetch --force --repo=@@"
+status=$?
+[ "$status" -eq 0 ] || sed 's/^/    /' "$last_log"
+record "$status" "... and a request for an optional answer Bazel could not fetch is refused, naming the URL, why, and how to fetch it again"
+cp "$work/pins.saved" "$ws/pins.json"
 
 yarnrc "$(plugin_entry "${CHECKSUM%?}0" "$IMPORTED_SPEC")"
 ! dist_build && log_has "does not have the checksum .yarnrc.yml records for it"
@@ -294,10 +314,10 @@ rm "$ws/$after" "$ws/$after.urls"
 echo "# plugin_inputs"
 
 edit "$ws/MODULE.bazel" "(s) => s.replace('plugin_inputs = [\"//:backstage.json\"]', 'plugin_inputs = [\"//:backstage_files\", \"@bazel_tools//tools:BUILD\"]')"
-! dist_build && log_has "\`plugin_inputs\` names @@//:backstage_files, which is not a source file" && log_has "\`plugin_inputs\` names @@bazel_tools//tools:BUILD, which is not inside the project"
+! dist_build && refused_alike "\`plugin_inputs\` names @@//:backstage_files, which is not a source file" "\`plugin_inputs\` names @@bazel_tools//tools:BUILD, which is not inside the project"
 status=$?
 [ "$status" -eq 0 ] || sed 's/^/    /' "$last_log"
-record "$status" "plugin_inputs naming a filegroup, or a file outside the project: the install refuses each, naming the attribute"
+record "$status" "plugin_inputs naming a filegroup, or a file outside the project: the install and the pin target refuse each alike, naming the attribute"
 edit "$ws/MODULE.bazel" "(s) => s.replace('plugin_inputs = [\"//:backstage_files\", \"@bazel_tools//tools:BUILD\"]', 'plugin_inputs = [\"//:backstage.json\"]')"
 
 echo "# external plugins"

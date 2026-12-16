@@ -44,13 +44,22 @@ bzl_library(
     name = "repository",
     srcs = ["repository.bzl"],
     visibility = ["//yarn/private:__pkg__"],
-    deps = [":pin_repository"],
+    deps = [
+        ":pin_repository",
+        ":stage",
+    ],
 )
 
 bzl_library(
     name = "pin_repository",
     srcs = ["pin_repository.bzl"],
     visibility = ["//yarn/private:__pkg__"],
+    deps = [":stage"],
+)
+
+bzl_library(
+    name = "stage",
+    srcs = ["stage.bzl"],
 )
 
 bzl_library(
