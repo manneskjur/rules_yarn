@@ -270,6 +270,7 @@ def _create_install(module_ctx, name, tag, version, host):
         sources = str(tag.sources) if tag.sources else "",
         supported_architectures = tag.supported_architectures,
         tarballs = tarballs,
+        verify_links = tag.verify_links,
         workspaces = tag.workspaces,
         yarn = "@{}//:yarn.js".format(tag.distribution),
         yarn_version = version,
@@ -371,6 +372,12 @@ Fetching fails, naming the cause, when an entry is not a workspace, the workspac
             doc = """Whether to give `:hoisted`: the whole project's layout as `yarn install` writes it with Yarn's `node-modules` linker, dev dependencies included, lifecycle scripts disabled, as data over the install's own package artifacts (each install path under the project root to its package's directory artifact, the `.bin` entries, the links into workspaces and `link:` directories), for actions that need a hoisted `node_modules` rather than the install's pnpm layout and stage it themselves. It carries `YarnHoistedInfo`; no action copies a package. Without it, nothing about the install changes. See the README's "Hoisted layout".
 
 Fetching fails, naming the cause, when `build` is given, since the layout is the install's unbuilt package artifacts; when `supported_architectures` does not name exactly one `os`, one `cpu` and one `libc`, none of them `current`; when `.yarnrc.yml` sets `nmHoistingLimits`, `nmSelfReferences` or `nmMode`, or a manifest sets `installConfig`; when a workspace declares `bin` (all of these before any Yarn run); when Yarn asks the registry for anything the install did not fetch; when a package's files in Yarn's tree differ from the install's artifact other than by a `.bin` target's execute bit; when Yarn's tree holds a file in a `node_modules`, scope or `.bin` directory other than its two records; and when Yarn writes a link into a package location that is not a `.bin` entry.""",
+        ),
+        "verify_links": attr.bool(
+            doc = """Whether to hold every dependency link the install wrote to the link Yarn's model of the project gives it, failing the fetch, naming each, when a link is missing, points elsewhere, is not a link, or is one Yarn does not give. On by default; turn it off only when a Yarn release places links differently from what the check expects and the fetch fails for that alone.
+
+The installed tree is read from disk, which is what Node.js resolves through. Yarn publishes the dependency graph (each package's dependencies, resolved through `storedResolutions`, and where its linker put each package), but not where the pnpm linker writes the links for it. The check reads that from three conventions of the pnpm linker in Yarn 4.18.0: a package's links are in the `node_modules` beside its store directory; a package that is not a workspace and does not depend on its own name has a link to itself; a workspace's peer-dependency instance shares its workspace's links. A Yarn that changes any of them fails every fetch with this check on. Off, the links on disk are taken as they are, and every other refusal stays: an entry in a `node_modules` that is not a link, a link to anything but an installed package, a workspace or a `link:` directory, and every check of the project before Yarn runs. See the README's "Link check".""",
+            default = True,
         ),
         "supported_architectures": attr.string_list_dict(
             doc = """Yarn's `supportedArchitectures`: lists under `os`, `cpu` and `libc`, each value a Node.js platform, architecture or C library name, or `current` for the host's.

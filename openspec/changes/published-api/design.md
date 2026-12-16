@@ -56,6 +56,12 @@ The hook refuses an install in any mode but the default and `skip-build` (`updat
 
 From the report the driver also takes the location → locator map that `production.js` and the hoisted derivation match their locations against (a minimal adapter: `deriveProduction` and `deriveHoisted` are unchanged), the disabled packages a `build` name skips, the tarball each package may be extracted from (its devirtualized locator's, when that tarball was fetched), the libc for the reproducibility check, and the architectures recorded in `layout.json`.
 
+### The link check is switchable
+
+Yarn publishes the dependency graph — `Package.dependencies`, resolved through `project.storedResolutions`, and each package's place from its linker's `findPackageLocation` — but not where the pnpm linker writes the links for it. The hook's model of those links therefore encodes three conventions of the pnpm linker, read in the Yarn 4.18.0 bundle (Evidence, "Which links Yarn writes"): a HARD package's links are in the `node_modules` beside its store location; a package that is not a workspace and does not depend on its own name has a link to itself; a workspace's peer-dependency instance shares its workspace's links. A Yarn release that changes any of them would fail every fetch, though its tree is its own.
+
+The check stays, on by default, and `yarn.install` takes `verify_links` (a bool, default `True`) to turn it off. The extension passes it to the repository rule, where it is mandatory, so leaving it out of the rule is an error rather than a default; as an attribute it is part of the repository's key, so changing it fetches again. The driver refuses a configuration without it, and `installSettings` requires it as `true` or `false` whenever the layout is written, and writes it as the plugin's own setting `rulesYarnVerifyLinks` (declared `BOOLEAN`, default `true`, so an rc that leaves it out checks). Off, the hook still reads every link from disk under the same `node_modules` directories and reports each as it is, without building the model or comparing; an entry that is not a link is refused either way, since the layout cannot carry it, and `deriveLayout`'s refusals (a link to anything but an installed package, a workspace or a `link:` directory) and every plan-time refusal stay. Turning it off is for a Yarn whose linker places links differently and fails the check for that alone.
+
 ### Each replacement
 
 | Private dependency | Published API |

@@ -30,7 +30,7 @@
 //   reads them (`Package.bin`), each workspace's scripts, and the dependency
 //   links the pnpm linker wrote, read from disk, which is the tree Node.js
 //   resolves through, each held to the link Yarn's model of the project
-//   gives it.
+//   gives it unless the configuration sets `rulesYarnVerifyLinks` to false.
 //
 // Every output is written to a file the driver names and has removed first,
 // and carries OUTPUT_VERSION, so that the driver can tell an output of this
@@ -164,6 +164,8 @@ module.exports = {
     // `Project.accessibleLocators` and has no location.
     async function layoutOf(project) {
       const configuration = project.configuration;
+      const verifyLinks = configuration.get("rulesYarnVerifyLinks");
+      if (typeof verifyLinks !== "boolean") throw new Error(`rulesYarnVerifyLinks is ${JSON.stringify(verifyLinks)}, neither true nor false`);
       const linker = configuration.get("nodeLinker");
       if (linker !== "pnpm") throw new Error(`the install runs the pnpm linker, but Yarn ran ${linker}`);
       const report = new ThrowReport();
@@ -200,21 +202,29 @@ module.exports = {
         return location;
       };
 
-      // The dependency links of each installed package and workspace, as
-      // Yarn's model of the project gives them to the pnpm linker
-      // (`Project.linkEverything`): in the `node_modules` a workspace or a
-      // HARD package has for its dependencies (a `link:` directory has
-      // none, and a workspace's peer instance shares its workspace's), one
-      // per dependency, named as the dependency is declared, to where the
-      // package it resolves to is installed — a workspace's peer instance
-      // devirtualized, as the linker places it — and, for a package that is
-      // not a workspace and does not depend on its own name, one to itself.
+      // The `node_modules` a workspace or a HARD package has for its
+      // dependencies (a `link:` directory has none, and a workspace's peer
+      // instance shares its workspace's), and, unless the check is turned
+      // off, the dependency links Yarn's model of the project gives the pnpm
+      // linker for it (`Project.linkEverything`): one per dependency, named
+      // as the dependency is declared, to where the package it resolves to is
+      // installed — a workspace's peer instance devirtualized, as the linker
+      // places it — and, for a package that is not a workspace and does not
+      // depend on its own name, one to itself. Those three placements (links
+      // beside the store directory, the self-link, the peer instance sharing
+      // its workspace's links) are the pnpm linker's conventions, read in
+      // Yarn 4.18.0, not anything Yarn publishes (design.md, "The link
+      // check is switchable").
       const owners = [];
       for (const [, pkg] of accessible) {
         const isWorkspace = project.tryWorkspaceByLocator(pkg) !== null;
         if (isWorkspace ? structUtils.isVirtualLocator(pkg) : pkg.linkType !== LinkType.HARD) continue;
         const location = locationOf(pkg);
         const modules = isWorkspace ? path.join(location, "node_modules") : path.join(path.dirname(location), "node_modules");
+        if (!verifyLinks) {
+          owners.push([relative(location), modules, null]);
+          continue;
+        }
         const expected = new Map();
         let self = false;
         for (const descriptor of pkg.dependencies.values()) {
@@ -232,6 +242,9 @@ module.exports = {
       // Every link on disk, each held to the one Yarn's model gives: a link
       // missing, pointing elsewhere, or not Yarn's, is refused, so the layout
       // reports the tree Node.js resolves through only when it is Yarn's.
+      // With the check off, every link on disk is reported as it is; an
+      // entry that is not a link is refused either way, since the layout
+      // could not carry it.
       const links = [];
       const wrong = [];
       for (const [owner, modules, expected] of owners.sort(byText)) {
@@ -249,6 +262,14 @@ module.exports = {
             }
             for (const scoped of fs.readdirSync(path.join(modules, name)).sort()) read(`${name}/${scoped}`);
           }
+        }
+        if (expected === null) {
+          for (const [name, have] of [...onDisk].sort(byText)) {
+            const link = relative(path.join(modules, name));
+            if (have === null) wrong.push(`${link} is not a link, so the layout cannot carry it`);
+            else links.push({owner, name, path: link, target: relative(have)});
+          }
+          continue;
         }
         for (const name of [...new Set([...expected.keys(), ...onDisk.keys()])].sort()) {
           const link = relative(path.join(modules, name));
@@ -290,6 +311,11 @@ module.exports = {
           description: "Where rules_yarn's afterAllInstalled hook writes the installed layout, as JSON; unset, nothing is written",
           type: SettingsType.ABSOLUTE_PATH,
           default: null,
+        },
+        rulesYarnVerifyLinks: {
+          description: "Whether rules_yarn's afterAllInstalled hook holds every dependency link on disk to the link Yarn's model of the project gives it, refusing a tree that differs",
+          type: SettingsType.BOOLEAN,
+          default: true,
         },
       },
       hooks: {

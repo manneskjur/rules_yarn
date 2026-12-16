@@ -52,7 +52,7 @@ function yarn(dir, settings, args, extra = {}, allowFailure = false) {
 }
 
 const install = (dir, settings, allowFailure = false) => yarn(dir, settings, ["install", "--immutable", "--mode=skip-build"], {YARN_NODE_LINKER: "pnpm"}, allowFailure);
-const withLayout = (file, plugin = PLUGIN) => installSettings({loopback: null, architectures: {}, plugin, layout: file});
+const withLayout = (file, plugin = PLUGIN) => installSettings({loopback: null, architectures: {}, plugin, layout: file, verifyLinks: true});
 
 // Every link under the root's and the workspaces' node_modules, read from
 // disk, by path under the project to its target, resolved under the project.
@@ -94,7 +94,7 @@ test("the hook reports what the install laid out: each package where Yarn put it
 
 test("without a layout path the hook writes nothing", () => {
   const {dir} = project();
-  install(dir, installSettings({loopback: null, architectures: {}, plugin: PLUGIN, layout: null}));
+  install(dir, installSettings({loopback: null, architectures: {}, plugin: PLUGIN, layout: null, verifyLinks: null}));
   assert.deepEqual(fs.readdirSync(dir).filter((n) => n.endsWith(".json")), []);
 });
 
@@ -125,7 +125,7 @@ test("a plugin that does not run the hook leaves no layout, which is refused", (
   const stub = path.join(dir, "stub.cjs");
   fs.writeFileSync(stub, `module.exports = {name: "stub", factory: (require) => {
   const {SettingsType} = require("@yarnpkg/core");
-  return {configuration: {rulesYarnLayoutPath: {description: "", type: SettingsType.ABSOLUTE_PATH, default: null}}};
+  return {configuration: {rulesYarnLayoutPath: {description: "", type: SettingsType.ABSOLUTE_PATH, default: null}, rulesYarnVerifyLinks: {description: "", type: SettingsType.BOOLEAN, default: true}}};
 }};
 `);
   const file = path.join(dir, "layout.json");
@@ -146,7 +146,7 @@ test("the lockfile command lists each npm: entry with its name and version, and 
     "git@https://github.com/org/git.git#commit=abc",
   ].map(entry).join(""));
   const output = path.join(dir, "npm.json");
-  yarn(dir, installSettings({loopback: null, architectures: {}, plugin: PLUGIN, layout: null}), ["rules-yarn-lockfile", "--output", output]);
+  yarn(dir, installSettings({loopback: null, architectures: {}, plugin: PLUGIN, layout: null, verifyLinks: null}), ["rules-yarn-lockfile", "--output", output]);
   assert.deepEqual(pluginOutput(output, "list", ""), {version: OUTPUT_VERSION, errors: [], npm: [
     {resolution: "@s/x@npm:1.0.0-beta.1", ident: "@s/x", version: "1.0.0-beta.1"},
     {resolution: "is-number@npm:7.0.0", ident: "is-number", version: "7.0.0"},
@@ -181,8 +181,8 @@ test.after(() => {
 });
 
 const ARCHITECTURES = {os: ["linux"], cpu: ["x64"], libc: ["glibc"]};
-const registrySettings = (layout, plugins = [PLUGIN]) => ({
-  ...installSettings({loopback: registryUrl(), architectures: ARCHITECTURES, plugin: PLUGIN, layout}),
+const registrySettings = (layout, plugins = [PLUGIN], verifyLinks = true) => ({
+  ...installSettings({loopback: registryUrl(), architectures: ARCHITECTURES, plugin: PLUGIN, layout, verifyLinks: layout === null ? null : verifyLinks}),
   plugins: plugins.map((p) => ({path: p})),
 });
 
@@ -283,6 +283,43 @@ for (const [what, action, message] of [
     assert.equal(fs.existsSync(file), false);
   });
 }
+
+test("the link check is on when the configuration does not set it: the plugin's own default", () => {
+  const {dir} = registryProject();
+  const file = path.join(dir, "layout.json");
+  const settings = registrySettings(file, [tamper(dir, `fs.symlinkSync("../package", path.join(modules, "extra"));`), PLUGIN]);
+  delete settings.rulesYarnVerifyLinks;
+  const result = installFrom(dir, settings, true);
+  assert.notEqual(result.status, 0, `${result.stdout}${result.stderr}`);
+  assert.match(`${result.stdout}${result.stderr}`, /\/node_modules\/extra is on disk, but Yarn gives .* no dependency extra/);
+  assert.equal(fs.existsSync(file), false);
+});
+
+// With the link check turned off, the hook holds no link to Yarn's model:
+// a link Yarn did not write is reported as it is on disk and the install
+// succeeds; an entry that is not a link is still refused, since the layout
+// cannot carry it.
+test("with the link check off, a link Yarn did not write is reported as it is on disk, and the install succeeds", () => {
+  const {dir, root} = registryProject();
+  const file = path.join(dir, "layout.json");
+  const result = installFrom(dir, registrySettings(file, [tamper(dir, `fs.symlinkSync("../package", path.join(modules, "extra"));`), PLUGIN], false), true);
+  assert.equal(result.status, 0, `${result.stdout}${result.stderr}`);
+  const layout = pluginOutput(file, "layout", "");
+  const reported = Object.fromEntries(layout.links.map((l) => [l.path, l.target]));
+  // The witness: readlink over every node_modules, the extra link included.
+  assert.deepEqual(reported, treeOnDisk(root));
+  const extra = Object.keys(reported).filter((p) => /^node_modules\/\.store\/cyc-a-npm-1\.0\.0[^/]*\/node_modules\/extra$/.test(p));
+  assert.equal(extra.length, 1, Object.keys(reported).join("\n"));
+});
+
+test("with the link check off, an entry that is not a link still fails the install, and no layout is written", () => {
+  const {dir} = registryProject();
+  const file = path.join(dir, "layout.json");
+  const result = installFrom(dir, registrySettings(file, [tamper(dir, `fs.unlinkSync(path.join(modules, "cyc-b")); fs.mkdirSync(path.join(modules, "cyc-b"));`), PLUGIN], false), true);
+  assert.notEqual(result.status, 0, `${result.stdout}${result.stderr}`);
+  assert.match(`${result.stdout}${result.stderr}`, /\/node_modules\/cyc-b is not a link, so the layout cannot carry it/);
+  assert.equal(fs.existsSync(file), false);
+});
 
 test("an install that links nothing reports no layout: update-lockfile is refused", () => {
   const {dir} = project();

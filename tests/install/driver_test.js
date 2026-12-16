@@ -36,6 +36,7 @@ function configFor({packageJson = '{"name": "root"}', pins = "", lock = LOCK, wr
     patches: [],
     build: [],
     hoisted: false,
+    verifyLinks: true,
     yarnVersion: "4.18.0",
     architectures: {},
     out: dir,
@@ -62,6 +63,14 @@ for (const [what, options, message] of [
     assert.ok(result.errors.some((e) => message.test(e)), result.errors.join("\n"));
   });
 }
+
+test("a driver configuration that does not say whether the links are checked is refused", () => {
+  const config = configFor({pins: JSON.stringify({version: 1, packages: {}})});
+  for (const verifyLinks of [undefined, null, "true"]) {
+    const result = plan({...config, verifyLinks});
+    assert.ok(result.errors.includes("the driver configuration gives `verifyLinks` as neither true nor false"), result.errors.join("\n"));
+  }
+});
 
 // rules_yarn's plugin fails closed: the plan and the layout are taken only
 // from the plugin, and a plugin that is missing, cannot load or wrote nothing
@@ -122,28 +131,39 @@ test("the plugin's output is taken only when it is there and of this plugin's ve
 const {installSettings} = require("../../yarn/private/install/driver.js");
 
 test("the install's settings list the plugin and the layout path only when given, and refuse either left unsaid", () => {
-  const given = installSettings({loopback: "http://127.0.0.1:9", architectures: {}, plugin: "/p.cjs", layout: "/l.json"});
+  const given = installSettings({loopback: "http://127.0.0.1:9", architectures: {}, plugin: "/p.cjs", layout: "/l.json", verifyLinks: true});
   assert.deepEqual(given.plugins, [{path: "/p.cjs"}]);
   assert.equal(given.rulesYarnLayoutPath, "/l.json");
-  const none = installSettings({loopback: null, architectures: {}, plugin: null, layout: null});
+  assert.equal(given.rulesYarnVerifyLinks, true);
+  const none = installSettings({loopback: null, architectures: {}, plugin: null, layout: null, verifyLinks: null});
   assert.equal("plugins" in none, false);
   assert.equal("rulesYarnLayoutPath" in none, false);
+  assert.equal("rulesYarnVerifyLinks" in none, false);
   assert.equal("npmRegistryServer" in none, false);
   assert.equal(none.enableNetwork, false);
-  assert.throws(() => installSettings({loopback: null, architectures: {}, plugin: "/p.cjs"}), /`layout` as a string or null/);
-  assert.throws(() => installSettings({loopback: null, architectures: {}, layout: null}), /`plugin` as a string or null/);
-  assert.throws(() => installSettings({architectures: {}, plugin: null, layout: null}), /`loopback` as a string or null/);
-  assert.throws(() => installSettings({loopback: null, architectures: {}, plugin: null, layout: "/l.json"}), /without the plugin/);
+  assert.throws(() => installSettings({loopback: null, architectures: {}, plugin: "/p.cjs", verifyLinks: null}), /`layout` as a string or null/);
+  assert.throws(() => installSettings({loopback: null, architectures: {}, layout: null, verifyLinks: null}), /`plugin` as a string or null/);
+  assert.throws(() => installSettings({architectures: {}, plugin: null, layout: null, verifyLinks: null}), /`loopback` as a string or null/);
+  assert.throws(() => installSettings({loopback: null, architectures: {}, plugin: null, layout: "/l.json", verifyLinks: true}), /without the plugin/);
+});
+
+test("the install's settings say whether the hook checks the links whenever the layout is written, and refuse it left unsaid", () => {
+  for (const verifyLinks of [true, false]) {
+    assert.equal(installSettings({loopback: null, architectures: {}, plugin: "/p.cjs", layout: "/l.json", verifyLinks}).rulesYarnVerifyLinks, verifyLinks);
+  }
+  assert.throws(() => installSettings({loopback: null, architectures: {}, plugin: "/p.cjs", layout: "/l.json"}), /`verifyLinks` as true or false when the layout is written/);
+  assert.throws(() => installSettings({loopback: null, architectures: {}, plugin: "/p.cjs", layout: "/l.json", verifyLinks: null}), /`verifyLinks` as true or false when the layout is written/);
+  assert.throws(() => installSettings({loopback: null, architectures: {}, plugin: "/p.cjs", layout: null, verifyLinks: false}), /`verifyLinks` as null when no layout is written/);
 });
 
 test("the install's settings name its architectures when it declares any, and refuse them left unsaid, which would leave Yarn the host's", () => {
   const named = {os: ["linux"], cpu: ["x64"], libc: ["glibc"]};
-  assert.deepEqual(installSettings({loopback: null, architectures: named, plugin: null, layout: null}).supportedArchitectures, named);
+  assert.deepEqual(installSettings({loopback: null, architectures: named, plugin: null, layout: null, verifyLinks: null}).supportedArchitectures, named);
   for (const architectures of [{}, null]) {
-    assert.equal("supportedArchitectures" in installSettings({loopback: null, architectures, plugin: null, layout: null}), false);
+    assert.equal("supportedArchitectures" in installSettings({loopback: null, architectures, plugin: null, layout: null, verifyLinks: null}), false);
   }
-  assert.throws(() => installSettings({loopback: null, plugin: null, layout: null}), /`architectures` as a mapping or null/);
-  assert.throws(() => installSettings({loopback: null, architectures: ["linux"], plugin: null, layout: null}), /`architectures` as a mapping or null/);
+  assert.throws(() => installSettings({loopback: null, plugin: null, layout: null, verifyLinks: null}), /`architectures` as a mapping or null/);
+  assert.throws(() => installSettings({loopback: null, architectures: ["linux"], plugin: null, layout: null, verifyLinks: null}), /`architectures` as a mapping or null/);
 });
 
 // The install step run as Bazel runs it, with `config`; its errors.
@@ -164,12 +184,40 @@ test("an install after which the plugin wrote no layout fails, saying so, not as
   const config = configFor({pins: JSON.stringify({version: 1, packages: {}}), lock: `# This file is generated by running "yarn install" inside your project.\n# Manual changes might be lost - proceed with caution!\n\n${LOCK}`});
   const plugin = path.join(config.out, "hookless.cjs");
   fs.writeFileSync(plugin, `module.exports = {name: "hookless", factory: (require) => ({
-  configuration: {rulesYarnLayoutPath: {description: "", type: require("@yarnpkg/core").SettingsType.ABSOLUTE_PATH, default: null}},
+  configuration: {rulesYarnLayoutPath: {description: "", type: require("@yarnpkg/core").SettingsType.ABSOLUTE_PATH, default: null}, rulesYarnVerifyLinks: {description: "", type: require("@yarnpkg/core").SettingsType.BOOLEAN, default: true}},
 })};
 `);
   const errors = installErrors({...config, plugin, tarballs: {}, tarballPaths: {}});
   assert.equal(errors.length, 1, errors.join("\n"));
   assert.match(errors[0], /^the install's layout cannot be taken from Yarn: rules_yarn's Yarn plugin wrote no layout, so Yarn did not run it/);
+});
+
+test("the install step carries `verifyLinks` to the plugin: on, a link Yarn did not write fails the install; off, it does not", () => {
+  // rules_yarn's plugin, wrapped so that its hook first adds a link to the
+  // root's node_modules that Yarn's model does not give.
+  const config = configFor({pins: JSON.stringify({version: 1, packages: {}}), lock: `# This file is generated by running "yarn install" inside your project.\n# Manual changes might be lost - proceed with caution!\n\n${LOCK}`});
+  const plugin = path.join(config.out, "tampering.cjs");
+  fs.writeFileSync(plugin, `const real = require(${JSON.stringify(PLUGIN)});
+const fs = require("node:fs");
+const path = require("node:path");
+module.exports = {name: real.name, factory: (r) => {
+  const own = real.factory(r);
+  return {...own, hooks: {async afterAllInstalled(project, options) {
+    const modules = path.join(project.cwd, "node_modules");
+    fs.mkdirSync(modules, {recursive: true});
+    fs.symlinkSync("..", path.join(modules, "extra"));
+    return own.hooks.afterAllInstalled(project, options);
+  }}};
+}};
+`);
+  const on = installErrors({...config, plugin, tarballs: {}, tarballPaths: {}, verifyLinks: true});
+  assert.match(on.join("\n"), /node_modules\/extra is on disk, but Yarn gives \. no dependency extra/);
+  fs.rmSync(path.join(config.out, "errors.json"));
+  // Off, the step takes the layout and goes on to the next one, which a
+  // bsdtar that is not there stops, saying so.
+  const off = installErrors({...config, plugin, tarballs: {}, tarballPaths: {}, verifyLinks: false, bsdtar: path.join(config.out, "no-bsdtar")});
+  assert.equal(off.length, 1, off.join("\n"));
+  assert.match(off[0], /^tar\.bzl's bsdtar for this host could not run/);
 });
 
 test("whatever the install step throws is written as an error, and the driver exits normally", () => {

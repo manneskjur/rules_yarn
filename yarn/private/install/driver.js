@@ -164,6 +164,7 @@ function load(config) {
   // hoisted layout cannot honour (production.js). An install given neither
   // reads no workspace manifest here.
   if (typeof config.hoisted !== "boolean") errors.push("the driver configuration gives `hoisted` as neither true nor false");
+  if (typeof config.verifyLinks !== "boolean") errors.push("the driver configuration gives `verifyLinks` as neither true nor false");
   const hoisted = config.hoisted === true;
   const manifests = {".": packageJson};
   for (const workspace of (config.production || []).length > 0 || hoisted ? config.workspaces : []) {
@@ -242,7 +243,7 @@ function plan(config) {
   copyProject(config.project, project);
   for (const dir of ["home", "global", "cache", "tmp"]) fs.mkdirSync(path.join(work, dir), {recursive: true});
   const rcName = rcFilename();
-  writeSettings(work, project, rcName, loaded.carried, installSettings({loopback: null, architectures: config.architectures, layout: null, plugin: config.plugin}));
+  writeSettings(work, project, rcName, loaded.carried, installSettings({loopback: null, architectures: config.architectures, layout: null, plugin: config.plugin, verifyLinks: null}));
   const input = path.join(work, "input.json");
   const output = path.join(work, "output.json");
   fs.writeFileSync(input, JSON.stringify({
@@ -314,8 +315,11 @@ function serve(tarballs, paths) {
 // - plugin: rules_yarn's plugin (plugin.cjs), listed by its path, for a run
 //   that asks the plugin anything;
 // - layout: where the plugin's hook writes the installed layout, for the
-//   install whose layout is taken (which needs `plugin`).
-function installSettings({loopback, architectures, plugin, layout}) {
+//   install whose layout is taken (which needs `plugin`);
+// - verifyLinks: with `layout`, whether the hook holds every link on disk to
+//   Yarn's model of the project (the install's `verify_links`), true or
+//   false and always written; without it, null.
+function installSettings({loopback, architectures, plugin, layout, verifyLinks}) {
   for (const [name, value] of Object.entries({loopback, plugin, layout})) {
     if (value !== null && typeof value !== "string") throw new Error(`installSettings needs \`${name}\` as a string or null`);
   }
@@ -325,6 +329,8 @@ function installSettings({loopback, architectures, plugin, layout}) {
     throw new Error("installSettings needs `architectures` as a mapping or null");
   }
   if (layout !== null && plugin === null) throw new Error("installSettings cannot have the layout written without the plugin");
+  if (layout !== null && typeof verifyLinks !== "boolean") throw new Error("installSettings needs `verifyLinks` as true or false when the layout is written");
+  if (layout === null && verifyLinks !== null) throw new Error("installSettings needs `verifyLinks` as null when no layout is written");
   const rc = {enableNetwork: false};
   if (loopback !== null) {
     rc.networkSettings = {"127.0.0.1": {enableNetwork: true}};
@@ -334,7 +340,10 @@ function installSettings({loopback, architectures, plugin, layout}) {
   rc.injectEnvironmentFiles = [];
   if (architectures !== null && Object.keys(architectures).length > 0) rc.supportedArchitectures = architectures;
   if (plugin !== null) rc.plugins = [{path: plugin}];
-  if (layout !== null) rc.rulesYarnLayoutPath = layout;
+  if (layout !== null) {
+    rc.rulesYarnLayoutPath = layout;
+    rc.rulesYarnVerifyLinks = verifyLinks;
+  }
   return rc;
 }
 
@@ -399,7 +408,7 @@ async function install(config) {
     // Settings for a run of Yarn that installs: the install's own, or a
     // production focus's or the hoisted layout's, which the plugin has no
     // part in.
-    const settings = (layout) => installSettings({loopback, architectures: config.architectures, plugin: layout === null ? null : config.plugin, layout});
+    const settings = (layout) => installSettings({loopback, architectures: config.architectures, plugin: layout === null ? null : config.plugin, layout, verifyLinks: layout === null ? null : config.verifyLinks});
     writeSettings(work, project, rcName, loaded.carried, settings(layoutFile));
     const run = (cwd, env, args) => new Promise((resolve) => {
       const child = cp.spawn(process.execPath, [config.yarn, ...args], {cwd, env, stdio: ["ignore", "pipe", "pipe"]});

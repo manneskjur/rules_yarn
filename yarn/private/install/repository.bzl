@@ -213,6 +213,7 @@ def _yarn_install_repository_impl(repository_ctx):
         "workspaces": workspaces,
         "yarn": str(yarn),
         "yarnVersion": attr.yarn_version,
+        "verifyLinks": attr.verify_links,
         "yarnrc": yarnrc,
     }
     repository_ctx.file("plan_config.json", json.encode(config))
@@ -549,6 +550,7 @@ yarn_install_repository = repository_rule(
         "sources": attr.string(),
         "supported_architectures": attr.string_list_dict(),
         "tarballs": attr.label_keyed_string_dict(allow_files = True),
+        "verify_links": attr.bool(mandatory = True, doc = "Whether the install holds every dependency link on disk to Yarn's model of the project; from the extension, whose tag gives the default."),
         "workspaces": attr.label_list(allow_files = True),
         "yarn": attr.label(mandatory = True, allow_single_file = True),
         "yarn_version": attr.string(mandatory = True),

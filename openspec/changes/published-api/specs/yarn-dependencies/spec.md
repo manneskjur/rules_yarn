@@ -2,7 +2,7 @@
 
 ### Requirement: Yarn reads the project
 
-Installation SHALL take what it checks of the project — the lockfile, each resolution, patch, platform condition and the cache key —, which packages it fetches, and what it takes of the installed layout — each installed package's location and executables, the links between them and each workspace's scripts — from the selected Yarn itself, through the API Yarn gives its plugins, by a plugin of the ruleset's own that the install's configuration lists; it SHALL NOT read Yarn's install state or `node_modules/.package-map.json` for them. Where Yarn gives no answer, the ruleset's own rule SHALL decide. Fetching SHALL fail, naming why, when that plugin is missing, cannot be loaded, or reports nothing for a step, and when the tree on disk is not the one Yarn's model of the project gives.
+Installation SHALL take what it checks of the project — the lockfile, each resolution, patch, platform condition and the cache key —, which packages it fetches, and what it takes of the installed layout — each installed package's location and executables, the links between them and each workspace's scripts — from the selected Yarn itself, through the API Yarn gives its plugins, by a plugin of the ruleset's own that the install's configuration lists; it SHALL NOT read Yarn's install state or `node_modules/.package-map.json` for them. Where Yarn gives no answer, the ruleset's own rule SHALL decide. Fetching SHALL fail, naming why, when that plugin is missing, cannot be loaded, or reports nothing for a step, and, unless the install turns the link check off, when the tree on disk is not the one Yarn's model of the project gives.
 
 #### Scenario: Plugin missing
 - **WHEN** the plugin the install lists is not at its path
@@ -55,6 +55,10 @@ Installation SHALL take what it checks of the project — the lockfile, each res
 #### Scenario: Tree that is not Yarn's
 - **WHEN** a dependency link of the installed tree is missing, points elsewhere, is not a link, or is one Yarn's model of the project does not give
 - **THEN** fetching fails, naming each such link
+
+#### Scenario: Link check turned off
+- **WHEN** the install sets `verify_links = False` and the installed tree holds a dependency link Yarn's model of the project does not give
+- **THEN** the link is taken as it is on disk and fetching succeeds, while an entry that is not a link still fails it
 
 #### Scenario: Install that links nothing
 - **WHEN** Yarn installs in a mode that does not link, such as `update-lockfile`

@@ -140,6 +140,7 @@ function planOf(input) {
       patches: input.patches,
       build: input.build,
       hoisted: false,
+      verifyLinks: true,
       yarnVersion: "4.18.0",
       architectures: input.architectures,
       out: dir,

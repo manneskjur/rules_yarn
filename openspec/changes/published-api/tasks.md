@@ -39,3 +39,9 @@
 - [x] 5.7 `layout_test.js` takes its links from the golden `.links.tsv` readlink recordings; the `.layout.json` fixtures hold no links; each fixture case names its witness.
 - [x] 5.8 `bazel test //tests/install:all` on macOS arm64: 14 of 14 pass (`check_test` 67, `plugin_test` 13, `driver_test` 27, `layout_test` 26 cases). `bazel test` of the integration targets `hoisted`, `install_builds`, `install_downloader`, `install_fetching`, `install_host`, `install_pin_file`, `install_refusals`, `install_reproducible`, `install_tarballs`, `install_targets`, `install_workspaces`, `production_refusals`, `production` and `run_scripts`: 14 of 14 pass.
 - [x] 5.9 Each new guard seen red by reverting it alone, failing its own case: disabled packages left out of the tarballs, the lockfile-only resolution, each of the four link refusals and their throw, the install-mode refusal, `installSettings`' architectures, the install step's clean layout message, Yarn 1 and no-`__metadata` by `lockfileLastVersion`, every unreadable entry, the unreadable-patch message, the patch path as written, and an unmakeable declaring locator.
+
+## 6. Switchable link check
+
+- [x] 6.1 `yarn.install`'s `verify_links` (default `True`), mandatory on the repository rule, carried by the driver (refused when missing) to the plugin's own `BOOLEAN` setting `rulesYarnVerifyLinks` (default `true`); `installSettings` requires it whenever the layout is written.
+- [x] 6.2 `plugin_test.js`: off, an extra link is reported as on disk and the install succeeds; off, an entry that is not a link is still refused; unset, the plugin's default checks. `driver_test.js`: the setting required with a layout and refused without one; a driver configuration without it refused.
+- [x] 6.3 README "Link check", the attribute docs, design.md "The link check is switchable".
