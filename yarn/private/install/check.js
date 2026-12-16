@@ -303,7 +303,7 @@ class Checker {
 }
 
 // The project's workspaces as Yarn discovered them (`project.workspaces`
-// after `Project.setupWorkspaces`), the root's included: each by its
+// after `Project.find`), the root's included: each by its
 // directory relative to the project (`.` for the root), with the patterns of
 // its own manifest's `workspaces` (`Manifest.workspaceDefinitions`), sorted.
 // A workspace outside the project is refused: the install stages and builds

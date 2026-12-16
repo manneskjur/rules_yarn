@@ -225,4 +225,13 @@ b build @npm//:packages/a/workspace >"$work/build.log" 2>&1 \
   && [ "$("$node" -p 'const a = require(process.argv[1]); a.name + a.other()' "$(in_tree packages/a/index.js)")" = "ab" ]
 record $? "Project in another repository: its sources are copied and its workspaces linked"
 
+# A discovery error names the project's files by a placeholder, not by the
+# repository's path under the output base or the checkout's.
+cp "$p/packages/a/package.json" "$work/a.saved"
+printf '{"name": "a",\n' >"$p/packages/a/package.json"
+! b build @npm//:packages/a/workspace >"$work/build.log" 2>&1 && grep -F "when parsing" "$work/build.log" >"$work/message.txt" \
+  && grep -qF "when parsing <project>/packages/a/package.json" "$work/message.txt" && ! grep -qE "[ ('\"]/[A-Za-z]" "$work/message.txt"
+record $? "Project in another repository: a discovery error names no path of the host"
+cp "$work/a.saved" "$p/packages/a/package.json"
+
 consumer_finish

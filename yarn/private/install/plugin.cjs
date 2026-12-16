@@ -16,10 +16,11 @@
 //
 // - `yarn rules-yarn-workspaces --project <dir> --output <file>`: before
 //   anything is staged, the workspaces Yarn takes for the project rooted at
-//   `<dir>`, the project's own checkout: Yarn's own discovery
-//   (`Project.setupWorkspaces`, which reads each manifest's `workspaces` and
-//   expands its globs, nested workspaces' included), with each workspace's
-//   patterns, from which the repository rule decides what to watch.
+//   `<dir>`, the project's own checkout: Yarn's own discovery (`Project.find`
+//   over a configuration of Yarn's defaults rooted there, which expands each
+//   manifest's `workspaces`, nested workspaces' included), with each
+//   workspace's patterns, from which the repository rule decides what to
+//   watch.
 // - `yarn rules-yarn-plan --input <file> --output <file>`: before any
 //   install, reads the project as Yarn reads it (`Project.find`, which parses
 //   the lockfile and nothing else: no cache, no install state, no network),
@@ -149,21 +150,27 @@ module.exports = {
     }
 
     // The project's workspaces, discovered by Yarn in the checkout at
-    // `--project`. The configuration is the command's own, read where it
-    // runs, in a scratch directory holding only the install's settings: the
-    // checkout's configuration and lockfile are not read, and the project is
-    // rooted at `--project` itself, not where Yarn would look for one.
+    // `--project`, through Yarn's published API alone: a configuration of
+    // Yarn's defaults rooted at the checkout (`Configuration.create` with an
+    // explicit project directory, which reads no rc file and no environment,
+    // so the checkout's `.yarnrc.yml` and plugins are never read), and
+    // `Project.find`, which roots the project there and runs Yarn's own
+    // discovery over it (each manifest's `workspaces` expanded by
+    // `Workspace.setup`, nested workspaces included, duplicate names refused).
+    // It also reads the checkout's `yarn.lock`, a recorded input of the
+    // install already, and nothing else of it.
     class WorkspacesCommand extends BaseCommand {
       static paths = [["rules-yarn-workspaces"]];
       project = Option.String("--project", {required: true});
       output = Option.String("--output", {required: true});
 
       async execute() {
-        const configuration = await Configuration.find(this.context.cwd, this.context.plugins);
+        const own = await Configuration.find(this.context.cwd, this.context.plugins);
+        const projectCwd = npath.toPortablePath(path.resolve(this.project));
         let project;
         try {
-          project = new Project(npath.toPortablePath(path.resolve(this.project)), {configuration});
-          await project.setupWorkspaces();
+          const configuration = Configuration.create(projectCwd, projectCwd, own.plugins);
+          ({project} = await Project.find(configuration, projectCwd));
         } catch (e) {
           writeOutput(this.output, {errors: [`Yarn cannot read the project's workspaces: ${e.message}`]});
           return 0;

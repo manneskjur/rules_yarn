@@ -336,7 +336,7 @@ and each package becomes its own Bazel artifact.
         "package_json": attr.label(
             doc = """The project's root package.json.
 
-The project's workspaces are the ones the selected Yarn discovers from its `workspaces` field, nested workspaces' included, in the directory of this file; nothing lists them. Each workspace's `package.json` is a recorded input of the install, and so is every directory listing through which a workspace could appear, so adding, removing, moving or editing a workspace fetches again. Fetching fails, naming it, when Yarn takes a workspace outside the project, a `workspaces` pattern is absolute or reaches outside the project, or a workspace is reached only through a symbolic link, which the install does not watch. See the README's "Workspaces".""",
+The project's workspaces are the ones the selected Yarn discovers from its `workspaces` field, nested workspaces' included, in the directory of this file, reading none of the project's configuration; nothing lists them. Each workspace's `package.json` is a recorded input of the install, and so is every directory listing and path through which a workspace could appear, so adding, removing, moving or editing a workspace fetches again. Fetching fails, naming the cause, and is not kept, when Yarn cannot read the workspaces or takes one outside the project, when a `workspaces` pattern is absolute, reaches outside the project or goes up after a glob, and when a symbolic link is anywhere a pattern could pass through, which the install does not follow. See the README's "Workspaces".""",
             mandatory = True,
         ),
         "lockfile": attr.label(

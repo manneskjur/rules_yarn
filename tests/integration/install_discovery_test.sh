@@ -166,14 +166,183 @@ echo "# workspaces the install cannot watch"
 
 mkdir -p "$ws/elsewhere/plug/linked" && printf '{"name": "linked", "version": "1.0.0"}\n' >"$ws/elsewhere/plug/linked/package.json" \
   && ln -s ../../elsewhere/plug "$p/plugins/via-link" || die "linking a directory into plugins/ failed"
-! build && log_has "Yarn takes plugins/via-link/linked as a workspace, but the install cannot watch the directories it was found through"
+! build && log_has "passes through plugins/via-link, which is a symbolic link"
 record $? "Workspace reached through a symbolic link: fetching fails, naming it"
 rm "$p/plugins/via-link" || die "removing the link failed"
 
 cp "$p/package.json" "$work/package.json.saved"
 edit "$p/package.json" "(s) => s.replace('\"tools/*\"', '\"tools/*\", \"../shared/*\"')"
-! build && log_has 'the workspaces pattern "../shared/*" of the workspace . reaches outside the project'
-record $? "Workspaces pattern outside the project: fetching fails, naming it"
+! build && log_has 'the workspaces pattern "../shared/*" of the root package.json reaches outside the project'
+refused=$?
 cp "$work/package.json.saved" "$p/package.json"
+build
+ok=$?
+[ "$refused" = 0 ] && [ "$ok" = 0 ]
+record $? "Workspaces pattern outside the project: fetching fails, naming it, and once it is removed the next build succeeds"
+
+echo
+echo "# discovery errors are not kept"
+
+cp "$p/libraries/core/package.json" "$work/core.saved"
+printf '{"name": "core",\n' >"$p/libraries/core/package.json"
+# Yarn's own discovery rejects the manifest, naming it by the project's
+# placeholder, not a path of this host.
+! build && grep -F "when parsing" "$work/build.log" >"$work/message.txt" \
+  && grep -qF "when parsing <project>/libraries/core/package.json" "$work/message.txt" && ! grep -qE "[ ('\"]/[A-Za-z]" "$work/message.txt"
+broken=$?
+cp "$work/core.saved" "$p/libraries/core/package.json"
+build && workspace_targets | grep -qx '@npm//:libraries/core/workspace'
+fixed=$?
+[ "$broken" = 0 ] && [ "$fixed" = 0 ]
+record $? "A nested manifest Yarn cannot read fails the fetch, naming Yarn's reason and no path of the host, and once fixed the next build succeeds without --force"
+
+echo
+echo "# glob forms"
+
+# More patterns, each over directories of its own: a `**` tree, braces whose
+# first alternative's directory does not exist, a pattern written with `./`
+# and `//`, a workspace whose own pattern is an extended glob (not a
+# negation), a base that does not exist yet and a base that is a file.
+mkdir -p "$ws/elsewhere/lb/one" "$ws/elsewhere/shared" "$p/deep/a/.next/cache" "$p/deep/a/node_modules/pkg" || die "creating the glob trees failed"
+printf '{"name": "elsewhere-lb-one", "version": "1.0.0"}\n' >"$ws/elsewhere/lb/one/package.json"
+printf '{"name": "elsewhere-shared", "version": "1.0.0"}\n' >"$ws/elsewhere/shared/package.json"
+manifest deep/a/b '{"name": "deep-b", "version": "1.0.0"}'
+printf 'x\n' >"$p/deep/a/.next/cache/build.txt"
+printf 'x\n' >"$p/deep/a/node_modules/pkg/index.js"
+printf 'a file at a level a glob enters\n' >"$p/deep/a/b/notes"
+manifest services/api '{"name": "services-api", "version": "1.0.0"}'
+printf 'a file at a level a glob only matches\n' >"$p/services/README"
+manifest extras/one '{"name": "extras-one", "version": "1.0.0"}'
+manifest eg '{"name": "eg", "version": "1.0.0", "workspaces": ["!(skip)/*"]}'
+manifest eg/keep/one '{"name": "eg-keep-one", "version": "1.0.0"}'
+manifest eg/skip/two '{"name": "eg-skip-two", "version": "1.0.0"}'
+edit "$p/package.json" "(s) => s.replace('\"tools/*\"', '\"tools/*\", \"deep/**\", \"{apps,services}/*\", \"./extras//*\", \"eg\", \"linkedbase/*\", \"filebase/*\"')"
+cp "$p/package.json" "$work/package.json.saved"
+last_log="$work/lock.log"
+b run //:yarn -- --cwd "$p" install --mode=update-lockfile >"$last_log" 2>&1 || fail_with "$last_log" "locking the project failed"
+has_targets() {
+  local targets t
+  targets=$(workspace_targets)
+  for t in "$@"; do echo "$targets" | grep -qx "@npm//:$t/workspace" || return 1; done
+}
+build && has_targets deep/a/b services/api extras/one eg eg/keep/one && ! workspace_targets | grep -q 'eg/skip/two'
+record $? "Patterns with \`**\`, braces, \`./\` and \`//\`, and an extended glob that starts with \`!(\`: each workspace Yarn takes has its target, and the extended glob is no negation"
+
+t0=$(layout_time)
+mkdir -p "$p/deep/a/.next/cache/more" && printf 'y\n' >"$p/deep/a/.next/cache/build.txt" && printf 'y\n' >"$p/deep/a/.next/cache/more/new.txt" \
+  && printf 'y\n' >"$p/deep/a/node_modules/pkg/index.js" && mkdir -p "$p/deep/a/node_modules/other"
+build && [ "$(layout_time)" = "$t0" ]
+record $? "Writes inside a dot directory and a node_modules under a \`**\` tree, which Yarn's glob does not enter, fetch nothing again"
+
+next_lockfile 'mkdir -p deep/x/y/z && printf "{\"name\": \"deep-z\", \"version\": \"1.0.0\"}\n" >deep/x/y/z/package.json'
+! build && log_has "yarn.lock resolves workspace \"deep/x/y/z\""
+stale=$?
+manifest deep/x/y/z '{"name": "deep-z", "version": "1.0.0"}'
+build && workspace_targets | grep -qx '@npm//:deep/x/y/z/workspace'
+now=$?
+[ "$stale" = 0 ] && [ "$now" = 0 ]
+record $? "A workspace added three levels under a \`**\` pattern: the next build fetches again and gives its target"
+
+# A file becoming a directory of the same name leaves every listing as it
+# was; only the watch the walk puts on the file itself sees it: the file at a
+# level the glob enters is watched, and one at a level it only matches has
+# its <name>/package.json watched.
+next_lockfile 'rm deep/a/b/notes && mkdir -p deep/a/b/notes/w && printf "{\"name\": \"notes-w\", \"version\": \"1.0.0\"}\n" >deep/a/b/notes/w/package.json'
+! build && log_has "yarn.lock resolves workspace \"deep/a/b/notes/w\""
+stale=$?
+rm "$p/deep/a/b/notes" && manifest deep/a/b/notes/w '{"name": "notes-w", "version": "1.0.0"}'
+build && workspace_targets | grep -qx '@npm//:deep/a/b/notes/w/workspace'
+now=$?
+[ "$stale" = 0 ] && [ "$now" = 0 ]
+record $? "A file under a \`**\` tree becomes a directory holding a workspace: the next build fetches again and gives its target"
+
+next_lockfile 'rm services/README && mkdir -p services/README && printf "{\"name\": \"services-readme\", \"version\": \"1.0.0\"}\n" >services/README/package.json'
+! build && log_has "yarn.lock resolves workspace \"services/README\""
+stale=$?
+rm "$p/services/README" && manifest services/README '{"name": "services-readme", "version": "1.0.0"}'
+build && workspace_targets | grep -qx '@npm//:services/README/workspace'
+now=$?
+[ "$stale" = 0 ] && [ "$now" = 0 ]
+record $? "A file a one-level glob lists becomes a workspace's directory: the next build fetches again and gives its target"
+
+next_lockfile 'mkdir -p apps/web && printf "{\"name\": \"apps-web\", \"version\": \"1.0.0\"}\n" >apps/web/package.json'
+! build && log_has "yarn.lock resolves workspace \"apps/web\""
+stale=$?
+manifest apps/web '{"name": "apps-web", "version": "1.0.0"}'
+build && workspace_targets | grep -qx '@npm//:apps/web/workspace'
+now=$?
+[ "$stale" = 0 ] && [ "$now" = 0 ]
+record $? "A workspace added under a brace alternative whose directory did not exist: the next build fetches again and gives its target"
+
+next_lockfile 'mkdir -p extras/two && printf "{\"name\": \"extras-two\", \"version\": \"1.0.0\"}\n" >extras/two/package.json'
+! build && log_has "yarn.lock resolves workspace \"extras/two\""
+stale=$?
+manifest extras/two '{"name": "extras-two", "version": "1.0.0"}'
+build && workspace_targets | grep -qx '@npm//:extras/two/workspace'
+now=$?
+[ "$stale" = 0 ] && [ "$now" = 0 ]
+record $? "A workspace added under a pattern written with \`./\` and \`//\`: the next build fetches again and gives its target"
+
+# Yarn's glob reads a pattern's base directly, and fails on a file there
+# (ENOTDIR), so the fetch fails; it is not kept, and the base becoming a
+# directory holding a workspace makes the next build succeed.
+next_lockfile 'mkdir -p filebase/one && printf "{\"name\": \"filebase-one\", \"version\": \"1.0.0\"}\n" >filebase/one/package.json'
+printf 'a file where a pattern expects a directory\n' >"$p/filebase"
+! build && log_has "ENOTDIR: not a directory, scandir '<project>/filebase'"
+stale=$?
+rm "$p/filebase" && manifest filebase/one '{"name": "filebase-one", "version": "1.0.0"}'
+build && workspace_targets | grep -qx '@npm//:filebase/one/workspace'
+now=$?
+[ "$stale" = 0 ] && [ "$now" = 0 ]
+record $? "A pattern's base that is a file: fetching fails with Yarn's reason, and once it becomes a directory holding a workspace the next build succeeds and gives its target"
+
+echo
+echo "# symbolic links"
+
+ln -s ../../elsewhere/shared "$p/services/shared" || die "linking services/shared failed"
+! build && log_has "passes through services/shared, which is a symbolic link"
+refused=$?
+rm "$p/services/shared"
+build
+ok=$?
+[ "$refused" = 0 ] && [ "$ok" = 0 ]
+record $? "A symbolic link a glob lists, to a directory holding a manifest: fetching fails, naming it, and once removed the next build succeeds"
+
+ln -s ../nowhere "$p/services/dangling" || die "linking services/dangling failed"
+! build && log_has "passes through services/dangling, which is a symbolic link"
+refused=$?
+rm "$p/services/dangling"
+build
+ok=$?
+[ "$refused" = 0 ] && [ "$ok" = 0 ]
+record $? "A dangling symbolic link a glob lists: fetching fails, naming it, and once removed the next build succeeds"
+
+ln -s ../elsewhere/lb "$p/linkedbase" || die "linking linkedbase failed"
+! build && log_has "passes through linkedbase, which is a symbolic link"
+refused=$?
+rm "$p/linkedbase"
+build
+ok=$?
+[ "$refused" = 0 ] && [ "$ok" = 0 ]
+record $? "A pattern's base that is a symbolic link: fetching fails, naming it, and once removed the next build succeeds"
+
+echo
+echo "# patterns the install refuses"
+
+refuse_pattern() {
+  edit "$p/package.json" "(s) => s.replace('\"tools/*\"', '\"tools/*\", $1')"
+  ! build && log_has "$2"
+  local refused=$?
+  cp "$work/package.json.saved" "$p/package.json"
+  return "$refused"
+}
+refuse_pattern '\"/abs/*\"' 'the root package.json has the absolute workspaces pattern "/abs/*"'
+record $? "An absolute workspaces pattern: fetching fails, naming it"
+refuse_pattern '\"libraries/*/../x\"' 'the workspaces pattern "libraries/*/../x" of the root package.json goes up after a glob'
+record $? "A workspaces pattern that goes up after a glob: fetching fails, naming it"
+refuse_pattern '\"{../nonexistent,services}/*\"' "the workspaces pattern \"{../nonexistent,services}/*\" (its alternative \"../nonexistent/*\") of the root package.json reaches outside the project"
+record $? "A brace alternative outside the project: fetching fails, naming the pattern and the alternative"
+build
+record $? "With the refused patterns removed, the next build succeeds"
 
 consumer_finish
