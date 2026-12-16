@@ -141,7 +141,25 @@ What it guarantees:
   your own and Yarn's built-in ones — work as Yarn does them. Yarn sees none of
   the host's configuration, and nothing from your `.yarnrc.yml` but
   `packageExtensions`, `enableTransparentWorkspaces`, `defaultProtocol` and
-  `compressionLevel`: no plugin, proxy or network setting reaches it.
+  `compressionLevel`: none of your plugins, and no proxy or network setting,
+  reaches it.
+- **What is checked is what Yarn reads.** The lockfile, each resolution and
+  patch, the cache key, which packages are fetched for the declared
+  architectures, the pnpm layout the install builds its targets from and each
+  workspace's scripts are read by the selected Yarn itself, through the API
+  Yarn gives its plugins: `rules_yarn`'s own plugin, which the install's
+  configuration lists, runs inside that Yarn before the install, to check the
+  project and resolve it from the lockfile alone, and after it, to report
+  where each package was laid out, every dependency link held to the one
+  Yarn's model of the project gives it, and each workspace's scripts. A
+  `package.json` listed in `workspaces` that Yarn does not take as a workspace
+  is refused. Neither Yarn's private records (its install state,
+  `node_modules/.package-map.json`) nor a copy of Yarn's code decides them;
+  the `production` and `hoisted` layouts are still read from Yarn's
+  node-modules records (`.yarn-state.yml`). If the plugin is missing, cannot
+  be loaded or reports nothing, or the tree on disk is not the one Yarn laid
+  out, the fetch fails, saying so; the last of these, the link check, can be
+  turned off (see [Link check](#link-check)).
 - **No dependency build script runs**, whatever `dependenciesMeta` says. A
   package named in `build` has its native module built by node-gyp in a Bazel
   action instead; see [Native modules](#native-modules).
@@ -181,6 +199,38 @@ uses locally, so a project that relies on Plug'n'Play's resolution gets a
 `node_modules` tree instead. A workspace's own `package.json` scripts run as
 Bazel actions and tests through `yarn_run` and `yarn_run_test`; see
 [Running package scripts](#running-package-scripts).
+
+### Link check
+
+After Yarn installs, `rules_yarn`'s plugin reads every dependency link from
+disk, which is the tree Node.js resolves through, and holds each to the link
+Yarn's model of the project gives it: each package's dependencies as Yarn
+resolved them, at the place Yarn's linker reports for each package. A link
+that is missing, points elsewhere, is not a link, or is one Yarn does not give
+fails the fetch, naming each.
+
+Yarn publishes the dependency graph, but not where the `pnpm` linker writes
+the links for it, so the check encodes three conventions of that linker, read
+in Yarn 4.18.0: a package's links are in the `node_modules` beside its store
+directory (`node_modules/.store/<slug>/node_modules`, beside
+`node_modules/.store/<slug>/package`); a package that is not a workspace and
+does not depend on its own name has a link to itself; and a workspace's
+peer-dependency instance shares its workspace's links. A Yarn release that
+changes any of them would fail every fetch with the check on, though its tree
+is its own. Then, and only then, turn it off:
+
+```starlark
+yarn.install(
+    name = "npm",
+    # ...
+    verify_links = False,
+)
+```
+
+Off, the links on disk are taken as they are. Everything else is still
+refused: an entry in a `node_modules` that is not a link, a link to anything
+but an installed package, a workspace or a `link:` directory, and every check
+made before Yarn runs. Changing `verify_links` runs the install again.
 
 ### Native modules
 
@@ -695,6 +745,7 @@ Repository naming and version selection follow Bazel's
 | `build` | `[]` | Packages whose native module node-gyp builds, on Linux; see [Native modules](#native-modules). |
 | `production` | `[]` | Workspace directories (`.` for the root) to give a production closure, which requires `supported_architectures` to name `os`, `cpu` and `libc`; see [Production closures](#production-closures). |
 | `hoisted` | `False` | Whether to give `:hoisted`, the whole project's hoisted layout as data over the install's package artifacts, which requires `supported_architectures` to name exactly one `os`, `cpu` and `libc` and refuses `build`; see [Hoisted layout](#hoisted-layout). |
+| `verify_links` | `True` | Whether to hold every dependency link the install wrote to the one Yarn's model of the project gives it; turn it off only when a Yarn release places links differently from what the check expects; see [Link check](#link-check). |
 | `distribution` | `yarn` | The `yarn.distribution` repository whose Yarn lays the packages out. |
 
 The repository provides `:node_modules`, carrying `YarnNodeModulesInfo` from

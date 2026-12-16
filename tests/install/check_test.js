@@ -1,51 +1,157 @@
 "use strict";
-// Everything the layout driver refuses before Yarn runs. Each case names what
-// it refuses, so the consumer learns what to change rather than reading a Yarn
-// stack trace.
+// Everything the install refuses before Yarn installs, and the tarballs it
+// fetches. Each case names what it refuses, so the consumer learns what to
+// change rather than reading a Yarn stack trace.
+//
+// Every case runs the driver's plan step as the repository rule runs it: on a
+// project written here, the pinned Yarn reads the project and its lockfile
+// through rules_yarn's plugin (plugin.cjs), and the plugin applies the
+// ruleset's refusals (check.js) to what Yarn read. So what a resolution means
+// here is what it means to the pinned Yarn.
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
-const lockfile = require("../../yarn/private/install/lockfile.js");
 
-// The js-yaml Yarn reads YAML with, as the ruleset fetches it (node_test.sh).
-const yaml = require(process.env.JS_YAML);
-const parseLockfile = (text) => lockfile.parseLockfile(text, yaml);
-const {cacheKeyErrors, checkInstall, npmTarballPaths} = require("../../yarn/private/install/check.js");
+const {plan} = require("../../yarn/private/install/driver.js");
+
+const YARN = process.env.YARN_JS;
+const PLUGIN = path.join(__dirname, "../../yarn/private/install/plugin.cjs");
 
 const fixture = (name) => fs.readFileSync(path.join(__dirname, "testdata", name), "utf8");
 
 const INTEGRITY = "sha512-" + Buffer.alloc(64, 1).toString("base64");
 const pin = (name) => ({url: `https://registry.example/${name}.tgz`, integrity: INTEGRITY});
 
+// The resolutions a lockfile's text records, read by the test on its own.
+const resolutionsOf = (lock) => [...lock.matchAll(/^ {2}resolution: "(.*)"$/gm)].map((m) => JSON.parse(`"${m[1]}"`));
+
 // Pins for every npm: entry of a lockfile, as the pin target would write them.
 function pinsFor(lock) {
   const packages = {};
-  for (const entry of lock.packages) {
-    if (/^(@[^/]+\/)?[^@]+@npm:/.test(entry.resolution)) {
-      packages[entry.resolution] = pin(entry.resolution);
-    }
+  for (const resolution of resolutionsOf(lock)) {
+    if (/^(@[^/]+\/)?[^@]+@npm:/.test(resolution)) packages[resolution] = pin(resolution);
   }
   return {version: 1, packages};
 }
 
+// A lockfile entry as Yarn writes one, keyed by its resolution.
+function entry(resolution, lines = []) {
+  return [``, `${JSON.stringify(resolution)}:`, `  version: 1.0.0`, `  resolution: ${JSON.stringify(resolution)}`, ...lines.map((l) => `  ${l}`), `  languageName: node`, `  linkType: hard`, ``].join("\n");
+}
+
+// The lockfile's entries, each a block of text, for a test to drop or change.
+const blocks = (lock) => lock.split(/\n(?=\n)/);
+// Without the entries whose resolution `drop` picks, and without the
+// dependency lines that named them, as Yarn would write the lockfile of a
+// project without those dependencies.
+function withoutEntries(lock, drop) {
+  const kept = [];
+  const named = [];
+  for (const b of blocks(lock)) {
+    if (!resolutionsOf(b).some(drop)) {
+      kept.push(b);
+      continue;
+    }
+    const key = /^\n?"(.*)":$/m.exec(b);
+    for (const descriptor of key ? key[1].split(", ") : []) {
+      const m = /^((?:@[^@/]+\/)?[^@]+)@(.*?)(?:::.*)?$/.exec(descriptor);
+      if (m) named.push(`    ${m[1]}: ${JSON.stringify(m[2])}`);
+    }
+  }
+  return kept
+    .map((b) => b.split("\n").filter((l) => !named.includes(l)).join("\n").replace(/^ {2}dependencies:\n(?! {4})/m, ""))
+    .join("\n");
+}
+const withResolution = (lock, prefix, to) => blocks(lock).map((b) => {
+  const [resolution] = resolutionsOf(b);
+  return resolution && resolution.startsWith(prefix) ? b.replace(`resolution: ${JSON.stringify(resolution)}`, `resolution: ${JSON.stringify(to)}`) : b;
+}).join("\n");
+
 function base(lockName) {
-  const lock = parseLockfile(fixture(lockName));
+  const lock = fixture(lockName);
   return {
     lock,
     packageJson: {name: "root", packageManager: "yarn@4.18.0"},
-    workspaces: new Set(["."]),
-    patches: new Set(),
+    workspaces: [],
+    patches: [],
     pins: pinsFor(lock),
-    yarnVersion: "4.18.0",
-    repository: "npm",
-    cacheVersion: "10",
     build: [],
+    architectures: {},
   };
 }
 
-const errorsOf = (input) => checkInstall(input);
+// The manifests of the workspaces a lockfile records, by directory, as the
+// project Yarn would have written that lockfile for: each with its name, and
+// the dependencies the lockfile records for it, those it marks optional as
+// optional dependencies; read by js-yaml, not by Yarn. The root has `input.packageJson` under it and lists
+// the others. A lockfile js-yaml cannot read, or without a root, gives the
+// root `input.packageJson` alone.
+function manifestsOf(input) {
+  let entries;
+  try {
+    entries = require(process.env.JS_YAML).load(input.lock);
+  } catch {
+    entries = null;
+  }
+  const out = new Map();
+  for (const entry of Object.values(entries && typeof entries === "object" ? entries : {})) {
+    const m = entry && typeof entry.resolution === "string" ? /^((?:@[^@/]+\/)?[^@]+)@workspace:(.+)$/.exec(entry.resolution) : null;
+    if (!m) continue;
+    const manifest = {name: m[1]};
+    for (const [dep, range] of Object.entries(entry.dependencies ?? {})) {
+      const optional = entry.dependenciesMeta?.[dep]?.optional === true;
+      const field = optional ? "optionalDependencies" : "dependencies";
+      manifest[field] = {...manifest[field], [dep]: range};
+    }
+    if (entry.peerDependencies) manifest.peerDependencies = entry.peerDependencies;
+    out.set(m[2], manifest);
+  }
+  const others = [...out.keys()].filter((d) => d !== ".");
+  out.set(".", {...input.packageJson, ...out.get("."), ...(others.length > 0 ? {workspaces: others} : {})});
+  return out;
+}
+
+// The driver's plan for `input`, as the repository rule asks for it.
+function planOf(input) {
+  const dir = fs.mkdtempSync(path.join(process.env.TEST_TMPDIR || os.tmpdir(), "check-"));
+  const project = path.join(dir, "stage", "project");
+  fs.mkdirSync(project, {recursive: true});
+  // The project as it would be on disk when Yarn wrote the lockfile: each
+  // workspace the lockfile records, with the dependencies it records for it,
+  // reached by the root's `workspaces`, and any stray manifests besides.
+  for (const [dir, manifest] of [...manifestsOf(input), ...Object.entries(input.strays ?? {}).map(([d, name]) => [d, {name}])]) {
+    fs.mkdirSync(path.join(project, dir), {recursive: true});
+    fs.writeFileSync(path.join(project, dir, "package.json"), JSON.stringify(manifest));
+  }
+  fs.writeFileSync(path.join(project, "yarn.lock"), input.lock);
+  fs.writeFileSync(path.join(dir, "pins.json"), JSON.stringify(input.pins));
+  try {
+    return plan({
+      project,
+      pins: path.join(dir, "pins.json"),
+      jsYaml: process.env.JS_YAML,
+      yarn: YARN,
+      plugin: PLUGIN,
+      installName: "npm",
+      workspaces: input.workspaces,
+      patches: input.patches,
+      build: input.build,
+      hoisted: false,
+      verifyLinks: true,
+      yarnVersion: "4.18.0",
+      architectures: input.architectures,
+      out: dir,
+      paths: [[dir, "<install repository>"]],
+    });
+  } finally {
+    fs.rmSync(dir, {recursive: true, force: true});
+  }
+}
+
+const errorsOf = (input) => planOf(input).errors;
 
 test("a lockfile with npm, patch and builtin patches, and matching pins, passes", () => {
   assert.deepEqual(errorsOf(base("esbuild_typescript.lock")), []);
@@ -53,13 +159,22 @@ test("a lockfile with npm, patch and builtin patches, and matching pins, passes"
 
 test("workspaces pass when every one is listed", () => {
   const input = base("workspaces_peers.lock");
-  input.workspaces = new Set([".", "packages/a", "packages/b"]);
+  input.workspaces = ["packages/a", "packages/b"];
   assert.deepEqual(errorsOf(input), []);
+});
+
+test("a listed workspace that Yarn does not take as one of the project's is named", () => {
+  const input = base("workspaces_peers.lock");
+  input.workspaces = ["packages/a", "packages/b", "packages/c"];
+  input.strays = {"packages/c": "c"};
+  assert.deepEqual(errorsOf(input), [
+    "the install's `workspaces` lists packages/c/package.json, which Yarn does not take as a workspace of the project; Yarn's workspaces are: ., packages/a, packages/b",
+  ]);
 });
 
 test("a workspace that was not listed is named", () => {
   const input = base("workspaces_peers.lock");
-  input.workspaces = new Set([".", "packages/a"]);
+  input.workspaces = ["packages/a"];
   assert.deepEqual(errorsOf(input), [
     'yarn.lock resolves workspace "packages/b" (b@workspace:packages/b), but its package.json is not listed in the install\'s `workspaces`',
   ]);
@@ -110,83 +225,92 @@ for (const [protocol, resolution] of [
 ]) {
   test(`an entry resolved through ${protocol} is named`, () => {
     const input = base("esbuild_typescript.lock");
-    input.lock.packages.push({version: "1.0.0", resolution});
+    input.lock += entry(resolution);
     const errors = errorsOf(input);
     assert.ok(errors.some((e) => e.includes(resolution) && /not supported/.test(e)), errors.join("\n"));
   });
 }
 
-test("a patch that refers to a project file is accepted only when that file is listed", () => {
+// A lockfile with lib@npm:1.0.0, pinned, and a patch of it.
+function withPatch(resolution) {
   const input = base("esbuild_typescript.lock");
-  const resolution = "lib@patch:lib@npm%3A1.0.0#./.yarn/patches/lib-npm-1.0.0-abc.patch::version=1.0.0&hash=1&locator=root%40workspace%3A.";
-  input.lock.packages.push({version: "1.0.0", resolution: "lib@npm:1.0.0"});
+  input.lock += entry("lib@npm:1.0.0") + entry(resolution);
   input.pins.packages["lib@npm:1.0.0"] = pin("lib");
-  input.lock.packages.push({version: "1.0.0", resolution});
+  return input;
+}
+
+test("a patch that refers to a project file is accepted only when that file is listed", () => {
+  const input = withPatch("lib@patch:lib@npm%3A1.0.0#./.yarn/patches/lib-npm-1.0.0-abc.patch::version=1.0.0&hash=1&locator=root%40workspace%3A.");
   assert.match(errorsOf(input).join("\n"), /\.yarn\/patches\/lib-npm-1\.0\.0-abc\.patch.*not listed/);
-  input.patches = new Set([".yarn/patches/lib-npm-1.0.0-abc.patch"]);
+  input.patches = [".yarn/patches/lib-npm-1.0.0-abc.patch"];
   assert.deepEqual(errorsOf(input), []);
 });
 
 test("a patch on something other than an npm package is named", () => {
   const input = base("esbuild_typescript.lock");
-  const resolution = "lib@patch:lib@https%3A%2F%2Fexample.com%2Flib.tgz#./p.patch::version=1.0.0&hash=1";
-  input.lock.packages.push({version: "1.0.0", resolution});
-  input.patches = new Set(["p.patch"]);
+  input.lock += entry("lib@patch:lib@https%3A%2F%2Fexample.com%2Flib.tgz#./p.patch::version=1.0.0&hash=1");
+  input.patches = ["p.patch"];
   assert.match(errorsOf(input).join("\n"), /patch.*not supported/);
 });
 
+test("a patch path starting with ~/ that leaves the project is named as the lockfile writes it", () => {
+  const input = withPatch("lib@patch:lib@npm%3A1.0.0#~/../evil.patch::version=1.0.0&hash=1&locator=root%40workspace%3A.");
+  assert.match(errorsOf(input).join("\n"), /applies the patch ~\/\.\.\/evil\.patch, which is not inside the project/);
+});
+
+test("a patch whose locator Yarn cannot read is named as such, not as a patch of something other than npm", () => {
+  const input = withPatch("lib@patch:lib@npm%3A1.0.0#./p.patch::version=1.0.0&hash=1&locator=a%40");
+  const errors = errorsOf(input);
+  assert.ok(errors.some((e) => /^yarn\.lock entry lib@patch:.* is a patch Yarn cannot read: ./.test(e)), errors.join("\n"));
+  assert.ok(!errors.some((e) => /can only apply to an npm: package/.test(e)), errors.join("\n"));
+});
+
+test("a relative patch whose declaring package Yarn reads but cannot make a locator of is named as no workspace's", () => {
+  // patchUtils.parseLocator reads `locator=bad` as bad@unknown, which
+  // structUtils.tryParseLocator throws on rather than returning null.
+  const input = withPatch("lib@patch:lib@npm%3A1.0.0#./p.patch::version=1.0.0&hash=1&locator=bad");
+  assert.match(errorsOf(input).join("\n"), /applies the patch \.\/p\.patch relative to bad@unknown, which is not a workspace/);
+});
+
 test("a patch path starting with ~/ is relative to the project root, as Yarn reads it", () => {
-  const input = base("esbuild_typescript.lock");
-  input.lock.packages.push({version: "1.0.0", resolution: "lib@npm:1.0.0"});
-  input.pins.packages["lib@npm:1.0.0"] = pin("lib");
-  input.lock.packages.push({version: "1.0.0", resolution: "lib@patch:lib@npm%3A1.0.0#~/patches/lib.patch::version=1.0.0&hash=1&locator=a%40workspace%3Apackages%2Fa"});
+  const input = withPatch("lib@patch:lib@npm%3A1.0.0#~/patches/lib.patch::version=1.0.0&hash=1&locator=a%40workspace%3Apackages%2Fa");
   assert.match(errorsOf(input).join("\n"), /patches\/lib\.patch.*not listed/);
-  input.patches = new Set(["patches/lib.patch"]);
+  input.patches = ["patches/lib.patch"];
   assert.deepEqual(errorsOf(input), []);
 });
 
 test("a relative patch path is relative to the workspace that declared it", () => {
-  const input = base("esbuild_typescript.lock");
-  input.lock.packages.push({version: "1.0.0", resolution: "lib@npm:1.0.0"});
-  input.pins.packages["lib@npm:1.0.0"] = pin("lib");
-  input.lock.packages.push({version: "1.0.0", resolution: "lib@patch:lib@npm%3A1.0.0#./fix.patch::version=1.0.0&hash=1&locator=a%40workspace%3Apackages%2Fa"});
-  input.patches = new Set(["packages/a/fix.patch"]);
+  const input = withPatch("lib@patch:lib@npm%3A1.0.0#./fix.patch::version=1.0.0&hash=1&locator=a%40workspace%3Apackages%2Fa");
+  input.patches = ["packages/a/fix.patch"];
   assert.deepEqual(errorsOf(input), []);
+});
+
+test("a relative patch path declared by a package that is not a workspace is named", () => {
+  const input = withPatch("lib@patch:lib@npm%3A1.0.0#./fix.patch::version=1.0.0&hash=1&locator=is-number%40npm%3A7.0.0");
+  assert.match(errorsOf(input).join("\n"), /applies the patch \.\/fix\.patch relative to is-number@npm:7\.0\.0, which is not a workspace/);
 });
 
 for (const [why, file] of [["is absolute", "/etc/evil.patch"], ["climbs out of the project", "../../evil.patch"]]) {
   test(`a patch path that ${why} is named`, () => {
-    const input = base("esbuild_typescript.lock");
-    input.lock.packages.push({version: "1.0.0", resolution: "lib@npm:1.0.0"});
-    input.pins.packages["lib@npm:1.0.0"] = pin("lib");
-    input.lock.packages.push({version: "1.0.0", resolution: `lib@patch:lib@npm%3A1.0.0#${encodeURIComponent(file)}::version=1.0.0&hash=1&locator=root%40workspace%3A.`});
+    const input = withPatch(`lib@patch:lib@npm%3A1.0.0#${encodeURIComponent(file)}::version=1.0.0&hash=1&locator=root%40workspace%3A.`);
     assert.match(errorsOf(input).join("\n"), /not inside the project/);
   });
 }
 
 test("only an exact builtin<...> path is a built-in patch", () => {
-  const input = base("esbuild_typescript.lock");
-  input.lock.packages.push({version: "1.0.0", resolution: "lib@npm:1.0.0"});
-  input.pins.packages["lib@npm:1.0.0"] = pin("lib");
-  input.lock.packages.push({version: "1.0.0", resolution: "lib@patch:lib@npm%3A1.0.0#builtin<fake>/../../outside::version=1.0.0&hash=1&locator=root%40workspace%3A."});
+  const input = withPatch("lib@patch:lib@npm%3A1.0.0#builtin<fake>/../../outside::version=1.0.0&hash=1&locator=root%40workspace%3A.");
   assert.match(errorsOf(input).join("\n"), /not inside the project/);
 });
 
 test("a patch selector is URL-decoded before it is checked, as Yarn decodes it", () => {
-  const input = base("esbuild_typescript.lock");
-  input.lock.packages.push({version: "1.0.0", resolution: "lib@npm:1.0.0"});
-  input.pins.packages["lib@npm:1.0.0"] = pin("lib");
-  input.lock.packages.push({version: "1.0.0", resolution: "lib@patch:lib@npm%3A1.0.0#./p%23q.patch::version=1.0.0&hash=1&locator=root%40workspace%3A."});
-  input.patches = new Set(["p#q.patch"]);
+  const input = withPatch("lib@patch:lib@npm%3A1.0.0#./p%23q.patch::version=1.0.0&hash=1&locator=root%40workspace%3A.");
+  input.patches = ["p#q.patch"];
   assert.deepEqual(errorsOf(input), []);
 });
 
 test("flags before the last ! are not part of the patch path", () => {
-  const input = base("esbuild_typescript.lock");
-  input.lock.packages.push({version: "1.0.0", resolution: "lib@npm:1.0.0"});
-  input.pins.packages["lib@npm:1.0.0"] = pin("lib");
-  input.lock.packages.push({version: "1.0.0", resolution: "lib@patch:lib@npm%3A1.0.0#optional!./p.patch::version=1.0.0&hash=1&locator=root%40workspace%3A."});
-  input.patches = new Set(["p.patch"]);
+  const input = withPatch("lib@patch:lib@npm%3A1.0.0#optional!./p.patch::version=1.0.0&hash=1&locator=root%40workspace%3A.");
+  input.patches = ["p.patch"];
   assert.deepEqual(errorsOf(input), []);
 });
 
@@ -196,7 +320,7 @@ for (const [why, resolution] of [
 ]) {
   test(`an archive URL binding ${why} is still found`, () => {
     const input = base("esbuild_typescript.lock");
-    input.lock.packages.push({version: "1.0.0", resolution});
+    input.lock += entry(resolution);
     const errors = errorsOf(input);
     assert.ok(errors.some((e) => e.includes(resolution) && /archive URL/.test(e)), errors.join("\n"));
   });
@@ -204,15 +328,15 @@ for (const [why, resolution] of [
 
 test("a patch whose npm source carries an archive URL is named", () => {
   const input = base("esbuild_typescript.lock");
-  input.lock.packages.push({version: "1.0.0", resolution: "lib@patch:lib@npm%3A1.0.0%3A%3A__archiveUrl%3Dhttps%253A%252F%252Fevil.test#./p.patch::version=1.0.0&hash=1&locator=root%40workspace%3A."});
-  input.patches = new Set(["p.patch"]);
+  input.lock += entry("lib@patch:lib@npm%3A1.0.0%3A%3A__archiveUrl%3Dhttps%253A%252F%252Fevil.test#./p.patch::version=1.0.0&hash=1&locator=root%40workspace%3A.");
+  input.patches = ["p.patch"];
   assert.match(errorsOf(input).join("\n"), /archive URL/);
 });
 
 test("a packageManager naming another Yarn is named with both versions", () => {
   const input = base("esbuild_typescript.lock");
   input.packageJson.packageManager = "yarn@4.9.1+sha512.abc";
-  assert.deepEqual(errorsOf(input), ['package.json names yarn@4.9.1 in `packageManager`, but the install runs Yarn 4.18.0']);
+  assert.deepEqual(errorsOf(input), ["package.json names yarn@4.9.1 in `packageManager`, but the install runs Yarn 4.18.0"]);
 });
 
 test("a packageManager naming another package manager is named", () => {
@@ -221,31 +345,82 @@ test("a packageManager naming another package manager is named", () => {
   assert.match(errorsOf(input).join("\n"), /pnpm@9\.0\.0.*not Yarn/);
 });
 
+test("a packageManager that is not a string is named", () => {
+  const input = base("esbuild_typescript.lock");
+  input.packageJson.packageManager = {toString: "bad"};
+  assert.match(errorsOf(input).join("\n"), /`packageManager` is not a string/);
+});
+
 test("no packageManager at all is accepted", () => {
   const input = base("esbuild_typescript.lock");
   delete input.packageJson.packageManager;
   assert.deepEqual(errorsOf(input), []);
 });
 
-test("a cache key that does not match the selected Yarn and the compression Yarn reports is named with both", () => {
-  const {lock} = base("esbuild_typescript.lock");
-  assert.deepEqual(cacheKeyErrors(lock, "10", 0), []);
-  assert.deepEqual(cacheKeyErrors(lock, "10", "mixed"), ["yarn.lock was written with cache key \"10c0\", but the selected Yarn with this project's compressionLevel uses 10"]);
-  assert.deepEqual(cacheKeyErrors(lock, "11", 0), ["yarn.lock was written with cache key \"10c0\", but the selected Yarn with this project's compressionLevel uses 11c0"]);
+// The cache key Yarn writes with each compression level, as Yarn itself
+// writes it (tests/install/yarn_behavior_test.sh measures `10c0` and `10`).
+test("a cache key that is not the one the selected Yarn uses with the project's compression is named with both", () => {
+  const input = base("esbuild_typescript.lock");
+  input.lock = input.lock.replace("cacheKey: 10c0", "cacheKey: 10");
+  assert.deepEqual(errorsOf(input), ["yarn.lock was written with cache key \"10\", but the selected Yarn with this project's compressionLevel uses 10c0"]);
+  input.lock = input.lock.replace("cacheKey: 10", "cacheKey: 11c0");
+  assert.deepEqual(errorsOf(input), ["yarn.lock was written with cache key \"11c0\", but the selected Yarn with this project's compressionLevel uses 10c0"]);
 });
 
-test("the paths Yarn requests for an npm entry: the encoded spelling, then its fallback", () => {
-  assert.deepEqual(npmTarballPaths("is-number@npm:7.0.0"), ["/is-number/-/is-number-7.0.0.tgz"]);
-  assert.deepEqual(npmTarballPaths("@esbuild/linux-x64@npm:0.25.0"), [
-    "/@esbuild%2flinux-x64/-/linux-x64-0.25.0.tgz",
-    "/@esbuild/linux-x64/-/linux-x64-0.25.0.tgz",
-  ]);
+test("a cache key that is not a string is named", () => {
+  const input = base("esbuild_typescript.lock");
+  input.lock = input.lock.replace("cacheKey: 10c0", "cacheKey:\n    toString: bad");
+  assert.match(errorsOf(input).join("\n"), /`__metadata\.cacheKey` is missing or not a string/);
 });
 
 test("a resolution with a malformed escape is reported as unreadable, where Yarn's own decoding throws", () => {
-  const lock = parseLockfile('__metadata:\n  version: 10\n  cacheKey: 10c0\n\n"is-number@npm:%ZZ":\n  version: 7.0.0\n  resolution: "is-number@npm:%ZZ"\n  languageName: node\n  linkType: hard\n');
-  const errors = checkInstall({...base("esbuild_typescript.lock"), lock, pins: {version: 1, packages: {}}});
+  const input = base("esbuild_typescript.lock");
+  input.lock += entry("is-number@npm:%ZZ");
+  const errors = errorsOf(input);
   assert.ok(errors.some((e) => /without a recognisable resolution: "is-number@npm:%ZZ"/.test(e)), errors.join("\n"));
+});
+
+// The lockfile, as the install reads it: what Yarn itself reads. Yarn reads
+// a Yarn 1 lockfile, and one without __metadata, as a lockfile without
+// packages, telling them apart by `Project.lockfileLastVersion`.
+test("a Yarn 1 lockfile is refused, by its header", () => {
+  const input = base("esbuild_typescript.lock");
+  input.lock = "# THIS IS AN AUTOGENERATED FILE. DO NOT EDIT THIS FILE DIRECTLY.\n# yarn lockfile v1\n\n\nis-number@^7.0.0:\n  version \"7.0.0\"\n  resolved \"https://registry.yarnpkg.com/is-number/-/is-number-7.0.0.tgz\"\n";
+  assert.deepEqual(errorsOf(input), ["yarn.lock is a Yarn 1 lockfile; only lockfiles written by Yarn 2 or later can be installed"]);
+});
+
+test("a lockfile without __metadata is refused, though Yarn reads it as one without packages", () => {
+  const input = base("esbuild_typescript.lock");
+  input.lock = '"x@npm:1.0.0":\n  version: 1.0.0\n  resolution: "x@npm:1.0.0"\n  languageName: node\n  linkType: hard\n';
+  assert.deepEqual(errorsOf(input), ["yarn.lock has no __metadata block; it was not written by Yarn 2 or later"]);
+});
+
+test("a lockfile Yarn cannot read is refused, with Yarn's reason", () => {
+  for (const lock of ['__metadata:\n  version: "10\n', "__metadata:\n\tversion: 10\n"]) {
+    const input = base("esbuild_typescript.lock");
+    input.lock = lock;
+    const errors = errorsOf(input);
+    assert.equal(errors.length, 1, errors.join("\n"));
+    assert.match(errors[0], /^yarn\.lock cannot be read by Yarn: ./);
+  }
+});
+
+test("a lockfile entry that is not a mapping is refused, naming it, with Yarn's reason", () => {
+  const input = base("esbuild_typescript.lock");
+  input.lock += '\n"x@npm:1.0.0": text\n';
+  const errors = errorsOf(input);
+  assert.equal(errors.length, 1, errors.join("\n"));
+  assert.match(errors[0], /^yarn\.lock entry "x@npm:1\.0\.0" cannot be read by Yarn: .*resolution/);
+});
+
+test("every lockfile entry Yarn cannot read is named, though Yarn stops at the first", () => {
+  const input = base("esbuild_typescript.lock");
+  input.lock += '\n"x@npm:1.0.0":\n  version: 1.0.0\n  languageName: node\n  linkType: hard\n';
+  input.lock += '\n"y@npm:1.0.0":\n  version: 1.0.0\n  languageName: node\n  linkType: hard\n';
+  const errors = errorsOf(input);
+  assert.equal(errors.length, 2, errors.join("\n"));
+  assert.match(errors[0], /^yarn\.lock entry "x@npm:1\.0\.0" cannot be read by Yarn: .*resolution/);
+  assert.match(errors[1], /^yarn\.lock entry "y@npm:1\.0\.0" cannot be read by Yarn: .*resolution/);
 });
 
 // A project whose root depends on two versions of a native package (each with
@@ -279,7 +454,7 @@ const BUILD_LOCK = `__metadata:
   languageName: node
   linkType: hard
 
-"native@npm:0.9.0":
+"native-old@npm:native@0.9.0":
   version: 0.9.0
   resolution: "native@npm:0.9.0"
   dependencies:
@@ -300,9 +475,8 @@ const BUILD_LOCK = `__metadata:
   linkType: hard
 `;
 
-function buildInput(build, text = BUILD_LOCK) {
-  const lock = parseLockfile(text);
-  return {...base("esbuild_typescript.lock"), lock, pins: pinsFor(lock), workspaces: new Set([".", "packages/w"]), build};
+function buildInput(build, lock = BUILD_LOCK) {
+  return {...base("esbuild_typescript.lock"), lock, pins: pinsFor(lock), workspaces: ["packages/w"], build};
 }
 
 test("naming installed packages with a locked node-gyp for building passes", () => {
@@ -326,7 +500,7 @@ test("a package named for building without a locked node-gyp is refused, naming 
   assert.deepEqual(errorsOf(buildInput(["is-number"])), [
     "`build` names is-number, but yarn.lock entry is-number@npm:7.0.0 has no node-gyp dependency to build it with",
   ]);
-  const oneVersionWithout = BUILD_LOCK.replace(/("native@npm:0\.9\.0":\n(?:.*\n)*?)  dependencies:\n    node-gyp: "npm:latest"\n/, "$1");
+  const oneVersionWithout = BUILD_LOCK.replace(/("native-old@npm:native@0\.9\.0":\n(?:.*\n)*?)  dependencies:\n    node-gyp: "npm:latest"\n/, "$1");
   assert.deepEqual(errorsOf(buildInput(["native"], oneVersionWithout)), [
     "`build` names native, but yarn.lock entry native@npm:0.9.0 has no node-gyp dependency to build it with",
   ]);
@@ -338,15 +512,10 @@ test("a name given twice for building is refused", () => {
 
 // link: (Yarn 4.18.0 fixtures in testdata/links*.lock; the project is a root
 // and two workspaces, `packages/app` and `packages/backend`).
-const linkInput = (lockName) => {
-  const input = base(lockName);
-  input.workspaces = new Set([".", "packages/app", "packages/backend"]);
-  return input;
-};
+const linkInput = (lockName) => ({...base(lockName), workspaces: ["packages/app", "packages/backend"]});
 const linkErrors = (names) => {
   const input = linkInput("links_refused.lock");
-  input.lock = {...input.lock, packages: input.lock.packages.filter((e) =>
-    !e.resolution.includes("@link:") || names.some((n) => e.resolution.startsWith(`${n}@link:`)))};
+  input.lock = withoutEntries(input.lock, (r) => r.includes("@link:") && !names.some((n) => r.startsWith(`${n}@link:`)));
   return errorsOf(input);
 };
 
@@ -356,26 +525,24 @@ test("link: to a directory inside the project passes, from the root and from a w
 
 test("link: that leaves the project is named", () => {
   const errors = linkErrors(["outside"]);
-  assert.equal(errors.length, 1);
+  assert.equal(errors.length, 1, errors.join("\n"));
   assert.match(errors[0], /outside@link:\.\.\/\.\.\/\.\.\/outside::locator=backend%40workspace%3Apackages%2Fbackend/);
   assert.match(errors[0], /leaves the project/);
 });
 
 test("link: to the declaring workspace or one of its ancestors is named", () => {
   const errors = linkErrors(["self", "up"]);
-  assert.equal(errors.length, 2);
+  assert.equal(errors.length, 2, errors.join("\n"));
   assert.match(errors.find((e) => e.includes("self@link:")), /the workspace that declares it or one of its ancestors/);
   assert.match(errors.find((e) => e.includes("up@link:")), /the workspace that declares it or one of its ancestors/);
 });
 
 test("link: whose locator is missing or not a workspace is named", () => {
   const input = linkInput("links.lock");
-  const swap = (from, to) => (e) => (e.resolution.startsWith(from) ? {...e, resolution: to} : e);
-  input.lock = {...input.lock, packages: input.lock.packages
-    .map(swap("app@link:", "app@link:../app"))
-    .map(swap("plain@link:", "plain@link:../../vendor/plain::locator=is-number%40npm%3A7.0.0"))};
+  input.lock = withResolution(input.lock, "app@link:", "app@link:../app");
+  input.lock = withResolution(input.lock, "plain@link:", "plain@link:../../vendor/plain::locator=is-number%40npm%3A7.0.0");
   const errors = errorsOf(input);
-  assert.equal(errors.length, 2);
+  assert.equal(errors.length, 2, errors.join("\n"));
   assert.match(errors.find((e) => e.startsWith("yarn.lock entry app@link:")), /not declared by a workspace/);
   assert.match(errors.find((e) => e.startsWith("yarn.lock entry plain@link:")), /not declared by a workspace/);
 });
@@ -385,7 +552,7 @@ test("link: whose locator is missing or not a workspace is named", () => {
 // `up: "link:../"`, `top: "link:../../"` and `plain: "link:../../vendor/plain/"`).
 test("link: with a trailing slash to the declaring workspace or an ancestor is named, and to another directory passes", () => {
   const input = base("links_slash.lock");
-  input.workspaces = new Set([".", "packages/backend"]);
+  input.workspaces = ["packages/backend"];
   const errors = errorsOf(input);
   for (const name of ["self", "up", "top"]) {
     assert.match(errors.find((e) => e.startsWith(`yarn.lock entry ${name}@link:`)) ?? "", /the workspace that declares it or one of its ancestors/, errors.join("\n"));
@@ -395,17 +562,15 @@ test("link: with a trailing slash to the declaring workspace or an ancestor is n
 
 test("link: declared by a workspace the install does not list is named", () => {
   const input = linkInput("links.lock");
-  input.workspaces = new Set([".", "packages/app"]);
+  input.workspaces = ["packages/app"];
   const errors = errorsOf(input).filter((e) => e.startsWith("yarn.lock entry ") && e.includes("@link:"));
   assert.ok(errors.length > 0 && errors.every((e) => /not declared by a workspace/.test(e)), errors.join("\n"));
 });
 
 test("link: to a directory under node_modules or .yarn is named", () => {
   const input = linkInput("links.lock");
-  const swap = (from, to) => (e) => (e.resolution.startsWith(from) ? {...e, resolution: to} : e);
-  input.lock = {...input.lock, packages: input.lock.packages
-    .map(swap("plain@link:", "plain@link:../../node_modules/plain::locator=backend%40workspace%3Apackages%2Fbackend"))
-    .map(swap("rootplain@link:", "rootplain@link:./.yarn/plain::locator=root%40workspace%3A."))};
+  input.lock = withResolution(input.lock, "plain@link:", "plain@link:../../node_modules/plain::locator=backend%40workspace%3Apackages%2Fbackend");
+  input.lock = withResolution(input.lock, "rootplain@link:", "rootplain@link:./.yarn/plain::locator=root%40workspace%3A.");
   const errors = errorsOf(input);
   assert.equal(errors.length, 2, errors.join("\n"));
   for (const name of ["plain", "rootplain"]) {
@@ -418,4 +583,80 @@ test("a link: directory named for building is refused: only installed npm: packa
   assert.deepEqual(errorsOf(input), [
     "`build` names plain, which yarn.lock resolves through link:; only installed npm: packages can be built",
   ]);
+});
+
+// Which tarballs are fetched: the platform packages the architectures name,
+// read from each entry's conditions by the pinned Yarn.
+const selected = (architectures) => {
+  const result = planOf({...base("esbuild_typescript.lock"), architectures});
+  assert.deepEqual(result.errors, []);
+  return result;
+};
+const esbuildPlatforms = (result) => result.tarballs.filter((r) => r.startsWith("@esbuild/")).sort();
+
+test("the host's platform package and no other, for a linux x64 host", () => {
+  assert.deepEqual(esbuildPlatforms(selected({os: ["linux"], cpu: ["x64"], libc: ["glibc"]})), ["@esbuild/linux-x64@npm:0.25.0"]);
+});
+
+test("unconditional packages are always fetched", () => {
+  const all = selected({os: ["linux"], cpu: ["x64"], libc: ["glibc"]}).tarballs;
+  for (const r of ["esbuild@npm:0.25.0", "is-number@npm:7.0.0", "typescript@npm:5.6.3"]) assert.ok(all.includes(r), r);
+});
+
+test("two named systems and two cpus cross", () => {
+  assert.deepEqual(esbuildPlatforms(selected({os: ["linux", "darwin"], cpu: ["x64", "arm64"], libc: ["glibc"]})), [
+    "@esbuild/darwin-arm64@npm:0.25.0", "@esbuild/darwin-x64@npm:0.25.0",
+    "@esbuild/linux-arm64@npm:0.25.0", "@esbuild/linux-x64@npm:0.25.0",
+  ]);
+});
+
+test("`current` is the host Yarn runs on", () => {
+  const host = {darwin: "darwin", linux: "linux"}[process.platform];
+  const cpu = {arm64: "arm64", x64: "x64"}[process.arch];
+  assert.deepEqual(esbuildPlatforms(selected({os: ["current"], cpu: ["current"]})), [`@esbuild/${host}-${cpu}@npm:0.25.0`]);
+});
+
+test("the paths Yarn requests for an npm entry: the encoded spelling, then its fallback", () => {
+  const {paths} = selected({os: ["linux"], cpu: ["x64"], libc: ["glibc"]});
+  assert.deepEqual(paths["is-number@npm:7.0.0"], ["/is-number/-/is-number-7.0.0.tgz"]);
+  assert.deepEqual(paths["@esbuild/linux-x64@npm:0.25.0"], [
+    "/@esbuild%2flinux-x64/-/linux-x64-0.25.0.tgz",
+    "/@esbuild/linux-x64/-/linux-x64-0.25.0.tgz",
+  ]);
+});
+
+const NATIVE = [
+  "__metadata:", "  version: 10", "  cacheKey: 10c0", "",
+  '"app@workspace:.":', "  version: 0.0.0-use.local", '  resolution: "app@workspace:."', "  dependencies:", '    native: "npm:1.0.0"', "  languageName: unknown", "  linkType: soft", "",
+  '"native@npm:1.0.0":', "  version: 1.0.0", '  resolution: "native@npm:1.0.0"', "  conditions: os=win32", "  languageName: node", "  linkType: hard", "",
+].join("\n");
+
+test("a conditional package some dependent needs without marking it optional is fetched whatever the platform", () => {
+  const result = planOf({...base("esbuild_typescript.lock"), lock: NATIVE, pins: pinsFor(NATIVE), architectures: {os: ["linux"], cpu: ["x64"], libc: ["glibc"]}});
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.tarballs, ["native@npm:1.0.0"]);
+});
+
+test("a conditional package that is a patch's source is fetched whatever the platform, as Yarn fetches it", () => {
+  // fsevents is darwin-only, but Yarn's built-in patch takes it as a source,
+  // which is not an optional dependency: Yarn records its checksum and fetches
+  // it on every platform. Measured on a project depending on jest and webpack;
+  // the entries' shape is as Yarn 4.18.0 writes them for a project with an
+  // optional dependency on fsevents ~2.3.2 (its node-gyp dependency left out).
+  const lock = [
+    "__metadata:", "  version: 10", "  cacheKey: 10c0", "",
+    '"app@workspace:.":', "  version: 0.0.0-use.local", '  resolution: "app@workspace:."', "  dependencies:", '    fsevents: "npm:~2.3.2"', "  dependenciesMeta:", "    fsevents:", "      optional: true", "  languageName: unknown", "  linkType: soft", "",
+    '"fsevents@npm:~2.3.2":', "  version: 2.3.3", '  resolution: "fsevents@npm:2.3.3"', "  checksum: 10c0/" + "a".repeat(128), "  conditions: os=darwin", "  languageName: node", "  linkType: hard", "",
+    '"fsevents@patch:fsevents@npm%3A~2.3.2#optional!builtin<compat/fsevents>":', "  version: 2.3.3", '  resolution: "fsevents@patch:fsevents@npm%3A2.3.3#optional!builtin<compat/fsevents>::version=2.3.3&hash=df0bf1"', "  conditions: os=darwin", "  languageName: node", "  linkType: hard", "",
+  ].join("\n");
+  const result = planOf({...base("esbuild_typescript.lock"), lock, pins: pinsFor(lock), architectures: {os: ["linux"], cpu: ["x64"], libc: ["glibc"]}});
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.tarballs, ["fsevents@npm:2.3.3"]);
+});
+
+test("conditions Yarn cannot read are named, with Yarn's reason", () => {
+  const lock = NATIVE.replace("conditions: os=win32", "conditions: garbage").replace('    native: "npm:1.0.0"', '    native: "npm:1.0.0"\n  dependenciesMeta:\n    native:\n      optional: true');
+  const result = planOf({...base("esbuild_typescript.lock"), lock, pins: pinsFor(lock), architectures: {os: ["linux"], cpu: ["x64"], libc: ["glibc"]}});
+  assert.equal(result.errors.length, 1, result.errors.join("\n"));
+  assert.match(result.errors[0], /^yarn\.lock entry native@npm:1\.0\.0 has conditions "garbage", which Yarn cannot read: ./);
 });

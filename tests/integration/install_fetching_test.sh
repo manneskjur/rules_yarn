@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # yarn.install fetching and fetching again: the first pin, the host's platform
 # package, a scoped package, a second build that installs nothing, and the
-# lockfile, pin and architecture changes that do install again.
+# lockfile, pin, link check and architecture changes that do install again.
 #
 # Usage: install_fetching_test.sh <rlocation of the Bazel binary> <of Node.js>
 #          <of install_consumer/MODULE.bazel>
@@ -84,6 +84,20 @@ lock && pin && build && [ "$(cat "$(store right-npm-2.0.0)/index.js")" = "module
 second=$?
 [ "$first" = 0 ] && [ "$second" = 0 ]
 record $? "Lockfile changed: the next build installs the new version"
+
+sleep 1
+t5=$(layout_time)
+edit "$ws/MODULE.bazel" "(s) => s.replace('    yarnrc = \"//:.yarnrc.yml\",\n', '    yarnrc = \"//:.yarnrc.yml\",\n    verify_links = False,\n')"
+grep -qF 'verify_links = False,' "$ws/MODULE.bazel" || die "turning verify_links off failed"
+build && t6=$(layout_time) && [ "$t6" != "$t5" ] && [ "$(cat "$(store right-npm-2.0.0)/index.js")" = "module.exports = 'right 2';" ]
+off=$?
+edit "$ws/MODULE.bazel" "(s) => s.replace('    verify_links = False,\n', '')"
+grep -qF 'verify_links' "$ws/MODULE.bazel" && die "turning verify_links back on failed"
+sleep 1
+build && t7=$(layout_time) && [ "$t7" != "$t6" ]
+on=$?
+[ "$off" = 0 ] && [ "$on" = 0 ]
+record $? "Link check turned off and on: each change installs again, and the install succeeds either way"
 
 echo
 echo "# architectures"

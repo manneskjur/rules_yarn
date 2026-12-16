@@ -1,7 +1,9 @@
 "use strict";
 // The driver's plan step reports every unreadable input as an error instead of
 // throwing: a throw fails the repository fetch, and with it the pin target
-// that repairs a bad pin file.
+// that repairs a bad pin file. The plan is Yarn's: the pinned Yarn reads the
+// project through rules_yarn's plugin, and a plugin that cannot run fails the
+// fetch, naming why.
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -9,7 +11,10 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const {plan} = require("../../yarn/private/install/driver.js");
+const {plan, pluginOutput} = require("../../yarn/private/install/driver.js");
+const {OUTPUT_VERSION} = require("../../yarn/private/install/plugin.cjs");
+
+const PLUGIN = path.join(__dirname, "../../yarn/private/install/plugin.cjs");
 
 const LOCK = "__metadata:\n  version: 10\n  cacheKey: 10c0\n\n\"root@workspace:.\":\n  version: 0.0.0-use.local\n  resolution: \"root@workspace:.\"\n  languageName: unknown\n  linkType: soft\n";
 
@@ -24,13 +29,15 @@ function configFor({packageJson = '{"name": "root"}', pins = "", lock = LOCK, wr
     project,
     pins: path.join(dir, "pins.json"),
     jsYaml: process.env.JS_YAML,
+    yarn: process.env.YARN_JS,
+    plugin: PLUGIN,
     installName: "npm",
     workspaces: [],
     patches: [],
     build: [],
     hoisted: false,
+    verifyLinks: true,
     yarnVersion: "4.18.0",
-    cacheVersion: "10",
     architectures: {},
     out: dir,
     paths: [[dir, "<install repository>"]],
@@ -44,17 +51,174 @@ for (const [what, options, message] of [
   ["a package.json that is not JSON", {packageJson: "{"}, /package\.json cannot be read as JSON/],
   ["a cache key that is not a string", {lock: LOCK.replace("cacheKey: 10c0", "cacheKey:\n    toString: bad")}, /`__metadata\.cacheKey` is missing or not a string/],
   ["a packageManager that is not a string", {packageJson: '{"name": "root", "packageManager": {"toString": "bad"}}'}, /`packageManager` is not a string/],
-  ["a lockfile that is not YAML", {lock: '__metadata:\n  version: "10\n'}, /yarn\.lock cannot be read as YAML/],
+  ["a lockfile that is not YAML", {lock: '__metadata:\n  version: "10\n'}, /yarn\.lock cannot be read by Yarn/],
   ["conditions that cannot be parsed", {
-    lock: LOCK + '\n"p@npm:1.0.0":\n  version: 1.0.0\n  resolution: "p@npm:1.0.0"\n  conditions: garbage\n  languageName: node\n  linkType: hard\n',
+    packageJson: '{"name": "root", "optionalDependencies": {"p": "npm:1.0.0"}}',
+    lock: LOCK.replace("  languageName: unknown", '  dependencies:\n    p: "npm:1.0.0"\n  dependenciesMeta:\n    p:\n      optional: true\n  languageName: unknown') + '\n"p@npm:1.0.0":\n  version: 1.0.0\n  resolution: "p@npm:1.0.0"\n  conditions: garbage\n  languageName: node\n  linkType: hard\n',
     pins: JSON.stringify({version: 1, packages: {"p@npm:1.0.0": {url: "https://registry.example/p.tgz", integrity: "sha512-" + "A".repeat(86) + "=="}}}),
-  }, /yarn\.lock entry p@npm:1\.0\.0 has conditions "garbage" cannot be parsed/],
+  }, /yarn\.lock entry p@npm:1\.0\.0 has conditions "garbage", which Yarn cannot read/],
 ]) {
   test(`${what} is reported, not thrown`, () => {
     const result = plan(configFor(options));
     assert.ok(result.errors.some((e) => message.test(e)), result.errors.join("\n"));
   });
 }
+
+test("a driver configuration that does not say whether the links are checked is refused", () => {
+  const config = configFor({pins: JSON.stringify({version: 1, packages: {}})});
+  for (const verifyLinks of [undefined, null, "true"]) {
+    const result = plan({...config, verifyLinks});
+    assert.ok(result.errors.includes("the driver configuration gives `verifyLinks` as neither true nor false"), result.errors.join("\n"));
+  }
+});
+
+// rules_yarn's plugin fails closed: the plan and the layout are taken only
+// from the plugin, and a plugin that is missing, cannot load or wrote nothing
+// fails the fetch, naming why, rather than leaving a step undone.
+test("a missing plugin is refused before Yarn runs", () => {
+  const config = configFor({pins: JSON.stringify({version: 1, packages: {}})});
+  for (const plugin of [path.join(config.out, "absent.cjs"), undefined]) {
+    const result = plan({...config, plugin});
+    assert.equal(result.errors.length, 1, result.errors.join("\n"));
+    assert.match(result.errors[0], /^rules_yarn's Yarn plugin is not at /);
+  }
+});
+
+test("a plugin Yarn cannot load fails the plan, with Yarn's reason", () => {
+  const config = configFor({pins: JSON.stringify({version: 1, packages: {}})});
+  const plugin = path.join(config.out, "broken.cjs");
+  fs.writeFileSync(plugin, 'throw new Error("this plugin is broken");\n');
+  const result = plan({...config, plugin});
+  assert.equal(result.errors.length, 1, result.errors.join("\n"));
+  assert.match(result.errors[0], /^Yarn could not read the project for the install's checks:\n[\s\S]*this plugin is broken/);
+});
+
+test("a plugin that writes no plan fails the plan", () => {
+  // A plugin with the command, which does nothing.
+  const config = configFor({pins: JSON.stringify({version: 1, packages: {}})});
+  const plugin = path.join(config.out, "silent.cjs");
+  fs.writeFileSync(plugin, `module.exports = {name: "silent", factory: (require) => {
+  const {BaseCommand} = require("@yarnpkg/cli");
+  const {Option} = require("clipanion");
+  class Plan extends BaseCommand {
+    static paths = [["rules-yarn-plan"]];
+    input = Option.String("--input");
+    output = Option.String("--output");
+    async execute() { return 0; }
+  }
+  return {commands: [Plan]};
+}};
+`);
+  const result = plan({...config, plugin});
+  assert.equal(result.errors.length, 1, result.errors.join("\n"));
+  assert.match(result.errors[0], /^rules_yarn's Yarn plugin wrote no plan, so Yarn did not run it/);
+});
+
+test("the plugin's output is taken only when it is there and of this plugin's version", () => {
+  const dir = fs.mkdtempSync(path.join(process.env.TEST_TMPDIR || os.tmpdir(), "output-"));
+  const file = path.join(dir, "layout.json");
+  assert.throws(() => pluginOutput(file, "layout", "Yarn's output"), /^Error: rules_yarn's Yarn plugin wrote no layout, so Yarn did not run it:\nYarn's output$/);
+  fs.writeFileSync(file, JSON.stringify({version: OUTPUT_VERSION + 1, packages: [], links: []}));
+  assert.throws(() => pluginOutput(file, "layout", ""), /is not of version/);
+  fs.writeFileSync(file, "{");
+  assert.throws(() => pluginOutput(file, "layout", ""), /cannot be read as JSON/);
+  fs.writeFileSync(file, JSON.stringify({version: OUTPUT_VERSION, packages: [], links: []}));
+  assert.deepEqual(pluginOutput(file, "layout", ""), {version: OUTPUT_VERSION, packages: [], links: []});
+});
+
+// Whether a Yarn run lists the plugin and has it write the layout is said at
+// every call, never left to a default.
+const {installSettings} = require("../../yarn/private/install/driver.js");
+
+test("the install's settings list the plugin and the layout path only when given, and refuse either left unsaid", () => {
+  const given = installSettings({loopback: "http://127.0.0.1:9", architectures: {}, plugin: "/p.cjs", layout: "/l.json", verifyLinks: true});
+  assert.deepEqual(given.plugins, [{path: "/p.cjs"}]);
+  assert.equal(given.rulesYarnLayoutPath, "/l.json");
+  assert.equal(given.rulesYarnVerifyLinks, true);
+  const none = installSettings({loopback: null, architectures: {}, plugin: null, layout: null, verifyLinks: null});
+  assert.equal("plugins" in none, false);
+  assert.equal("rulesYarnLayoutPath" in none, false);
+  assert.equal("rulesYarnVerifyLinks" in none, false);
+  assert.equal("npmRegistryServer" in none, false);
+  assert.equal(none.enableNetwork, false);
+  assert.throws(() => installSettings({loopback: null, architectures: {}, plugin: "/p.cjs", verifyLinks: null}), /`layout` as a string or null/);
+  assert.throws(() => installSettings({loopback: null, architectures: {}, layout: null, verifyLinks: null}), /`plugin` as a string or null/);
+  assert.throws(() => installSettings({architectures: {}, plugin: null, layout: null, verifyLinks: null}), /`loopback` as a string or null/);
+  assert.throws(() => installSettings({loopback: null, architectures: {}, plugin: null, layout: "/l.json", verifyLinks: true}), /without the plugin/);
+});
+
+test("the install's settings say whether the hook checks the links whenever the layout is written, and refuse it left unsaid", () => {
+  for (const verifyLinks of [true, false]) {
+    assert.equal(installSettings({loopback: null, architectures: {}, plugin: "/p.cjs", layout: "/l.json", verifyLinks}).rulesYarnVerifyLinks, verifyLinks);
+  }
+  assert.throws(() => installSettings({loopback: null, architectures: {}, plugin: "/p.cjs", layout: "/l.json"}), /`verifyLinks` as true or false when the layout is written/);
+  assert.throws(() => installSettings({loopback: null, architectures: {}, plugin: "/p.cjs", layout: "/l.json", verifyLinks: null}), /`verifyLinks` as true or false when the layout is written/);
+  assert.throws(() => installSettings({loopback: null, architectures: {}, plugin: "/p.cjs", layout: null, verifyLinks: false}), /`verifyLinks` as null when no layout is written/);
+});
+
+test("the install's settings name its architectures when it declares any, and refuse them left unsaid, which would leave Yarn the host's", () => {
+  const named = {os: ["linux"], cpu: ["x64"], libc: ["glibc"]};
+  assert.deepEqual(installSettings({loopback: null, architectures: named, plugin: null, layout: null, verifyLinks: null}).supportedArchitectures, named);
+  for (const architectures of [{}, null]) {
+    assert.equal("supportedArchitectures" in installSettings({loopback: null, architectures, plugin: null, layout: null, verifyLinks: null}), false);
+  }
+  assert.throws(() => installSettings({loopback: null, plugin: null, layout: null, verifyLinks: null}), /`architectures` as a mapping or null/);
+  assert.throws(() => installSettings({loopback: null, architectures: ["linux"], plugin: null, layout: null, verifyLinks: null}), /`architectures` as a mapping or null/);
+});
+
+// The install step run as Bazel runs it, with `config`; its errors.
+function installErrors(config) {
+  const file = path.join(config.out, "install_config.json");
+  fs.writeFileSync(file, JSON.stringify(config));
+  const tmp = path.join(config.out, "tmp");
+  fs.mkdirSync(tmp, {recursive: true});
+  const result = require("node:child_process").spawnSync(process.execPath, [require.resolve("../../yarn/private/install/driver.js"), "install", file], {encoding: "utf8", env: {TMPDIR: tmp}});
+  assert.equal(result.status, 0, result.stderr);
+  return JSON.parse(fs.readFileSync(path.join(config.out, "errors.json"), "utf8"));
+}
+
+test("an install after which the plugin wrote no layout fails, saying so, not as an unexpected failure", () => {
+  // A plugin Yarn loads that has no hook: the install succeeds and nothing
+  // reports what it laid out.
+  // The lockfile as Yarn writes it, so that the immutable install passes.
+  const config = configFor({pins: JSON.stringify({version: 1, packages: {}}), lock: `# This file is generated by running "yarn install" inside your project.\n# Manual changes might be lost - proceed with caution!\n\n${LOCK}`});
+  const plugin = path.join(config.out, "hookless.cjs");
+  fs.writeFileSync(plugin, `module.exports = {name: "hookless", factory: (require) => ({
+  configuration: {rulesYarnLayoutPath: {description: "", type: require("@yarnpkg/core").SettingsType.ABSOLUTE_PATH, default: null}, rulesYarnVerifyLinks: {description: "", type: require("@yarnpkg/core").SettingsType.BOOLEAN, default: true}},
+})};
+`);
+  const errors = installErrors({...config, plugin, tarballs: {}, tarballPaths: {}});
+  assert.equal(errors.length, 1, errors.join("\n"));
+  assert.match(errors[0], /^the install's layout cannot be taken from Yarn: rules_yarn's Yarn plugin wrote no layout, so Yarn did not run it/);
+});
+
+test("the install step carries `verifyLinks` to the plugin: on, a link Yarn did not write fails the install; off, it does not", () => {
+  // rules_yarn's plugin, wrapped so that its hook first adds a link to the
+  // root's node_modules that Yarn's model does not give.
+  const config = configFor({pins: JSON.stringify({version: 1, packages: {}}), lock: `# This file is generated by running "yarn install" inside your project.\n# Manual changes might be lost - proceed with caution!\n\n${LOCK}`});
+  const plugin = path.join(config.out, "tampering.cjs");
+  fs.writeFileSync(plugin, `const real = require(${JSON.stringify(PLUGIN)});
+const fs = require("node:fs");
+const path = require("node:path");
+module.exports = {name: real.name, factory: (r) => {
+  const own = real.factory(r);
+  return {...own, hooks: {async afterAllInstalled(project, options) {
+    const modules = path.join(project.cwd, "node_modules");
+    fs.mkdirSync(modules, {recursive: true});
+    fs.symlinkSync("..", path.join(modules, "extra"));
+    return own.hooks.afterAllInstalled(project, options);
+  }}};
+}};
+`);
+  const on = installErrors({...config, plugin, tarballs: {}, tarballPaths: {}, verifyLinks: true});
+  assert.match(on.join("\n"), /node_modules\/extra is on disk, but Yarn gives \. no dependency extra/);
+  fs.rmSync(path.join(config.out, "errors.json"));
+  // Off, the step takes the layout and goes on to the next one, which a
+  // bsdtar that is not there stops, saying so.
+  const off = installErrors({...config, plugin, tarballs: {}, tarballPaths: {}, verifyLinks: false, bsdtar: path.join(config.out, "no-bsdtar")});
+  assert.equal(off.length, 1, off.join("\n"));
+  assert.match(off[0], /^tar\.bzl's bsdtar for this host could not run/);
+});
 
 test("whatever the install step throws is written as an error, and the driver exits normally", () => {
   // No tarballs in the configuration makes the install step throw before it
