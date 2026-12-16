@@ -14,7 +14,7 @@ function decided(scripts, bindingGyp = true) {
     .filter((stage) => Object.prototype.hasOwnProperty.call(scripts, stage))
     .map((stage) => ({type: "script", name: stage, command: scripts[stage]}));
   if (bindingGyp && !Object.prototype.hasOwnProperty.call(scripts, "install")) directives.push({type: "shellcode", command: "node-gyp rebuild"});
-  return {bindingGyp, directives};
+  return {bindingGyp, incompatible: [], directives};
 }
 const errors = (scripts, bindingGyp = true) => buildErrors("native@1.0.0", decided(scripts, bindingGyp));
 
@@ -62,13 +62,19 @@ test("an install script that does more than node-gyp, or passes it other flags, 
 });
 
 test("a build Yarn would skip is refused with Yarn's reason, whatever its scripts", () => {
-  assert.deepEqual(buildErrors("native@1.0.0", {bindingGyp: true, skipped: "native@npm:1.0.0 lists build scripts, but its build has been explicitly disabled through configuration."}), [
+  assert.deepEqual(buildErrors("native@1.0.0", {bindingGyp: true, incompatible: [], skipped: "native@npm:1.0.0 lists build scripts, but its build has been explicitly disabled through configuration."}), [
     "native@1.0.0 cannot be built: native@npm:1.0.0 lists build scripts, but its build has been explicitly disabled through configuration.",
   ]);
 });
 
 test("a shellcode directive other than node-gyp's own is refused", () => {
-  assert.deepEqual(buildErrors("native@1.0.0", {bindingGyp: true, directives: [{type: "shellcode", command: "make"}]}), [
+  assert.deepEqual(buildErrors("native@1.0.0", {bindingGyp: true, incompatible: [], directives: [{type: "shellcode", command: "make"}]}), [
     "Yarn would build native@1.0.0 with `make`, which the build does not run",
   ]);
+});
+
+test("a package not compatible with every supported architecture is refused, naming them, whatever else Yarn decides", () => {
+  const message = "native@1.0.0 is not compatible with every architecture the install supports (not with linux-arm64-glibc, linux-arm64-musl), so Yarn would build it for some targets and not others, and the build does not choose among them; narrow `supported_architectures` or remove it from `build`";
+  assert.deepEqual(buildErrors("native@1.0.0", {...decided({install: "node-gyp rebuild"}), incompatible: ["linux-arm64-glibc", "linux-arm64-musl"]}), [message]);
+  assert.deepEqual(buildErrors("native@1.0.0", {bindingGyp: true, incompatible: ["linux-arm64-glibc", "linux-arm64-musl"], skipped: "anything"}), [message]);
 });

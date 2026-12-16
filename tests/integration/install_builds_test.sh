@@ -113,6 +113,19 @@ edit "$ws/package.json" "(s) => { const m = JSON.parse(s); delete m.dependencies
 ! grep -qF 'dependenciesMeta' "$ws/package.json" || die "restoring native-broken's build failed"
 lock || fail_with "$last_log" "locking the project again failed"
 
+# Yarn would build a package for x64 alone for an x64 target and skip it for
+# an arm64 one; the build does not choose among targets, so it is refused.
+edit "$ws/package.json" "(s) => { const m = JSON.parse(s); m.dependencies['native-x64'] = '1.0.0'; return JSON.stringify(m, null, 2) + '\\n'; }"
+architectures '{"os": ["linux"], "cpu": ["x64", "arm64"], "libc": ["glibc"]}'
+lock && pin || fail_with "$last_log" "locking and pinning the project with native-x64 failed"
+builds '["native-x64"]'
+! build && log_has "native-x64@1.0.0 is not compatible with every architecture the install supports (not with linux-arm64-glibc)"
+record $? "A named package for some of the supported architectures only: fetching fails, naming it and the others"
+edit "$ws/package.json" "(s) => { const m = JSON.parse(s); delete m.dependencies['native-x64']; return JSON.stringify(m, null, 2) + '\\n'; }"
+! grep -qF 'native-x64' "$ws/package.json" || die "removing native-x64 failed"
+architectures '{}'
+lock && pin || fail_with "$last_log" "locking and pinning the project again failed"
+
 if ! $linux; then
   builds '["native"]'
   ! build && log_has "names native@1.0.0, native@2.0.0 for building, which is supported only on Linux"

@@ -818,23 +818,47 @@ module.exports = {
     //   install runs Yarn with scripts disabled (`YARN_ENABLE_SCRIPTS`), so
     //   that Yarn never runs one itself, and a name in the rule's `build`
     //   stands where `dependenciesMeta.built: true` would.
-    // - The package is given without its `os`/`cpu`/`libc` conditions.
-    //   Which architectures a package is installed for is the install's
-    //   `supported_architectures` (a package for none of them Yarn disables,
-    //   and it is not built), not the host this Yarn runs on, since the
-    //   build runs in an action for the target; the output must not depend
-    //   on the host.
+    // - Its architecture check is made for each architecture the install
+    //   declares (`supported_architectures`, as
+    //   `Configuration.getSupportedArchitectures` resolves it), with Yarn's
+    //   own `structUtils.isPackageCompatible`, rather than against the host
+    //   this Yarn runs on, which `extractBuildRequest` checks
+    //   (`checkManifestCompatibility`): the build runs in an action for the
+    //   target, and the output must not depend on the host. So the package
+    //   is given to `extractBuildRequest` without its `os`/`cpu`/`libc`
+    //   conditions, and the declared architectures it is not compatible
+    //   with are reported beside the request, as `incompatible`; the
+    //   driver refuses a named package with any (builds.js), since the
+    //   build does not select on the target among them.
     //
     // The answer is the directives (each a manifest script, by name with its
     // command, or Yarn's own shellcode), or why Yarn would skip the build,
     // in Yarn's words (the request's `explain`, collected), or none.
+    // Each architecture the install declares, one per combination of its
+    // systems, CPUs and libcs, as a set `structUtils.isPackageCompatible`
+    // takes, with its name. A field Yarn leaves null holds any value; one
+    // that is empty (`current` for libc on a host without one) holds none,
+    // as Yarn reads it.
+    function declaredArchitectures(configuration) {
+      const set = configuration.getSupportedArchitectures();
+      const options = (field) => set[field] === null ? [{value: null, name: null}]
+        : set[field].length === 0 ? [{value: [], name: null}]
+        : set[field].map((v) => ({value: [v], name: v}));
+      const out = [];
+      for (const os of options("os")) for (const cpu of options("cpu")) for (const libc of options("libc")) {
+        out.push({set: {os: os.value, cpu: cpu.value, libc: libc.value}, name: [os.name ?? "any", cpu.name ?? "any", libc.name].filter((n) => n !== null).join("-")});
+      }
+      return out;
+    }
+
     async function buildOf(project, pkg, location) {
+      const incompatible = declaredArchitectures(project.configuration).filter((a) => !structUtils.isPackageCompatible(pkg, a.set)).map((a) => a.name);
       const portable = npath.toPortablePath(location);
       const manifest = (await Manifest.tryFind(portable)) ?? new Manifest();
       const bindingGyp = jsInstallUtils.hasBindingGyp({packageFs: xfs, prefixPath: portable});
       const meta = project.getDependencyMeta(structUtils.isVirtualLocator(pkg) ? structUtils.devirtualizeLocator(pkg) : pkg, pkg.version);
       const request = jsInstallUtils.extractBuildRequest({...pkg, conditions: null}, {manifest, misc: {hasBindingGyp: bindingGyp}}, {...meta, built: meta.built !== false}, {configuration: project.configuration});
-      if (request === null) return {bindingGyp, directives: []};
+      if (request === null) return {bindingGyp, incompatible, directives: []};
       if (request.skipped) {
         const said = [];
         const collect = (_name, text) => said.push(String(text).replace(/\u001b\[[0-9;]*m/g, ""));
@@ -843,14 +867,17 @@ module.exports = {
           reportWarning(name, text) { collect(name, text); }
         })();
         request.explain(report);
+        // An assertion: every skip Yarn 4.18.0 makes explains itself.
         if (said.length === 0) throw new Error(`Yarn skips the build of ${structUtils.stringifyLocator(pkg)} without saying why`);
-        return {bindingGyp, skipped: said.join(" ")};
+        return {bindingGyp, incompatible, skipped: said.join(" ")};
       }
       return {
         bindingGyp,
+        incompatible,
         directives: request.directives.map((d) => {
           if (d.type === BuildDirectiveType.SCRIPT) return {type: "script", name: d.script, command: manifest.scripts.get(d.script)};
           if (d.type === BuildDirectiveType.SHELLCODE) return {type: "shellcode", command: d.script};
+          // An assertion: Yarn 4.18.0 has these two directive types only.
           throw new Error(`Yarn gives ${structUtils.stringifyLocator(pkg)} a build directive of type ${d.type}, which the install does not know`);
         }),
       };

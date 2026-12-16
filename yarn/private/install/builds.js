@@ -38,6 +38,12 @@ function onlyNodeGyp(script) {
 // `name` is the package's name and version; `build` is Yarn's decision for
 // it, as the plugin reports it.
 function buildErrors(name, build) {
+  // The build does not select on the target among the install's declared
+  // architectures, so a package Yarn would build for some and skip for
+  // others cannot be built for any.
+  if (build.incompatible.length > 0) {
+    return [`${name} is not compatible with every architecture the install supports (not with ${build.incompatible.join(", ")}), so Yarn would build it for some targets and not others, and the build does not choose among them; narrow \`supported_architectures\` or remove it from \`build\``];
+  }
   if (typeof build.skipped === "string") return [`${name} cannot be built: ${build.skipped}`];
   const errors = [];
   if (!build.bindingGyp) errors.push(`${name} has no binding.gyp for node-gyp to build`);
