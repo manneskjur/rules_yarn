@@ -1,7 +1,7 @@
-"""Unit tests for selecting Yarn distributions in the `yarn` module extension."""
+"""Unit tests for selecting Yarn distributions in the `yarn` module extension, and the repositories it names for pinned files."""
 
 load("@rules_testing//lib:analysis_test.bzl", "analysis_test")
-load("//yarn/private:extensions.bzl", "root_repositories", "select_distributions", "select_installs")
+load("//yarn/private:extensions.bzl", "pinned_file_repository_name", "pinned_files", "root_repositories", "select_distributions", "select_installs")
 
 _SUPPORTED_VERSIONS = ["1.0.0", "2.0.0"]
 
@@ -279,8 +279,67 @@ def _test_install_is_reported_like_a_distribution(env):
         _module(is_root = True, name = "", distributions = [_distribution("1.0.0", dev = True)], installs = [_install("npm")]),
     )
 
-    env.expect.that_collection(result.direct).contains_exactly(["npm"])
+    env.expect.that_collection(result.direct).contains_exactly(["npm", "npm_pin"])
     env.expect.that_collection(result.dev).contains_exactly(["yarn"])
+
+def _test_install_pin_repository_is_reported_with_it(env):
+    result = _report(
+        {"yarn": "1.0.0", "npm": None},
+        _module(is_root = True, name = "", distributions = [_distribution("1.0.0")], installs = [_install("npm", dev = True)]),
+    )
+
+    env.expect.that_collection(result.direct).contains_exactly(["yarn"])
+    env.expect.that_collection(result.dev).contains_exactly(["npm", "npm_pin"])
+
+def _test_install_whose_pin_repository_is_taken_fails(env):
+    for installs, distributions, taken in [
+        ([_install("npm"), _install("npm_pin")], [_distribution("1.0.0")], "npm_pin"),
+        ([_install("npm")], [_distribution("1.0.0"), _distribution("1.0.0", name = "npm_pin")], "npm_pin"),
+    ]:
+        result = _installs({d.name: "1.0.0" for d in distributions}, _module(is_root = True, name = "", distributions = distributions, installs = installs))
+
+        env.expect.that_collection(result.errors).contains_exactly([
+            "yarn.install(name = \"npm\") in the root module: its pin target is in the repository \"{}\", which is already the name of another repository the yarn extension creates. Give the install, or the other repository, another name.".format(taken),
+        ])
+        env.expect.that_bool(result.installs == None).equals(True)
+
+def _test_pinned_files_names_a_repository_for_each_well_formed_pin(env):
+    errors = []
+    files = pinned_files("npm", "request", {
+        "https://b.example/x?y=1": {"sha256": "bb"},
+        "https://a.example/manifest.json": {"sha256": "aa"},
+        "https://c.example/no-digest": {},
+        "https://d.example/not-a-mapping": "dd",
+        "https://e.example/fallback": {"optional": True, "sha256": "ee"},
+        "https://f.example/not-optional": {"optional": "yes", "sha256": "ff"},
+    }, _fail = errors.append)
+
+    env.expect.that_collection(errors).contains_exactly([])
+    env.expect.that_dict(files).contains_exactly({
+        pinned_file_repository_name("npm", "request", "https://a.example/manifest.json"): ("https://a.example/manifest.json", "aa", False),
+        pinned_file_repository_name("npm", "request", "https://b.example/x?y=1"): ("https://b.example/x?y=1", "bb", False),
+        pinned_file_repository_name("npm", "request", "https://e.example/fallback"): ("https://e.example/fallback", "ee", True),
+        pinned_file_repository_name("npm", "request", "https://f.example/not-optional"): ("https://f.example/not-optional", "ff", False),
+    })
+    env.expect.that_dict(pinned_files("npm", "plugin", {"https://a.example/x": {"optional": True, "sha256": "aa"}}, _fail = errors.append)).contains_exactly({
+        pinned_file_repository_name("npm", "plugin", "https://a.example/x"): ("https://a.example/x", "aa", False),
+    })
+    env.expect.that_bool(pinned_file_repository_name("npm", "plugin", "https://a.example/x") != pinned_file_repository_name("npm", "request", "https://a.example/x")).equals(True)
+    env.expect.that_dict(pinned_files("npm", "plugin", None, _fail = errors.append)).contains_exactly({})
+    env.expect.that_dict(pinned_files("npm", "plugin", ["https://a.example/x"], _fail = errors.append)).contains_exactly({})
+
+def _test_pinned_files_refuses_two_urls_given_one_name(env):
+    # Two URLs alike in their first 64 safe characters whose hashes are
+    # equal: Starlark hashes a string as Java's String.hashCode does, under
+    # which "Aa" and "BB" are equal.
+    prefix = "https://data.example/" + "a" * 64
+    errors = []
+    files = pinned_files("npm", "request", {prefix + "Aa": {"sha256": "1"}, prefix + "BB": {"sha256": "2"}}, _fail = errors.append)
+
+    env.expect.that_collection(errors).contains_exactly([
+        "yarn.install(name = \"npm\"): the pin file's {} and {} are given the same repository name; report this to rules_yarn.".format(prefix + "Aa", prefix + "BB"),
+    ])
+    env.expect.that_bool(files == None).equals(True)
 
 # `rules_testing`'s `unit_test` takes no size, so its tests default to
 # MODERATE and every run warns that a test finishing instantly is oversized.
@@ -306,7 +365,11 @@ def extensions_test_suite(name):
         "test_install_in_a_dependency_fails": _test_install_in_a_dependency_fails,
         "test_install_is_reported_like_a_distribution": _test_install_is_reported_like_a_distribution,
         "test_install_named_like_a_distribution_fails": _test_install_named_like_a_distribution_fails,
+        "test_install_pin_repository_is_reported_with_it": _test_install_pin_repository_is_reported_with_it,
+        "test_install_whose_pin_repository_is_taken_fails": _test_install_whose_pin_repository_is_taken_fails,
         "test_install_naming_an_unknown_distribution_fails": _test_install_naming_an_unknown_distribution_fails,
+        "test_pinned_files_names_a_repository_for_each_well_formed_pin": _test_pinned_files_names_a_repository_for_each_well_formed_pin,
+        "test_pinned_files_refuses_two_urls_given_one_name": _test_pinned_files_refuses_two_urls_given_one_name,
         "test_development_declaration_is_reported_as_development": _test_development_declaration_is_reported_as_development,
         "test_each_repository_is_reported_once": _test_each_repository_is_reported_once,
         "test_identical_declarations_create_one_repository": _test_identical_declarations_create_one_repository,

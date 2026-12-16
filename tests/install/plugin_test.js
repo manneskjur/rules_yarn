@@ -52,7 +52,7 @@ function yarn(dir, settings, args, extra = {}, allowFailure = false) {
 }
 
 const install = (dir, settings, allowFailure = false) => yarn(dir, settings, ["install", "--immutable", "--mode=skip-build"], {YARN_NODE_LINKER: "pnpm"}, allowFailure);
-const withLayout = (file, plugin = PLUGIN) => installSettings({loopback: null, architectures: {}, plugin, layout: file, verifyLinks: true});
+const withLayout = (file, plugin = PLUGIN) => installSettings({projectPlugins: [], requests: null, loopback: null, architectures: {}, plugin, layout: file, verifyLinks: true});
 
 // Every link under the root's and the workspaces' node_modules, read from
 // disk, by path under the project to its target, resolved under the project.
@@ -94,7 +94,7 @@ test("the hook reports what the install laid out: each package where Yarn put it
 
 test("without a layout path the hook writes nothing", () => {
   const {dir} = project();
-  install(dir, installSettings({loopback: null, architectures: {}, plugin: PLUGIN, layout: null, verifyLinks: null}));
+  install(dir, installSettings({projectPlugins: [], requests: null, loopback: null, architectures: {}, plugin: PLUGIN, layout: null, verifyLinks: null}));
   assert.deepEqual(fs.readdirSync(dir).filter((n) => n.endsWith(".json")), []);
 });
 
@@ -146,7 +146,7 @@ test("the lockfile command lists each npm: entry with its name and version, and 
     "git@https://github.com/org/git.git#commit=abc",
   ].map(entry).join(""));
   const output = path.join(dir, "npm.json");
-  yarn(dir, installSettings({loopback: null, architectures: {}, plugin: PLUGIN, layout: null, verifyLinks: null}), ["rules-yarn-lockfile", "--output", output]);
+  yarn(dir, installSettings({projectPlugins: [], requests: null, loopback: null, architectures: {}, plugin: PLUGIN, layout: null, verifyLinks: null}), ["rules-yarn-lockfile", "--output", output]);
   assert.deepEqual(pluginOutput(output, "list", ""), {version: OUTPUT_VERSION, errors: [], npm: [
     {resolution: "@s/x@npm:1.0.0-beta.1", ident: "@s/x", version: "1.0.0-beta.1"},
     {resolution: "is-number@npm:7.0.0", ident: "is-number", version: "7.0.0"},
@@ -182,7 +182,7 @@ test.after(() => {
 
 const ARCHITECTURES = {os: ["linux"], cpu: ["x64"], libc: ["glibc"]};
 const registrySettings = (layout, plugins = [PLUGIN], verifyLinks = true) => ({
-  ...installSettings({loopback: registryUrl(), architectures: ARCHITECTURES, plugin: PLUGIN, layout, verifyLinks: layout === null ? null : verifyLinks}),
+  ...installSettings({projectPlugins: [], requests: null, loopback: registryUrl(), architectures: ARCHITECTURES, plugin: PLUGIN, layout, verifyLinks: layout === null ? null : verifyLinks}),
   plugins: plugins.map((p) => ({path: p})),
 });
 

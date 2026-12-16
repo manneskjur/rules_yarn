@@ -389,6 +389,39 @@ sh_test(
 )
 
 sh_test(
+    name = "project_plugins_test",
+    size = "medium",
+    srcs = ["node_test.sh"],
+    args = [
+        "$(rlocationpath @nodejs//:node_bin)",
+        "$(rlocationpath project_plugins_test.js)",
+        "JS_YAML=$(rlocationpath @js_yaml//:index.js)",
+        "YARN_JS=$(rlocationpath @yarn)",
+    ],
+    data = [
+        "project_plugins_test.js",
+        "testdata/request_plugin.cjs",
+        "//yarn/private/install:archive.js",
+        "//yarn/private/install:builds.js",
+        "//yarn/private/install:check.js",
+        "//yarn/private/install:driver.js",
+        "//yarn/private/install:extract.js",
+        "//yarn/private/install:layout.js",
+        "//yarn/private/install:pin.cjs",
+        "//yarn/private/install:plugin.cjs",
+        "//yarn/private/install:production.js",
+        "//yarn/private/install:state.js",
+        "//yarn/private/install:syml.js",
+        "//yarn/private/install:yarnrc.js",
+        "@js_yaml",
+        "@js_yaml//:index.js",
+        "@nodejs//:node_bin",
+        "@yarn",
+    ],
+    deps = ["@bazel_tools//tools/bash/runfiles"],
+)
+
+sh_test(
     name = "plugin_test",
     size = "medium",
     srcs = ["node_test.sh"],

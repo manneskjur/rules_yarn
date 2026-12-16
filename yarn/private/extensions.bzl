@@ -1,5 +1,7 @@
 """Implementation of the `yarn` module extension."""
 
+load("//yarn/private/install:pin_repository.bzl", "pin_repository_name", "yarn_pin_repository")
+load("//yarn/private/install:pinned_file.bzl", "yarn_pinned_file")
 load("//yarn/private/install:repository.bzl", "yarn_install_repository")
 load("//yarn/private/install:tarball.bzl", "yarn_tarball")
 load(":repositories.bzl", "yarn_distribution")
@@ -127,6 +129,18 @@ def select_installs(module_ctx, *, distributions, _fail = fail):
                 ))
                 return None
             installs[tag.name] = tag
+
+    # Each install's pin target is in a repository of its own, which takes a
+    # name next to the install's.
+    for name in installs:
+        pin = pin_repository_name(name)
+        if pin in installs or pin in distributions:
+            _fail((
+                "yarn.install(name = \"{name}\") in the root module: its pin target is in the repository " +
+                "\"{pin}\", which is already the name of another repository the yarn extension creates. " +
+                "Give the install, or the other repository, another name."
+            ).format(name = name, pin = pin))
+            return None
     return installs
 
 def root_repositories(module_ctx, selected):
@@ -153,14 +167,18 @@ def root_repositories(module_ctx, selected):
     for module in module_ctx.modules:
         if not module.is_root:
             continue
-        for tag in module.tags.distribution + module.tags.install:
+
+        # An install's pin repository is declared with it.
+        declared = [(tag, [tag.name]) for tag in module.tags.distribution] + [(tag, [tag.name, pin_repository_name(tag.name)]) for tag in module.tags.install]
+        for tag, names in declared:
             if tag.name not in selected:
                 continue
-            if module_ctx.is_dev_dependency(tag):
-                if tag.name not in dev:
-                    dev.append(tag.name)
-            elif tag.name not in direct:
-                direct.append(tag.name)
+            for name in names:
+                if module_ctx.is_dev_dependency(tag):
+                    if name not in dev:
+                        dev.append(name)
+                elif name not in direct:
+                    direct.append(name)
     return direct, [name for name in dev if name not in direct]
 
 def tarball_repository_name(install, resolution):
@@ -176,6 +194,53 @@ def tarball_repository_name(install, resolution):
     """
     safe = "".join([c if c.isalnum() or c in "-._" else "_" for c in resolution.elems()])
     return "{}__{}_{}".format(install, safe, "%x" % (hash(resolution) & 0xffffffff))
+
+def pinned_file_repository_name(install, kind, url):
+    """The name of the repository holding one file an install's pin file pins by URL.
+
+    Args:
+        install: The install's repository name.
+        kind: `plugin` for an external Yarn plugin, `request` for the answer
+            to a network request.
+        url: The URL the file is pinned for.
+
+    Returns:
+        A repository name valid whatever characters the URL holds, short
+        enough for a directory name whatever its length, and distinct for
+        distinct URLs of one kind, which `pinned_files` checks.
+    """
+    safe = "".join([c if c.isalnum() or c in "-._" else "_" for c in url.elems()])
+    return "{}___{}_{}_{}".format(install, kind, safe[:64], "%x" % (hash(url) & 0xffffffff))
+
+def pinned_files(install, kind, pinned, _fail = fail):
+    """The files of one kind a pin file pins by URL, as repositories to create.
+
+    Args:
+        install: The install's repository name.
+        kind: `plugin` or `request`, which pin file section `pinned` is.
+        pinned: That section: each URL to `{"sha256": <hex>}`, a request's
+            with `"optional": true` when the pin target did not request it
+            again while checking. A missing or malformed section, or entry,
+            pins nothing; the install then refuses what needs it, naming the
+            pin target. Only `true` makes an entry optional.
+        _fail: Called with an error message instead of `fail` in unit tests.
+
+    Returns:
+        A dict of repository names to `(url, sha256, optional)`, or None
+        after `_fail` is called.
+    """
+    out = {}
+    if type(pinned) != "dict":
+        return out
+    for url, pin in sorted(pinned.items()):
+        if type(pin) != "dict" or type(pin.get("sha256")) != "string":
+            continue
+        name = pinned_file_repository_name(install, kind, url)
+        if name in out:
+            _fail("yarn.install(name = \"{}\"): the pin file's {} and {} are given the same repository name; report this to rules_yarn.".format(install, out[name][0], url))
+            return None
+        out[name] = (url, pin["sha256"], kind == "request" and pin.get("optional") == True)
+    return out
 
 def host_of(os_name, os_arch, ldd, case_sensitive):
     """The host as the install repository's `host` attribute names it.
@@ -240,8 +305,8 @@ def _host(module_ctx):
 
 def _create_install(module_ctx, name, tag, version, host):
     # A pin file that is missing, empty or not a pin file yields no tarballs;
-    # the install repository then reports why, and its `pin` target, which
-    # writes the file, still runs. `watch` (Bazel 8.3.0
+    # the install repository then reports why, and the pin target, which
+    # writes the file, still runs from its own repository. `watch` (Bazel 8.3.0
     # StarlarkBaseExternalContext.java) covers the file starting to exist.
     pins_path = module_ctx.path(tag.pins)
     module_ctx.watch(pins_path)
@@ -255,18 +320,54 @@ def _create_install(module_ctx, name, tag, version, host):
         repository = tarball_repository_name(name, resolution)
         yarn_tarball(name = repository, url = pin["url"], integrity = pin["integrity"])
         tarballs["@{}//:package.tgz".format(repository)] = resolution
-    yarn_install_repository(
-        name = name,
-        build = tag.build,
+
+    # The external plugins' downloads and the network requests' answers the
+    # pin file pins, each fetched by Bazel by its SHA-256.
+    # An optional answer's repository is named by its status, which says
+    # whether Bazel could fetch it.
+    downloads = {"optional": {}}
+    for kind, section in [("plugin", "plugins"), ("request", "requests")]:
+        files = pinned_files(name, kind, pins.get(section) if type(pins) == "dict" and pins.get("version") == 1 else None)
+        downloads[kind] = {}
+        for repository, (url, sha256, optional) in files.items():
+            yarn_pinned_file(name = repository, install_name = name, url = url, sha256 = sha256, optional = optional)
+            if optional:
+                downloads["optional"]["@{}//:status.json".format(repository)] = url
+            else:
+                downloads[kind]["@{}//:file".format(repository)] = url
+    yarn_pin_repository(
+        name = pin_repository_name(name),
         distribution = tag.distribution,
-        hoisted = tag.hoisted,
-        host = host,
+        external_plugins = tag.external_plugins,
         install_name = name,
+        local_plugins = tag.local_plugins,
         lockfile = tag.lockfile,
         package_json = tag.package_json,
         patches = tag.patches,
         pins = tag.pins,
+        plugin_inputs = tag.plugin_inputs,
+        supported_architectures = tag.supported_architectures,
+        yarn = "@{}//:yarn.js".format(tag.distribution),
+        yarnrc = tag.yarnrc,
+    )
+    yarn_install_repository(
+        name = name,
+        build = tag.build,
+        distribution = tag.distribution,
+        external_plugins = tag.external_plugins,
+        hoisted = tag.hoisted,
+        host = host,
+        install_name = name,
+        local_plugins = tag.local_plugins,
+        lockfile = tag.lockfile,
+        package_json = tag.package_json,
+        patches = tag.patches,
+        pins = tag.pins,
+        plugin_files = downloads["plugin"],
+        plugin_inputs = tag.plugin_inputs,
         production = tag.production,
+        optional_request_files = downloads["optional"],
+        request_files = downloads["request"],
         sources = str(tag.sources) if tag.sources else "",
         supported_architectures = tag.supported_architectures,
         tarballs = tarballs,
@@ -320,7 +421,7 @@ _install = tag_class(
     doc = """Installs a Yarn project's locked dependencies as Bazel artifacts.
 
 Every package from a registry is fetched by Bazel with the integrity recorded
-in `pins`, a file `bazel run @<name>//:pin` writes and the project commits.
+in `pins`, a file `bazel run @<name>_pin//:pin` writes and the project commits.
 The pinned Yarn lays the packages out offline, from those verified tarballs,
 and each package becomes its own Bazel artifact.
 """,
@@ -344,11 +445,22 @@ The project's workspaces are the ones the selected Yarn discovers from its `work
             mandatory = True,
         ),
         "pins": attr.label(
-            doc = "The pin file `bazel run @<name>//:pin` writes, recording a tarball URL and SHA-512 integrity for every npm: entry of the lockfile.",
+            doc = "The pin file `bazel run @<name>_pin//:pin` writes, recording a tarball URL and SHA-512 integrity for every npm: entry of the lockfile, and, for a project whose `.yarnrc.yml` lists Yarn plugins, under `external_plugins` the SHA-256 of what each plugin entry's `spec` serves, and, when the install loads every listed plugin, of the answer to each network request Yarn makes resolving the project under the install's conditions, checked by resolving again with only those answers, each fetched only when the install uses it (see the README's \"Project plugins\").",
             mandatory = True,
         ),
         "yarnrc": attr.label(
-            doc = "The project's .yarnrc.yml, if it has one. Only the settings that shape a locked install are taken from it; the file itself never reaches Yarn.",
+            doc = "The project's .yarnrc.yml, if it has one. Only the settings that shape a locked install are taken from it, and the plugins its `plugins` lists when `local_plugins` or `external_plugins` enables them; the file itself never reaches Yarn.",
+        ),
+        "local_plugins": attr.bool(
+            doc = """Whether to load the project's local Yarn plugins: each entry of `.yarnrc.yml`'s `plugins` whose path, resolved against the file's directory, is inside the project and has a file there, which is what Yarn loads (as `yarn plugin import` leaves a plugin under `.yarn/plugins`). The file is an input of the install, loaded by the install's Yarn as Yarn loads it, after rules_yarn's own plugin, with its entry's `checksum`, when given, checked. Off, a project that lists one fails to fetch, naming this attribute. Each request the plugin makes through Yarn's `httpUtils` is answered from the pin file (see the README's "Project plugins"); one it makes another way is not gated, and the repository rule is not sandboxed, so enabling this trusts the plugin's code, the network included. The pin target holds to it as the install does, running and downloading only the plugins the install would load. Off by default.""",
+            default = False,
+        ),
+        "external_plugins": attr.bool(
+            doc = """Whether to load the project's external Yarn plugins: each entry of `.yarnrc.yml`'s `plugins` whose path is inside the project with no file there, which Yarn downloads from the entry's `spec`. The pin target pins that URL by its SHA-256; the install takes the file through Bazel's downloader and repository cache, checks the entry's `checksum` with Yarn's own function, and puts it where Yarn would have downloaded it to; it is never fetched live. A file at the plugin's path that is byte for byte that download, as Yarn leaves one in the checkout, is loaded as this plugin too. Off, a project that lists one fails to fetch, naming this attribute. An entry whose path is outside the project is refused whatever this says: Yarn would load it from, or download it to, a file the install cannot declare. Like `local_plugins`, enabling this trusts the plugin's code, the network included. Off by default.""",
+            default = False,
+        ),
+        "plugin_inputs": attr.label_list(
+            doc = "Source files of the project its Yarn plugins read, such as a `backstage.json`, each staged into the install's copy of the project at its path relative to `package_json` and an input of the install, and staged again by the pin target when it records the plugins' requests. Each label names a file: a directory, a `filegroup` or another rule is refused, since a repository rule reads only source files, and so is a file outside the project. Yarn publishes no way to learn which files a plugin reads, so they are listed here.",
         ),
         "sources": attr.label(
             doc = """A target whose files are the project's own files, typically a `filegroup` globbing the project.

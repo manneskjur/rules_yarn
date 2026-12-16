@@ -104,9 +104,9 @@ writes the project directory, its caches, and the network exactly as it would
 outside Bazel, and the rule's own documentation says so.
 
 That is also why the one `yarn_binary` the ruleset itself generates is a tool
-run by hand rather than part of a build: each install repository declares
-`pin`, a `yarn_binary` whose entry point is the pin program, so that
-`bazel run @<name>//:pin` runs it with the selected Yarn beside it, in the
+run by hand rather than part of a build: each install's pin repository
+declares `pin`, a `yarn_binary` whose entry point is the pin program, so that
+`bazel run @<name>_pin//:pin` runs it with the selected Yarn beside it, in the
 developer's checkout, with the developer's configuration — what refreshing a
 pin file needs. See [Installing a project's
 dependencies](dependency-installation.md).

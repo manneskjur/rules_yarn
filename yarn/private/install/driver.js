@@ -1,5 +1,5 @@
 "use strict";
-// The layout driver, run by the install repository rule in three steps.
+// The layout driver, run by the install repository rule in four steps.
 //
 //   node driver.js workspaces <config.json>
 //     Asks Yarn which workspaces the project in its checkout has, through
@@ -7,6 +7,14 @@
 //     scratch directory, and writes <out>/workspaces.json: {"errors": [...]}
 //     or {"errors": [], "workspaces": [{"path": <dir>, "patterns": [...]},
 //     ...]}, the root's included, sorted by directory.
+//
+//   node driver.js plugins <config.json>
+//     Asks Yarn which plugins the project's `.yarnrc.yml` has it load, local
+//     or external, through rules_yarn's plugin (plugin.cjs,
+//     `rules-yarn-plugins`), run in a scratch directory with no plugin of the
+//     project loaded, and writes <out>/plugins.json: {"errors": [...]} or
+//     {"errors": [], "plugins": [{"path", "given", "kind", "spec",
+//     "checksum", "source"}, ...]}, in the file's order.
 //
 //   node driver.js plan <config.json>
 //     Reads and checks the project, and writes <out>/plan.json:
@@ -26,6 +34,18 @@
 //     `hoisted` is true, runs Yarn's install of the whole project with the
 //     node-modules linker and writes <out>/hoisted.json, the layout as data.
 //
+// And for the pin target (pin.cjs), which calls it in-process:
+//
+//   record(config)
+//     Records the network requests the project's plugins make while Yarn
+//     resolves the project from its lockfile, in a copy of the project
+//     staged as the install stages it, under the install's settings and
+//     environment, then resolves again in a fresh copy as the install's plan
+//     does, answering only what was recorded: a request that check refuses
+//     fails the pin, and a recorded one it never makes is not pinned, so the
+//     pins are what the install's plan requests. Only rules_yarn's recorder
+//     reaches the network, with the developer's transport settings.
+//
 // The configuration is written by the repository rule; design.md, "Yarn
 // computes the layout, offline, from the ruleset's configuration", is the
 // account of every step.
@@ -39,7 +59,7 @@ const archive = require("./archive.js");
 const extract = require("./extract.js");
 const {deriveLayout} = require("./layout.js");
 const {buildErrors} = require("./builds.js");
-const {OUTPUT_VERSION} = require("./plugin.cjs");
+const {OUTPUT_VERSION, redacted, redactMessage} = require("./plugin.cjs");
 const {byBytes, deriveHoisted, deriveProduction, hoistedListing, hoistedRefusals, productionRefusals} = require("./production.js");
 const {keepState} = require("./state.js");
 const {CARRIED, carriedFiles} = require("./yarnrc.js");
@@ -140,6 +160,8 @@ function load(config) {
   if (packageJson === null || typeof packageJson !== "object" || Array.isArray(packageJson)) {
     return {errors: ["package.json is not a JSON object"]};
   }
+  const secrets = config.secrets ?? [];
+  const shown = (url) => redacted(url, secrets);
   let carried = null;
   if (config.yarnrc) {
     try {
@@ -152,7 +174,7 @@ function load(config) {
   try {
     pinsText = fs.readFileSync(config.pins, "utf8");
   } catch (e) {
-    if (e.code === "ENOENT") return {errors: [`the pin file does not exist; run \`bazel run @${config.installName}//:pin\``]};
+    if (e.code === "ENOENT") return {errors: [`the pin file does not exist; run \`bazel run @${config.installName}_pin//:pin\``]};
     return {errors: [`the pin file cannot be read (${e.message})`]};
   }
   let pins = {version: 1, packages: {}};
@@ -160,11 +182,11 @@ function load(config) {
     try {
       pins = JSON.parse(pinsText);
     } catch (e) {
-      return {errors: [`the pin file cannot be read as JSON (${e.message}); run \`bazel run @${config.installName}//:pin\``]};
+      return {errors: [`the pin file cannot be read as JSON (${e.message}); run \`bazel run @${config.installName}_pin//:pin\``]};
     }
   }
   if (pinsText.trim() === "") {
-    errors.unshift(`the pin file is empty; run \`bazel run @${config.installName}//:pin\``);
+    errors.unshift(`the pin file is empty; run \`bazel run @${config.installName}_pin//:pin\``);
   }
   // The workspaces named in `production`, by the name Yarn knows each by.
   // Refused here, before any Yarn run, are what a production focus or the
@@ -172,6 +194,9 @@ function load(config) {
   // reads no workspace manifest here.
   if (typeof config.hoisted !== "boolean") errors.push("the driver configuration gives `hoisted` as neither true nor false");
   if (typeof config.verifyLinks !== "boolean") errors.push("the driver configuration gives `verifyLinks` as neither true nor false");
+  if (!Array.isArray(config.projectPlugins) || !config.projectPlugins.every((p) => typeof p === "string")) errors.push("the driver configuration gives `projectPlugins` as no list of paths");
+  if (config.requests === null || typeof config.requests !== "object" || Array.isArray(config.requests)) errors.push("the driver configuration gives `requests` as no mapping of URLs to files");
+  if (config.unfetchedRequests === null || typeof config.unfetchedRequests !== "object" || Array.isArray(config.unfetchedRequests) || !Object.values(config.unfetchedRequests).every((u) => u !== null && typeof u === "object" && typeof u.why === "string" && typeof u.repository === "string")) errors.push("the driver configuration gives `unfetchedRequests` as no mapping of URLs to {why, repository}");
   const hoisted = config.hoisted === true;
   const manifests = {".": packageJson};
   for (const workspace of (config.production || []).length > 0 || hoisted ? config.workspaces : []) {
@@ -250,7 +275,8 @@ function plan(config) {
   copyProject(config.project, project);
   for (const dir of ["home", "global", "cache", "tmp"]) fs.mkdirSync(path.join(work, dir), {recursive: true});
   const rcName = rcFilename();
-  writeSettings(work, project, rcName, loaded.carried, installSettings({loopback: null, architectures: config.architectures, layout: null, plugin: config.plugin, verifyLinks: null}));
+  const requests = servedRequests(work, null, config);
+  writeSettings(work, project, rcName, loaded.carried, installSettings({loopback: null, architectures: config.architectures, layout: null, plugin: config.plugin, verifyLinks: null, ...projectPluginSettings(config, project, requests)}));
   const input = path.join(work, "input.json");
   const output = path.join(work, "output.json");
   fs.writeFileSync(input, JSON.stringify({
@@ -260,6 +286,7 @@ function plan(config) {
     build: config.build,
     installName: config.installName,
     yarnVersion: config.yarnVersion,
+    yarnrc: config.yarnrc,
   }));
   const result = cp.spawnSync(process.execPath, [config.yarn, "rules-yarn-plan", "--input", input, "--output", output], {
     cwd: project,
@@ -270,6 +297,8 @@ function plan(config) {
   const yarnOutput = `${result.stdout ?? ""}${result.stderr ?? ""}${result.error ? result.error.message : ""}`;
   let planned;
   try {
+    const refused = requests && requests.refused();
+    if (refused && refused.length > 0) throw new Error(refusedRequests(refused, config));
     if (result.status !== 0) throw new Error(`Yarn could not read the project for the install's checks:\n${yarnOutput}`);
     planned = pluginOutput(output, "plan", yarnOutput);
   } catch (e) {
@@ -294,7 +323,7 @@ function workspaces(config) {
   fs.rmSync(work, {recursive: true, force: true});
   for (const dir of ["home", "global", "cache", "tmp", "run"]) fs.mkdirSync(path.join(work, dir), {recursive: true});
   const rcName = rcFilename();
-  fs.writeFileSync(path.join(work, "run", rcName), JSON.stringify(installSettings({loopback: null, architectures: null, plugin: config.plugin, layout: null, verifyLinks: null}), null, 1));
+  fs.writeFileSync(path.join(work, "run", rcName), JSON.stringify(installSettings({loopback: null, architectures: null, plugin: config.plugin, layout: null, verifyLinks: null, projectPlugins: [], requests: null}), null, 1));
   const output = path.join(work, "output.json");
   const result = cp.spawnSync(process.execPath, [config.yarn, "rules-yarn-workspaces", "--project", config.project, "--output", output], {
     cwd: path.join(work, "run"),
@@ -313,6 +342,208 @@ function workspaces(config) {
   } finally {
     fs.rmSync(work, {recursive: true, force: true});
   }
+}
+
+// The plugins the project's `.yarnrc.yml` (`config.yarnrc`, in the checkout,
+// or null) has Yarn load, which Yarn reads (check.js, `projectPlugins`): the
+// plugin's `rules-yarn-plugins`, in a scratch directory under `config.out`
+// holding only the install's settings, so that no plugin of the project, nor
+// anything above the checkout, is loaded. `config.downloads` is the file
+// pinned for each external plugin's URL, whose checksum Yarn checks.
+function plugins(config) {
+  if (typeof config.plugin !== "string" || !fs.existsSync(config.plugin)) {
+    return {errors: [`rules_yarn's Yarn plugin is not at ${config.plugin}, so Yarn cannot read the project for the install`]};
+  }
+  if (config.downloads === null || typeof config.downloads !== "object" || Array.isArray(config.downloads)) {
+    return {errors: ["the driver configuration gives `downloads` as no mapping of URLs to files"]};
+  }
+  const work = path.join(config.out, "plugins");
+  fs.rmSync(work, {recursive: true, force: true});
+  for (const dir of ["home", "global", "cache", "tmp", "run"]) fs.mkdirSync(path.join(work, dir), {recursive: true});
+  const rcName = rcFilename();
+  fs.writeFileSync(path.join(work, "run", rcName), JSON.stringify(installSettings({loopback: null, architectures: null, plugin: config.plugin, layout: null, verifyLinks: null, projectPlugins: [], requests: null}), null, 1));
+  const input = path.join(work, "input.json");
+  const output = path.join(work, "output.json");
+  fs.writeFileSync(input, JSON.stringify({rc: config.yarnrc, project: config.project, downloads: config.downloads}));
+  const result = cp.spawnSync(process.execPath, [config.yarn, "rules-yarn-plugins", "--input", input, "--output", output], {
+    cwd: path.join(work, "run"),
+    env: yarnEnvironment(work, rcName),
+    encoding: "utf8",
+    maxBuffer: 1 << 30,
+  });
+  const yarnOutput = `${result.stdout ?? ""}${result.stderr ?? ""}${result.error ? result.error.message : ""}`;
+  try {
+    if (result.status !== 0) throw new Error(`Yarn could not read the project's plugins:\n${yarnOutput}`);
+    const read = pluginOutput(output, "list of plugins", yarnOutput);
+    if (read.errors.length > 0) return {errors: read.errors};
+    return {errors: [], plugins: read.plugins};
+  } catch (e) {
+    return {errors: [e.message]};
+  } finally {
+    fs.rmSync(work, {recursive: true, force: true});
+  }
+}
+
+// The file rules_yarn's hook answers requests from in a run that loads the
+// project's plugins, under `work`, or null for an install that loads none:
+// the file pinned for each URL (`served`, by default `config.requests`), the
+// loopback registry's origin, whose requests the hook passes on to Yarn, and
+// two files it writes URLs to: of every other request, which `refused` reads
+// back, and of every one it answered, which `used` reads back. A refused
+// request fails the install even when the plugin that made it recovers.
+function servedRequests(work, loopback, config, served = config.requests) {
+  if (config.projectPlugins.length === 0) return null;
+  const file = path.join(work, "requests.json");
+  const refused = path.join(work, "refused-requests.txt");
+  const used = path.join(work, "used-requests.txt");
+  fs.writeFileSync(refused, "");
+  fs.writeFileSync(used, "");
+  fs.writeFileSync(file, JSON.stringify({loopback: loopback === null ? null : new URL(loopback).origin, served, refused, used}));
+  return {file, refused: () => urlsIn(refused), used: () => urlsIn(used)};
+}
+
+// The distinct URLs written to `file`, one per line, in order.
+const urlsIn = (file) => [...new Set(fs.readFileSync(file, "utf8").split("\n").filter((l) => l !== ""))];
+
+// Why the install refused `urls`: each optional answer Bazel could not fetch
+// (`config.unfetchedRequests`, <url>: {why, repository}, the repository
+// that fetches it) is named so; any other, the pin
+// file records no answer for. Each URL as a message may show it (plugin.cjs,
+// `redacted`).
+function refusedRequests(urls, config) {
+  const unfetched = config.unfetchedRequests ?? {};
+  const missing = urls.filter((url) => Object.hasOwn(unfetched, url));
+  const unpinned = urls.filter((url) => !Object.hasOwn(unfetched, url));
+  const parts = [];
+  if (unpinned.length > 0) {
+    const [them, they, are] = unpinned.length > 1 ? ["them", "they", "are"] : ["it", "it", "is"];
+    parts.push(`Yarn, or a Yarn plugin of the project, requested ${unpinned.map((u) => redacted(u)).join(", ")}, which the pin file records no answer for, and the install refused ${them}. The install answers only the requests \`bazel run @${config.installName}_pin//:pin\` recorded, under the install's own settings and environment, while Yarn resolved the project from its lockfile, checked by resolving it again with only those answers. If the project, its plugins or what they read changed since the pin file was written, run the pin target. Otherwise ${they} ${are} made only while Yarn fetches or links, or with a URL that differs from run to run, which the pin target does not record and the install cannot answer.`);
+  }
+  for (const url of missing) {
+    parts.push(`Yarn, or a Yarn plugin of the project, requested ${redacted(url)}, whose answer the pin file records as optional, since resolving again while pinning did not request it, and Bazel could not fetch it (${redactMessage(unfetched[url].why)}), so the install refused it. Bazel keeps that outcome: once the URL can be fetched, run \`bazel fetch --force --repo=${unfetched[url].repository}\` and build again, or run \`bazel run @${config.installName}_pin//:pin\`, which pins it as required if resolving requests it.`);
+  }
+  return parts.join(" ");
+}
+
+// The requests the project's plugins make while Yarn resolves the project
+// from its lockfile, for the pin target, pinned by construction: recorded by
+// rules_yarn's plugin (`rules-yarn-record`), then checked by resolving again
+// as the install's plan does (`rules-yarn-resolve`), in a fresh copy, with
+// only the recorded answers served. A request the check refuses fails the
+// pin, naming why it was not recorded when it failed then. Every recorded
+// request is pinned: those the check made again as required, whose answer
+// the install must fetch, and the others, which a plugin made in one run and
+// not another (a fallback raced against a slow answer), as optional, whose
+// answer the install serves only when Bazel could fetch it. A request made
+// after Yarn finished resolving, which neither run waits for, fails the pin
+// too, and so does a URL recorded with two different answers (plugin.cjs,
+// `record`). URLs in messages are redacted of `config.secrets`, the
+// developer's secret settings, and of credential-named parameters'
+// values. `config`:
+//
+// - out: a scratch directory, which is emptied;
+// - project: the project, staged as the install stages it (pin.cjs);
+// - yarnrc: the project's `.yarnrc.yml`, or null, whose carried settings
+//   the runs are given as the install's are (yarnrc.js);
+// - jsYaml, plugin, yarn: as for `plan`;
+// - projectPlugins: the project's plugins, by their paths in `project`;
+// - architectures: the install's `supported_architectures`;
+// - transport: the developer's transport settings (`rules-yarn-transport`),
+//   which only the recorder's own requests are made with.
+//
+// Returns {errors} or {errors: [], requests: {<url>: {sha256} or {sha256,
+// optional: true}}, failed: [{url, error}]}, with the requests that failed
+// when recorded, which the check did not make again.
+function record(config) {
+  if (typeof config.plugin !== "string" || !fs.existsSync(config.plugin)) {
+    return {errors: [`rules_yarn's Yarn plugin is not at ${config.plugin}, so Yarn cannot record the project's requests`]};
+  }
+  const secrets = config.secrets ?? [];
+  const shown = (url) => redacted(url, secrets);
+  let carried = null;
+  if (config.yarnrc) {
+    try {
+      carried = carriedFiles(fs.readFileSync(config.yarnrc, "utf8"), require(config.jsYaml));
+    } catch (e) {
+      return {errors: [e.message]};
+    }
+  }
+  const work = path.join(config.out, "record");
+  fs.rmSync(work, {recursive: true, force: true});
+  const answers = path.join(work, "answers");
+  fs.mkdirSync(answers, {recursive: true});
+  try {
+    // A run of `command` in a fresh copy of the project under `work/<name>`,
+    // with the install's settings, whose requests file `writeRequests(dir)`
+    // writes; returns the plugin's output.
+    const run = (name, command, writeRequests, input) => {
+      const dir = path.join(work, name);
+      const project = path.join(dir, "project");
+      copyProject(config.project, project);
+      for (const sub of ["home", "global", "cache", "tmp"]) fs.mkdirSync(path.join(dir, sub), {recursive: true});
+      const rcName = rcFilename();
+      const requests = writeRequests(dir, project);
+      writeSettings(dir, project, rcName, carried, installSettings({
+        loopback: null,
+        architectures: config.architectures,
+        plugin: config.plugin,
+        layout: null,
+        verifyLinks: null,
+        projectPlugins: config.projectPlugins.map((p) => path.join(project, p)),
+        requests,
+      }));
+      const output = path.join(dir, "output.json");
+      const args = [config.yarn, command, "--output", output];
+      if (input !== undefined) {
+        fs.writeFileSync(path.join(dir, "input.json"), JSON.stringify(input));
+        args.push("--input", path.join(dir, "input.json"));
+      }
+      const result = cp.spawnSync(process.execPath, args, {cwd: project, env: yarnEnvironment(dir, rcName), encoding: "utf8", maxBuffer: 1 << 30});
+      const yarnOutput = `${result.stdout ?? ""}${result.stderr ?? ""}${result.error ? result.error.message : ""}`;
+      if (result.status !== 0) throw new Error(`Yarn could not resolve the project from its lockfile for the pin target:\n${yarnOutput}`);
+      return pluginOutput(output, `${command} output`, yarnOutput);
+    };
+
+    const lateFile = path.join(work, "late-requests.txt");
+    fs.writeFileSync(lateFile, "");
+    const recorded = run("record", "rules-yarn-record", (dir) => {
+      const file = path.join(dir, "requests.json");
+      fs.writeFileSync(file, JSON.stringify({record: true, answers, late: lateFile}));
+      return file;
+    }, {transport: config.transport});
+    const lateUrls = urlsIn(lateFile);
+    if (lateUrls.length > 0) {
+      return {errors: [...recorded.errors, `Yarn, or a Yarn plugin of the project, requested ${lateUrls.map(shown).join(", ")} after Yarn finished resolving the project, without Yarn waiting for it; the pin target records only what Yarn waits for while it resolves, so the install could not answer it`]};
+    }
+    if (recorded.errors.length > 0) return {errors: recorded.errors};
+
+    let served = null;
+    const checked = run("check", "rules-yarn-resolve", (dir) => {
+      served = servedRequests(dir, null, config, Object.fromEntries(Object.entries(recorded.requests).map(([url, {sha256}]) => [url, path.join(answers, sha256)])));
+      return served.file;
+    });
+    const refused = served.refused();
+    if (refused.length > 0) {
+      const why = new Map(recorded.failed.map(({url, error}) => [url, error]));
+      const told = refused.map((url) => (why.has(url) ? `${shown(url)}, which failed when the pin target made it (${why.get(url)})` : `${shown(url)}, which was not requested while recording`));
+      return {errors: [`resolving the project again with only the answers it recorded, Yarn, or a Yarn plugin of the project, requested ${told.join("; ")}; the install would refuse ${refused.length > 1 ? "them" : "it"}, so the pin target pins nothing. Run it again once ${refused.length > 1 ? "they succeed" : "it succeeds"}; a request whose URL differs from run to run cannot be pinned`]};
+    }
+    if (checked.errors.length > 0) return {errors: checked.errors};
+    const used = new Set(served.used());
+    const requests = Object.fromEntries(Object.entries(recorded.requests).map(([url, {sha256}]) => [url, used.has(url) ? {sha256} : {sha256, optional: true}]));
+    return {errors: [], requests, failed: recorded.failed};
+  } catch (e) {
+    return {errors: [e.message]};
+  } finally {
+    fs.rmSync(work, {recursive: true, force: true});
+  }
+}
+
+// The settings that load the project's plugins in a run in `project`, a copy
+// of the staged project: each at its path in that copy, in the order
+// `.yarnrc.yml` lists them, and the requests file.
+function projectPluginSettings(config, project, requests) {
+  return {projectPlugins: config.projectPlugins.map((p) => path.join(project, p)), requests: requests === null ? null : requests.file};
 }
 
 function writeJson(file, value) {
@@ -358,8 +589,20 @@ function serve(tarballs, paths) {
 //   install whose layout is taken (which needs `plugin`);
 // - verifyLinks: with `layout`, whether the hook holds every link on disk to
 //   Yarn's model of the project (the install's `verify_links`), true or
-//   false and always written; without it, null.
-function installSettings({loopback, architectures, plugin, layout, verifyLinks}) {
+//   false and always written; without it, null;
+// - projectPlugins: the project's own plugins, by their paths, listed after
+//   rules_yarn's, so that Yarn loads them in the order `.yarnrc.yml` gives
+//   and rules_yarn's `wrapNetworkRequest` is the innermost (Configuration
+//   activates plugins in the order it loads them, and `reduceHook` wraps in
+//   that order); empty for a run that loads none;
+// - requests: with project plugins, the file that says how rules_yarn's
+//   hook handles their requests: answered (servedRequests) or, for the pin
+//   target, recorded (record); it needs `plugin`. Without, null.
+function installSettings({loopback, architectures, plugin, layout, verifyLinks, projectPlugins, requests}) {
+  if (!Array.isArray(projectPlugins)) throw new Error("installSettings needs `projectPlugins` as a list");
+  if (requests !== null && typeof requests !== "string") throw new Error("installSettings needs `requests` as a string or null");
+  if ((projectPlugins.length > 0) !== (requests !== null)) throw new Error("installSettings needs `requests` exactly when it loads project plugins");
+  if (requests !== null && plugin === null) throw new Error("installSettings cannot load project plugins without rules_yarn's plugin to answer their requests");
   for (const [name, value] of Object.entries({loopback, plugin, layout})) {
     if (value !== null && typeof value !== "string") throw new Error(`installSettings needs \`${name}\` as a string or null`);
   }
@@ -379,7 +622,8 @@ function installSettings({loopback, architectures, plugin, layout, verifyLinks})
   }
   rc.injectEnvironmentFiles = [];
   if (architectures !== null && Object.keys(architectures).length > 0) rc.supportedArchitectures = architectures;
-  if (plugin !== null) rc.plugins = [{path: plugin}];
+  if (plugin !== null) rc.plugins = [{path: plugin}, ...projectPlugins.map((p) => ({path: p}))];
+  if (requests !== null) rc.rulesYarnRequests = requests;
   if (layout !== null) {
     rc.rulesYarnLayoutPath = layout;
     rc.rulesYarnVerifyLinks = verifyLinks;
@@ -445,11 +689,22 @@ async function install(config) {
   try {
     const loopback = `http://127.0.0.1:${port}`;
     const rcName = rcFilename();
-    // Settings for a run of Yarn that installs: the install's own, or a
-    // production focus's or the hoisted layout's, which the plugin has no
-    // part in.
-    const settings = (layout) => installSettings({loopback, architectures: config.architectures, plugin: layout === null ? null : config.plugin, layout, verifyLinks: layout === null ? null : config.verifyLinks});
-    writeSettings(work, project, rcName, loaded.carried, settings(layoutFile));
+    const requests = servedRequests(work, loopback, config);
+    // Settings for a run of Yarn in `dir` that installs: the install's own,
+    // with the layout written, or a production focus's or the hoisted
+    // layout's, which the plugin has no part in but answering the project's
+    // plugins' requests.
+    const settings = (dir, layout) => installSettings({
+      loopback,
+      architectures: config.architectures,
+      plugin: layout === null && requests === null ? null : config.plugin,
+      layout,
+      verifyLinks: layout === null ? null : config.verifyLinks,
+      ...projectPluginSettings(config, dir, requests),
+    });
+    // The requests the project's plugins made that the install refused.
+    const refusedByHook = () => (requests === null ? [] : requests.refused());
+    writeSettings(work, project, rcName, loaded.carried, settings(project, layoutFile));
     const run = (cwd, env, args) => new Promise((resolve) => {
       const child = cp.spawn(process.execPath, [config.yarn, ...args], {cwd, env, stdio: ["ignore", "pipe", "pipe"]});
       let stdout = "", output = "";
@@ -500,12 +755,13 @@ async function install(config) {
     fs.rmSync(layoutFile, {force: true});
     const result = await yarn(["install", "--immutable", "--mode=skip-build", "--check-cache"]);
     installOutput = result.output;
+    if (refusedByHook().length > 0) return {errors: [refusedRequests(refusedByHook(), config), result.output]};
     if (refused.length > 0) {
       // A locked install asks only for tarballs. A request for anything else
       // is Yarn resolving a dependency the lockfile does not record.
       const metadata = refused.filter((r) => !r.includes("/-/"));
       if (metadata.length > 0) {
-        return {errors: [`yarn.lock does not resolve every dependency of the project, so the lockfile would have to be modified: Yarn asked for registry metadata (${metadata.join(", ")}), which a locked install never needs. Run \`yarn install\` in the project, then \`bazel run @${config.installName}//:pin\`.`]};
+        return {errors: [`yarn.lock does not resolve every dependency of the project, so the lockfile would have to be modified: Yarn asked for registry metadata (${metadata.join(", ")}), which a locked install never needs. Run \`yarn install\` in the project, then \`bazel run @${config.installName}_pin//:pin\`.`]};
       }
       return {errors: [`Yarn asked for a tarball no fetched package provides — ${refused.join(", ")}. If it is a platform package, name its platform in the install's \`supported_architectures\`.`, result.output]};
     }
@@ -523,9 +779,10 @@ async function install(config) {
     for (const [index, entry] of (config.production || []).entries()) {
       const dir = path.join(work, `production-${index}`);
       copyProject(config.project, dir);
-      fs.writeFileSync(path.join(dir, rcName), JSON.stringify(settings(null), null, 1));
+      fs.writeFileSync(path.join(dir, rcName), JSON.stringify(settings(dir, null), null, 1));
       const before = refused.length;
       const focus = await run(dir, {...env, YARN_NODE_LINKER: "node-modules"}, ["workspaces", "focus", loaded.focusNames[entry], "--production"]);
+      if (refusedByHook().length > 0) return {errors: [`\`production\` entry ${entry}: ${refusedRequests(refusedByHook(), config)}`, focus.output]};
       const asked = refused.slice(before);
       if (asked.length > 0) {
         const metadata = asked.filter((r) => !r.includes("/-/"));
@@ -545,9 +802,10 @@ async function install(config) {
     if (config.hoisted) {
       const dir = path.join(work, "hoisted");
       copyProject(config.project, dir);
-      fs.writeFileSync(path.join(dir, rcName), JSON.stringify(settings(null), null, 1));
+      fs.writeFileSync(path.join(dir, rcName), JSON.stringify(settings(dir, null), null, 1));
       const before = refused.length;
       const hoisted = await run(dir, {...env, YARN_NODE_LINKER: "node-modules"}, ["install", "--immutable", "--mode=skip-build"]);
+      if (refusedByHook().length > 0) return {errors: [`\`hoisted\`: ${refusedRequests(refusedByHook(), config)}`, hoisted.output]};
       const asked = refused.slice(before);
       if (asked.length > 0) {
         return {errors: [`\`hoisted\`: Yarn's install with the node-modules linker asked the registry for what the install did not fetch (${asked.join(", ")}), which the install's loopback registry refused.`, hoisted.output]};
@@ -803,6 +1061,14 @@ async function main() {
       result = unexpected(e);
     }
     writeJson(path.join(config.out, "workspaces.json"), {...result, errors: result.errors.map((e) => withoutPaths(e, config.paths))});
+  } else if (mode === "plugins") {
+    let result;
+    try {
+      result = plugins(config);
+    } catch (e) {
+      result = unexpected(e);
+    }
+    writeJson(path.join(config.out, "plugins.json"), {...result, errors: result.errors.map((e) => withoutPaths(e, config.paths))});
   } else if (mode === "plan") {
     let result;
     try {
@@ -830,7 +1096,7 @@ async function main() {
       writeJson(path.join(config.out, "layout.json"), result.layout);
     }
   } else {
-    throw new Error("usage: driver.js workspaces|plan|install <config.json>");
+    throw new Error("usage: driver.js workspaces|plugins|plan|install <config.json>");
   }
 }
 
@@ -841,4 +1107,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = {workspaces, plan, install, pluginOutput, hostOf, caseSensitive, reproducibility, withoutPaths, installSettings, keptInstallState, yarnEnvironment};
+module.exports = {workspaces, plugins, plan, record, install, servedRequests, refusedRequests, pluginOutput, hostOf, caseSensitive, reproducibility, withoutPaths, installSettings, keptInstallState, yarnEnvironment};

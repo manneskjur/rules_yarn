@@ -172,13 +172,13 @@ rm "$p/plugins/via-link" || die "removing the link failed"
 
 cp "$p/package.json" "$work/package.json.saved"
 edit "$p/package.json" "(s) => s.replace('\"tools/*\"', '\"tools/*\", \"../shared/*\"')"
-! build && log_has 'the workspaces pattern "../shared/*" of the root package.json reaches outside the project'
+! build && refused_alike 'the workspaces pattern "../shared/*" of the root package.json reaches outside the project'
 refused=$?
 cp "$work/package.json.saved" "$p/package.json"
 build
 ok=$?
 [ "$refused" = 0 ] && [ "$ok" = 0 ]
-record $? "Workspaces pattern outside the project: fetching fails, naming it, and once it is removed the next build succeeds"
+record $? "Workspaces pattern outside the project: fetching fails, naming it, the pin target refusing it alike, and once it is removed the next build succeeds"
 
 echo
 echo "# discovery errors are not kept"

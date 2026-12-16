@@ -46,7 +46,7 @@ function effective(files, keys = yarnrc.CARRIED) {
 }
 
 const ARCHITECTURES = {os: ["linux", "darwin"], cpu: ["x64", "arm64"], libc: ["glibc"]};
-const OWN = JSON.stringify(installSettings({loopback: "http://127.0.0.1:9", architectures: ARCHITECTURES, plugin: null, layout: null, verifyLinks: null}), null, 1);
+const OWN = JSON.stringify(installSettings({projectPlugins: [], requests: null, loopback: "http://127.0.0.1:9", architectures: ARCHITECTURES, plugin: null, layout: null, verifyLinks: null}), null, 1);
 
 // The install's own settings, stated here rather than taken from
 // installSettings, as Yarn reports them: none of them may move, whatever the
