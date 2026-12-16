@@ -15,26 +15,25 @@
 // RunEnvironmentInfo — and never by an argument, which a test's `args` could
 // supply; it must agree with the configuration's own.
 //
-// Before Yarn starts, the install state is checked against the lockfile
-// (state.js), since Yarn would otherwise silently resolve the project again.
-// The driver then builds a project root in scratch space, in which every
-// project path is real (design.md, "The scratch project root"): every
-// workspace's package.json; copies, writable, of every file of the workspaces
-// the run's workspace reaches; Yarn's links into the project recreated with
-// their relative targets; each node_modules a real directory, whose only link
-// out is `.store`, to the installed packages. It runs `node <yarn.js> run
-// <script> <args>` in the workspace's directory, in an environment built from
-// nothing, and copies each declared output out.
+// The driver builds a project root in scratch space, in which every project
+// path is real (design.md, "The scratch project root"): every workspace's
+// package.json; copies, writable, of every file of the workspaces the run's
+// workspace reaches; Yarn's links into the project recreated with their
+// relative targets; each node_modules a real directory, whose only link out
+// is `.store`, to the installed packages. It runs `node <yarn.js>
+// rules-yarn-run <workspace> <script> <args>` in the workspace's directory,
+// in an environment built from nothing, with rules_yarn's run plugin
+// (plugin.cjs) loaded and its linker selected, so that Yarn finds the
+// installed packages in that tree through its own script API, with no
+// install state; and it copies each declared output out.
 
 const cp = require("node:child_process");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const v8 = require("node:v8");
-const zlib = require("node:zlib");
 
-const {restoreState} = require("../install/state.js");
+const {LINKER} = require("./plugin.cjs");
 
 class RunError extends Error {}
 
@@ -137,10 +136,11 @@ function buildProject({project, entries, manifests, lockfile, store, extras, loc
   let reachesStore = false;
   for (const entry of entries) {
     // The install refuses a yarn.lock among `sources`: at the root one
-    // would replace the lockfile the install state was checked against, and
-    // elsewhere it would make its directory a project of its own (LOCKFILE).
+    // would replace the lockfile the install laid the tree out from, which
+    // the run resolves the project from, and elsewhere it would make its
+    // directory a project of its own (LOCKFILE).
     if (namesLockfile(entry.relative)) {
-      throw new RunError(`${entry.relative} is among the workspace target's files; the project's only yarn.lock is the root's, the one the install read and checked its state against`);
+      throw new RunError(`${entry.relative} is among the workspace target's files; the project's only yarn.lock is the root's, the one the install laid the tree out from`);
     }
     if (entry.kind === "store" || entry.relative.startsWith(STORE)) {
       if (entry.kind !== "store" || !entry.relative.startsWith(STORE)) {
@@ -191,7 +191,11 @@ function rcFilename() {
 
 // The settings of design.md, "Environment and configuration": Yarn's as
 // `YARN_*` variables, so that a Yarn started anywhere in the run sees them;
-// the run's folders in scratch space; `PATH` the Node.js toolchain's
+// the run's folders in scratch space; the run plugin's linker as
+// `nodeLinker`; the install state's path, where a `yarn` a script runs
+// writes the state it makes (Project.restoreInstallState resolves from the
+// lockfile and writes one when there is none), in scratch space outside the
+// project root; `PATH` the Node.js toolchain's
 // directory, then the host's /usr/bin and /bin; and, in a test, the variables
 // of Bazel's test protocol named in `testProtocol` that Bazel set, which
 // yarn_run_test gives in the run's configuration (run.bzl,
@@ -215,7 +219,7 @@ function runEnvironment({scratch, rcName, statePath, ci, env, mode, testProtocol
     LANG: "C.UTF-8",
     YARN_RC_FILENAME: rcName,
     YARN_IGNORE_PATH: "1",
-    YARN_NODE_LINKER: "pnpm",
+    YARN_NODE_LINKER: LINKER,
     YARN_INSTALL_STATE_PATH: statePath,
     YARN_ENABLE_NETWORK: "0",
     YARN_ENABLE_TELEMETRY: "0",
@@ -304,8 +308,10 @@ function run(config, extraArgs) {
   if (mode !== "action" && mode !== "test") throw new RunError(`unknown mode ${JSON.stringify(mode)}`);
   const locate = locator(mode);
   const lockfile = locate(config.lockfile);
-  const lockfileText = fs.readFileSync(lockfile, "utf8");
-  const kept = fs.readFileSync(locate(config.installState));
+  // Yarn requires a plugin by its path as given (Configuration.find): an
+  // absolute one, so that a `yarn` a script starts anywhere loads the same.
+  const plugin = path.resolve(locate(config.plugin));
+  if (!fs.existsSync(plugin)) throw new RunError(`rules_yarn's run plugin is not at ${plugin}`);
 
   let base;
   if (mode === "test") {
@@ -319,12 +325,6 @@ function run(config, extraArgs) {
   const scratch = fs.realpathSync(fs.mkdtempSync(path.join(base, "rules-yarn-run-")));
   try {
     const project = path.join(scratch, "project");
-    let state;
-    try {
-      state = restoreState(kept, lockfileText, project, config.yarnVersion);
-    } catch (e) {
-      throw new RunError(`${e.message}. Fetch the install again (\`bazel fetch --force @${config.installName}//:all\`)`);
-    }
     const entries = readListing(fs.readFileSync(locate(config.listing), "utf8"), config.prefix);
     buildProject({
       project,
@@ -337,26 +337,27 @@ function run(config, extraArgs) {
       mode,
       workspaceName: config.workspaceName,
     });
+    // Not written here: Yarn writes it, if a script runs `yarn`.
     const statePath = path.join(scratch, "install-state.gz");
-    fs.writeFileSync(statePath, zlib.gzipSync(v8.serialize(state)));
 
     // Nothing is added to the project root, which a script sees. Yarn 4.18.0
     // reads its settings (`Configuration.find`) from every file named
     // YARN_RC_FILENAME in the working directory and the directories above it,
     // the nearest winning, and beneath them all from `.yarnrc.yml` in its
     // home folder (`findFolderRcFile(tC())`, a fixed name, `unshift`ed to
-    // the lowest precedence). The settings the install carries go one
-    // directory above the project, under a name drawn afresh so that no other
-    // file is read; the home folder's file sets `injectEnvironmentFiles`,
-    // which has no environment form for an empty list and which the carried
-    // settings never hold (yarnrc.js).
+    // the lowest precedence), loading the plugins each lists. The settings
+    // the install carries go one directory above the project, under a name
+    // drawn afresh so that no other file is read; the home folder's file
+    // lists the run plugin, which the carried settings never do, and sets
+    // `injectEnvironmentFiles`, which has no environment form for an empty
+    // list and which the carried settings never hold (yarnrc.js).
     const rcName = rcFilename();
     fs.copyFileSync(locate(config.yarnrc), path.join(scratch, rcName));
 
     const env = runEnvironment({scratch, rcName, statePath, ci: config.ci, env: config.env, mode, testProtocol: config.testProtocol});
-    fs.writeFileSync(path.join(env.HOME, ".yarnrc.yml"), "injectEnvironmentFiles: []\n");
+    fs.writeFileSync(path.join(env.HOME, ".yarnrc.yml"), homeSettings(plugin));
     const cwd = config.workspace === "." ? project : path.join(project, config.workspace);
-    const result = cp.spawnSync(process.execPath, [locate(config.yarn), "run", config.script, ...config.args, ...extraArgs], {cwd, env, stdio: "inherit"});
+    const result = cp.spawnSync(process.execPath, [locate(config.yarn), "rules-yarn-run", config.workspace, config.script, ...config.args, ...extraArgs], {cwd, env, stdio: "inherit"});
     if (result.error) throw new RunError(`Yarn could not be started: ${result.error.message}`);
     if (result.status !== 0) {
       const how = result.status === null ? `was killed by ${result.signal}` : `exited with status ${result.status}`;
@@ -368,6 +369,12 @@ function run(config, extraArgs) {
   } finally {
     removeTree(scratch);
   }
+}
+
+// The home folder's Yarn configuration: the run plugin, by its absolute
+// path, and no environment files. JSON, which is YAML.
+function homeSettings(plugin) {
+  return `${JSON.stringify({injectEnvironmentFiles: [], plugins: [{path: plugin}]}, null, 2)}\n`;
 }
 
 function main() {
@@ -384,4 +391,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = {buildProject, copyOutputs, readConfig, readListing, rlocation, run, runEnvironment, RunError};
+module.exports = {buildProject, copyOutputs, homeSettings, readConfig, readListing, rlocation, run, runEnvironment, RunError};

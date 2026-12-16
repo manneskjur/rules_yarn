@@ -10,9 +10,39 @@ sh_test(
     ],
     data = [
         "driver_test.js",
-        "//yarn/private/install:state.js",
         "//yarn/private/run:driver.js",
+        "//yarn/private/run:plugin.cjs",
         "@nodejs//:node_bin",
+    ],
+    deps = ["@bazel_tools//tools/bash/runfiles"],
+)
+
+sh_test(
+    name = "plugin_test",
+    size = "medium",
+    srcs = ["//tests/install:node_test.sh"],
+    args = [
+        "$(rlocationpath @nodejs//:node_bin)",
+        "$(rlocationpath plugin_test.js)",
+        "YARN_JS=$(rlocationpath @yarn)",
+    ],
+    data = [
+        "plugin_test.js",
+        "//tests/fixture_registry:harness",
+        "//yarn/private/install:archive.js",
+        "//yarn/private/install:builds.js",
+        "//yarn/private/install:check.js",
+        "//yarn/private/install:driver.js",
+        "//yarn/private/install:extract.js",
+        "//yarn/private/install:layout.js",
+        "//yarn/private/install:plugin.cjs",
+        "//yarn/private/install:production.js",
+        "//yarn/private/install:syml.js",
+        "//yarn/private/install:yarnrc.js",
+        "//yarn/private/run:driver.js",
+        "//yarn/private/run:plugin.cjs",
+        "@nodejs//:node_bin",
+        "@yarn",
     ],
     deps = ["@bazel_tools//tools/bash/runfiles"],
 )

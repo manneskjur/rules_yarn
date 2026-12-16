@@ -41,7 +41,10 @@ cat >"$p/package.json" <<'JSON'
   "packageManager": "yarn@4.18.0",
   "workspaces": ["packages/*"],
   "dependencies": {"right": "1.0.0"},
-  "scripts": {"root": "ls -A > root-ls.txt && yarn config get injectEnvironmentFiles --json > root-inject.txt && echo \"$npm_package_name at the root\" > root-out.txt"}
+  "scripts": {
+    "root": "yarn run root-nested > root-nested.txt && ls -A > root-ls.txt && yarn config get injectEnvironmentFiles --json > root-inject.txt && yarn config get nodeLinker > root-linker.txt && echo \"$npm_package_name at the root\" > root-out.txt",
+    "root-nested": "echo nested in $npm_package_name"
+  }
 }
 JSON
 printf '{"from": "the root"}\n' >"$p/root.json"
@@ -120,35 +123,9 @@ printf '{"name": "c", "version": "1.0.0", "scripts": {"hello": "echo hello from 
 printf 'console.log("c.js ran");\n' >"$p/packages/c/c.js"
 printf 'module.exports = "hello";\n' >"$p/vendor/greeting/index.js"
 
-# A run given a stale install state: the install's, with another lockfile's
-# checksum, through a wrapper of the workspace target's provider. Changing
-# the install repository's own file would not do: Bazel fetches it again.
-cat >"$a/stale.bzl" <<'BZL'
-"""The install state of a workspace's target, and that target with another state."""
-
-load("@parkrevil_rules_yarn//yarn/private/run:info.bzl", "YarnRunWorkspaceInfo")
-
-def _state_of_impl(ctx):
-    return [DefaultInfo(files = depset([ctx.attr.workspace[YarnRunWorkspaceInfo].install_state]))]
-
-state_of = rule(
-    implementation = _state_of_impl,
-    attrs = {"workspace": attr.label(providers = [YarnRunWorkspaceInfo])},
-)
-
-def _with_state_impl(ctx):
-    info = ctx.attr.workspace[YarnRunWorkspaceInfo]
-    fields = {name: getattr(info, name) for name in dir(info) if name not in ["to_json", "to_proto"]}
-    fields["install_state"] = ctx.file.state
-    return [YarnRunWorkspaceInfo(**fields)]
-
-with_state = rule(
-    implementation = _with_state_impl,
-    attrs = {
-        "state": attr.label(allow_single_file = True),
-        "workspace": attr.label(providers = [YarnRunWorkspaceInfo]),
-    },
-)
+# Rules of the test's own, outside rules_yarn.
+cat >"$a/rules.bzl" <<'BZL'
+"""Rules the test uses beside rules_yarn's."""
 
 def _twice_impl(ctx):
     return [DefaultInfo(files = depset([ctx.file.target, ctx.file.exec]))]
@@ -175,12 +152,6 @@ env -0 > "$TEST_UNDECLARED_OUTPUTS_DIR/env.bin"
 # gives a test: the ground truth for which protocol variables exist.
 env_dump_test = rule(implementation = _env_dump_test_impl, test = True)
 BZL
-cat >"$a/stale.js" <<'JS'
-const fs = require("fs"), v8 = require("v8");
-const state = v8.deserialize(fs.readFileSync(process.argv[2]));
-state.lockFileChecksum = "0".repeat(128);
-fs.writeFileSync(process.argv[3], v8.serialize(state));
-JS
 cat >"$p/BUILD.bazel" <<'BUILD'
 load("@parkrevil_rules_yarn//yarn:defs.bzl", "yarn_run")
 
@@ -207,7 +178,7 @@ filegroup(
 
 yarn_run(
     name = "root_out",
-    outs = ["root-out.txt", "root-ls.txt", "root-inject.txt"],
+    outs = ["root-out.txt", "root-ls.txt", "root-inject.txt", "root-linker.txt", "root-nested.txt"],
     script = "root",
     workspace = "@npm//:workspace",
 )
@@ -250,22 +221,7 @@ yarn_run(name = "other", outs = ["other.txt"], script = "other", workspace = W)
 
 yarn_run(name = "host", outs = ["host.txt"], script = "host", workspace = W)
 
-load(":stale.bzl", "env_dump_test", "state_of", "twice", "with_state")
-
-state_of(name = "state", tags = ["manual"], workspace = W)
-
-genrule(
-    name = "stale_state",
-    srcs = [":state"],
-    outs = ["stale_state.bin"],
-    cmd = "$(execpath @nodejs//:node_bin) $(execpath stale.js) $< $@",
-    tags = ["manual"],
-    tools = ["stale.js", "@nodejs//:node_bin"],
-)
-
-with_state(name = "stale_workspace", state = ":stale_state", tags = ["manual"], workspace = W)
-
-yarn_run(name = "stale", outs = ["never.txt"], script = "resolve", tags = ["manual"], workspace = ":stale_workspace")
+load(":rules.bzl", "env_dump_test", "twice")
 
 yarn_run(name = "link_out", out_dirs = ["linked"], script = "link-out", tags = ["manual"], workspace = W)
 
@@ -396,17 +352,21 @@ b build //proj:root_out >"$work/build.log" 2>&1 && [ "$(out root-out.txt)" = "sc
 record $? "Root script: a rule in the root's package runs the root's script"
 
 # Every name in the scratch project root is in the checkout, or is the
-# installed node_modules or the listing the script is writing.
+# installed node_modules, the nested run's output or the listing the script
+# is writing.
 root_ls_ok() {
   local name listed
   listed=$(out root-ls.txt) && [ -n "$listed" ] || return 1
   while IFS= read -r name; do
-    case "$name" in node_modules | root-ls.txt) continue ;; esac
+    case "$name" in node_modules | root-ls.txt | root-nested.txt) continue ;; esac
     [ -e "$p/$name" ] || { echo "the project root holds $name, which the checkout does not" >>"$work/build.log"; return 1; }
   done <<<"$listed"
 }
-root_ls_ok && [ "$(out root-inject.txt)" = "[]" ]
-record $? "Project root as checked out: a root script lists no file the checkout lacks, and Yarn reads injectEnvironmentFiles as []"
+root_ls_ok && [ "$(out root-inject.txt)" = "[]" ] && [ "$(out root-nested.txt)" = "nested in scenario" ]
+record $? "Project root as checked out: a root script lists no file the checkout lacks, though it ran a nested yarn run first, which writes Yarn's install state; and Yarn reads injectEnvironmentFiles as []"
+
+[ "$(out root-linker.txt)" = "rules-yarn-tree" ]
+record $? "The run's linker: a script reading Yarn's nodeLinker sees rules-yarn-tree"
 
 ! b test //proj/packages/a:fail_test >"$work/build.log" 2>&1 \
   && grep -q '^failing-output$' "$testlogs/proj/packages/a/fail_test/test.log" \
@@ -547,28 +507,6 @@ record $? "Extra input under node_modules: analysis fails naming it"
 record $? "Root output inside a nested workspace: analysis fails naming the workspace"
 
 echo
-echo "# the install state"
-
-state="$output_base/external/$npm_repo/install_state.bin"
-b build @npm//:packages/a/workspace >"$work/build.log" 2>&1 || fail_with "$work/build.log" "building a's workspace target failed"
-# A second Bazel with an output root of its own, sharing the first's
-# repository cache.
-b2() {
-  (cd "$ws" && env -i PATH="$PATH" HOME="$work/home" TMPDIR="$tmp" \
-    "$bazel" --nosystem_rc --nohome_rc --output_user_root="$work/obase2" --max_idle_secs=60 "$@")
-}
-b2 build --repository_cache="$work/obase/cache/repos" @npm//:node_modules >"$work/build.log" 2>&1 \
-  && output_base2=$(b2 info output_base 2>>"$work/build.log") \
-  && cmp "$state" "$output_base2/external/$npm_repo/install_state.bin" >>"$work/build.log" 2>&1 \
-  && ! grep -qF "$output_base" "$state" && ! grep -qF "$output_base2" "$state"
-record $? "Install state independent of the output base: byte-identical from two output bases, naming neither"
-b2 shutdown >/dev/null 2>&1
-
-! b build //proj/packages/a:stale >"$work/build.log" 2>&1 \
-  && log_has "the install state does not match yarn.lock"
-record $? "Stale install state: the run fails, saying so (that the driver stops before Yarn starts is tests/run:driver_test's case)"
-
-echo
 echo "# the host"
 
 before=
@@ -600,6 +538,6 @@ edit "$ws/MODULE.bazel" "(s) => s.replace('sources = \"//proj:sources\"', 'sourc
 grep -qF '//proj:sources_with_lockfile' "$ws/MODULE.bazel" || die "pointing sources at sources_with_lockfile failed"
 ! b build @npm//:packages/a/workspace >"$work/build.log" 2>&1 \
   && log_has "proj/yarn.lock is the project's yarn.lock" && log_has "proj/packages/a/lock/yarn.lock is a yarn.lock below the project's root"
-record $? "yarn.lock among sources, at the root or below: refused, naming each, since a run's lockfile is the one the install state was checked against and Yarn would take a nested one's directory as the project root"
+record $? "yarn.lock among sources, at the root or below: refused, naming each, since a run resolves the project from the lockfile the install laid the tree out from, and Yarn would take a nested one's directory as the project root"
 
 consumer_finish

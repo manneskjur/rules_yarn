@@ -61,11 +61,9 @@ const {deriveLayout} = require("./layout.js");
 const {buildErrors} = require("./builds.js");
 const {OUTPUT_VERSION, redacted, redactMessage} = require("./plugin.cjs");
 const {byBytes, deriveHoisted, deriveProduction, hoistedListing, hoistedRefusals, productionRefusals} = require("./production.js");
-const {keepState} = require("./state.js");
 const {CARRIED, carriedFiles} = require("./yarnrc.js");
 
 const crypto = require("node:crypto");
-const zlib = require("node:zlib");
 
 // Yarn looks for its configuration file under this name in the project and in
 // every directory above it, and loads any plugin such a file names. A fixed
@@ -652,18 +650,6 @@ function yarnEnvironment(work, rcName) {
   };
 }
 
-// The install state Yarn wrote when it laid `project` out, for package-script
-// runs, with the project's path, and its real path, replaced, and refused if
-// it still names `out`, the install's own directory, or its real path
-// (state.js).
-function keptInstallState(project, out) {
-  return keepState(
-    zlib.gunzipSync(fs.readFileSync(path.join(project, ".yarn", "install-state.gz"))),
-    [path.resolve(project), fs.realpathSync(project)],
-    [path.resolve(out), fs.realpathSync(out)],
-  );
-}
-
 function copyProject(from, to) {
   fs.cpSync(from, to, {recursive: true, dereference: true});
 }
@@ -903,16 +889,12 @@ async function install(config) {
   }
   fs.rmSync(path.join(config.out, "scratch"), {recursive: true, force: true});
 
-  // What a package-script run needs from this install besides the tree: the
-  // state Yarn wrote, which holds the pnpm linker's record of where each
-  // package is; the settings carried from .yarnrc.yml, which the run gives
-  // Yarn as this install did; and each workspace's script names, which the
-  // run's rules check at analysis.
-  try {
-    fs.writeFileSync(path.join(config.out, "install_state.bin"), keptInstallState(project, config.out));
-  } catch (e) {
-    return {errors: [`Yarn's install state cannot be kept for package scripts: ${e.message}`]};
-  }
+  // What a package-script run needs from this install besides the tree and
+  // the lockfile: the settings carried from .yarnrc.yml, which the run gives
+  // Yarn as this install did, and each workspace's script names, which the
+  // run's rules check at analysis. The run finds the installed packages in
+  // the tree itself (yarn/private/run/plugin.cjs), so Yarn's install state
+  // is not kept.
   fs.writeFileSync(path.join(config.out, "yarnrc_carried.yml"), loaded.carried ? loaded.carried.layered : "");
 
   let production;
@@ -1107,4 +1089,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = {workspaces, plugins, plan, record, install, servedRequests, refusedRequests, pluginOutput, hostOf, caseSensitive, reproducibility, withoutPaths, installSettings, keptInstallState, yarnEnvironment};
+module.exports = {workspaces, plugins, plan, record, install, servedRequests, refusedRequests, pluginOutput, hostOf, caseSensitive, reproducibility, withoutPaths, installSettings, yarnEnvironment};

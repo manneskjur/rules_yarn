@@ -1,18 +1,18 @@
 "use strict";
 // The run driver's own steps: the scratch project root it builds from a
-// workspace target's listing, the environment it gives Yarn, how it copies
-// outputs out, and that a stale install state stops it before Yarn starts.
+// workspace target's listing, the environment it gives Yarn, the command and
+// configuration it starts Yarn with, and how it copies outputs out.
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const v8 = require("node:v8");
-const zlib = require("node:zlib");
 
 const driver = require("../../yarn/private/run/driver.js");
-const state = require("../../yarn/private/install/state.js");
+const {LINKER} = require("../../yarn/private/run/plugin.cjs");
+
+const PLUGIN = path.join(__dirname, "../../yarn/private/run/plugin.cjs");
 
 function tmp(name) {
   return fs.realpathSync(fs.mkdtempSync(path.join(process.env.TEST_TMPDIR || os.tmpdir(), `${name}-`)));
@@ -127,6 +127,7 @@ test("the environment holds nothing of the driver's own, the run's settings win,
   assert.equal(env.HOME, path.join(scratch, "home"));
   assert.equal(env.YARN_RC_FILENAME, ".rc.yml");
   assert.equal(env.YARN_INSTALL_STATE_PATH, "/s");
+  assert.equal(env.YARN_NODE_LINKER, LINKER);
   assert.equal(env.PATH, `${path.dirname(process.execPath)}:/usr/bin:/bin`);
   assert.ok(fs.statSync(env.TMPDIR).isDirectory());
   assert.equal(driver.runEnvironment({scratch, rcName: ".rc.yml", statePath: "/s", ci: false, env: {}, mode: "action"}).CI, undefined);
@@ -152,33 +153,7 @@ test("outputs are copied with their modes; a missing output, one of the wrong ki
   assert.throws(() => driver.copyOutputs(project, [["w/dist", path.join(out, "x"), "file"]], (p) => p), /declared in `outs` but is not a file/);
 });
 
-test("a stale install state stops the run before Yarn starts, saying so", () => {
-  const tree = installTree();
-  const dir = tmp("stale");
-  const marker = path.join(dir, "yarn-ran");
-  const yarn = path.join(dir, "yarn.js");
-  fs.writeFileSync(yarn, `require("fs").writeFileSync(${JSON.stringify(marker)}, "");\n`);
-  const installState = path.join(dir, "install_state.bin");
-  const yarnrc = path.join(dir, "yarnrc.yml");
-  fs.writeFileSync(yarnrc, "");
-  const listingFile = path.join(dir, "listing.jsonl");
-  fs.writeFileSync(listingFile, tree.listing);
-  const writeState = (checksum) => fs.writeFileSync(installState, v8.serialize({lockFileChecksum: checksum, linkersCustomData: new Map([[state.formatOf("4.18.0").pnpmLinkerKey, {}]])}));
-  const config = {
-    mode: "action", workspace: "packages/a", script: "s", args: [], env: {}, ci: true, installName: "npm", yarn, lockfile: tree.lockfile,
-    installState, yarnrc, manifests: tree.manifests, listing: listingFile, prefix: tree.prefix, store: path.join(tree.root, "node_modules/.store"), extras: [], outputs: [], workspaceName: "_main", yarnVersion: "4.18.0",
-  };
-  writeState(state.lockfileChecksum("# another lock\n", "4.18.0"));
-  assert.throws(() => driver.run(config, []), /the install state does not match yarn\.lock/);
-  assert.ok(!fs.existsSync(marker), "Yarn ran");
-
-  // The same run with a state for this lockfile does start Yarn.
-  writeState(state.lockfileChecksum("# lock\n", "4.18.0"));
-  assert.equal(driver.run(config, []), 0);
-  assert.ok(fs.existsSync(marker), "Yarn did not run");
-});
-
-test("a yarn.lock among the workspace target's files is refused: the lockfile is the one the install state was checked against", () => {
+test("a yarn.lock among the workspace target's files is refused: the lockfile is the one the install laid the tree out from", () => {
   const tree = installTree();
   write(path.join(tree.root, "yarn.lock.copy"), "# another lock\n");
   tree.listing += JSON.stringify(["file", tree.prefix + "yarn.lock", path.join(tree.root, "yarn.lock.copy")]) + "\n";
@@ -219,7 +194,7 @@ test("the mode is chosen by the variable the rule sets, never by arguments a tes
 
 // A run of a fake Yarn that records what it sees: the project root's entries,
 // the home folder's Yarn configuration and its environment.
-function fakeRun(mode, extra = {}) {
+function fakeRun(mode, extra = {}, extraArgs = []) {
   const tree = installTree();
   const dir = tmp("seen");
   const seen = path.join(dir, "seen.json");
@@ -228,31 +203,33 @@ function fakeRun(mode, extra = {}) {
 const root = path.resolve(process.cwd(), "../..");
 const homeRc = path.join(process.env.HOME, ".yarnrc.yml");
 fs.writeFileSync(${JSON.stringify(seen)}, JSON.stringify({
+  argv: process.argv.slice(2),
+  cwd: process.cwd(),
   root: fs.readdirSync(root).sort(),
   scratch: fs.readdirSync(path.dirname(root)).sort(),
   homeRc: fs.existsSync(homeRc) ? fs.readFileSync(homeRc, "utf8") : null,
   env: process.env,
 }));
 `);
-  const installState = path.join(dir, "install_state.bin");
-  fs.writeFileSync(installState, v8.serialize({lockFileChecksum: state.lockfileChecksum("# lock\n", "4.18.0"), linkersCustomData: new Map([[state.formatOf("4.18.0").pnpmLinkerKey, {}]])}));
   const yarnrc = path.join(dir, "yarnrc.yml");
   fs.writeFileSync(yarnrc, "enableTelemetry: false\n");
   const listing = path.join(dir, "listing.jsonl");
   fs.writeFileSync(listing, mode === "action" ? tree.listing : "");
   const config = {
-    mode, workspace: "packages/a", script: "s", args: [], env: {}, ci: true, installName: "npm", yarn, lockfile: tree.lockfile,
-    installState, yarnrc, manifests: tree.manifests, listing, prefix: tree.prefix, store: mode === "action" ? path.join(tree.root, "node_modules/.store") : null,
-    extras: [], outputs: [], workspaceName: "_main", yarnVersion: "4.18.0", testProtocol: mode === "test" ? PASSED : [], ...extra,
+    mode, workspace: "packages/a", script: "s", args: ["x", "y z"], env: {}, ci: true, yarn, lockfile: tree.lockfile,
+    plugin: PLUGIN, yarnrc, manifests: tree.manifests, listing, prefix: tree.prefix, store: mode === "action" ? path.join(tree.root, "node_modules/.store") : null,
+    extras: [], outputs: [], workspaceName: "_main", testProtocol: mode === "test" ? PASSED : [], ...extra,
   };
-  assert.equal(driver.run(config, []), 0);
+  assert.equal(driver.run(config, extraArgs), 0);
   return JSON.parse(fs.readFileSync(seen, "utf8"));
 }
 
 test("the project root holds only what the checkout has, and Yarn reads the run's settings from the home folder", () => {
   const seen = fakeRun("action");
   assert.deepEqual(seen.root, ["node_modules", "package.json", "packages", "yarn.lock"]);
-  assert.equal(seen.homeRc, "injectEnvironmentFiles: []\n");
+  // The run plugin by its absolute path, and no environment files.
+  assert.deepEqual(JSON.parse(seen.homeRc), {injectEnvironmentFiles: [], plugins: [{path: PLUGIN}]});
+  assert.ok(path.isAbsolute(PLUGIN));
   // The carried settings are one directory above the project, in scratch space.
   assert.ok(seen.scratch.includes(seen.env.YARN_RC_FILENAME), seen.scratch.join(", "));
   assert.notEqual(seen.env.YARN_RC_FILENAME, ".yarnrc.yml");
@@ -310,4 +287,20 @@ test("a directory named yarn.lock, in the listing or as an extra input's path, i
   const extra = tmp("extra");
   write(path.join(extra, "x"), "");
   assert.throws(() => build(installTree(), {extras: [["packages/a/yarn.lock/gen", extra]]}), /packages\/a\/yarn\.lock\/gen is a yarn\.lock, or under a directory of that name/);
+});
+
+test("Yarn runs the plugin's command in the workspace's directory, naming the workspace and the script, the rule's arguments and then the test's", () => {
+  const seen = fakeRun("action", {}, ["--from-test"]);
+  assert.deepEqual(seen.argv, ["rules-yarn-run", "packages/a", "s", "x", "y z", "--from-test"]);
+  assert.equal(path.basename(path.dirname(seen.cwd)), "packages");
+  assert.equal(path.basename(seen.cwd), "a");
+  assert.equal(seen.env.YARN_NODE_LINKER, LINKER);
+  // Yarn writes the install state itself, if a script runs `yarn`; the
+  // driver writes none, and none in the project root.
+  assert.ok(!seen.root.includes(".yarn"));
+  assert.equal(path.dirname(seen.env.YARN_INSTALL_STATE_PATH), path.dirname(path.dirname(path.dirname(seen.cwd))));
+});
+
+test("a run whose plugin is not there is refused before Yarn starts", () => {
+  assert.throws(() => fakeRun("action", {plugin: path.join(tmp("none"), "plugin.cjs")}), /rules_yarn's run plugin is not at .*plugin\.cjs/);
 });
