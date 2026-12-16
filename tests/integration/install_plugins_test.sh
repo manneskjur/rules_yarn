@@ -4,7 +4,8 @@
 # the project when `local_plugins` is on, and from a pinned download when
 # `external_plugins` is on; the request it makes for a Backstage release
 # manifest pinned by the pin target and answered from Bazel's download, an
-# unpinned one refused; a changed manifest or checksum refetched or refused.
+# unpinned one refused, during resolution or after it; a changed manifest or
+# checksum refetched or refused.
 #
 # The plugin is the bundle `yarn plugin import
 # https://versions.backstage.io/v1/tags/main/yarn-plugin` wrote with Yarn
@@ -112,6 +113,28 @@ repoint
 before=$(static_requests)
 offline_build && [ "$(installed)" = "module.exports = 'backstage errors 1.4.1';" ] && [ "$(static_requests)" = "$before" ]
 record $? "local_plugins on: the immutable install succeeds offline, the plugin resolving backstage:^ from the pinned manifest, which Bazel took from --distdir"
+
+echo "# a request after resolution"
+
+# A second local plugin, which requests a URL only once Yarn has installed and
+# goes on when it is refused: the plan, which only resolves, never sees the
+# request, and the install refuses it itself.
+after=.yarn/plugins/after-install.cjs
+cp "$fixtures/after_install_request_plugin.cjs" "$ws/$after" && printf 'https://data.example/after-install\n' >"$ws/$after.urls" \
+  && printf 'exports_files(["%s.urls"])\n' "$after" >>"$ws/BUILD.bazel" || die "adding the after-install plugin failed"
+edit "$ws/MODULE.bazel" "(s) => s.replace('plugin_inputs = [\"//:backstage.json\"]', 'plugin_inputs = [\"//:backstage.json\", \"//:$after.urls\"]')"
+yarnrc "$(plugin_entry "$CHECKSUM" "$IMPORTED_SPEC")
+  - path: $after"
+# The MODULE.bazel edit has rules_nodejs's extension download again, so the
+# build keeps the distdir but may download.
+last_log="$work/build.log"
+! b build @npm//:node_modules --distdir="$distdir" >"$last_log" 2>&1 && log_has "requested https://data.example/after-install, which the pin file records no answer for, and the install refused it"
+status=$?
+[ "$status" -eq 0 ] || sed 's/^/    /' "$last_log"
+record "$status" "A request a plugin makes after Yarn resolves, and goes on from when it is refused: the install refuses it, naming the pin target"
+yarnrc "$(plugin_entry "$CHECKSUM" "$IMPORTED_SPEC")"
+edit "$ws/MODULE.bazel" "(s) => s.replace(', \"//:$after.urls\"', '')"
+rm "$ws/$after" "$ws/$after.urls"
 
 echo "# a changed manifest or checksum"
 

@@ -6,7 +6,7 @@
 ## 2. Tests first
 
 - [x] 2.1 `tests/install/project_plugins_test.js`: local, external, legacy, non-list and marked `plugins`; outside, unloadable and checksum refusals; the hook's answers, refusals and loopback pass-through reaching no network; recording by URL and SHA-256, and a failed request; the plan answering pinned requests, failing on an unpinned one, and refusing an uncarried plugin setting.
-- [x] 2.2 `tests/integration/install_plugins_test.sh`, with the real Backstage Yarn plugin: pinning the manifest request; `local_plugins` off refused; an unpinned request refused; an offline immutable install; a changed manifest refused, then refetched; a changed local checksum refused; `external_plugins` off and unpinned refused; pinned, from the checkout's download and without it; a changed external checksum refused; a modified file refused without `local_plugins`.
+- [x] 2.2 `tests/integration/install_plugins_test.sh`, with the real Backstage Yarn plugin: pinning the manifest request; `local_plugins` off refused; an unpinned request refused; an offline immutable install; a request a second plugin makes only after resolution, and recovers from, refused by the install; a changed manifest refused, then refetched; a changed local checksum refused; `external_plugins` off and unpinned refused; pinned, from the checkout's download and without it; a changed external checksum refused; a modified file refused without `local_plugins`.
 - [x] 2.3 `install_host_test`: a plugin outside the project refused unloaded; network settings still unseen.
 
 ## 3. Implementation
