@@ -2,7 +2,7 @@
 
 ### Requirement: Project plugins
 
-Installation SHALL load the Yarn plugins the project's `.yarnrc.yml` lists exactly as the selected Yarn loads them — a local plugin, whose file is in the project, only when `local_plugins` is set, and an external plugin, which Yarn would download from its `spec`, only when `external_plugins` is set, from a download the pin file pins by SHA-256 and Bazel fetches — and SHALL fail, naming the attribute, for a plugin whose kind is not enabled. A pinned file SHALL be fetched only when the install uses it; one it needs that Bazel cannot fetch by its SHA-256 SHALL make the install's targets fail saying the pin may be stale and naming the pin target, which SHALL still build. Every network request a loaded plugin makes through Yarn's `httpUtils` with the install's configuration SHALL be answered only from a file the pin file pins for its URL, and any other request SHALL fail the fetch, naming it, in the install, a production focus and the hoisted run alike. The pin target SHALL pin exactly the requests Yarn makes when it resolves the project from its lockfile under the install's conditions answering only from what the pin target recorded under those conditions, and SHALL fail when that resolution makes a request it did not record, or when a request is made after Yarn finished resolving. The pin target SHALL download and run only the plugins the install would load under `local_plugins` and `external_plugins`; SHALL NOT run Yarn in the checkout, load a plugin of the project to read the developer's settings, or write to the checkout but the pin file; SHALL ask the registry with the developer's settings for the checkout, and make the plugins' downloads and recorded requests with only the developer's transport settings; and SHALL NOT write to the pin file a URL with a user name or password, or whose query or fragment holds a word that may name a credential.
+Installation SHALL load the Yarn plugins the project's `.yarnrc.yml` lists exactly as the selected Yarn loads them — a local plugin, whose file is in the project, only when `local_plugins` is set, and an external plugin, which Yarn would download from its `spec`, only when `external_plugins` is set, from a download the pin file pins by SHA-256 and Bazel fetches — and SHALL fail, naming the attribute, for a plugin whose kind is not enabled. A pinned file SHALL be fetched only when the install uses it; one it needs whose URL now serves other bytes SHALL make the install's targets fail saying the pin is stale, with both digests, and naming the pin target, which SHALL still build; one Bazel cannot download at all SHALL fail the fetch saying so, keeping nothing, so that the next build tries again. Every network request a loaded plugin makes through Yarn's `httpUtils` with the install's configuration SHALL be answered only from a file the pin file pins for its URL, and any other request SHALL fail the fetch, naming it, in the install, a production focus and the hoisted run alike. The pin target SHALL pin exactly the requests Yarn makes when it resolves the project from its lockfile under the install's conditions answering only from what the pin target recorded under those conditions, and SHALL fail when that resolution makes a request it did not record, or when a request is made after Yarn finished resolving. The pin target SHALL download and run only the plugins the install would load under `local_plugins` and `external_plugins`; SHALL NOT run Yarn in the checkout, load a plugin of the project to read the developer's settings, or write to the checkout but the pin file; SHALL ask the registry with the developer's settings for the checkout, and make the plugins' downloads and recorded requests with only the developer's transport settings; and SHALL NOT write to the pin file a URL with a user name or password, or whose query or fragment holds a word that may name a credential.
 
 #### Scenario: Local plugin not enabled
 - **WHEN** the project's `.yarnrc.yml` lists a plugin committed in the project and `local_plugins` is not set
@@ -33,8 +33,8 @@ Installation SHALL load the Yarn plugins the project's `.yarnrc.yml` lists exact
 - **THEN** it downloads no plugin and runs none of the project's plugins, records no request, and says why
 
 #### Scenario: Stale pin repaired
-- **WHEN** the pin file records a digest a pinned URL no longer serves, and Bazel can download nothing from its host
-- **THEN** building the install's targets fails saying the pin may be stale and naming the pin target, and the pin target builds and runs, pinning what the URL serves
+- **WHEN** the pin file records a digest a pinned URL no longer serves
+- **THEN** building the install's targets fails saying the pin is stale, with both digests, and naming the pin target, and the pin target builds and runs, pinning what the URL serves
 
 #### Scenario: Local plugin enabled
 - **WHEN** `local_plugins` is set, and the pin file, as the pin target wrote it, records the request the plugin makes, whose file Bazel can fetch without the network
@@ -50,11 +50,11 @@ Installation SHALL load the Yarn plugins the project's `.yarnrc.yml` lists exact
 
 #### Scenario: Changed file behind a pinned request
 - **WHEN** the file behind a pinned request changes and the pin target runs again
-- **THEN** a fetch without the new bytes fails, saying the pin may be stale and naming the pin target and the command that fetches the file again, and with them, after that command, installs again
+- **THEN** while the host cannot be reached the fetch fails saying so, and the next build, with the host serving the new bytes, installs again with nothing forced
 
 #### Scenario: Moved spec
 - **WHEN** a committed plugin's `spec` comes to serve other bytes than the pin file pins for it
-- **THEN** with `local_plugins` the install succeeds without fetching it; with `external_plugins` alone the fetch fails saying the pin may be stale, or, with no download of the `spec` pinned, naming the missing pin and the pin target; pinned again, the pin target warns that the file is not what the `spec` serves, and the install refuses the file unless `local_plugins` is set
+- **THEN** with `local_plugins` the install succeeds without fetching it; with `external_plugins` alone the fetch fails saying the pin is stale, or, with no download of the `spec` pinned, naming the missing pin and the pin target; pinned again, the pin target warns that the file is not what the `spec` serves, and the install refuses the file unless `local_plugins` is set
 
 #### Scenario: Changed checksum
 - **WHEN** a plugin's entry records a checksum its bytes do not have, the plugin local or external

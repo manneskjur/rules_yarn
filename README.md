@@ -323,12 +323,12 @@ download, and `external_plugins` loads it too. A committed plugin whose
 uses it — an external plugin's under `external_plugins`, a local plugin's
 when `external_plugins` alone compares the file with it — so a tag that has
 moved since the pin breaks no install that does not need it. One that is
-needed and that Bazel cannot fetch by its pinned SHA-256 fails the install's
-targets, saying that the pin may be stale and naming the pin target, which
-still builds, so that running it repairs the pin. Bazel keeps such a failure
-until the pin changes, as it keeps any repository it fetched; when the file
-was only unreachable, the message names the `bazel fetch --force` command
-that fetches it again.
+needed and whose URL now serves other bytes than the pinned SHA-256 fails
+the install's targets, saying that the pin is stale, with both digests, and
+naming the pin target, which still builds, so that running it repairs the
+pin. One that Bazel cannot download at all — the host unreachable, or
+downloading disabled with the file in no repository cache or distdir — fails
+the fetch saying so, and the next build tries again.
 
 An entry's `checksum`, Yarn's SHA-512 of the plugin, is checked by Yarn's own
 function for either kind, and a plugin that does not have it fails the fetch.

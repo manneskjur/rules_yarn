@@ -557,9 +557,11 @@ def _pinned(repository_ctx, label):
 
     Returns:
         A tuple of its path and None, or None and why it could not be
-        fetched: such a repository writes `failure` instead of failing, so
-        that this repository, which holds the pin target, can still be
-        fetched, and reports it as one of its refusals.
+        fetched: a repository whose URL serves other bytes, a stale pin,
+        writes `failure` instead of failing, so that this repository, which
+        holds the pin target, can still be fetched, and reports it as one of
+        its refusals. One whose URL cannot be downloaded at all fails, and
+        this fetch with it, to be tried again.
     """
     path = repository_ctx.path(label)
     if path.exists:
