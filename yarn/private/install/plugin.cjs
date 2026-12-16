@@ -45,17 +45,23 @@
 // - `yarn rules-yarn-resolve --output <file>`: for the pin target, the same
 //   resolution with the hook serving only what was recorded, as the
 //   install's plan resolves, which checks the recording.
-// - `yarn rules-yarn-transport --project <dir> --output <file>` and `yarn
+// - `yarn rules-yarn-transport --project <dir> --output <file>`, `yarn
+//   rules-yarn-secrets --project <dir> --output <file>` and `yarn
 //   rules-yarn-npm-info --project <dir> --input <file> --output <file>`:
 //   for the pin target, run from a scratch directory with the developer's
 //   environment, the settings by which the developer's Yarn reaches the
 //   network for the checkout at `<dir>` — its proxies, certificate
 //   authority and client certificate, strict TLS, per-host network settings
 //   and plain-HTTP hosts — which alone the pin target lends its own
-//   requests; and the tarball URL and integrity the registry publishes for
-//   each npm: entry given, asked with the developer's settings. Both read
-//   the checkout's settings through `Configuration.find` loading no plugin
-//   an rc file lists, so no project plugin runs or is downloaded.
+//   requests; the developer's npm credential settings, whose values no
+//   pinned URL may hold; and the tarball URL and integrity the registry
+//   publishes for each npm: entry given, asked with the developer's
+//   settings. Each reads the checkout's settings through
+//   `Configuration.find` loading no plugin an rc file lists, so no plugin
+//   the checkout lists runs or is downloaded; the plugins `YARN_PLUGINS`
+//   names are loaded, which for the registry questions are the project's
+//   plugins the install admits, from the files the install stages
+//   (pin.cjs, `developerYarn`).
 // - `yarn rules-yarn-download --input <file> --output <file>`: for the pin
 //   target, downloads each URL given through `httpUtils.get` with only the
 //   developer's transport settings, as Yarn downloads a plugin.
@@ -67,8 +73,7 @@
 //   no recording runs, writing its URL where the driver reads it; otherwise
 //   it answers each request from the file pinned for its URL, passes one to
 //   the install's loopback registry on to Yarn, and refuses any other,
-//   writing down the URL of each it answered and each it refused, where the
-//   driver reads them. It sees only requests made through
+//   writing down the URL of each it refused, where the driver reads them. It sees only requests made through
 //   `httpUtils` with a configuration that loaded this plugin; a plugin that
 //   reaches the network another way is not stopped (the README's "What it
 //   does not isolate").
@@ -126,28 +131,62 @@ function unpinnable(extra) {
 
 const urlOf = (extra) => new URL(String(extra.target)).href;
 
-// Words that, anywhere in a URL's query string or fragment, compared without
-// case, may carry a credential. Detection is best-effort and fails closed: a
-// URL with a query or fragment holding any of them is refused, as is one
-// with a user name or password, whatever the parameter is really for; the
-// pin file is committed, and Bazel's downloader authenticates through a
-// credential helper instead.
-const CREDENTIAL_WORDS = ["token", "key", "secret", "sig", "auth", "pass", "cred", "session", "jwt"];
+// Words that, as a token of the name of a parameter in a URL's query string
+// or fragment, compared without case, may name a credential: a name is split
+// into tokens at every character that is not a letter or digit and at every
+// change from lower to upper case, so `access_token`, `X-Amz-Signature` and
+// `apiKey` are caught while `monkey`, and any value, is not. Detection is
+// best-effort and fails closed: a URL with such a parameter is refused,
+// whatever it is really for, as is one with a user name or password, or one
+// holding the value of one of the developer's credential settings
+// (`credentialsIn`); the pin file is committed, and Bazel's downloader
+// authenticates through a credential helper or `.netrc` instead.
+const CREDENTIAL_WORDS = new Set(["accesstoken", "apikey", "auth", "authorization", "authtoken", "bearer", "cred", "creds", "credential", "credentials", "jwt", "key", "keys", "pass", "passwd", "password", "privatekey", "pwd", "secret", "secrets", "session", "sessionid", "sig", "signature", "token", "tokens"]);
 
-// Why `url` cannot be written to the pin file, or null.
-function credentialsIn(url) {
-  const parsed = new URL(url);
-  const where = "Bazel's downloader authenticates a download through a credential helper (`--credential_helper`) or `.netrc`, so the URL need not carry the credential; the check is best-effort, so a URL refused that carries none needs another URL, without such a word in its query or fragment";
-  if (parsed.username !== "" || parsed.password !== "") return `it carries a user name or password, which the pin file, being committed, must not hold; ${where}`;
-  const text = `${parsed.search}${parsed.hash}`.toLowerCase();
-  let decoded = text;
-  try {
-    decoded = decodeURIComponent(text);
-  } catch {
-    // An undecodable escape is looked for as written.
+// `text` decoded as a URL component again and again until it no longer
+// changes, `+` taken as a space, so that a credential escaped more than once
+// is still seen; an undecodable escape ends the decoding where it is.
+function decodedFully(text) {
+  let current = text;
+  for (let i = 0; i < 16; i++) {
+    let next;
+    try {
+      next = decodeURIComponent(current.replaceAll("+", " "));
+    } catch {
+      return current;
+    }
+    if (next === current) return current;
+    current = next;
   }
-  const words = CREDENTIAL_WORDS.filter((w) => text.includes(w) || decoded.includes(w));
-  if (words.length > 0) return `its query or fragment holds ${words.map((w) => `"${w}"`).join(", ")}, which may be a credential, which the pin file, being committed, must not hold; ${where}`;
+  return current;
+}
+
+// The tokens of a parameter name, lower case (CREDENTIAL_WORDS).
+const tokensOf = (name) => name.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9]+/).filter((t) => t !== "");
+
+// The npm settings that hold a credential, which `rules-yarn-secrets` reads
+// at the top level and for each scope and registry.
+const CREDENTIALS = ["npmAuthToken", "npmAuthIdent", "npmPassword"];
+
+// Why `url` cannot be written to the pin file, or null. `secrets` are the
+// developer's credential settings, each {name, value} (`rules-yarn-secrets`):
+// a URL holding one of the values anywhere, decoded or not, is refused,
+// naming the setting and never the value.
+function credentialsIn(url, secrets = []) {
+  const parsed = new URL(url);
+  const where = "Bazel's downloader authenticates a download through a credential helper (`--credential_helper`) or `.netrc`, so the URL need not carry the credential; the check is best-effort, so a URL refused that carries none needs another URL";
+  if (parsed.username !== "" || parsed.password !== "") return `it carries a user name or password, which the pin file, being committed, must not hold; ${where}`;
+  const whole = [url, decodedFully(url)];
+  for (const {name, value} of secrets) {
+    if (typeof value === "string" && value !== "" && whole.some((text) => text.includes(value))) {
+      return `it holds the value of your Yarn setting ${name}, a credential, which the pin file, being committed, must not hold; ${where}`;
+    }
+  }
+  const names = decodedFully(`${parsed.search.slice(1)}&${parsed.hash.slice(1)}`)
+    .split(/[&;?#]/)
+    .map((part) => part.split("=")[0]);
+  const words = [...new Set(names.flatMap(tokensOf).filter((t) => CREDENTIAL_WORDS.has(t)))];
+  if (words.length > 0) return `its query or fragment has a parameter named with ${words.map((w) => `"${w}"`).join(", ")}, which may carry a credential, which the pin file, being committed, must not hold; ${where}, without such a parameter`;
   return null;
 }
 
@@ -302,13 +341,17 @@ module.exports = {
     // rc files, the project's and the home's, and their `YARN_*` variables —
     // through the published `Configuration.find`, run from a scratch
     // directory (pin.cjs, `developerYarn`). `pluginConfiguration` decides
-    // which plugins it loads: given null, none, so that neither a project
-    // plugin nor a plugin of the developer's runs, and none is downloaded
-    // (Configuration.ts, `find`); given the running Yarn's own, Yarn's
-    // bundled plugins, whose settings (the npm registries and their
-    // authentication) are then read, and with `useRc: false` none that an rc
-    // file lists. Unknown settings, a project plugin's, are left unread
-    // (`strict: false`).
+    // which plugins this read loads: given null, none (Configuration.ts,
+    // `find`); given the running Yarn's own, Yarn's bundled plugins, whose
+    // settings (the npm registries and their authentication) are then read,
+    // and the plugins `YARN_PLUGINS` names, and with `useRc: false` none that
+    // an rc file lists, so no plugin the checkout lists runs or is
+    // downloaded. Unknown settings, a project plugin's, are left unread
+    // (`strict: false`). This is not all that runs: the Yarn running this
+    // command was started as any `yarn` is, so it has already loaded the
+    // plugins the developer's home `.yarnrc.yml` lists, and those
+    // `YARN_PLUGINS` names (pin.cjs, `developerYarn`, which refuses a scratch
+    // directory with any other rc file above it).
     function developerConfiguration(project, pluginConfiguration) {
       const cwd = npath.toPortablePath(path.resolve(project));
       return Configuration.find(cwd, pluginConfiguration, {strict: false, useRc: false});
@@ -385,6 +428,52 @@ module.exports = {
           }
         }
         writeOutput(this.output, errors.length > 0 ? {errors} : {errors: [], packages, hashed: hashed.sort()});
+        return 0;
+      }
+    }
+
+    // The developer's credential settings for the checkout at `--project`,
+    // read as `rules-yarn-npm-info` reads its settings: each of CREDENTIALS
+    // this Yarn defines, at the top level and for each scope (`npmScopes`)
+    // and registry (`npmRegistries`), as {name, value}, and for an
+    // `npmAuthIdent` its password too, whether given as `user:password` or
+    // base64-encoded. The pin target refuses a URL holding any of the values
+    // (`credentialsIn`).
+    class SecretsCommand extends BaseCommand {
+      static paths = [["rules-yarn-secrets"]];
+      project = Option.String("--project", {required: true});
+      output = Option.String("--output", {required: true});
+
+      async execute() {
+        let configuration;
+        try {
+          configuration = await developerConfiguration(this.project, this.context.plugins);
+        } catch (e) {
+          writeOutput(this.output, {errors: [`Yarn cannot read the developer's settings for the project: ${e.message}`]});
+          return 0;
+        }
+        const secrets = [];
+        const add = (name, value) => {
+          if (typeof value !== "string" || value === "") return;
+          secrets.push({name, value});
+          if (!name.endsWith("npmAuthIdent")) return;
+          const decoded = value.includes(":") ? value : Buffer.from(value, "base64").toString("utf8");
+          if (decoded.includes(":")) {
+            secrets.push({name: `${name} (its password)`, value: decoded.slice(decoded.indexOf(":") + 1)});
+            secrets.push({name: `${name} (base64)`, value: Buffer.from(decoded).toString("base64")});
+          }
+        };
+        const from = (where, get) => {
+          for (const key of CREDENTIALS) add(`${where}${key}`, get(key));
+        };
+        from("", (key) => (configuration.settings.has(key) ? configuration.get(key) : null));
+        for (const map of ["npmScopes", "npmRegistries"]) {
+          if (!configuration.settings.has(map)) continue;
+          for (const [name, scoped] of configuration.get(map) ?? new Map()) {
+            if (scoped instanceof Map) from(`${map}[${JSON.stringify(name)}].`, (key) => scoped.get(key) ?? null);
+          }
+        }
+        writeOutput(this.output, {errors: [], secrets});
         return 0;
       }
     }
@@ -483,7 +572,7 @@ module.exports = {
     // Yarn's lockfile-only resolution of the project in a configuration
     // whose `rulesYarnRequests` file says to serve, as the install's plan
     // resolves it: the hook answers what the file pins and writes down what
-    // it refused and what it answered, which the driver reads.
+    // it refused, which the driver reads.
     class ResolveCommand extends BaseCommand {
       static paths = [["rules-yarn-resolve"]];
       output = Option.String("--output", {required: true});
@@ -527,29 +616,34 @@ module.exports = {
       }
       const bytes = Buffer.isBuffer(response.body) ? response.body : Buffer.from(response.body);
       const sha256 = crypto.createHash("sha256").update(bytes).digest("hex");
+      // A URL that answers one recording with two different bodies has no
+      // answer the install could be given.
+      const before = own.requests.get(url);
+      if (before !== undefined && before.sha256 !== sha256) {
+        own.errors.push(`${url} was requested more than once while Yarn resolved the project, and returned bytes with the SHA-256 ${before.sha256}, then ${sha256}; what it serves is not reproducible, so it cannot be pinned`);
+        throw new Error(`rules_yarn cannot pin the request to ${url}: it returned different bytes each time`);
+      }
       fs.writeFileSync(path.join(requestsOf(own.file).answers, sha256), bytes);
       own.requests.set(url, {sha256});
       return responseOf(bytes, extra);
     }
 
     // What a `rulesYarnRequests` file says: {record: true, answers, late}
-    // for recording, or {loopback, served, refused, used} for serving.
+    // for recording, or {loopback, served, refused} for serving.
     function requestsOf(file) {
       if (!requestsBy.has(file)) requestsBy.set(file, JSON.parse(fs.readFileSync(file, "utf8")));
       return requestsBy.get(file);
     }
 
     // A request in a serving configuration: `file` holds {loopback, served,
-    // refused, used}, the loopback registry's origin or null, the file pinned
-    // for each URL, and where to write the URL of a request that is refused,
-    // and of one that is answered.
+    // refused}, the loopback registry's origin or null, the file pinned for
+    // each URL, and where to write the URL of a request that is refused.
     async function serve(file, extra, executor) {
-      const {loopback, served, refused, used} = requestsOf(file);
+      const {loopback, served, refused} = requestsOf(file);
       const url = urlOf(extra);
       if (loopback !== null && new URL(url).origin === loopback) return executor();
       const why = unpinnable(extra);
       if (why === null && Object.hasOwn(served, url)) {
-        fs.appendFileSync(used, `${url}\n`);
         return responseOf(fs.readFileSync(served[url]), extra);
       }
       fs.appendFileSync(refused, `${url}\n`);
@@ -789,7 +883,7 @@ module.exports = {
           default: null,
         },
         rulesYarnRequests: {
-          description: "A file saying how rules_yarn's wrapNetworkRequest hook handles the requests of a configuration that loads the project's plugins: recorded, for the pin target, or answered from the file pinned for each URL, passed on to the loopback registry, or refused, each answer and refusal written down; unset, where no project plugin is loaded, the hook passes every request on",
+          description: "A file saying how rules_yarn's wrapNetworkRequest hook handles the requests of a configuration that loads the project's plugins: recorded, for the pin target, or answered from the file pinned for each URL, passed on to the loopback registry, or refused, each refusal written down; unset, where no project plugin is loaded, the hook passes every request on",
           type: SettingsType.ABSOLUTE_PATH,
           default: null,
         },
@@ -836,7 +930,7 @@ module.exports = {
           writeOutput(npath.fromPortablePath(file), await layoutOf(project));
         },
       },
-      commands: [WorkspacesCommand, PlanCommand, LockfileCommand, PluginsCommand, RecordCommand, ResolveCommand, TransportCommand, NpmInfoCommand, DownloadCommand],
+      commands: [WorkspacesCommand, PlanCommand, LockfileCommand, PluginsCommand, RecordCommand, ResolveCommand, TransportCommand, NpmInfoCommand, SecretsCommand, DownloadCommand],
     };
   },
 };

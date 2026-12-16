@@ -17,10 +17,11 @@ yarn.install(
     lockfile = "//:yarn.lock",
     pins = "//:yarn_pins.json",
 )
-use_repo(yarn, "npm")
+use_repo(yarn, "npm", "npm_pin")
 ```
 
-`bazel run @npm//:pin` writes the pin file, which need not exist before.
+`bazel run @npm_pin//:pin` writes the pin file, which need not exist before;
+each install's pin target is in a repository of its own, `<name>_pin`.
 """
 
 load("//yarn/private:extensions.bzl", _yarn = "yarn")

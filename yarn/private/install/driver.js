@@ -172,7 +172,7 @@ function load(config) {
   try {
     pinsText = fs.readFileSync(config.pins, "utf8");
   } catch (e) {
-    if (e.code === "ENOENT") return {errors: [`the pin file does not exist; run \`bazel run @${config.installName}//:pin\``]};
+    if (e.code === "ENOENT") return {errors: [`the pin file does not exist; run \`bazel run @${config.installName}_pin//:pin\``]};
     return {errors: [`the pin file cannot be read (${e.message})`]};
   }
   let pins = {version: 1, packages: {}};
@@ -180,11 +180,11 @@ function load(config) {
     try {
       pins = JSON.parse(pinsText);
     } catch (e) {
-      return {errors: [`the pin file cannot be read as JSON (${e.message}); run \`bazel run @${config.installName}//:pin\``]};
+      return {errors: [`the pin file cannot be read as JSON (${e.message}); run \`bazel run @${config.installName}_pin//:pin\``]};
     }
   }
   if (pinsText.trim() === "") {
-    errors.unshift(`the pin file is empty; run \`bazel run @${config.installName}//:pin\``);
+    errors.unshift(`the pin file is empty; run \`bazel run @${config.installName}_pin//:pin\``);
   }
   // The workspaces named in `production`, by the name Yarn knows each by.
   // Refused here, before any Yarn run, are what a production focus or the
@@ -385,18 +385,16 @@ function plugins(config) {
 // project's plugins, under `work`, or null for an install that loads none:
 // the file pinned for each URL (`served`, by default `config.requests`), the
 // loopback registry's origin, whose requests the hook passes on to Yarn, and
-// two files it writes URLs to: of every other request, which `refused` reads
-// back, and of every one it answered, which `used` reads back. A refused
-// request fails the install even when the plugin that made it recovers.
+// the file it writes the URL of every other request to, which `refused`
+// reads back. A refused request fails the install even when the plugin that
+// made it recovers.
 function servedRequests(work, loopback, config, served = config.requests) {
   if (config.projectPlugins.length === 0) return null;
   const file = path.join(work, "requests.json");
   const refused = path.join(work, "refused-requests.txt");
-  const used = path.join(work, "used-requests.txt");
   fs.writeFileSync(refused, "");
-  fs.writeFileSync(used, "");
-  fs.writeFileSync(file, JSON.stringify({loopback: loopback === null ? null : new URL(loopback).origin, served, refused, used}));
-  return {file, refused: () => urlsIn(refused), used: () => urlsIn(used)};
+  fs.writeFileSync(file, JSON.stringify({loopback: loopback === null ? null : new URL(loopback).origin, served, refused}));
+  return {file, refused: () => urlsIn(refused)};
 }
 
 // The distinct URLs written to `file`, one per line, in order.
@@ -404,7 +402,7 @@ const urlsIn = (file) => [...new Set(fs.readFileSync(file, "utf8").split("\n").f
 
 function refusedRequests(urls, config) {
   const [them, they, are] = urls.length > 1 ? ["them", "they", "are"] : ["it", "it", "is"];
-  return `Yarn, or a Yarn plugin of the project, requested ${urls.join(", ")}, which the pin file records no answer for, and the install refused ${them}. The install answers only the requests \`bazel run @${config.installName}//:pin\` recorded, under the install's own settings and environment, while Yarn resolved the project from its lockfile, and that Yarn made again resolving it with only those answers. If the project, its plugins or what they read changed since the pin file was written, run the pin target. Otherwise ${they} ${are} made only while Yarn fetches or links, or with a URL that differs from run to run, which the pin target does not record and the install cannot answer.`;
+  return `Yarn, or a Yarn plugin of the project, requested ${urls.join(", ")}, which the pin file records no answer for, and the install refused ${them}. The install answers only the requests \`bazel run @${config.installName}_pin//:pin\` recorded, under the install's own settings and environment, while Yarn resolved the project from its lockfile, checked by resolving it again with only those answers. If the project, its plugins or what they read changed since the pin file was written, run the pin target. Otherwise ${they} ${are} made only while Yarn fetches or links, or with a URL that differs from run to run, which the pin target does not record and the install cannot answer.`;
 }
 
 // The requests the project's plugins make while Yarn resolves the project
@@ -412,10 +410,12 @@ function refusedRequests(urls, config) {
 // rules_yarn's plugin (`rules-yarn-record`), then checked by resolving again
 // as the install's plan does (`rules-yarn-resolve`), in a fresh copy, with
 // only the recorded answers served. A request the check refuses fails the
-// pin, naming why it was not recorded when it failed then; a recorded one the
-// check never made is dropped, so the pin file holds exactly what the check
-// requested. A request made after Yarn finished resolving, which neither run
-// waits for, fails the pin too. `config`:
+// pin, naming why it was not recorded when it failed then. Every recorded
+// request is pinned, those the check did not make again included, since a
+// plugin may make a request in one run and not another, and the install
+// fetches every pinned answer. A request made after Yarn finished resolving,
+// which neither run waits for, fails the pin too, and so does a URL recorded
+// with two different answers (plugin.cjs, `record`). `config`:
 //
 // - out: a scratch directory, which is emptied;
 // - project: the project, staged as the install stages it (pin.cjs);
@@ -428,8 +428,8 @@ function refusedRequests(urls, config) {
 //   which only the recorder's own requests are made with.
 //
 // Returns {errors} or {errors: [], requests: {<url>: {sha256}}, failed:
-// [{url, error}], dropped: [<url>]}: the requests that failed when recorded,
-// which the check did not make again, and those it did not make at all.
+// [{url, error}]}, with the requests that failed when recorded, which the
+// check did not make again.
 function record(config) {
   if (typeof config.plugin !== "string" || !fs.existsSync(config.plugin)) {
     return {errors: [`rules_yarn's Yarn plugin is not at ${config.plugin}, so Yarn cannot record the project's requests`]};
@@ -503,14 +503,7 @@ function record(config) {
       return {errors: [`resolving the project again with only the answers it recorded, Yarn, or a Yarn plugin of the project, requested ${told.join("; ")}; the install would refuse ${refused.length > 1 ? "them" : "it"}, so the pin target pins nothing. Run it again once ${refused.length > 1 ? "they succeed" : "it succeeds"}; a request whose URL differs from run to run cannot be pinned`]};
     }
     if (checked.errors.length > 0) return {errors: checked.errors};
-    const used = new Set(served.used());
-    const requests = Object.fromEntries(Object.entries(recorded.requests).filter(([url]) => used.has(url)));
-    return {
-      errors: [],
-      requests,
-      failed: recorded.failed,
-      dropped: Object.keys(recorded.requests).filter((url) => !used.has(url)),
-    };
+    return {errors: [], requests: recorded.requests, failed: recorded.failed};
   } catch (e) {
     return {errors: [e.message]};
   } finally {
@@ -740,7 +733,7 @@ async function install(config) {
       // is Yarn resolving a dependency the lockfile does not record.
       const metadata = refused.filter((r) => !r.includes("/-/"));
       if (metadata.length > 0) {
-        return {errors: [`yarn.lock does not resolve every dependency of the project, so the lockfile would have to be modified: Yarn asked for registry metadata (${metadata.join(", ")}), which a locked install never needs. Run \`yarn install\` in the project, then \`bazel run @${config.installName}//:pin\`.`]};
+        return {errors: [`yarn.lock does not resolve every dependency of the project, so the lockfile would have to be modified: Yarn asked for registry metadata (${metadata.join(", ")}), which a locked install never needs. Run \`yarn install\` in the project, then \`bazel run @${config.installName}_pin//:pin\`.`]};
       }
       return {errors: [`Yarn asked for a tarball no fetched package provides — ${refused.join(", ")}. If it is a platform package, name its platform in the install's \`supported_architectures\`.`, result.output]};
     }

@@ -51,8 +51,8 @@ harness_cleanup() {
   declare -F harness_before_cleanup >/dev/null && harness_before_cleanup
   # Written so, an empty array is not an unbound variable under bash 3.2's set -u.
   for pid in ${pids[@]+"${pids[@]}"}; do kill "$pid" 2>/dev/null; done
-  chmod -R u+w "$work" 2>/dev/null
-  rm -rf "$work"
+  chmod -R u+w "$work" "$tmp" 2>/dev/null
+  rm -rf "$work" "$tmp"
 }
 
 harness_setup() {
@@ -69,6 +69,11 @@ harness_setup() {
   # darwin-sandbox lets a test write to /tmp. A no-sandbox test uses the host's
   # /tmp, which the EXIT trap cleans unless the test is killed outright.
   work=$(mktemp -d /tmp/rules_yarn_test.XXXXXX) || die "cannot make a scratch directory under /tmp"
+  # The temporary directory the developer's commands are given, beside $work
+  # rather than in it: plant_host puts rc files in $work, and the pin target
+  # refuses to start the developer's Yarn below any rc file but the home one,
+  # as a developer's own temporary directory has none above it.
+  tmp=$(mktemp -d /tmp/rules_yarn_tmp.XXXXXX) || die "cannot make a temporary directory under /tmp"
   trap harness_cleanup EXIT
   mkdir -p "$work/tmp" "$work/home" "$work/ancestor" || die "mkdir $work failed"
 }

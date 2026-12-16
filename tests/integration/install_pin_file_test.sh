@@ -44,13 +44,13 @@ record $? "Missing pin file: the build says so, and the pin target, still availa
 # missing, not found beside its source.
 last_log="$work/pin-copy.log"
 copy="$work/pin-copy"
-b build @npm//:pin >"$last_log" 2>&1 \
+b build @npm_pin//:pin >"$last_log" 2>&1 \
   && rm -rf "$copy" && mkdir -p "$copy" \
-  && cp -RL "$bazel_bin/external/$npm_repo/pin.runfiles" "$copy/pin.runfiles" \
-  && cp "$bazel_bin/external/$npm_repo/pin" "$copy/pin" \
+  && cp -RL "$bazel_bin/external/$pin_repo/pin.runfiles" "$copy/pin.runfiles" \
+  && cp "$bazel_bin/external/$pin_repo/pin" "$copy/pin" \
   && rm "$copy/pin.runfiles/MANIFEST" \
   && rm "$ws/pins.json" \
-  && (cd "$work" && env -i PATH="$PATH" HOME="$work/home" TMPDIR="$work/tmp" BUILD_WORKING_DIRECTORY="$ws" BUILD_WORKSPACE_DIRECTORY="$ws" "$copy/pin") >>"$last_log" 2>&1 \
+  && (cd "$work" && env -i PATH="$PATH" HOME="$work/home" TMPDIR="$tmp" BUILD_WORKING_DIRECTORY="$ws" BUILD_WORKSPACE_DIRECTORY="$ws" "$copy/pin") >>"$last_log" 2>&1 \
   && cmp -s "$ws/pins.json" "$work/pins.good"
 status=$?
 [ "$status" -eq 0 ] || tail -20 "$last_log" | sed 's/^/    /'

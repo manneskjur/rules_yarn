@@ -94,7 +94,7 @@ package.
 | Fetching one tarball by its pinned integrity | `yarn/private/install/tarball.bzl` | `package.tgz` |
 | Checking the project and laying it out | `yarn/private/install/repository.bzl` and `driver.js` | `layout.json`, one archive per package, a generated `BUILD.bazel` |
 | Turning the layout into artifacts | `yarn/private/install/node_modules.bzl` | one directory artifact per package, one symlink artifact per link |
-| Writing the pin file | `yarn/private/install/pin.cjs`, run as `@<name>//:pin` | the project's pin file |
+| Writing the pin file | `yarn/private/install/pin.cjs`, run as `@<name>_pin//:pin` | the project's pin file |
 
 ## Step 1 — the pin file
 
@@ -104,7 +104,7 @@ the conditional packages Yarn treats as optional builds. So the lockfile alone c
 downloader what bytes to expect. The pin file does: for every `npm:` entry of
 the lockfile, a tarball URL and a SHA-512 integrity.
 
-`bazel run @<name>//:pin` writes it. It runs the pinned Yarn's
+`bazel run @<name>_pin//:pin` writes it. It runs the pinned Yarn's
 `yarn npm info … --fields name,version,dist --json` in the developer's
 checkout, a hundred locators per call, so the project's registry, scopes and
 credentials apply exactly as they do to `yarn install`. Because `yarn npm info`

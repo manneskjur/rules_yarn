@@ -29,7 +29,7 @@ source "$(rlocation _main/tests/fixture_registry/harness.sh)" || { echo >&2 "can
 # server exits a minute after its last command, should a test die without
 # shutting it down.
 b() {
-  (cd "$ws" && env -i PATH="$PATH" HOME="$work/home" TMPDIR="$work/tmp" \
+  (cd "$ws" && env -i PATH="$PATH" HOME="$work/home" TMPDIR="$tmp" \
     "$bazel" --nosystem_rc --nohome_rc --output_user_root="$work/obase" --max_idle_secs=60 "$@")
 }
 
@@ -41,7 +41,7 @@ harness_before_cleanup() {
 # chain of them stops, the log of the one that failed is the one printed.
 last_log=
 lock() { last_log="$work/lock.log"; b run //:yarn -- install --mode=update-lockfile >"$last_log" 2>&1; }
-pin() { last_log="$work/pin.log"; b run @npm//:pin >"$last_log" 2>&1; }
+pin() { last_log="$work/pin.log"; b run @npm_pin//:pin >"$last_log" 2>&1; }
 build() { last_log="$work/build.log"; b build @npm//:node_modules >"$last_log" 2>&1; }
 built() { echo "$bazel_bin/external/$npm_repo/node_modules"; }
 layout_time() { "$node" -p 'require("fs").statSync(process.argv[1]).mtimeMs' "$output_base/external/$npm_repo/layout.json" 2>/dev/null; }
@@ -82,12 +82,16 @@ consumer_setup() {
   # value changes while the test runs, so each is asked for once.
   output_base=$(b info output_base 2>"$work/setup.log") || fail_with "$work/setup.log" "cannot find Bazel's output base"
   bazel_bin=$(b info bazel-bin 2>"$work/setup.log") || fail_with "$work/setup.log" "cannot find Bazel's bazel-bin"
-  # The install repository's canonical name, under which Bazel reports its
-  # targets and keeps its files. Its format is not an API, so Bazel is asked for
-  # it (site/en/external/module.md: "use the `bazel mod dump_repo_mapping`
+  # The canonical names of the install repository and its pin repository,
+  # under which Bazel reports their targets and keeps their files. Their
+  # format is not an API, so Bazel is asked for them
+  # (site/en/external/module.md: "use the `bazel mod dump_repo_mapping`
   # command").
-  npm_repo=$(b mod dump_repo_mapping '' 2>"$work/setup.log" | "$node" -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).npm ?? ""')
+  b mod dump_repo_mapping '' >"$work/mapping.json" 2>"$work/setup.log" || fail_with "$work/setup.log" "cannot ask Bazel for the repository mapping"
+  npm_repo=$("$node" -p 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).npm ?? ""' "$work/mapping.json")
   [ -n "$npm_repo" ] || fail_with "$work/setup.log" "cannot find the install repository's canonical name"
+  pin_repo=$("$node" -p 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).npm_pin ?? ""' "$work/mapping.json")
+  [ -n "$pin_repo" ] || fail_with "$work/setup.log" "cannot find the pin repository's canonical name"
 
   start_registry "$work/registry"
   port=$(cat "$work/registry/port")

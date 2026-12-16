@@ -107,13 +107,14 @@ yarn.install(
     pins = "//:yarn_pins.json",
     yarnrc = "//:.yarnrc.yml",
 )
-use_repo(yarn, "npm", "yarn")
+use_repo(yarn, "npm", "npm_pin", "yarn")
 ```
 
-The pin file need not exist yet; the pin target writes it:
+The pin file need not exist yet; the pin target, in a repository of its own
+named after the install, writes it:
 
 ```shell
-bazel run @npm//:pin
+bazel run @npm_pin//:pin
 ```
 
 Commit it beside `yarn.lock`, and run the same command whenever the lockfile
@@ -131,7 +132,9 @@ What it guarantees:
   then; the pin target names those packages.
   That puts the packages in Bazel's repository cache, and makes `--distdir`,
   `--downloader_config` and `--credential_helper` apply. A
-  private registry's credentials reach Bazel through a credential helper.
+  private registry's credentials reach Bazel through a credential helper,
+  or through `.netrc` (`$NETRC`, or `~/.netrc`), which each download reads
+  as `http_archive` does.
 - **The installed versions are exactly the lockfile's.** A lockfile that would
   have to change, a checksum it records that does not match, or a pin file
   that does not match it, fails the fetch with what to do.
@@ -323,12 +326,13 @@ download, and `external_plugins` loads it too. A committed plugin whose
 uses it — an external plugin's under `external_plugins`, a local plugin's
 when `external_plugins` alone compares the file with it — so a tag that has
 moved since the pin breaks no install that does not need it. One that is
-needed and whose URL now serves other bytes than the pinned SHA-256 fails
-the install's targets, saying that the pin is stale, with both digests, and
-naming the pin target, which still builds, so that running it repairs the
-pin. One that Bazel cannot download at all — the host unreachable, or
-downloading disabled with the file in no repository cache or distdir — fails
-the fetch saying so, and the next build tries again.
+needed and that Bazel cannot fetch by the pinned SHA-256 — its URL now
+serving other bytes, the host unreachable, or downloading disabled with the
+file in no repository cache or distdir — fails the fetch, naming the URL,
+the pinned digest and the pin target. Nothing is kept, so the next build
+tries again. The pin target is in a repository of its own, `@<name>_pin`,
+that depends on no pinned file, so it still builds, and running it repairs
+a stale pin.
 
 An entry's `checksum`, Yarn's SHA-512 of the plugin, is checked by Yarn's own
 function for either kind, and a plugin that does not have it fails the fetch.
@@ -362,23 +366,34 @@ is, passes through `rules_yarn`'s plugin by Yarn's published
   plugin downloads above are made the same way.
 - It then checks the recording as the install's plan would use it: Yarn
   resolves again, in a fresh copy, answered only from what was recorded.
-  Exactly the requests that check makes are pinned, by URL and the SHA-256
-  of what each returned, under `requests`, so a recorded request it never
-  makes (a fallback raced against a slow answer) is not pinned. A request
-  it makes that was not recorded — one that failed while recording, even
+  Every recorded request is pinned, by URL and the SHA-256 of what it
+  returned, under `requests`, one the check does not make again (a fallback
+  raced against a slow answer) included, since the install's run may make
+  it, and the install fetches every pinned answer. A request the check
+  makes that was not recorded — one that failed while recording, even
   when the plugin recovered from it, as the Backstage plugin goes on with
   its GitHub fallback — fails the pin, naming it and why it failed, since
   the install would refuse it; run the pin target again once it succeeds.
   A request a plugin starts after Yarn finished resolving, which Yarn does
   not wait for, fails the pin too.
+- Each recorded URL is then downloaded once more as Bazel's downloader will
+  fetch it, a plain `GET` with your transport settings and no header of
+  Yarn's or a plugin's. A URL that returns other bytes then, or different
+  bytes to two requests while recording, is not reproducible: the pin fails,
+  naming it, since the install could not fetch it by its SHA-256.
 - A request whose URL may carry a credential is refused rather than written
-  to the pin file, which is committed: one with a user name or password, or
-  whose query or fragment holds any of `token`, `key`, `secret`, `sig`,
-  `auth`, `pass`, `cred`, `session` or `jwt`, whatever it is really for.
-  The check is best-effort — a credential elsewhere in a URL is not seen —
-  and applies to plugin `spec`s and package tarball URLs too. Bazel's
-  downloader authenticates through a credential helper (`--credential_helper`)
-  or `.netrc` instead. So is a request that is not a plain `GET` without a
+  to the pin file, which is committed: one with a user name or password;
+  one with a query or fragment parameter whose name has a word such as
+  `token`, `key`, `secret`, `sig`, `signature`, `auth`, `password`,
+  `credential`, `session` or `jwt` among its parts (`access_token`,
+  `X-Amz-Signature`, `apiKey`; a value, as in `?text=author:x`, is not
+  looked at), however often escaped; and one holding, anywhere, the value
+  of one of your npm credential settings (`npmAuthToken`, `npmAuthIdent`,
+  `npmPassword`, for any scope or registry), which is named but never
+  printed. The check is best-effort — another credential elsewhere in a URL
+  is not seen — and applies to plugin `spec`s and package tarball URLs too.
+  Bazel's downloader authenticates through a credential helper
+  (`--credential_helper`) or `.netrc` instead. So is a request that is not a plain `GET` without a
   body or headers of its own, which no pinned file can answer.
 - The install fetches each through Bazel's downloader by that SHA-256, and the
   hook answers exactly those URLs with those bytes. Any other request is
@@ -403,12 +418,19 @@ The pin target holds to the same attributes. With neither on it downloads
 and runs none of the project's plugins and pins nothing for them; when the
 install would refuse a listed plugin, it records no request and says why.
 It never runs Yarn in your checkout: it reads your settings for the checkout
-— registries and their authentication for the lockfile's packages, and the
-transport settings above — through Yarn's `Configuration.find`, from a Yarn
-started in a scratch directory with your environment, loading no plugin the
-project's `.yarnrc.yml` lists, so none runs or is downloaded. It writes
-nothing to the checkout but the pin file. Plugins your own home
-`.yarnrc.yml` lists are loaded by that Yarn, as by any `yarn` you run.
+— registries and their authentication for the lockfile's packages, the
+transport settings above, and your credential settings — through Yarn's
+`Configuration.find`, from a Yarn started in a scratch directory with your
+environment, loading no plugin the checkout's rc files list, so none runs
+or is downloaded there. When the install would load every plugin the
+project lists, the registry is asked with them loaded, from the files the
+install loads them from, so that a plugin that authenticates registry
+requests does so for the pin target too. It writes nothing to the checkout
+but the pin file. That Yarn starts as any `yarn` you run does, so the
+plugins your home `.yarnrc.yml` lists, and those your `YARN_PLUGINS` names,
+which must be absolute paths, run in it. A temporary directory inside the
+checkout, or with any other rc file above it, whose plugins would run too,
+is refused: set `TMPDIR` elsewhere.
 
 #### What the gate does not isolate
 
@@ -954,7 +976,7 @@ Repository naming and version selection follow Bazel's
 | `name` | required | Name of the repository holding the installed packages. Only the root module may declare installs. |
 | `package_json` | required | The project's root `package.json`. Yarn discovers the workspaces from it; see [Workspaces](#workspaces). |
 | `lockfile` | required | The project's `yarn.lock`. |
-| `pins` | required | The pin file `bazel run @<name>//:pin` writes: every registry tarball, and for project plugins what each `spec` serves and the requests they make, each fetched only when the install uses it. It need not exist, or may be empty, before the first pin. |
+| `pins` | required | The pin file `bazel run @<name>_pin//:pin` writes: every registry tarball, and for project plugins what each `spec` serves and the requests they make, each fetched only when the install uses it. It need not exist, or may be empty, before the first pin. |
 | `yarnrc` | none | The project's `.yarnrc.yml`. Only the settings listed above are read from it. |
 | `local_plugins` | `False` | Whether to load the project's Yarn plugins whose files are in the project; see [Project plugins](#project-plugins). |
 | `external_plugins` | `False` | Whether to load the project's Yarn plugins Yarn would download, from the files the pin file pins for their URLs; see [Project plugins](#project-plugins). |

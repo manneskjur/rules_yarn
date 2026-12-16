@@ -192,7 +192,7 @@ test("an npm entry the pins do not record, and a pin the lockfile does not hold,
   delete input.pins.packages["is-number@npm:7.0.0"];
   input.pins.packages["left-pad@npm:1.3.0"] = pin("left-pad");
   const errors = errorsOf(input);
-  assert.ok(errors.some((e) => /is-number@npm:7\.0\.0.*not in the pin file.*bazel run @npm\/\/:pin/.test(e)), errors.join("\n"));
+  assert.ok(errors.some((e) => /is-number@npm:7\.0\.0.*not in the pin file.*bazel run @npm_pin\/\/:pin/.test(e)), errors.join("\n"));
   assert.ok(errors.some((e) => /left-pad@npm:1\.3\.0.*not in yarn\.lock.*bazel run/.test(e)), errors.join("\n"));
 });
 

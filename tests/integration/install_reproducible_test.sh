@@ -40,7 +40,7 @@ ws2="$work/src2/tests/integration/install_consumer"
 at() {
   local dir=$1 base=$2
   shift 2
-  (cd "$dir" && env -i PATH="$PATH" HOME="$work/home" TMPDIR="$work/tmp" \
+  (cd "$dir" && env -i PATH="$PATH" HOME="$work/home" TMPDIR="$tmp" \
     "$bazel" --nosystem_rc --nohome_rc --output_user_root="$work/obase" ${base:+--output_base="$base"} --max_idle_secs=60 "$@")
 }
 # The same, with the repository contents cache on, at $work/contents, and a

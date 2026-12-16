@@ -44,18 +44,30 @@ bzl_library(
     name = "repository",
     srcs = ["repository.bzl"],
     visibility = ["//yarn/private:__pkg__"],
+    deps = [":pin_repository"],
+)
+
+bzl_library(
+    name = "pin_repository",
+    srcs = ["pin_repository.bzl"],
+    visibility = ["//yarn/private:__pkg__"],
 )
 
 bzl_library(
     name = "pinned_file",
     srcs = ["pinned_file.bzl"],
     visibility = ["//yarn/private:__pkg__"],
+    deps = [
+        ":pin_repository",
+        "@bazel_tools//tools:bzl_srcs",
+    ],
 )
 
 bzl_library(
     name = "tarball",
     srcs = ["tarball.bzl"],
     visibility = ["//yarn/private:__pkg__"],
+    deps = ["@bazel_tools//tools:bzl_srcs"],
 )
 
 # Every file of this package, for //:local_repository_files.
@@ -65,9 +77,10 @@ filegroup(
     visibility = ["//:__subpackages__"],
 )
 
-# The pin program and the modules it loads, which each install repository's
-# pin target takes into its runfiles (node_modules.bzl, yarn_pin_entry): the
-# driver's among them, whose `record` runs Yarn as the install does.
+# The pin program and the modules it loads, which each install's pin target,
+# in its pin repository, takes into its runfiles (pin_entry.bzl,
+# yarn_pin_entry): the driver's among them, whose `record` runs Yarn as the
+# install does.
 filegroup(
     name = "pin_program",
     srcs = [

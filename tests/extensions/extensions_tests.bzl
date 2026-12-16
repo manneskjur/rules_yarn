@@ -279,8 +279,29 @@ def _test_install_is_reported_like_a_distribution(env):
         _module(is_root = True, name = "", distributions = [_distribution("1.0.0", dev = True)], installs = [_install("npm")]),
     )
 
-    env.expect.that_collection(result.direct).contains_exactly(["npm"])
+    env.expect.that_collection(result.direct).contains_exactly(["npm", "npm_pin"])
     env.expect.that_collection(result.dev).contains_exactly(["yarn"])
+
+def _test_install_pin_repository_is_reported_with_it(env):
+    result = _report(
+        {"yarn": "1.0.0", "npm": None},
+        _module(is_root = True, name = "", distributions = [_distribution("1.0.0")], installs = [_install("npm", dev = True)]),
+    )
+
+    env.expect.that_collection(result.direct).contains_exactly(["yarn"])
+    env.expect.that_collection(result.dev).contains_exactly(["npm", "npm_pin"])
+
+def _test_install_whose_pin_repository_is_taken_fails(env):
+    for installs, distributions, taken in [
+        ([_install("npm"), _install("npm_pin")], [_distribution("1.0.0")], "npm_pin"),
+        ([_install("npm")], [_distribution("1.0.0"), _distribution("1.0.0", name = "npm_pin")], "npm_pin"),
+    ]:
+        result = _installs({d.name: "1.0.0" for d in distributions}, _module(is_root = True, name = "", distributions = distributions, installs = installs))
+
+        env.expect.that_collection(result.errors).contains_exactly([
+            "yarn.install(name = \"npm\") in the root module: its pin target is in the repository \"{}\", which is already the name of another repository the yarn extension creates. Give the install, or the other repository, another name.".format(taken),
+        ])
+        env.expect.that_bool(result.installs == None).equals(True)
 
 def _test_pinned_files_names_a_repository_for_each_well_formed_pin(env):
     errors = []
@@ -337,6 +358,8 @@ def extensions_test_suite(name):
         "test_install_in_a_dependency_fails": _test_install_in_a_dependency_fails,
         "test_install_is_reported_like_a_distribution": _test_install_is_reported_like_a_distribution,
         "test_install_named_like_a_distribution_fails": _test_install_named_like_a_distribution_fails,
+        "test_install_pin_repository_is_reported_with_it": _test_install_pin_repository_is_reported_with_it,
+        "test_install_whose_pin_repository_is_taken_fails": _test_install_whose_pin_repository_is_taken_fails,
         "test_install_naming_an_unknown_distribution_fails": _test_install_naming_an_unknown_distribution_fails,
         "test_pinned_files_names_a_repository_for_each_well_formed_pin": _test_pinned_files_names_a_repository_for_each_well_formed_pin,
         "test_pinned_files_refuses_two_urls_given_one_name": _test_pinned_files_refuses_two_urls_given_one_name,

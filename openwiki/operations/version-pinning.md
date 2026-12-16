@@ -130,7 +130,7 @@ commit the locks. `tests/bcr` has nothing to refresh.
 
 Changing what `e2e/install` installs means two more steps: regenerating its
 `yarn.lock` with the pinned Yarn, then its pin file with
-`bazel run @npm//:pin`. The error mode makes a forgotten refresh
+`bazel run @npm_pin//:pin`. The error mode makes a forgotten refresh
 fail loudly on the next build rather than producing a drifted checkout.
 
 ## The Bazel the nested-Bazel tests run

@@ -47,3 +47,14 @@
 - [x] 6.7 A local plugin's missing pin named by the install with the pin target.
 - [x] 6.8 Unit tests for the pin target's guards; `TRANSPORT` justified and its drift failing loudly.
 - [x] 6.9 Each new guard seen red by reverting it alone (listed in the change's report).
+
+## 7. Third review
+
+- [x] 7.1 The pin target in a repository of its own, `@<name>_pin`, depending on no pinned file; `yarn_pinned_file` fails on any download failure, naming the URL, the digest and the pin target, keeping nothing; the integration test builds the pin target while the install's pinned download fails, then repairs it.
+- [x] 7.2 Byte-stable pins: a URL recorded with two digests refused; every recorded URL downloaded again as a plain `GET` and refused when its bytes differ.
+- [x] 7.3 Every recorded request pinned, the union of the recording.
+- [x] 7.4 Registry questions with the plugins the install admits loaded from the staged files; the developer's `YARN_PLUGINS` kept; tests for `npmScopes` registry selection, a scope's token and a plugin's authentication.
+- [x] 7.5 The developer's Yarn refused a scratch directory inside the checkout or with another rc file above it; comments say the home rc's plugins run.
+- [x] 7.6 A test for the tarball-URL credential refusal.
+- [x] 7.7 Credential detection by parameter-name tokens, decoded until stable, and by the developer's credential values; `.netrc` through `get_auth` for pinned files and tarballs.
+- [x] 7.8 Each new guard seen red by reverting it alone (listed in the change's report).

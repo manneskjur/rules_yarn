@@ -1,5 +1,6 @@
 """Implementation of the `yarn` module extension."""
 
+load("//yarn/private/install:pin_repository.bzl", "pin_repository_name", "yarn_pin_repository")
 load("//yarn/private/install:pinned_file.bzl", "yarn_pinned_file")
 load("//yarn/private/install:repository.bzl", "yarn_install_repository")
 load("//yarn/private/install:tarball.bzl", "yarn_tarball")
@@ -128,6 +129,18 @@ def select_installs(module_ctx, *, distributions, _fail = fail):
                 ))
                 return None
             installs[tag.name] = tag
+
+    # Each install's pin target is in a repository of its own, which takes a
+    # name next to the install's.
+    for name in installs:
+        pin = pin_repository_name(name)
+        if pin in installs or pin in distributions:
+            _fail((
+                "yarn.install(name = \"{name}\") in the root module: its pin target is in the repository " +
+                "\"{pin}\", which is already the name of another repository the yarn extension creates. " +
+                "Give the install, or the other repository, another name."
+            ).format(name = name, pin = pin))
+            return None
     return installs
 
 def root_repositories(module_ctx, selected):
@@ -154,14 +167,18 @@ def root_repositories(module_ctx, selected):
     for module in module_ctx.modules:
         if not module.is_root:
             continue
-        for tag in module.tags.distribution + module.tags.install:
+
+        # An install's pin repository is declared with it.
+        declared = [(tag, [tag.name]) for tag in module.tags.distribution] + [(tag, [tag.name, pin_repository_name(tag.name)]) for tag in module.tags.install]
+        for tag, names in declared:
             if tag.name not in selected:
                 continue
-            if module_ctx.is_dev_dependency(tag):
-                if tag.name not in dev:
-                    dev.append(tag.name)
-            elif tag.name not in direct:
-                direct.append(tag.name)
+            for name in names:
+                if module_ctx.is_dev_dependency(tag):
+                    if name not in dev:
+                        dev.append(name)
+                elif name not in direct:
+                    direct.append(name)
     return direct, [name for name in dev if name not in direct]
 
 def tarball_repository_name(install, resolution):
@@ -286,8 +303,8 @@ def _host(module_ctx):
 
 def _create_install(module_ctx, name, tag, version, host):
     # A pin file that is missing, empty or not a pin file yields no tarballs;
-    # the install repository then reports why, and its `pin` target, which
-    # writes the file, still runs. `watch` (Bazel 8.3.0
+    # the install repository then reports why, and the pin target, which
+    # writes the file, still runs from its own repository. `watch` (Bazel 8.3.0
     # StarlarkBaseExternalContext.java) covers the file starting to exist.
     pins_path = module_ctx.path(tag.pins)
     module_ctx.watch(pins_path)
@@ -311,6 +328,20 @@ def _create_install(module_ctx, name, tag, version, host):
         for repository, (url, sha256) in files.items():
             yarn_pinned_file(name = repository, install_name = name, url = url, sha256 = sha256)
             downloads[kind]["@{}//:file".format(repository)] = url
+    yarn_pin_repository(
+        name = pin_repository_name(name),
+        distribution = tag.distribution,
+        external_plugins = tag.external_plugins,
+        install_name = name,
+        local_plugins = tag.local_plugins,
+        lockfile = tag.lockfile,
+        package_json = tag.package_json,
+        patches = tag.patches,
+        pins = tag.pins,
+        plugin_inputs = tag.plugin_inputs,
+        supported_architectures = tag.supported_architectures,
+        yarnrc = tag.yarnrc,
+    )
     yarn_install_repository(
         name = name,
         build = tag.build,
@@ -381,7 +412,7 @@ _install = tag_class(
     doc = """Installs a Yarn project's locked dependencies as Bazel artifacts.
 
 Every package from a registry is fetched by Bazel with the integrity recorded
-in `pins`, a file `bazel run @<name>//:pin` writes and the project commits.
+in `pins`, a file `bazel run @<name>_pin//:pin` writes and the project commits.
 The pinned Yarn lays the packages out offline, from those verified tarballs,
 and each package becomes its own Bazel artifact.
 """,
@@ -405,7 +436,7 @@ The project's workspaces are the ones the selected Yarn discovers from its `work
             mandatory = True,
         ),
         "pins": attr.label(
-            doc = "The pin file `bazel run @<name>//:pin` writes, recording a tarball URL and SHA-512 integrity for every npm: entry of the lockfile, and, for a project whose `.yarnrc.yml` lists Yarn plugins, under `external_plugins` the SHA-256 of what each plugin entry's `spec` serves, and, when the install loads every listed plugin, of the answer to each network request Yarn makes resolving the project under the install's conditions, checked by resolving again with only those answers, each fetched only when the install uses it (see the README's \"Project plugins\").",
+            doc = "The pin file `bazel run @<name>_pin//:pin` writes, recording a tarball URL and SHA-512 integrity for every npm: entry of the lockfile, and, for a project whose `.yarnrc.yml` lists Yarn plugins, under `external_plugins` the SHA-256 of what each plugin entry's `spec` serves, and, when the install loads every listed plugin, of the answer to each network request Yarn makes resolving the project under the install's conditions, checked by resolving again with only those answers, each fetched only when the install uses it (see the README's \"Project plugins\").",
             mandatory = True,
         ),
         "yarnrc": attr.label(

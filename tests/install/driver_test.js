@@ -47,8 +47,8 @@ function configFor({packageJson = '{"name": "root"}', pins = "", lock = LOCK, wr
 }
 
 for (const [what, options, message] of [
-  ["a pin file that is not JSON", {pins: "{"}, /the pin file cannot be read as JSON.*bazel run @npm\/\/:pin/],
-  ["a missing pin file", {writePins: false}, /the pin file does not exist; run `bazel run @npm\/\/:pin`/],
+  ["a pin file that is not JSON", {pins: "{"}, /the pin file cannot be read as JSON.*bazel run @npm_pin\/\/:pin/],
+  ["a missing pin file", {writePins: false}, /the pin file does not exist; run `bazel run @npm_pin\/\/:pin`/],
   ["a package.json that is not an object", {packageJson: "null"}, /package\.json is not a JSON object/],
   ["a package.json that is not JSON", {packageJson: "{"}, /package\.json cannot be read as JSON/],
   ["a cache key that is not a string", {lock: LOCK.replace("cacheKey: 10c0", "cacheKey:\n    toString: bad")}, /`__metadata\.cacheKey` is missing or not a string/],

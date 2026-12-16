@@ -68,7 +68,7 @@ class Checker {
     this.workspaces = new Set([".", ...input.workspaces]);
     this.patches = new Set(input.patches);
     this.errors = [];
-    this.pinCommand = `bazel run @${input.installName}//:pin`;
+    this.pinCommand = `bazel run @${input.installName}_pin//:pin`;
   }
 
   // The parsed range of a locator's reference, or null when Yarn cannot read

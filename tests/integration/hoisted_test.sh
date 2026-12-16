@@ -408,7 +408,7 @@ echo "# reproducible"
 # again from nothing: the consumer's .bazelrc already keeps no repository
 # contents cache, and the flag here says so where it matters.
 b2() {
-  (cd "$ws" && env -i PATH="$PATH" HOME="$work/home" TMPDIR="$work/tmp" \
+  (cd "$ws" && env -i PATH="$PATH" HOME="$work/home" TMPDIR="$tmp" \
     "$bazel" --nosystem_rc --nohome_rc --output_user_root="$work/obase" --output_base="$work/obase/second" --max_idle_secs=60 "$@" --repo_contents_cache=)
 }
 execroot2=$(b2 info execution_root 2>"$work/setup.log") || fail_with "$work/setup.log" "cannot find the second output base's execution root"

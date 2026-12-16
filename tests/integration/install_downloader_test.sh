@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # yarn.install through Bazel's downloader: a fresh output base installs from
 # the repository cache with the registry blocked, and a credential helper's
-# token reaches the registry.
+# token, or the password `.netrc` gives the registry's host, reaches the
+# registry.
 #
 # Usage: install_downloader_test.sh <rlocation of the Bazel binary> <of Node.js>
 #          <of install_consumer/MODULE.bazel>
@@ -44,6 +45,15 @@ b build @npm//:node_modules --repository_cache="$work/cold-cache-2" --credential
 with=$?
 [ "$without" = 0 ] && [ "$with" = 0 ]
 record $? "Credentials from a credential helper: fetching fails without the helper and succeeds with it"
-rm -f "$work/registry/require-auth"
+
+# A `.netrc` entry with only a password is sent as a bearer token
+# (`use_netrc` in @bazel_tools//tools/build_defs/repo:utils.bzl).
+printf 'machine 127.0.0.1\npassword secret-token\n' >"$work/home/.netrc"
+b clean --expunge >"$work/clean.log" 2>&1 || fail_with "$work/clean.log" "bazel clean --expunge failed"
+b build @npm//:node_modules --repository_cache="$work/cold-cache-3" >"$work/build.log" 2>&1
+status=$?
+[ "$status" -eq 0 ] || sed 's/^/    /' "$work/build.log"
+record "$status" "Credentials from .netrc: with the password it gives the registry's host, and no credential helper, fetching succeeds"
+rm -f "$work/home/.netrc" "$work/registry/require-auth"
 
 consumer_finish
