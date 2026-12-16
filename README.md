@@ -172,7 +172,8 @@ What it guarantees:
   Yarn's model of the project gives it, and each workspace's scripts. The
   project's workspaces are the ones Yarn itself discovers (see
   [Workspaces](#workspaces)). Neither Yarn's private records (its install state,
-  `node_modules/.package-map.json`) nor a copy of Yarn's code decides them;
+  `node_modules/.package-map.json`) nor a copy of Yarn's code decides them,
+  nor which build Yarn would run for a package named for building;
   the `production` and `hoisted` layouts are still read from Yarn's
   node-modules records (`.yarn-state.yml`). If the plugin is missing, cannot
   be loaded or reports nothing, or the tree on disk is not the one Yarn laid
@@ -555,12 +556,29 @@ the unbuilt one's place in every target that holds it, keeping what gyp put
 in `build/Release` but not its object files, static libraries, dependency
 files or Makefiles.
 
+Which build a named package has is Yarn's decision, taken from the
+selected Yarn as its `pnpm` linker makes it: the lifecycle scripts Yarn
+would run, as Yarn reads the manifest (a script that is not a string is
+dropped, as Yarn drops it), or Yarn's own `node-gyp rebuild` for a package
+with a `binding.gyp` and no `install` script. The project's
+`dependenciesMeta` applies, a name in `build` standing for `built: true`.
+Whether Yarn would build it for an architecture is decided for each
+architecture `supported_architectures` declares, with Yarn's own
+compatibility test, not for the host.
+
 A named package is refused, with the reason, when it is not installed, is a
-workspace or a `link:` directory, has no locked node-gyp or no `binding.gyp`,
-or has a `preinstall` or `postinstall` script, or an `install` script other
+workspace or a `link:` directory, or has no locked node-gyp; when it is not
+compatible with every architecture `supported_architectures` declares (a
+package for `x64` alone in an install supporting `arm64` too), naming them,
+since the build does not choose among targets; when Yarn would skip its
+build (the project sets `built: false`), with Yarn's reason; when
+it has no `binding.gyp`; or when what Yarn would run is more than the build
+runs: a `preinstall` or `postinstall` script, or an `install` script other
 than `node-gyp rebuild` or `prebuild-install || node-gyp rebuild` with no
-node-gyp flag but `--release`: a script that does more would be built without
-that step.
+node-gyp flag but `--release`. A script that does more would be built
+without that step. How the build runs is `rules_yarn`'s own: Yarn runs a
+build only inside a running Yarn with the project, which an action does not
+have.
 
 With no package named, the install uses no C/C++ or Python toolchain at all.
 
@@ -883,11 +901,14 @@ The rule must be in the workspace's own package (the root's for
 
 What a run does:
 
-- **Through Yarn.** It runs `yarn run <script> <args>` with the Yarn the
-  install selected, on the Bazel-managed Node.js, so the script gets Yarn's
-  shell, its environment (`npm_package_name`, `npm_lifecycle_event`,
-  `INIT_CWD`, `PROJECT_CWD`), its dependencies' binaries on `PATH`, and
-  `yarn` itself, which sees the same project.
+- **Through Yarn.** It runs the script as `yarn run <script> <args>` runs
+  it, with the Yarn the install selected, on the Bazel-managed Node.js, so
+  the script gets Yarn's shell, its environment (`npm_package_name`,
+  `npm_lifecycle_event`, `INIT_CWD`, `PROJECT_CWD`), its dependencies'
+  binaries on `PATH`, and `yarn` itself, which sees the same project. The
+  command is the run plugin's `yarn rules-yarn-run <workspace> <script>
+  <args>`, which resolves the project from the lockfile and calls Yarn's
+  own `scriptUtils.executeWorkspaceScript`, as `yarn run` does.
 - **In a project root of its own,** in the action's scratch space, or under
   `TEST_TMPDIR` for a test, whose every project path is real: every
   workspace's `package.json` and the lockfile, so Yarn's workspace set is the
@@ -897,12 +918,23 @@ What a run does:
   `node_modules` a real directory, whose only link out of the project is
   `node_modules/.store`, to the installed packages. `srcs` (`data` for a
   test) adds inputs at their paths in the project.
-- **With Yarn's install state from the install,** which Yarn needs to find an
-  installed package. The install keeps the state Yarn wrote with the project
-  root replaced, so it does not depend on the output base; a run checks
-  before Yarn starts that it is readable, holds the `pnpm` linker's record
-  and matches the lockfile, and fails saying which, since Yarn would
-  otherwise resolve the project again without a word.
+- **Over the installed tree, with no install state.** Yarn asks a linker
+  where each installed package is. The run's plugin, which the home
+  folder's `.yarnrc.yml` lists, registers a linker of `rules_yarn`'s own,
+  selected by `nodeLinker: rules-yarn-tree`, that reads the `node_modules`
+  tree the install laid out: a workspace is at its directory, and any other
+  package at the target of the link the `pnpm` linker wrote for it beside a
+  package that depends on it, looked for there only, so each package gets
+  the copy Yarn's own `pnpm` linker gives it, also where the run's tree
+  leaves out the links of workspaces it does not reach. A package Yarn asks
+  for that the tree does not hold fails the run, naming it. Nothing of
+  Yarn's private state is carried or relocated. A `yarn` a script runs
+  loads the same plugin; it writes the install state it makes to scratch
+  space outside the project root, and refuses to install, before resolving
+  anything. A workspace with peers, which Yarn instantiates once
+  per dependent, is at its own directory, so a dependent can run its
+  binaries; with Yarn's own `pnpm` linker it is at a path in Yarn's virtual
+  filesystem that a binary's wrapper cannot open.
 - **In an environment built from nothing:** Yarn's settings as `YARN_*`
   variables, the network off in Yarn, no global cache, home, temporary, cache,
   global and `XDG_*` folders in scratch space, `TZ=UTC`, `LANG=C.UTF-8` and
@@ -911,8 +943,8 @@ What a run does:
   adds nothing: the settings the install carries from `.yarnrc.yml`, one
   directory above the project under a name drawn afresh for each run, and a
   `.yarnrc.yml` in the run's home folder setting `injectEnvironmentFiles` to
-  `[]`, so no `.env.yarn` file is read. A test's script also has, when
-  Bazel sets them, the variables of Bazel's test protocol (the Test
+  `[]`, so no `.env.yarn` file is read, and listing the run's plugin. A
+  test's script also has, when Bazel sets them, the variables of Bazel's test protocol (the Test
   Encyclopedia's "Initial conditions", the same at Bazel 8.3.0 and 9.2.0)
   that mean something in the project root: `XML_OUTPUT_FILE`,
   `TEST_UNDECLARED_OUTPUTS_DIR`, `TEST_UNDECLARED_OUTPUTS_ANNOTATIONS_DIR`,
@@ -979,16 +1011,13 @@ What it does not isolate, and known limits:
 - Only the `pnpm` linker's layout is run, so a phantom dependency that a
   hoisted `node-modules` checkout resolves does not resolve here. The
   project's Yarn `plugins` are not loaded.
+- A script that reads Yarn's configuration sees `nodeLinker` as
+  `rules-yarn-tree`, the run's linker, not `pnpm`.
 - What a script writes outside its declared outputs is lost.
 - The scratch directory's absolute path differs on every run, and the script
   sees it as its working directory, `INIT_CWD`, `PROJECT_CWD`, `HOME` and
   `TMPDIR`; an output that embeds one of these (a source map's absolute
   path, a build tool's cache key) differs on every run too.
-- Yarn's install state is Yarn's internal format, not an API: what the run
-  relies on is kept per Yarn version, and a test checks each supported
-  version's entry against a state that version's own bundle writes. Only
-  4.18.0 is supported, so that check has run against one bundle. A Yarn that
-  changes the format breaks the run until the ruleset follows.
 
 ## Public API
 
@@ -1077,7 +1106,7 @@ file for a source outside the project's directory, in another repository,
 under a `node_modules` or `.yarn` directory, at a name the install
 repository's root already holds, at the same project path as another source,
 or that is a `yarn.lock`: the project's (a package-script run's lockfile is
-the one the install read, which its install state was checked against) or
+the one the install read, from which it laid the tree out) or
 one below it (Yarn would take its directory as the project root); and
 naming the link for a `link:` directory holding no file among
 `sources`. A source that is a directory fails its copy action, naming it. When the install fails,

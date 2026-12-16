@@ -98,6 +98,34 @@ builds '["native-aix"]'
 ! build && log_has "\`build\` names native-aix, but Yarn installed no version of it" || { grep -E 'native-aix|ERROR' "$work/build.log" | head -20; false; }
 record $? "A named package Yarn installs no version of: fetching fails, naming it"
 
+# Whether a named package is built is Yarn's decision first: a project that
+# disables its build (dependenciesMeta) has it refused with Yarn's reason.
+meta='"dependenciesMeta": {"native-broken": {"built": false}},\n  '
+edit "$ws/package.json" "(s) => s.replace('\"dependencies\"', '$meta\"dependencies\"')"
+grep -qF '"native-broken": {"built": false}' "$ws/package.json" || die "disabling native-broken's build failed"
+# Yarn records a workspace's dependenciesMeta in the lockfile.
+lock || fail_with "$last_log" "locking the project with native-broken's build disabled failed"
+builds '["native-broken"]'
+! build && log_has "native-broken@1.0.0 cannot be built: native-broken@npm:1.0.0 lists build scripts, but its build has been explicitly disabled through configuration."
+record $? "A named package whose build the project disables: fetching fails, with Yarn's reason"
+# Yarn rewrites package.json as it locks, so the setting is removed as JSON.
+edit "$ws/package.json" "(s) => { const m = JSON.parse(s); delete m.dependenciesMeta; return JSON.stringify(m, null, 2) + '\\n'; }"
+! grep -qF 'dependenciesMeta' "$ws/package.json" || die "restoring native-broken's build failed"
+lock || fail_with "$last_log" "locking the project again failed"
+
+# Yarn would build a package for x64 alone for an x64 target and skip it for
+# an arm64 one; the build does not choose among targets, so it is refused.
+edit "$ws/package.json" "(s) => { const m = JSON.parse(s); m.dependencies['native-x64'] = '1.0.0'; return JSON.stringify(m, null, 2) + '\\n'; }"
+architectures '{"os": ["linux"], "cpu": ["x64", "arm64"], "libc": ["glibc"]}'
+lock && pin || fail_with "$last_log" "locking and pinning the project with native-x64 failed"
+builds '["native-x64"]'
+! build && log_has "native-x64@1.0.0 is not compatible with every architecture the install supports (not with linux-arm64-glibc)"
+record $? "A named package for some of the supported architectures only: fetching fails, naming it and the others"
+edit "$ws/package.json" "(s) => { const m = JSON.parse(s); delete m.dependencies['native-x64']; return JSON.stringify(m, null, 2) + '\\n'; }"
+! grep -qF 'native-x64' "$ws/package.json" || die "removing native-x64 failed"
+architectures '{}'
+lock && pin || fail_with "$last_log" "locking and pinning the project again failed"
+
 if ! $linux; then
   builds '["native"]'
   ! build && log_has "names native@1.0.0, native@2.0.0 for building, which is supported only on Linux"

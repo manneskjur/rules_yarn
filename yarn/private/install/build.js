@@ -8,8 +8,17 @@
 // links, the output directory, and the Node.js, Python, make and C/C++ tools
 // and flags from Bazel's toolchains, each path relative to the execution root.
 // The package's own lifecycle scripts never run: node-gyp is run directly,
-// with `rebuild --release`, the one command the install accepts them doing
-// (builds.js).
+// with `rebuild --release`, the one command the install accepts Yarn's build
+// of it doing (builds.js).
+//
+// How the build runs is the ruleset's own policy, not Yarn's: Yarn decides
+// which build a package has (plugin.cjs, `buildOf`), but publishes how to
+// run one only inside a running Yarn with the project
+// (`scriptUtils.executePackageScript`), and its script environment
+// (`scriptUtils.makeScriptEnv`) puts wrappers that start that Yarn on PATH
+// and names that run's paths (`INIT_CWD`, `PROJECT_CWD`, `npm_execpath`,
+// `BERRY_BIN_FOLDER`). An action has no Yarn and no project, so the
+// environment below is built here, from Bazel's toolchains alone.
 
 const cp = require("node:child_process");
 const fs = require("node:fs");

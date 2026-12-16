@@ -281,13 +281,12 @@ def _config(ctx, info, mode, extras, listing, outputs, locate):
         "ci": ctx.attr.ci,
         "env": ctx.attr.env,
         "extras": [[relative, locate(file)] for relative, file in extras],
-        "installName": info.install_name,
-        "installState": locate(info.install_state),
         "listing": locate(listing),
         "lockfile": locate(info.lockfile),
         "manifests": [[relative, locate(file)] for relative, file in sorted(info.manifests.items())],
         "mode": mode,
         "outputs": outputs,
+        "plugin": locate(ctx.file._plugin),
         "prefix": info.prefix,
         "script": ctx.attr.script,
         "store": (info.store if mode == "action" else info.store_rlocation),
@@ -296,13 +295,12 @@ def _config(ctx, info, mode, extras, listing, outputs, locate):
         "workspace": info.workspace,
         "workspaceName": ctx.workspace_name,
         "yarn": locate(info.yarn),
-        "yarnVersion": info.yarn_version,
         "yarnrc": locate(info.yarnrc),
     })
 
 def _inputs(ctx, info, extras, config, listing):
     return depset(
-        [ctx.file._driver, ctx.file._state, config, listing, info.yarn, info.lockfile, info.install_state, info.yarnrc] +
+        [ctx.file._driver, ctx.file._plugin, config, listing, info.yarn, info.lockfile, info.yarnrc] +
         info.manifests.values() + [file for _, file in extras],
         transitive = [info.files],
     )
@@ -395,9 +393,10 @@ _COMMON_ATTRS = {
         allow_single_file = True,
         default = Label(":driver.js"),
     ),
-    "_state": attr.label(
+    # rules_yarn's run plugin, which the driver has Yarn load.
+    "_plugin": attr.label(
         allow_single_file = True,
-        default = Label("//yarn/private/install:state.js"),
+        default = Label(":plugin.cjs"),
     ),
 }
 
