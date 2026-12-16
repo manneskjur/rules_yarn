@@ -60,19 +60,23 @@ The ruleset SHALL run a workspace's own `package.json` script, as an action whos
 
 ### Requirement: Package scripts find installed packages in the tree
 
-A package-script run SHALL find each installed package, for the script's environment and the binaries it may call, through a Yarn linker of the ruleset's own, registered by a plugin through the API Yarn publishes to plugins and selected by `nodeLinker`, that reads the `node_modules` tree the install laid out: a workspace, a peer instance of one included, at the workspace's directory, and any other package where Node.js finds it from a package that depends on it, never above the project root. The project SHALL be resolved from the lockfile the install laid the tree out from, with no install state. A package Yarn asks for that the tree does not hold SHALL fail the run, naming it. A Yarn a script runs SHALL use the same linker, SHALL refuse to install, and SHALL write the install state it makes outside the project root.
+A package-script run SHALL find each installed package, for the script's environment and the binaries it may call, through a Yarn linker of the ruleset's own, registered by a plugin through the API Yarn publishes to plugins and selected by `nodeLinker`, that reads the `node_modules` tree the install laid out: a workspace, a peer instance of one included, at the workspace's directory, and any other package at the target of the link the pnpm linker wrote for it in the directory of a dependent's links, looked for nowhere else, so that each package gets the copy Yarn's pnpm linker gives it in the run's tree, which holds the links of only the workspaces the run reaches. The owner of a location SHALL be the one the pnpm linker gives. The project SHALL be resolved from the lockfile the install laid the tree out from, with no install state. A package Yarn asks for that the tree does not hold SHALL fail the run, naming it. A Yarn a script runs SHALL use the same linker, SHALL refuse to install before it resolves anything, and SHALL write the install state it makes outside the project root.
 
 #### Scenario: Same as Yarn's own run
-- **WHEN** a script prints its environment, the binaries Yarn put on its `PATH` with the command each runs, and its arguments, or exits non-zero after writing to both streams, in a project with an `npm:` alias, platform packages the architectures disable but one, a package instantiated once per peer set, workspaces with binaries and a `link:` directory
+- **WHEN** a script prints its environment, the binaries Yarn put on its `PATH` with the command each runs, and its arguments, or exits non-zero after writing to both streams, in a project with an `npm:` alias, platform packages the architectures disable but one, a package instantiated once per peer set, workspaces with binaries and a `link:` directory, on the installed tree and on a tree holding the links of only the workspaces the script's workspace reaches
 - **THEN** each output and status is what the selected Yarn's own `yarn run` gives on the same project as Yarn installed it, install state and all, but for `nodeLinker`, which the script sees as the run's linker
+
+#### Scenario: A version beside an unreached workspace's
+- **WHEN** the root depends on version 2 of a package with a binary, and two workspaces on version 1, one reached by no other, and the other's script runs the binary in a tree without the first's links
+- **THEN** it runs version 1
 
 #### Scenario: Workspace with peers
 - **WHEN** a workspace with a peer dependency, which Yarn instantiates once per dependent, has a binary, and a dependent's script runs it
 - **THEN** the binary runs from the workspace's directory, where Yarn's own pnpm linker gives a path in Yarn's virtual filesystem that the binary's wrapper cannot open
 
-#### Scenario: A script run from inside an installed package
-- **WHEN** `yarn run` is started in an installed package's own directory, which is no workspace's
-- **THEN** Yarn finds the package that owns the directory and runs that package's script
+#### Scenario: Owner of a location
+- **WHEN** the linker is asked which package owns workspaces, a `link:` directory, links, store packages and files in them, with and without a trailing slash, and a store package the run does not reach
+- **THEN** each answer is the pnpm linker's with its record, and null for the store package the run does not reach
 
 #### Scenario: Package missing from the tree
 - **WHEN** a dependency with a binary is missing from the tree, also with a directory of its name above the project root
@@ -83,5 +87,5 @@ A package-script run SHALL find each installed package, for the script's environ
 - **THEN** the nested script runs and the root holds no file the checkout lacks but `node_modules`
 
 #### Scenario: No install
-- **WHEN** a Yarn with the run's plugin loaded is asked to install
-- **THEN** it refuses, saying the run's plugin is loaded
+- **WHEN** a script's Yarn is asked to install in a run's tree
+- **THEN** it refuses before resolving anything, saying the run's plugin is loaded

@@ -561,13 +561,17 @@ selected Yarn as its `pnpm` linker makes it: the lifecycle scripts Yarn
 would run, as Yarn reads the manifest (a script that is not a string is
 dropped, as Yarn drops it), or Yarn's own `node-gyp rebuild` for a package
 with a `binding.gyp` and no `install` script. The project's
-`dependenciesMeta` applies, a name in `build` standing for `built: true`;
-which architectures a package is built for is the install's
-`supported_architectures`, not the host's.
+`dependenciesMeta` applies, a name in `build` standing for `built: true`.
+Whether Yarn would build it for an architecture is decided for each
+architecture `supported_architectures` declares, with Yarn's own
+compatibility test, not for the host.
 
 A named package is refused, with the reason, when it is not installed, is a
-workspace or a `link:` directory, or has no locked node-gyp; when Yarn would
-skip its build (the project sets `built: false`), with Yarn's reason; when
+workspace or a `link:` directory, or has no locked node-gyp; when it is not
+compatible with every architecture `supported_architectures` declares (a
+package for `x64` alone in an install supporting `arm64` too), naming them,
+since the build does not choose among targets; when Yarn would skip its
+build (the project sets `built: false`), with Yarn's reason; when
 it has no `binding.gyp`; or when what Yarn would run is more than the build
 runs: a `preinstall` or `postinstall` script, or an `install` script other
 than `node-gyp rebuild` or `prebuild-install || node-gyp rebuild` with no
@@ -919,12 +923,15 @@ What a run does:
   folder's `.yarnrc.yml` lists, registers a linker of `rules_yarn`'s own,
   selected by `nodeLinker: rules-yarn-tree`, that reads the `node_modules`
   tree the install laid out: a workspace is at its directory, and any other
-  package where Node.js finds it from a package that depends on it, never
-  above the project root. A package Yarn asks for that the tree does not
-  hold fails the run, naming it. Nothing of Yarn's private state is carried
-  or relocated. A `yarn` a script runs loads the same plugin; it writes the
-  install state it makes to scratch space outside the project root, and
-  refuses to install. A workspace with peers, which Yarn instantiates once
+  package at the target of the link the `pnpm` linker wrote for it beside a
+  package that depends on it, looked for there only, so each package gets
+  the copy Yarn's own `pnpm` linker gives it, also where the run's tree
+  leaves out the links of workspaces it does not reach. A package Yarn asks
+  for that the tree does not hold fails the run, naming it. Nothing of
+  Yarn's private state is carried or relocated. A `yarn` a script runs
+  loads the same plugin; it writes the install state it makes to scratch
+  space outside the project root, and refuses to install, before resolving
+  anything. A workspace with peers, which Yarn instantiates once
   per dependent, is at its own directory, so a dependent can run its
   binaries; with Yarn's own `pnpm` linker it is at a path in Yarn's virtual
   filesystem that a binary's wrapper cannot open.
@@ -1006,9 +1013,6 @@ What it does not isolate, and known limits:
   project's Yarn `plugins` are not loaded.
 - A script that reads Yarn's configuration sees `nodeLinker` as
   `rules-yarn-tree`, the run's linker, not `pnpm`.
-- A package that bundles its own copy of a dependency it also declares is
-  found at the bundled copy, where Node.js finds it, rather than in the
-  store, where Yarn's `pnpm` linker places it.
 - What a script writes outside its declared outputs is lost.
 - The scratch directory's absolute path differs on every run, and the script
   sees it as its working directory, `INIT_CWD`, `PROJECT_CWD`, `HOME` and
