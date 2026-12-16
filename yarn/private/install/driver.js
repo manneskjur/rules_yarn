@@ -1,5 +1,12 @@
 "use strict";
-// The layout driver, run by the install repository rule in two steps.
+// The layout driver, run by the install repository rule in three steps.
+//
+//   node driver.js workspaces <config.json>
+//     Asks Yarn which workspaces the project in its checkout has, through
+//     rules_yarn's plugin (plugin.cjs, `rules-yarn-workspaces`), run in a
+//     scratch directory, and writes <out>/workspaces.json: {"errors": [...]}
+//     or {"errors": [], "workspaces": [{"path": <dir>, "patterns": [...]},
+//     ...]}, the root's included, sorted by directory.
 //
 //   node driver.js plan <config.json>
 //     Reads and checks the project, and writes <out>/plan.json:
@@ -273,6 +280,39 @@ function plan(config) {
   const errors = [...loaded.errors, ...planned.errors];
   if (errors.length > 0) return {errors};
   return {errors: [], tarballs: planned.tarballs, paths: planned.paths};
+}
+
+// The project's workspaces, which Yarn discovers in its checkout
+// (`config.project`): the plugin's `rules-yarn-workspaces`, in a scratch
+// directory under `config.out` that holds only the install's settings, so
+// that neither the checkout's configuration nor anything above it is read.
+function workspaces(config) {
+  if (typeof config.plugin !== "string" || !fs.existsSync(config.plugin)) {
+    return {errors: [`rules_yarn's Yarn plugin is not at ${config.plugin}, so Yarn cannot read the project for the install`]};
+  }
+  const work = path.join(config.out, "discover");
+  fs.rmSync(work, {recursive: true, force: true});
+  for (const dir of ["home", "global", "cache", "tmp", "run"]) fs.mkdirSync(path.join(work, dir), {recursive: true});
+  const rcName = rcFilename();
+  fs.writeFileSync(path.join(work, "run", rcName), JSON.stringify(installSettings({loopback: null, architectures: null, plugin: config.plugin, layout: null, verifyLinks: null}), null, 1));
+  const output = path.join(work, "output.json");
+  const result = cp.spawnSync(process.execPath, [config.yarn, "rules-yarn-workspaces", "--project", config.project, "--output", output], {
+    cwd: path.join(work, "run"),
+    env: yarnEnvironment(work, rcName),
+    encoding: "utf8",
+    maxBuffer: 1 << 30,
+  });
+  const yarnOutput = `${result.stdout ?? ""}${result.stderr ?? ""}${result.error ? result.error.message : ""}`;
+  try {
+    if (result.status !== 0) throw new Error(`Yarn could not read the project's workspaces:\n${yarnOutput}`);
+    const discovered = pluginOutput(output, "list of workspaces", yarnOutput);
+    if (discovered.errors.length > 0) return {errors: discovered.errors};
+    return {errors: [], workspaces: discovered.workspaces};
+  } catch (e) {
+    return {errors: [e.message]};
+  } finally {
+    fs.rmSync(work, {recursive: true, force: true});
+  }
 }
 
 function writeJson(file, value) {
@@ -755,7 +795,15 @@ async function main() {
   // that exits with an exception fails the repository fetch, and with it the
   // pin target and the error message the repository would otherwise build.
   const unexpected = (e) => ({errors: [`the install failed unexpectedly: ${e && e.stack ? e.stack : String(e)}`]});
-  if (mode === "plan") {
+  if (mode === "workspaces") {
+    let result;
+    try {
+      result = workspaces(config);
+    } catch (e) {
+      result = unexpected(e);
+    }
+    writeJson(path.join(config.out, "workspaces.json"), {...result, errors: result.errors.map((e) => withoutPaths(e, config.paths))});
+  } else if (mode === "plan") {
     let result;
     try {
       result = plan(config);
@@ -782,7 +830,7 @@ async function main() {
       writeJson(path.join(config.out, "layout.json"), result.layout);
     }
   } else {
-    throw new Error("usage: driver.js plan|install <config.json>");
+    throw new Error("usage: driver.js workspaces|plan|install <config.json>");
   }
 }
 
@@ -793,4 +841,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = {plan, install, pluginOutput, hostOf, caseSensitive, reproducibility, withoutPaths, installSettings, keptInstallState, yarnEnvironment};
+module.exports = {workspaces, plan, install, pluginOutput, hostOf, caseSensitive, reproducibility, withoutPaths, installSettings, keptInstallState, yarnEnvironment};

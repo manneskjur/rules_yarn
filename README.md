@@ -151,9 +151,9 @@ What it guarantees:
   configuration lists, runs inside that Yarn before the install, to check the
   project and resolve it from the lockfile alone, and after it, to report
   where each package was laid out, every dependency link held to the one
-  Yarn's model of the project gives it, and each workspace's scripts. A
-  `package.json` listed in `workspaces` that Yarn does not take as a workspace
-  is refused. Neither Yarn's private records (its install state,
+  Yarn's model of the project gives it, and each workspace's scripts. The
+  project's workspaces are the ones Yarn itself discovers (see
+  [Workspaces](#workspaces)). Neither Yarn's private records (its install state,
   `node_modules/.package-map.json`) nor a copy of Yarn's code decides them;
   the `production` and `hoisted` layouts are still read from Yarn's
   node-modules records (`.yarn-state.yml`). If the plugin is missing, cannot
@@ -173,7 +173,9 @@ What it guarantees:
   Bazel's repository contents cache (under `--repository_cache`, on by
   default), so another output base, or a checkout at another path, sharing
   that cache reuses it without running Yarn when nothing it read has changed:
-  the declaration, the listed files, the pins file and the tarballs it pins,
+  the declaration, the listed files, every workspace's `package.json` and the
+  directory listings a workspace could appear in, the pins file and the
+  tarballs it pins,
   the Yarn bundle, Node.js, bsdtar, js-yaml and the ruleset's own programs.
   Its key holds the host's system and CPU, on Linux its libc, and whether the
   output base's file system tells names apart by case, so another host
@@ -182,8 +184,7 @@ What it guarantees:
   host whose libc `/usr/bin/ldd` does not name while libc is left to the
   host's.
 
-Workspaces need their `package.json` files listed in `workspaces`, and patch
-files their paths in `patches`. Platform-specific packages are installed for
+Patch files need their paths in `patches`. Platform-specific packages are installed for
 the host unless `supported_architectures` names others, with Yarn's meaning:
 `os`, `cpu` and `libc` each a set, so naming two systems and two CPUs admits
 all four combinations.
@@ -199,6 +200,36 @@ uses locally, so a project that relies on Plug'n'Play's resolution gets a
 `node_modules` tree instead. A workspace's own `package.json` scripts run as
 Bazel actions and tests through `yarn_run` and `yarn_run_test`; see
 [Running package scripts](#running-package-scripts).
+
+### Workspaces
+
+The project's workspaces are not listed anywhere in the declaration: the
+selected Yarn discovers them from the root `package.json`'s `workspaces`
+field, in the directory of `package_json`, exactly as `yarn workspaces list`
+does — any glob that field allows, a workspace's own `workspaces` included —
+through `rules_yarn`'s plugin, which reads neither your `.yarnrc.yml` nor the
+lockfile to do it. Each workspace has its targets, `production` names them
+by directory, and they are what Yarn installs.
+
+Adding, removing, moving or editing a workspace fetches again. Each
+workspace's `package.json` is a recorded input of the install, and so is
+every place a workspace could appear: for each pattern, the directory its
+literal leading segments name is watched for existing, and from there the
+listing (names only, not contents) of each directory a glob segment could
+enter, down to as many levels as the pattern has, every level under a `**`;
+and each directory the pattern could match has its `package.json` watched,
+whether or not it exists. So `packages/*` watches the listing of `packages`
+and each `packages/<name>/package.json`, and `plugins/*/*` the listings of
+`plugins` and of each directory in it. Nothing else is watched: editing a
+workspace's own files fetches nothing, but adding a file directly in a
+directory a glob lists does fetch again. `node_modules`, `.git` and `.yarn`,
+which Yarn's discovery never enters, are not entered either.
+
+Fetching fails, naming the cause, when Yarn takes a workspace outside the
+project, when a `workspaces` pattern is absolute, reaches outside the project
+or goes up after a glob, and when a workspace is reached only through a
+symbolic link, which the install does not follow and so could not see
+change.
 
 ### Link check
 
@@ -561,8 +592,6 @@ which needs `sources`:
 # packages/app/BUILD.bazel
 load("@parkrevil_rules_yarn//yarn:defs.bzl", "yarn_run", "yarn_run_test")
 
-exports_files(["package.json"])
-
 # This workspace's files, for the root's `sources`: a glob in the root's
 # package does not cross into this one.
 filegroup(
@@ -588,8 +617,7 @@ yarn_run_test(
 The rule must be in the workspace's own package (the root's for
 `@npm//:workspace`), so a declared output is at its path in the project:
 `out_dirs = ["dist"]` above is the project's `packages/app/dist`. The root's
-`sources` then lists `//packages/app:files` beside its own glob, and
-`workspaces` names `//packages/app:package.json`.
+`sources` then lists `//packages/app:files` beside its own glob.
 
 What a run does:
 
@@ -734,11 +762,10 @@ Repository naming and version selection follow Bazel's
 | Attribute | Default | Description |
 | --- | --- | --- |
 | `name` | required | Name of the repository holding the installed packages. Only the root module may declare installs. |
-| `package_json` | required | The project's root `package.json`. |
+| `package_json` | required | The project's root `package.json`. Yarn discovers the workspaces from it; see [Workspaces](#workspaces). |
 | `lockfile` | required | The project's `yarn.lock`. |
 | `pins` | required | The pin file `bazel run @<name>//:pin` writes. It need not exist, or may be empty, before the first pin. |
 | `yarnrc` | none | The project's `.yarnrc.yml`. Only the settings listed above are read from it. |
-| `workspaces` | `[]` | The `package.json` of every workspace other than the root. |
 | `sources` | none | A target holding the project's own files, typically a `filegroup` globbing the project. It must be `//visibility:public`, since the install repository's name is not stable. Needed for the workspace targets. |
 | `patches` | `[]` | Every patch file a `patch:` entry applies, other than Yarn's built-in ones. |
 | `supported_architectures` | host | Yarn's `supportedArchitectures`: lists under `os`, `cpu` and `libc`. |

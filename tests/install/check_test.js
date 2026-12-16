@@ -121,8 +121,10 @@ function planOf(input) {
   fs.mkdirSync(project, {recursive: true});
   // The project as it would be on disk when Yarn wrote the lockfile: each
   // workspace the lockfile records, with the dependencies it records for it,
-  // reached by the root's `workspaces`, and any stray manifests besides.
+  // reached by the root's `workspaces`, but those in `input.omitted`, and
+  // any stray manifests besides.
   for (const [dir, manifest] of [...manifestsOf(input), ...Object.entries(input.strays ?? {}).map(([d, name]) => [d, {name}])]) {
+    if ((input.omitted ?? []).includes(dir)) continue;
     fs.mkdirSync(path.join(project, dir), {recursive: true});
     fs.writeFileSync(path.join(project, dir, "package.json"), JSON.stringify(manifest));
   }
@@ -157,26 +159,29 @@ test("a lockfile with npm, patch and builtin patches, and matching pins, passes"
   assert.deepEqual(errorsOf(base("esbuild_typescript.lock")), []);
 });
 
-test("workspaces pass when every one is listed", () => {
+test("workspaces pass when the ones discovered are the ones Yarn takes in the install's copy", () => {
   const input = base("workspaces_peers.lock");
   input.workspaces = ["packages/a", "packages/b"];
   assert.deepEqual(errorsOf(input), []);
 });
 
-test("a listed workspace that Yarn does not take as one of the project's is named", () => {
+test("workspaces discovered in the project that Yarn does not take in the install's copy are named, with both lists", () => {
+  // Discovery in the checkout found c, which the copy, holding a manifest at
+  // packages/c that the root's `workspaces` does not reach, does not take.
   const input = base("workspaces_peers.lock");
   input.workspaces = ["packages/a", "packages/b", "packages/c"];
   input.strays = {"packages/c": "c"};
   assert.deepEqual(errorsOf(input), [
-    "the install's `workspaces` lists packages/c/package.json, which Yarn does not take as a workspace of the project; Yarn's workspaces are: ., packages/a, packages/b",
+    "Yarn takes the workspaces ., packages/a, packages/b in the install's copy of the project, but ., packages/a, packages/b, packages/c in the project itself",
   ]);
 });
 
-test("a workspace that was not listed is named", () => {
+test("a workspace the lockfile resolves that is not one of the project's is named", () => {
   const input = base("workspaces_peers.lock");
   input.workspaces = ["packages/a"];
+  input.omitted = ["packages/b"];
   assert.deepEqual(errorsOf(input), [
-    'yarn.lock resolves workspace "packages/b" (b@workspace:packages/b), but its package.json is not listed in the install\'s `workspaces`',
+    'yarn.lock resolves workspace "packages/b" (b@workspace:packages/b), which is not a workspace of the project',
   ]);
 });
 
@@ -560,7 +565,7 @@ test("link: with a trailing slash to the declaring workspace or an ancestor is n
   assert.equal(errors.length, 3, errors.join("\n"));
 });
 
-test("link: declared by a workspace the install does not list is named", () => {
+test("link: declared by a directory that is not among the workspaces is named", () => {
   const input = linkInput("links.lock");
   input.workspaces = ["packages/app"];
   const errors = errorsOf(input).filter((e) => e.startsWith("yarn.lock entry ") && e.includes("@link:"));

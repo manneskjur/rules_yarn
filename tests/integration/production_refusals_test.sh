@@ -50,7 +50,7 @@ edit "$ws/MODULE.bazel" "(s) => s
   .replace('lockfile = \"//:yarn.lock\"', 'lockfile = \"//proj:yarn.lock\"')
   .replace('package_json = \"//:package.json\"', 'package_json = \"//proj:package.json\"')
   .replace('pins = \"//:pins.json\"', 'pins = \"//proj:pins.json\"')
-  .replace('yarnrc = \"//:.yarnrc.yml\",', 'yarnrc = \"//proj:.yarnrc.yml\",\n    workspaces = [\"//proj:packages/a/package.json\", \"//proj:packages/b/package.json\"],\n    production = [\"packages/a\"],')"
+  .replace('yarnrc = \"//:.yarnrc.yml\",', 'yarnrc = \"//proj:.yarnrc.yml\",\n    production = [\"packages/a\"],')"
 grep -qF 'production = ["packages/a"]' "$ws/MODULE.bazel" || die "pointing the install at proj/ failed"
 architectures "$host_architectures"
 

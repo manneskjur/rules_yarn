@@ -12,8 +12,14 @@
 // pinned Yarn itself runs, with no copy of it to drift; this file's own
 // `require`, Node's, loads the ruleset's policy (check.js).
 //
-// It gives Yarn two things:
+// It gives Yarn these:
 //
+// - `yarn rules-yarn-workspaces --project <dir> --output <file>`: before
+//   anything is staged, the workspaces Yarn takes for the project rooted at
+//   `<dir>`, the project's own checkout: Yarn's own discovery
+//   (`Project.setupWorkspaces`, which reads each manifest's `workspaces` and
+//   expands its globs, nested workspaces' included), with each workspace's
+//   patterns, from which the repository rule decides what to watch.
 // - `yarn rules-yarn-plan --input <file> --output <file>`: before any
 //   install, reads the project as Yarn reads it (`Project.find`, which parses
 //   the lockfile and nothing else: no cache, no install state, no network),
@@ -138,6 +144,31 @@ module.exports = {
           errors.push(...check.unresolvable(api, project, e));
         }
         writeOutput(this.output, errors.length > 0 ? {errors} : {errors: [], tarballs: fetched.tarballs, paths: fetched.paths});
+        return 0;
+      }
+    }
+
+    // The project's workspaces, discovered by Yarn in the checkout at
+    // `--project`. The configuration is the command's own, read where it
+    // runs, in a scratch directory holding only the install's settings: the
+    // checkout's configuration and lockfile are not read, and the project is
+    // rooted at `--project` itself, not where Yarn would look for one.
+    class WorkspacesCommand extends BaseCommand {
+      static paths = [["rules-yarn-workspaces"]];
+      project = Option.String("--project", {required: true});
+      output = Option.String("--output", {required: true});
+
+      async execute() {
+        const configuration = await Configuration.find(this.context.cwd, this.context.plugins);
+        let project;
+        try {
+          project = new Project(npath.toPortablePath(path.resolve(this.project)), {configuration});
+          await project.setupWorkspaces();
+        } catch (e) {
+          writeOutput(this.output, {errors: [`Yarn cannot read the project's workspaces: ${e.message}`]});
+          return 0;
+        }
+        writeOutput(this.output, check.workspaces(api, project));
         return 0;
       }
     }
@@ -335,7 +366,7 @@ module.exports = {
           writeOutput(npath.fromPortablePath(file), await layoutOf(project));
         },
       },
-      commands: [PlanCommand, LockfileCommand],
+      commands: [WorkspacesCommand, PlanCommand, LockfileCommand],
     };
   },
 };

@@ -157,6 +157,7 @@ sh_library(
     for name in [
         "hoisted_test",
         "install_builds_test",
+        "install_discovery_test",
         "install_downloader_test",
         "install_fetching_test",
         "install_host_test",
@@ -172,35 +173,44 @@ sh_library(
     ]
 ]
 
-# install_reproducible_test again under Bazel 8.3.0, whose repository contents
-# cache keys neither the host's system nor its CPU.
-sh_test(
-    name = "install_reproducible_bazel_8_test",
-    timeout = "long",
-    srcs = ["install_reproducible_test.sh"],
-    args = [
-        "$(rlocationpath :bazel_8)",
-        "$(rlocationpath @nodejs//:node_bin)",
-        "$(rlocationpath install_consumer/MODULE.bazel)",
-    ],
-    data = [
-        ":bazel_8",
-        "//:local_repository_files",
-        "@nodejs//:node_bin",
-    ] + glob(["fixtures/*"]) + glob(
-        ["install_consumer/**"],
-        exclude = ["install_consumer/bazel-*/**"],
-    ),
-    tags = [
-        "exclusive",
-        "manual",
-        "requires-network",
-    ],
-    deps = [
-        ":consumer",
-        "@rules_shell//shell/runfiles",
-    ],
-)
+# Tests again under Bazel 8.3.0, the oldest version the module supports:
+# install_reproducible_test, since 8.3.0's repository contents cache keys
+# neither the host's system nor its CPU, and install_discovery_test, since
+# what fetches again rests on Bazel's watching of files and directory
+# listings.
+[
+    sh_test(
+        name = name + "_bazel_8_test",
+        timeout = "long",
+        srcs = [name + "_test.sh"],
+        args = [
+            "$(rlocationpath :bazel_8)",
+            "$(rlocationpath @nodejs//:node_bin)",
+            "$(rlocationpath install_consumer/MODULE.bazel)",
+        ],
+        data = [
+            ":bazel_8",
+            "//:local_repository_files",
+            "@nodejs//:node_bin",
+        ] + glob(["fixtures/*"]) + glob(
+            ["install_consumer/**"],
+            exclude = ["install_consumer/bazel-*/**"],
+        ),
+        tags = [
+            "exclusive",
+            "manual",
+            "requires-network",
+        ],
+        deps = [
+            ":consumer",
+            "@rules_shell//shell/runfiles",
+        ],
+    )
+    for name in [
+        "install_discovery",
+        "install_reproducible",
+    ]
+]
 
 # Every test here. The suite is `manual` itself, because `manual` keeps out of
 # `//...` only the tests no suite lists by name. A suite's tags also select
@@ -213,6 +223,8 @@ test_suite(
         ":bazel_binary_test",
         ":hoisted_test",
         ":install_builds_test",
+        ":install_discovery_bazel_8_test",
+        ":install_discovery_test",
         ":install_downloader_test",
         ":install_fetching_test",
         ":install_host_test",
