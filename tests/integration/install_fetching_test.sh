@@ -89,15 +89,18 @@ sleep 1
 t5=$(layout_time)
 edit "$ws/MODULE.bazel" "(s) => s.replace('    yarnrc = \"//:.yarnrc.yml\",\n', '    yarnrc = \"//:.yarnrc.yml\",\n    verify_links = False,\n')"
 grep -qF 'verify_links = False,' "$ws/MODULE.bazel" || die "turning verify_links off failed"
-build && t6=$(layout_time) && [ "$t6" != "$t5" ] && [ "$(cat "$(store right-npm-2.0.0)/index.js")" = "module.exports = 'right 2';" ]
+# The install repository is defined with the value given, as Bazel itself
+# reports the definition (`bazel mod show_repo`), not only defined again.
+build && t6=$(layout_time) && [ "$t6" != "$t5" ] && [ "$(cat "$(store right-npm-2.0.0)/index.js")" = "module.exports = 'right 2';" ] \
+  && b mod show_repo @npm 2>"$work/show_repo.log" | grep -qx '  verify_links = False,'
 off=$?
 edit "$ws/MODULE.bazel" "(s) => s.replace('    verify_links = False,\n', '')"
 grep -qF 'verify_links' "$ws/MODULE.bazel" && die "turning verify_links back on failed"
 sleep 1
-build && t7=$(layout_time) && [ "$t7" != "$t6" ]
+build && t7=$(layout_time) && [ "$t7" != "$t6" ] && b mod show_repo @npm 2>"$work/show_repo.log" | grep -qx '  verify_links = True,'
 on=$?
 [ "$off" = 0 ] && [ "$on" = 0 ]
-record $? "Link check turned off and on: each change installs again, and the install succeeds either way"
+record $? "Link check turned off and on: the install repository is defined with each value, each change installs again, and the install succeeds either way"
 
 echo
 echo "# architectures"

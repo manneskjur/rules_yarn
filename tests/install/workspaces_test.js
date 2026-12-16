@@ -11,7 +11,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const {workspaces, yarnEnvironment} = require("../../yarn/private/install/driver.js");
+const {installSettings, workspaces, yarnEnvironment} = require("../../yarn/private/install/driver.js");
 
 const YARN = process.env.YARN_JS;
 const PLUGIN = path.join(__dirname, "../../yarn/private/install/plugin.cjs");
@@ -71,31 +71,57 @@ const PROJECT = {
   "elsewhere/package.json": {name: "elsewhere"},
 };
 
+const EXPECTED = [
+  {path: ".", patterns: ["plugins/*/*", "libraries/*"]},
+  {path: "libraries/core", patterns: ["sub/*"]},
+  {path: "libraries/core/sub/inner", patterns: []},
+  {path: "plugins/catalog/backend", patterns: []},
+  {path: "plugins/catalog/frontend", patterns: []},
+  {path: "plugins/search/node", patterns: []},
+];
+
 test("the workspaces are Yarn's: nested globs, two directory trees and a workspace's own workspaces, each with its patterns, sorted", () => {
   const c = checkout(PROJECT);
   const result = discover(c);
-  assert.deepEqual(result, {errors: [], workspaces: [
-    {path: ".", patterns: ["plugins/*/*", "libraries/*"]},
-    {path: "libraries/core", patterns: ["sub/*"]},
-    {path: "libraries/core/sub/inner", patterns: []},
-    {path: "plugins/catalog/backend", patterns: []},
-    {path: "plugins/catalog/frontend", patterns: []},
-    {path: "plugins/search/node", patterns: []},
-  ]});
+  assert.deepEqual(result, {errors: [], workspaces: EXPECTED});
   // The witness: Yarn's own command over the same checkout.
   assert.deepEqual(result.workspaces.map((w) => w.path).sort(), listed(c.project));
 });
 
-test("discovery reads the checkout and leaves it as it was, and reads none of its configuration", () => {
-  // A configuration Yarn would refuse to start with, under the name Yarn
-  // reads by default.
+
+test("discovery reads the checkout and leaves it as it was", () => {
   const c = checkout({...PROJECT, ".yarnrc.yml": "plugins:\n  - path: ./absent-plugin.cjs\nyarnPath: ./absent-yarn.cjs\n"});
   const before = snapshot(c.project);
-  const result = discover(c);
-  assert.deepEqual(result.errors, []);
-  assert.equal(result.workspaces.length, 6);
+  assert.deepEqual(discover(c), {errors: [], workspaces: EXPECTED});
   assert.deepEqual(snapshot(c.project), before);
   assert.deepEqual(fs.readdirSync(c.out), []);
+});
+
+// The plugin's command run directly, as the driver runs it, but with the rc
+// file name chosen here: the checkout holds a configuration under that same
+// name, which Yarn would read if the command took the checkout's
+// configuration (`Configuration.find` from the checkout), and which names a
+// plugin that is not there, so reading it fails discovery. Through the
+// driver the name is random, and could not show this.
+test("discovery reads none of the checkout's configuration, even under the rc file name Yarn is reading", () => {
+  const rcName = ".rules-yarn-witness.yml";
+  const poisoned = "plugins:\n  - path: ./absent-plugin.cjs\nyarnPath: ./absent-yarn.cjs\nenableTransparentWorkspaces: false\n";
+  const c = checkout({...PROJECT, [rcName]: poisoned, "plugins/catalog/backend/.rules-yarn-witness.yml": poisoned});
+  for (const sub of ["home", "global", "cache", "tmp", "run"]) fs.mkdirSync(path.join(c.dir, sub));
+  fs.writeFileSync(path.join(c.dir, "run", rcName), JSON.stringify(installSettings({loopback: null, architectures: null, plugin: PLUGIN, layout: null, verifyLinks: null})));
+  const output = path.join(c.dir, "output.json");
+  const run = cp.spawnSync(process.execPath, [YARN, "rules-yarn-workspaces", "--project", c.project, "--output", output], {cwd: path.join(c.dir, "run"), env: yarnEnvironment(c.dir, rcName), encoding: "utf8"});
+  assert.equal(run.status, 0, `${run.stdout}${run.stderr}`);
+  const written = JSON.parse(fs.readFileSync(output, "utf8"));
+  assert.deepEqual(written.errors, []);
+  assert.deepEqual(written.workspaces, EXPECTED);
+});
+
+test("a lockfile Yarn cannot read fails discovery with Yarn's reason", () => {
+  const c = checkout({...PROJECT, "yarn.lock": "__metadata:\n  version: 8\n\n\"x@npm:1.0.0\":\n  version: 1.0.0\n"});
+  const errors = discover(c).errors;
+  assert.equal(errors.length, 1, errors.join("\n"));
+  assert.match(errors[0], /^Yarn cannot read the project's workspaces: .*resolution/);
 });
 
 test("a workspace outside the project is refused, naming it", () => {

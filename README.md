@@ -177,8 +177,9 @@ What it guarantees:
   default), so another output base, or a checkout at another path, sharing
   that cache reuses it without running Yarn when nothing it read has changed:
   the declaration, the listed files, every workspace's `package.json` and the
-  directory listings a workspace could appear in, the project plugins'
-  files and paths, the pins file and the tarballs and files it pins,
+  directory listings and paths a workspace could appear through (see
+  [Workspaces](#workspaces)), the project plugins' files and paths, the
+  pins file and the tarballs and files it pins,
   the Yarn bundle, Node.js, bsdtar, js-yaml and the ruleset's own programs.
   Its key holds the host's system and CPU, on Linux its libc, and whether the
   output base's file system tells names apart by case, so another host
@@ -210,29 +211,63 @@ The project's workspaces are not listed anywhere in the declaration: the
 selected Yarn discovers them from the root `package.json`'s `workspaces`
 field, in the directory of `package_json`, exactly as `yarn workspaces list`
 does — any glob that field allows, a workspace's own `workspaces` included —
-through `rules_yarn`'s plugin, which reads neither your `.yarnrc.yml` nor the
-lockfile to do it. Each workspace has its targets, `production` names them
+through `rules_yarn`'s plugin, which reads none of your configuration
+(`.yarnrc.yml`, its plugins, `YARN_*` variables) to do it, only the
+manifests and `yarn.lock`, so a lockfile Yarn cannot read fails discovery
+with Yarn's reason. Each workspace has its targets, `production` names them
 by directory, and they are what Yarn installs.
 
 Adding, removing, moving or editing a workspace fetches again. Each
 workspace's `package.json` is a recorded input of the install, and so is
-every place a workspace could appear: for each pattern, the directory its
-literal leading segments name is watched for existing, and from there the
-listing (names only, not contents) of each directory a glob segment could
-enter, down to as many levels as the pattern has, every level under a `**`;
-and each directory the pattern could match has its `package.json` watched,
-whether or not it exists. So `packages/*` watches the listing of `packages`
-and each `packages/<name>/package.json`, and `plugins/*/*` the listings of
-`plugins` and of each directory in it. Nothing else is watched: editing a
-workspace's own files fetches nothing, but adding a file directly in a
-directory a glob lists does fetch again. `node_modules`, `.git` and `.yarn`,
-which Yarn's discovery never enters, are not entered either.
+every place a workspace could appear. For each pattern, after expanding its
+braces as Yarn's glob (fast-glob) does: the directories its literal leading
+segments name are followed one by one, each watched for appearing if it does
+not exist; from there, the listing (names only, not contents) of each
+directory a glob segment could enter is watched, down to as many levels as
+the pattern has, and every level under a `**`; and each directory the
+pattern could match has its `package.json` watched, whether or not it
+exists. So `packages/*` watches the listing of `packages` and each
+`packages/<name>/package.json`, and `plugins/*/*` the listings of `plugins`
+and of each directory in it.
 
-Fetching fails, naming the cause, when Yarn takes a workspace outside the
-project, when a `workspaces` pattern is absolute, reaches outside the project
-or goes up after a glob, and when a workspace is reached only through a
-symbolic link, which the install does not follow and so could not see
-change.
+What else that costs:
+
+- Adding or removing any entry in a listed directory fetches again, even a
+  file, since the listing changes. For `packages/*` that is only entries
+  directly in `packages`; for `packages/**` it is any entry anywhere in the
+  tree, outside the directories named below.
+- A file in a listed directory is watched too, so that it becoming a
+  directory of the same name, which leaves the listing as it was, fetches
+  again. At a level the glob only matches (`packages/README` for
+  `packages/*`), that is its `README/package.json`, and editing it fetches
+  nothing; at a level the glob enters (every level of a `**` pattern, and all
+  but the last of `plugins/*/*`), it is the file itself, so editing it
+  fetches again. Under `packages/**` that is every file in the tree: prefer
+  patterns of fixed depth.
+- Names starting with `.` are skipped where the pattern's segment could not
+  match them, as Yarn's glob, which runs without `dot`, skips them: so writes
+  inside `.next` or `.turbo` fetch nothing, though creating or removing such
+  a directory in a listed one changes that listing. `node_modules`, `.git`
+  and `.yarn` are skipped too, as Yarn's glob ignores them, except where it
+  does not: a pattern that names one among its literal leading segments
+  (`node_modules/*`) is followed into it, and one below a segment starting
+  with `.` (`.cache/node_modules/x` for `.cache/*/*`) is entered, as Yarn's
+  glob enters it.
+- A symbolic link to a file inside the project is treated as a file, and
+  watched as one; a dangling link is watched for its target appearing.
+
+Editing a workspace's own files fetches nothing, unless a `**` pattern
+reaches them.
+
+Fetching fails, naming the cause, when Yarn cannot read the workspaces, when
+Yarn takes a workspace outside the project, when a `workspaces` pattern, or
+one of its brace alternatives, is absolute, reaches outside the project or
+goes up after a glob, and when a symbolic link to a directory, or to a file
+outside the project, is anywhere a pattern could pass through — a literal
+leading segment, an entry of a listed directory, a literal segment after a
+glob: Yarn's glob follows links, but the install does not, so it could not
+see what one leads to change. Such a failure is not kept, so the next build
+discovers again, whatever was fixed.
 
 ### Project plugins
 
