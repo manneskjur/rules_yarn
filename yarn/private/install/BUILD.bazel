@@ -47,6 +47,12 @@ bzl_library(
 )
 
 bzl_library(
+    name = "pinned_file",
+    srcs = ["pinned_file.bzl"],
+    visibility = ["//yarn/private:__pkg__"],
+)
+
+bzl_library(
     name = "tarball",
     srcs = ["tarball.bzl"],
     visibility = ["//yarn/private:__pkg__"],

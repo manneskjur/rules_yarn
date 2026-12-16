@@ -233,6 +233,39 @@ def _discover_workspaces(repository_ctx, node, driver, plugin, yarn, source, pat
         workspaces.append(directory)
     return errors, sorted(workspaces)
 
+def _project_plugins(repository_ctx, node, driver, plugin, yarn, source, yarnrc, downloads, paths):
+    """The plugins the project's `.yarnrc.yml` has Yarn load, from Yarn.
+
+    Yarn reads them in the checkout (driver.js, `plugins`), with the file
+    pinned for each external plugin's URL, whose checksum it checks. Each
+    plugin's path in the checkout is watched, existing or not: a local
+    plugin's file is an input, and a file appearing where an external plugin
+    would be downloaded to makes it local.
+
+    Returns:
+        A tuple of errors and the plugins, in the file's order, each a dict
+        with `path` (relative to the project), `given`, `kind` (`local` or
+        `external`), `spec`, `checksum` and `source` (in the checkout).
+    """
+    repository_ctx.file("plugins_config.json", json.encode({
+        "downloads": downloads,
+        "out": str(repository_ctx.path(".")),
+        "paths": paths,
+        "plugin": str(plugin),
+        "project": str(source),
+        "yarn": str(yarn),
+        "yarnrc": str(yarnrc) if yarnrc else None,
+    }))
+    _run(repository_ctx, node, [driver, "plugins", "plugins_config.json"], timeout = 600)
+    read = json.decode(repository_ctx.read("plugins.json"))
+    repository_ctx.delete("plugins_config.json")
+    repository_ctx.delete("plugins.json")
+    if read["errors"]:
+        return read["errors"], []
+    for entry in read["plugins"]:
+        repository_ctx.watch(repository_ctx.path(entry["source"]))
+    return [], read["plugins"]
+
 def _run(repository_ctx, node, arguments, timeout):
     # Nothing from Bazel's environment reaches the driver; it gives Yarn an
     # environment of its own. Its temporary directory is inside the
@@ -319,6 +352,7 @@ def _yarn_install_repository_impl(repository_ctx):
         "lockfile": _workspace_path(attr.lockfile),
         "pins": _workspace_path(attr.pins),
         "project": root.package,
+        "yarnrc": _workspace_path(attr.yarnrc) if attr.yarnrc else None,
     }))
 
     project = "stage/project"
@@ -348,6 +382,58 @@ def _yarn_install_repository_impl(repository_ctx):
     pins = repository_ctx.path(attr.pins)
     repository_ctx.watch(pins)
 
+    # The project's own Yarn plugins, each loaded only when its kind is
+    # enabled: a local one from its file, staged at its path; an external one
+    # from the file the pin file pins for its URL, staged where Yarn would
+    # download it to. The files its plugins read are staged at their paths.
+    downloads = {url: str(repository_ctx.path(label)) for label, url in attr.plugin_files.items()}
+    plugin_errors = []
+    project_plugins = []
+    if not discovery_errors:
+        plugin_errors, listed = _project_plugins(
+            repository_ctx,
+            node,
+            driver,
+            plugin,
+            yarn,
+            source,
+            repository_ctx.path(attr.yarnrc) if attr.yarnrc else None,
+            downloads,
+            [
+                [str(repository_ctx.path(".")), "<install repository>"],
+                [str(repository_ctx.workspace_root), "<workspace>"],
+                [str(plugin), "<rules_yarn plugin>"],
+                [str(yarn), "<Yarn bundle>"],
+            ],
+        )
+        for entry in listed:
+            if entry["kind"] == "local":
+                # A file that is byte for byte the pinned download of its
+                # entry's URL is that download, as Yarn leaves it in a
+                # checkout, and so loads as an external plugin too.
+                download = downloads.get(entry["spec"]) if entry["spec"] else None
+                if attr.local_plugins:
+                    _copy_path(repository_ctx, repository_ctx.path(entry["source"]), project + "/" + entry["path"])
+                elif attr.external_plugins and download and repository_ctx.read(repository_ctx.path(entry["source"])) == repository_ctx.read(repository_ctx.path(download)):
+                    _copy_path(repository_ctx, repository_ctx.path(download), project + "/" + entry["path"])
+                else:
+                    plugin_errors.append("the project's .yarnrc.yml loads the Yarn plugin {} from a file in the project, which the install loads only with `local_plugins = True`{}".format(
+                        entry["given"],
+                        ", or with `external_plugins = True` when the file is the download the pin file pins for {}".format(entry["spec"]) if entry["spec"] else "",
+                    ))
+                    continue
+            else:
+                if not attr.external_plugins:
+                    plugin_errors.append("the project's .yarnrc.yml loads the Yarn plugin {}, which is not in the project and Yarn would download from {}; the install loads it only with `external_plugins = True`".format(entry["given"], entry["spec"]))
+                    continue
+                if entry["spec"] not in downloads:
+                    plugin_errors.append("the pin file pins no download of the Yarn plugin {} from {}; run `bazel run @{}//:pin`".format(entry["given"], entry["spec"], attr.install_name))
+                    continue
+                _copy_path(repository_ctx, repository_ctx.path(downloads[entry["spec"]]), project + "/" + entry["path"])
+            project_plugins.append(entry["path"])
+    for label in attr.plugin_inputs:
+        _copy(repository_ctx, label, project + "/" + _project_path(label, root))
+
     by_resolution = {resolution: label for label, resolution in attr.tarballs.items()}
     config = {
         "architectures": attr.supported_architectures,
@@ -376,6 +462,8 @@ def _yarn_install_repository_impl(repository_ctx):
         "plugin": str(plugin),
         "production": attr.production,
         "project": str(repository_ctx.path(project)),
+        "projectPlugins": project_plugins,
+        "requests": {url: str(repository_ctx.path(label)) for label, url in attr.request_files.items()},
         "workspaces": workspaces,
         "yarn": str(yarn),
         "yarnVersion": attr.yarn_version,
@@ -383,7 +471,7 @@ def _yarn_install_repository_impl(repository_ctx):
         "yarnrc": yarnrc,
     }
     reproducible = None
-    errors = discovery_errors
+    errors = discovery_errors + plugin_errors
     plan = None
     if not errors:
         repository_ctx.file("plan_config.json", json.encode(config))
@@ -711,11 +799,16 @@ yarn_install_repository = repository_rule(
         "hoisted": attr.bool(doc = "Whether to give `:hoisted`, the whole project's hoisted layout."),
         "host": attr.string(mandatory = True, doc = "The host the install is fetched on, from the extension: `<os>_<cpu>`, on Linux `_<libc>`, then `_cs` or `_ci` for whether the output base's file system tells names apart by case. Part of the repository contents cache's key."),
         "install_name": attr.string(mandatory = True),
+        "external_plugins": attr.bool(mandatory = True, doc = "Whether the project's Yarn plugins that Yarn would download are loaded, from the files the pin file pins for their URLs."),
+        "local_plugins": attr.bool(mandatory = True, doc = "Whether the project's Yarn plugins whose files are in the project are loaded."),
         "lockfile": attr.label(mandatory = True, allow_single_file = True),
         "package_json": attr.label(mandatory = True, allow_single_file = True),
         "patches": attr.label_list(allow_files = True),
         "pins": attr.label(mandatory = True, allow_single_file = True),
+        "plugin_files": attr.label_keyed_string_dict(allow_files = True, doc = "Each external plugin's pinned download, to the URL it was pinned for."),
+        "plugin_inputs": attr.label_list(allow_files = True, doc = "Files of the project the project's Yarn plugins read, staged at their paths."),
         "production": attr.string_list(),
+        "request_files": attr.label_keyed_string_dict(allow_files = True, doc = "Each pinned network request's download, to its URL."),
         "sources": attr.string(),
         "supported_architectures": attr.string_list_dict(),
         "tarballs": attr.label_keyed_string_dict(allow_files = True),

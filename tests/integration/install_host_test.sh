@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # yarn.install and the host: host node, yarn and corepack go unused, the host
-# user's home is left as it was, and the project's plugins and network
-# settings do not reach the install.
+# user's home is left as it was, the project's network settings do not reach
+# the install, and a plugin outside the project is refused unloaded.
 #
 # Usage: install_host_test.sh <rlocation of the Bazel binary> <of Node.js>
 #          <of install_consumer/MODULE.bazel>
@@ -53,17 +53,20 @@ start_registry "$work/proxy"
 touch "$work/proxy/proxy"
 proxy=$(cat "$work/proxy/port")
 mkdir -p "$work/project-plugin" && cp "$marker_plugin" "$work/project-plugin/" || die "copying the marker plugin failed"
-yarnrc "plugins:
-  - path: $work/project-plugin/marker_plugin.cjs
-httpProxy: \"http://127.0.0.1:$proxy\"
+yarnrc "httpProxy: \"http://127.0.0.1:$proxy\"
 httpsProxy: \"http://127.0.0.1:$proxy\"
 networkSettings:
   \"evil.example\":
     enableNetwork: true
 "
 touch_pins
-build && [ ! -e "$work/project-plugin/plugin-loaded" ] && [ ! -s "$work/proxy/requests" ]
-record $? "Plugins and network settings in the project's configuration: the plugin is not loaded, the proxy sees nothing"
+build && [ ! -s "$work/proxy/requests" ]
+record $? "Network settings in the project's configuration: the proxy sees nothing"
+yarnrc "plugins:
+  - path: $work/project-plugin/marker_plugin.cjs
+"
+! build && log_has "lists the Yarn plugin $work/project-plugin/marker_plugin.cjs, which is outside the project" && [ ! -e "$work/project-plugin/plugin-loaded" ]
+record $? "A plugin outside the project in the project's configuration: the install refuses it and does not load it"
 yarnrc
 
 consumer_finish

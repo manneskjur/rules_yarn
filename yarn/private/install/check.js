@@ -397,4 +397,92 @@ function npmEntries(api, project) {
   return out.sort((a, b) => byString(a.resolution, b.resolution));
 }
 
-module.exports = {npmEntries, patchPathKind, refusals, tarballs, unresolvable, workspaces};
+// The plugins the project's `.yarnrc.yml` has Yarn load, each entry of its
+// top-level `plugins` taken as `Configuration.find` takes it in Yarn 4.18.0:
+// the document as Yarn's `parseSyml` reads it, its `plugins` used only when
+// it is a list (a marker or anything else loads nothing); an entry is a path
+// or a mapping whose `path` is one, with an optional `spec` and `checksum`;
+// one whose `spec` Yarn lists in `LEGACY_PLUGINS` is skipped, as Yarn skips
+// it; the path is resolved against the file's directory; a file there is
+// loaded as it is, and only a missing one is downloaded from `spec`, which
+// must then be an http(s) URL, and checked against `checksum` with Yarn's
+// `hashUtils.makeHash` when one is given. That reading of `Configuration.find`
+// is ours: Yarn publishes no function that lists the plugins a file loads.
+//
+// The kinds, which the install's `local_plugins` and `external_plugins`
+// enable:
+//
+// - local: the path is inside the project and the file is there, so Yarn
+//   loads that file;
+// - external: the path is inside the project and no file is there, so Yarn
+//   would download it from `spec`; the install takes the bytes the pin file
+//   pins for that URL instead (`downloads`, URL to file).
+//
+// Refused whatever the attributes: a path outside the project, which Yarn
+// would load from, or download to, a file the install cannot declare; an
+// entry Yarn cannot load (no path, a missing file without an http(s) `spec`);
+// and a `checksum` the plugin's bytes do not have. Yarn checks `checksum`
+// only on a download; the install checks it for a local plugin too, since a
+// committed plugin that differs from the one its entry records was changed
+// after `yarn plugin import` wrote both.
+//
+// input: {text, rcDir, project, exists, read, downloads}: the file's text,
+// its directory and the project's, both absolute, whether a path exists, its
+// bytes, and the pinned download of each external plugin's URL there is one
+// for. Returns {errors, plugins: [{path, given, kind, spec, checksum,
+// source}]}, in the file's order: `path` relative to the project, `given` as
+// the entry says it, `source` absolute.
+function projectPlugins(api, {text, rcDir, project, exists, read, downloads}) {
+  let document;
+  try {
+    document = api.parseSyml(text);
+  } catch (e) {
+    return {errors: [`.yarnrc.yml cannot be read by Yarn: ${e.message}`]};
+  }
+  const listed = document !== null && typeof document === "object" && Array.isArray(document.plugins) ? document.plugins : [];
+  const errors = [];
+  const plugins = [];
+  for (const entry of listed) {
+    const mapping = entry !== null && typeof entry === "object" && !Array.isArray(entry);
+    const given = typeof entry === "string" ? entry : mapping ? entry.path : undefined;
+    const spec = mapping && typeof entry.spec === "string" ? entry.spec : "";
+    const checksum = mapping && typeof entry.checksum === "string" ? entry.checksum : "";
+    if (api.LEGACY_PLUGINS.has(spec)) continue;
+    if (typeof given !== "string" || given === "") {
+      errors.push(`.yarnrc.yml lists a plugin with no path (${JSON.stringify(entry)}), which Yarn cannot load`);
+      continue;
+    }
+    const source = path.resolve(rcDir, given);
+    const relative = path.relative(project, source);
+    if (relative === "" || relative === ".." || relative.startsWith("../") || path.isAbsolute(relative)) {
+      errors.push(`.yarnrc.yml lists the Yarn plugin ${given}, which is outside the project; Yarn would load it from a file the install cannot declare as an input. Keep the plugin inside the project, as \`yarn plugin import\` does under .yarn/plugins`);
+      continue;
+    }
+    const sum = (file) => api.hashUtils.makeHash(read(file));
+    if (exists(source)) {
+      if (checksum !== "" && sum(source) !== checksum) {
+        errors.push(`the Yarn plugin ${given} does not have the checksum .yarnrc.yml records for it; it changed after it was imported. Import it again, or correct its checksum`);
+        continue;
+      }
+      plugins.push({path: relative, given, kind: "local", spec, checksum, source});
+      continue;
+    }
+    if (spec === "") {
+      errors.push(`the Yarn plugin ${given} that .yarnrc.yml lists is not in the project, and its entry has no \`spec\` to download it from, so Yarn cannot load it`);
+      continue;
+    }
+    if (!/^https?:/.test(spec)) {
+      errors.push(`the Yarn plugin ${given} that .yarnrc.yml lists is not in the project, and its \`spec\` ${spec} is not an http(s) URL Yarn downloads it from`);
+      continue;
+    }
+    const download = Object.hasOwn(downloads, spec) ? downloads[spec] : null;
+    if (download !== null && checksum !== "" && sum(download) !== checksum) {
+      errors.push(`the Yarn plugin ${given} pinned from ${spec} does not have the checksum .yarnrc.yml records for it`);
+      continue;
+    }
+    plugins.push({path: relative, given, kind: "external", spec, checksum, source});
+  }
+  return {errors, plugins};
+}
+
+module.exports = {npmEntries, patchPathKind, projectPlugins, refusals, tarballs, unresolvable, workspaces};

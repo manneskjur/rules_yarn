@@ -29,6 +29,22 @@
 //   configured architectures.
 // - `yarn rules-yarn-lockfile --output <file>`: the lockfile's `npm:` entries
 //   as Yarn reads them, for the pin target.
+// - `yarn rules-yarn-plugins --input <file> --output <file>`: the plugins
+//   the project's `.yarnrc.yml` has Yarn load, local or external, with
+//   their checksums checked by Yarn's own `hashUtils.makeHash`
+//   (check.js, `projectPlugins`), from which the repository rule decides
+//   what to stage and watch. Run with no plugin of the project loaded.
+// - `yarn rules-yarn-record --output <file>`: for the pin target, in the
+//   developer's checkout with the project's own configuration and plugins,
+//   Yarn's lockfile-only resolution of the project, recording every network
+//   request made meanwhile, by URL, with the SHA-256 of what it returned.
+// - The `wrapNetworkRequest` hook, Yarn's published hook around every
+//   request made through `httpUtils` (Plugin.ts, `Hooks`): while
+//   `rules-yarn-record` runs, it makes each request itself, through
+//   `httpUtils.request`, and records it; when the configuration sets
+//   `rulesYarnRequests`, it answers each request from the file pinned for
+//   its URL, passes one to the install's loopback registry on to Yarn, and
+//   refuses any other, writing its URL where the driver reads it.
 // - The `afterAllInstalled` hook: when the configuration sets
 //   `rulesYarnLayoutPath`, writes there what the install laid out — every
 //   installed package's locator and location as the linker that installed it
@@ -42,26 +58,65 @@
 // and carries OUTPUT_VERSION, so that the driver can tell an output of this
 // plugin from a missing or stale one.
 
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
+const {AsyncLocalStorage} = require("node:async_hooks");
 
 const check = require("./check.js");
 
 const OUTPUT_VERSION = 1;
+
+// The network requests `rules-yarn-record` records while it runs, or null.
+// Kept outside the factory, which Yarn calls again for each configuration it
+// makes, so that the command and every instance of the hook share it.
+let recorder = null;
+
+// Marks the request the hook makes itself while recording, which the hook
+// passes on to Yarn rather than recording again.
+const ownRequest = new AsyncLocalStorage();
+
+// The pinned requests a serving configuration names, by file, read once.
+const servedBy = new Map();
+
+// What a request through Yarn's `httpUtils` resolves with, made from the
+// bytes the URL returned, the same when recorded as when served: the body as
+// `requestImpl` gives it, the bytes, or for a request asking for JSON
+// (`jsonResponse`) the bytes parsed as got does for its `json` response type,
+// an empty body being the empty string; and no headers, which the pin file
+// does not record.
+function responseOf(bytes, extra) {
+  const body = extra.jsonResponse ? (bytes.length === 0 ? "" : JSON.parse(bytes.toString("utf8"))) : bytes;
+  return {body, headers: {}, statusCode: 200, statusMessage: "OK"};
+}
+
+// Why a request cannot be pinned, or null: only a plain GET, without a body
+// or headers of its own, is answered by the bytes its URL returns to anyone,
+// which is what Bazel's downloader fetches.
+function unpinnable(extra) {
+  const method = extra.method || "GET";
+  if (method !== "GET") return `it is a ${method} request`;
+  if (extra.body !== null && extra.body !== undefined) return "it carries a body";
+  const headers = Object.entries(extra.headers || {}).filter(([, v]) => v !== undefined);
+  if (headers.length > 0) return `it sends headers of its own (${headers.map(([k]) => k).join(", ")})`;
+  return null;
+}
+
+const urlOf = (extra) => new URL(String(extra.target)).href;
 
 module.exports = {
   name: "@rules_yarn/plugin-install",
   OUTPUT_VERSION,
   factory: (yarnRequire) => {
     const {BaseCommand} = yarnRequire("@yarnpkg/cli");
-    const {Cache, Configuration, InstallMode, LinkType, Project, SettingsType, ThrowReport, nodeUtils, structUtils} = yarnRequire("@yarnpkg/core");
+    const {Cache, Configuration, InstallMode, LEGACY_PLUGINS, LinkType, Project, SettingsType, ThrowReport, hashUtils, httpUtils, nodeUtils, structUtils} = yarnRequire("@yarnpkg/core");
     const {npath} = yarnRequire("@yarnpkg/fslib");
     const {parseSyml, stringifySyml} = yarnRequire("@yarnpkg/parsers");
     const {patchUtils} = yarnRequire("@yarnpkg/plugin-patch");
     const {NpmSemverFetcher} = yarnRequire("@yarnpkg/plugin-npm");
     const {Option} = yarnRequire("clipanion");
 
-    const api = {Cache, NpmSemverFetcher, parseSyml, patchUtils, structUtils};
+    const api = {Cache, LEGACY_PLUGINS, NpmSemverFetcher, hashUtils, parseSyml, patchUtils, structUtils};
 
     const writeOutput = (file, value) => {
       fs.writeFileSync(file, JSON.stringify({version: OUTPUT_VERSION, ...value}));
@@ -121,6 +176,117 @@ module.exports = {
       return errors.length > 0 ? errors : [`Yarn cannot read the project: ${error.message}`];
     }
 
+    // The settings of the project's own plugins that its `.yarnrc.yml` sets,
+    // each refused: the install carries only the settings yarnrc.js names,
+    // so such a plugin would run with its defaults, not the project's. A
+    // project plugin is one the configuration loaded that is neither
+    // bundled with Yarn (`PluginConfiguration.plugins`) nor this one; the
+    // settings it defines are its `configuration`, as `activatePlugin`
+    // imports them.
+    function unCarriedPluginSettings(configuration, pluginConfiguration, yarnrc) {
+      if (yarnrc === null || yarnrc === undefined) return [];
+      const document = parseSyml(fs.readFileSync(yarnrc, "utf8"));
+      const keys = new Set(Object.keys(document || {}));
+      if (document && typeof document.onConflict === "string" && document.value && typeof document.value === "object") {
+        for (const key of Object.keys(document.value)) keys.add(key);
+      }
+      const errors = [];
+      for (const [name, plugin] of configuration.plugins) {
+        if (name === "@@core" || name === module.exports.name || pluginConfiguration.plugins.has(name)) continue;
+        for (const key of Object.keys((plugin && plugin.configuration) || {}).sort()) {
+          if (keys.has(key)) errors.push(`.yarnrc.yml sets ${key}, a setting of the Yarn plugin ${name}, which the install does not carry; the plugin would run without it`);
+        }
+      }
+      return errors;
+    }
+
+    class PluginsCommand extends BaseCommand {
+      static paths = [["rules-yarn-plugins"]];
+      input = Option.String("--input", {required: true});
+      output = Option.String("--output", {required: true});
+
+      async execute() {
+        const input = JSON.parse(fs.readFileSync(this.input, "utf8"));
+        if (input.rc === null) {
+          writeOutput(this.output, {errors: [], plugins: []});
+          return 0;
+        }
+        writeOutput(this.output, check.projectPlugins(api, {
+          text: fs.readFileSync(input.rc, "utf8"),
+          rcDir: path.dirname(input.rc),
+          project: input.project,
+          exists: (file) => fs.existsSync(file),
+          read: (file) => fs.readFileSync(file),
+          downloads: input.downloads,
+        }));
+        return 0;
+      }
+    }
+
+    // The requests the project's plugins make while Yarn resolves the
+    // project from its lockfile, which is where a plugin's `reduceDependency`
+    // runs, recorded by the hook. Every request is awaited before the output
+    // is written; one that failed, or could not be pinned, is an error.
+    class RecordCommand extends BaseCommand {
+      static paths = [["rules-yarn-record"]];
+      output = Option.String("--output", {required: true});
+
+      async execute() {
+        recorder = {requests: new Map(), pending: [], errors: []};
+        const read = await readProject(this.context);
+        const errors = [...read.errors];
+        if (errors.length === 0) {
+          try {
+            await read.project.resolveEverything({lockfileOnly: true, report: new ThrowReport()});
+          } catch (e) {
+            errors.push(`Yarn cannot resolve the project from its lockfile: ${e.message}`);
+          }
+        }
+        await Promise.allSettled(recorder.pending);
+        errors.push(...recorder.errors);
+        const requests = Object.fromEntries([...recorder.requests].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+        recorder = null;
+        writeOutput(this.output, errors.length > 0 ? {errors} : {errors: [], requests});
+        return 0;
+      }
+    }
+
+    // A request made while recording: made here, through Yarn's own
+    // `httpUtils.request` with the configuration it was made with, for the
+    // bytes themselves, and recorded with their SHA-256.
+    async function record(extra) {
+      const url = urlOf(extra);
+      const why = unpinnable(extra);
+      if (why !== null) {
+        recorder.errors.push(`a request to ${url} was made while Yarn resolved the project, and cannot be pinned: ${why}`);
+        throw new Error(`rules_yarn cannot pin the request to ${url}: ${why}`);
+      }
+      let response;
+      try {
+        response = await ownRequest.run(true, () => httpUtils.request(url, null, {configuration: extra.configuration}));
+      } catch (e) {
+        recorder.errors.push(`a request to ${url} was made while Yarn resolved the project, and failed: ${e.message}`);
+        throw e;
+      }
+      const bytes = Buffer.isBuffer(response.body) ? response.body : Buffer.from(response.body);
+      recorder.requests.set(url, {sha256: crypto.createHash("sha256").update(bytes).digest("hex")});
+      return responseOf(bytes, extra);
+    }
+
+    // A request in a serving configuration: `file` holds {loopback, served,
+    // refused}, the loopback registry's origin or null, the file pinned for
+    // each URL, and where to write the URL of a request that is refused.
+    async function serve(file, extra, executor) {
+      if (!servedBy.has(file)) servedBy.set(file, JSON.parse(fs.readFileSync(file, "utf8")));
+      const {loopback, served, refused} = servedBy.get(file);
+      const url = urlOf(extra);
+      if (loopback !== null && new URL(url).origin === loopback) return executor();
+      const why = unpinnable(extra);
+      if (why === null && Object.hasOwn(served, url)) return responseOf(fs.readFileSync(served[url]), extra);
+      fs.appendFileSync(refused, `${url}\n`);
+      throw new Error(`rules_yarn refused the request to ${url}: ${why ?? "the pin file records no such request"}`);
+    }
+
     class PlanCommand extends BaseCommand {
       static paths = [["rules-yarn-plan"]];
       input = Option.String("--input", {required: true});
@@ -135,6 +301,7 @@ module.exports = {
         }
         const {configuration, project, metadata} = read;
         const errors = check.refusals(api, {configuration, project, metadata, input});
+        errors.push(...unCarriedPluginSettings(configuration, this.context.plugins, input.yarnrc));
         let fetched = null;
         try {
           await project.resolveEverything({lockfileOnly: true, report: new ThrowReport()});
@@ -343,6 +510,11 @@ module.exports = {
           type: SettingsType.ABSOLUTE_PATH,
           default: null,
         },
+        rulesYarnRequests: {
+          description: "A file naming the file pinned for each URL rules_yarn's wrapNetworkRequest hook answers, the loopback registry it passes requests on to, and where it writes the URL of each request it refuses; unset, the hook passes every request on",
+          type: SettingsType.ABSOLUTE_PATH,
+          default: null,
+        },
         rulesYarnVerifyLinks: {
           description: "Whether rules_yarn's afterAllInstalled hook holds every dependency link on disk to the link Yarn's model of the project gives it, refusing a tree that differs",
           type: SettingsType.BOOLEAN,
@@ -350,6 +522,22 @@ module.exports = {
         },
       },
       hooks: {
+        // Around every request made through `httpUtils`, after any
+        // per-request wrapper: the recorder's or the configuration's. Its
+        // own request, while recording, is passed on.
+        async wrapNetworkRequest(executor, extra) {
+          if (ownRequest.getStore() === true) return executor;
+          if (recorder !== null) {
+            return () => {
+              const made = record(extra);
+              recorder.pending.push(made);
+              return made;
+            };
+          }
+          const file = extra.configuration.get("rulesYarnRequests");
+          if (file === null) return executor;
+          return () => serve(npath.fromPortablePath(file), extra, executor);
+        },
         // Runs after the linkers, with the project as installed; Yarn does not
         // run it when the install fails.
         async afterAllInstalled(project, options) {
@@ -366,7 +554,7 @@ module.exports = {
           writeOutput(npath.fromPortablePath(file), await layoutOf(project));
         },
       },
-      commands: [WorkspacesCommand, PlanCommand, LockfileCommand],
+      commands: [WorkspacesCommand, PlanCommand, LockfileCommand, PluginsCommand, RecordCommand],
     };
   },
 };

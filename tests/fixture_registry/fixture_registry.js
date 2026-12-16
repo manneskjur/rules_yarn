@@ -11,7 +11,10 @@
 // <state-dir>/require-auth makes tarball requests need
 // `Authorization: Bearer <the file's content>`, and <state-dir>/proxy makes it
 // answer every request as a refusing proxy would, after recording it. A
-// CONNECT request is always recorded and refused.
+// CONNECT request is always recorded and refused. A GET of /static/<path> is
+// answered with <state-dir>/static/<path> when that file exists, so that a
+// test can serve a file other than a package, such as what a Yarn plugin
+// fetches.
 
 const crypto = require("node:crypto");
 const fs = require("node:fs");
@@ -66,6 +69,12 @@ const PACKAGES = [
   // dependency, so that Yarn installs no version of it.
   {name: "native-aix", version: "1.0.0", os: ["aix"], scripts: {install: "node-gyp rebuild"}, files: {"index.js": "", "binding.gyp": "{}\n"}},
   {name: "native-aix-user", version: "1.0.0", optionalDependencies: {"native-aix": "1.0.0"}, files: {"index.js": ""}},
+  // A package a Backstage release manifest names, at the version the
+  // 1.58.0 manifest gives it, which the project plugin case resolves
+  // through the Backstage Yarn plugin's `backstage:^`
+  // (tests/integration/install_plugins_test.sh). A stand-in, not the
+  // published package.
+  {name: "@backstage/errors", version: "1.4.1", files: {"index.js": "module.exports = 'backstage errors 1.4.1';\n"}},
   // The production closure's cases (tests/integration/production_test.sh).
   // A package with an optional peer, which a workspace's dev dependency
   // satisfies in the full install only.
@@ -169,6 +178,14 @@ function main() {
       return res.end();
     }
     const p = new URL(req.url, "http://127.0.0.1").pathname;
+    if (req.method === "GET" && p.startsWith("/static/")) {
+      const root = path.join(state, "static");
+      const file = path.join(root, decodeURIComponent(p.slice("/static/".length)));
+      if (file.startsWith(root + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile()) {
+        res.writeHead(200, {"content-type": "application/octet-stream"});
+        return res.end(fs.readFileSync(file));
+      }
+    }
     const tarball = data.tarballs.get(p);
     if (tarball) {
       const authFile = path.join(state, "require-auth");
