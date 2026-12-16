@@ -92,12 +92,17 @@ _MAX_ALTERNATIVES = 1000
 # glob would not only watches more.
 _GLOB_MAGIC = ["*", "?", "[", "]", "{", "}", "(", ")", "\\"]
 
-# Directories Yarn's workspace glob never enters below a pattern's base:
-# `Workspace.setup` expands the patterns with
-# `ignore: ["**/node_modules", "**/.git", "**/.yarn"]` (Yarn 4.18.0), which
-# fast-glob matches against each entry below the base, so a base that names
-# one (`node_modules/*`) is still read. Our own reading of Yarn's, which
-# publishes none.
+# Directories Yarn's workspace glob ignores: `Workspace.setup` expands the
+# patterns with `ignore: ["**/node_modules", "**/.git", "**/.yarn"]` (Yarn
+# 4.18.0). fast-glob 3.3.2 matches that list twice, against paths relative to
+# the declaring workspace: to decide whether to enter a directory (its deep
+# filter, without `dot`, so `**` crosses no segment starting with `.`), and
+# whether to return an entry (its entry filter, with `dot`, so `**` crosses
+# any such segment but `..`). So one of these names is entered only when an
+# earlier segment of its path starts with `.` (`.h/node_modules/a`), and is
+# itself a match only when an earlier segment is `..`; a base that names one
+# (`node_modules/*`) is read, as nothing comes before it. Our own reading of
+# Yarn's and fast-glob's, which publish none.
 _NOT_ENTERED = ["node_modules", ".git", ".yarn"]
 
 # The characters at which a name can start in the text of a pattern: after
@@ -134,13 +139,14 @@ def _expand_braces(pattern):
     through micromatch's `braces`), and then takes each result as its own
     pattern, negation included. This expands comma lists, nested ones too,
     innermost first; a brace without a comma (a range, `{1..3}`, or a literal)
-    or a pattern holding an escape or a class, which could quote a brace, is
-    not expanded, and None says so: the walk then takes the braces for a glob,
+    or a pattern holding an escape, a class or a quote, which could quote a
+    brace or a comma (`{"a,b",x}` is `a,b` and `x` to micromatch), is not
+    expanded, and None says so: the walk then takes the braces for a glob,
     which only watches more.
     """
     if "{" not in pattern and "}" not in pattern:
         return [pattern]
-    if "\\" in pattern or "[" in pattern:
+    if "\\" in pattern or "[" in pattern or "\"" in pattern or "'" in pattern:
         return None
     work = [pattern]
     done = {}
@@ -193,17 +199,19 @@ def _watch_reach(repository_ctx, source, source_real, workspace, pattern):
     pattern could match has its `package.json` watched, existing or not.
 
     Below the base, a name starting with `.` is skipped unless that level's
-    segment could match it, and `node_modules`, `.git` and `.yarn` are, as
-    Yarn's glob skips them. Every other entry the walk passes over is watched
-    for what could make it matter: a file at a level the glob could only match
-    has its `<name>/package.json` watched (which appears only once it is a
-    directory holding one), a file at a level the glob could enter is watched
-    itself, so that it becoming a directory fetches again, and a path the walk
-    stops at because it does not exist is watched for appearing. A symbolic
-    link anywhere the glob could pass through — a base segment, a level it
-    lists, a literal segment it follows, dangling or not — is refused, whatever
-    it leads to: the install does not follow links, so it could not see the
-    place a link leads to change.
+    segment could match it, and `node_modules`, `.git` and `.yarn` are
+    skipped as fast-glob skips them (_NOT_ENTERED). Every other entry the walk
+    passes over is watched for what could make it matter: a file at a level
+    the glob could only match has its `<name>/package.json` watched (which
+    appears only once it is a directory holding one), a file at a level the
+    glob could enter is watched itself, so that it becoming a directory
+    fetches again, and a path the walk stops at because it does not exist, a
+    dangling link included, is watched for appearing. A symbolic link to a
+    file inside the project is such a file. A symbolic link to a directory,
+    or to a file outside the project, anywhere the glob could pass through —
+    a base segment, a level it lists, a literal segment it follows — is
+    refused: fast-glob follows links, but the install does not, so it could
+    not see the place a link leads to change.
 
     Args:
         repository_ctx: The repository context.
@@ -239,12 +247,29 @@ def _walk_alternative(repository_ctx, source, source_real, workspace, pattern, a
         return "{} has the absolute workspaces pattern {}; the install builds only the project's own files".format(_declarer(workspace), named), []
     base = [] if workspace == "." else workspace.split("/")
     segments = [s for s in alternative.split("/") if s not in ["", "."]]
+
+    # Whether the pattern's literal leading segments, as written after any
+    # leading `./`, hold one starting with `.` (`..` included), and whether
+    # they go up: what decides fast-glob's ignore list below (_NOT_ENTERED).
+    written = [s for s in alternative.split("/") if s != ""]
+    for _ in range(len(written)):
+        if not written or written[0] != ".":
+            break
+        written.pop(0)
+    dotted = False
+    for segment in written:
+        if _is_magic(segment):
+            break
+        if segment.startswith("."):
+            dotted = True
+    upward = False
     rest = []
     for i, segment in enumerate(segments):
         if _is_magic(segment):
             rest = segments[i:]
             break
         if segment == "..":
+            upward = True
             if not base:
                 return "the workspaces pattern {} of {} reaches outside the project; the install builds only the project's own files".format(named, _declarer(workspace)), []
             base.pop()
@@ -263,21 +288,29 @@ def _walk_alternative(repository_ctx, source, source_real, workspace, pattern, a
     loose = unbounded or grouped
     dots_anywhere = _may_match_dot("/".join(rest))
 
-    def link_error(relative):
-        return "the workspaces pattern {} of {} passes through {}, which is a symbolic link (or a name whose case is not the one on disk); the install does not follow links, so it could not see what one leads to change".format(named, _declarer(workspace), relative)
+    def link_error(relative, what):
+        return "the workspaces pattern {} of {} passes through {}, which is a symbolic link {}; the install does not follow links, so it could not see what one leads to change".format(named, _declarer(workspace), relative, what)
 
-    def examine(parent, directory, relative):
-        """None for a directory the walk may enter, else why it stops: `missing`, `file` or an error."""
+    def examine(directory, relative):
+        """None for a directory the walk may enter, else why it stops: `missing`, `file` or an error.
+
+        A path that does not exist, a dangling link included, is watched for
+        appearing (a watch follows a link, and sees its target appear, inside
+        the project or not, under 8.3.0 and 9.2.0). A link to a file inside
+        the project is a file to the walk, watched by the caller, so that it
+        becoming a link to a directory fetches again and is refused then. A
+        link to a directory, or to a file outside the project, is refused.
+        """
         if not directory.exists:
-            # A name the parent lists that does not exist is a dangling link;
-            # otherwise the path is watched for appearing, which a listing
-            # above may not see.
-            if parent.is_dir and directory.basename in [c.basename for c in parent.readdir(watch = "no")]:
-                return link_error(relative)
             repository_ctx.watch(directory)
             return "missing"
-        if str(directory.realpath) != (source_real if relative == "." else source_real + "/" + relative):
-            return link_error(relative)
+        real = str(directory.realpath)
+        if real != (source_real if relative == "." else source_real + "/" + relative):
+            if directory.is_dir:
+                return link_error(relative, "to a directory")
+            if not real.startswith(source_real + "/"):
+                return link_error(relative, "to a file outside the project")
+            return "file"
         if not directory.is_dir:
             return "file"
         return None
@@ -288,7 +321,7 @@ def _walk_alternative(repository_ctx, source, source_real, workspace, pattern, a
     for segment in base:
         child = start.get_child(segment)
         child_relative = _join(relative, segment)
-        stop = examine(start, child, child_relative)
+        stop = examine(child, child_relative)
         if stop == "missing":
             return None, []
         if stop == "file":
@@ -302,29 +335,32 @@ def _walk_alternative(repository_ctx, source, source_real, workspace, pattern, a
     candidates = []
 
     # Each entry: a directory the walk has examined and may enter, its path
-    # relative to the project, and the index in `rest` of the segment its
-    # children would match.
-    queue = [(start, relative, 0)]
+    # relative to the project, the index in `rest` of the segment its
+    # children would match, whether a segment of its path relative to the
+    # declaring workspace starts with `.`, and whether it could be a match
+    # (one of _NOT_ENTERED is not, unless the pattern goes up).
+    queue = [(start, relative, 0, dotted, True)]
     for _ in range(_BOUND):
         if not queue:
             return None, candidates
-        directory, relative, index = queue.pop()
-        if loose or index == len(rest):
+        directory, relative, index, dotted, matchable = queue.pop()
+        if matchable and (loose or index == len(rest)):
             repository_ctx.watch(directory.get_child("package.json"))
             candidates.append(_join(relative, "package.json"))
         if not unbounded and index == len(rest):
             continue
         if not loose and not _is_magic(rest[index]):
             name = rest[index]
-            if name in _NOT_ENTERED:
+            ignored = name in _NOT_ENTERED
+            if ignored and not dotted:
                 continue
             child = directory.get_child(name)
             child_relative = _join(relative, name)
-            stop = examine(directory, child, child_relative)
+            stop = examine(child, child_relative)
             if stop == "file":
                 repository_ctx.watch(child if index + 1 < len(rest) else child.get_child("package.json"))
             elif stop == None:
-                queue.append((child, child_relative, index + 1))
+                queue.append((child, child_relative, index + 1, dotted or name.startswith("."), upward or not ignored))
             elif stop != "missing":
                 return stop, []
             continue
@@ -335,14 +371,15 @@ def _walk_alternative(repository_ctx, source, source_real, workspace, pattern, a
         enterable = unbounded or index + 1 < len(rest)
         for child in directory.readdir(watch = "yes"):
             name = child.basename
-            if name in _NOT_ENTERED or (name.startswith(".") and not dots):
+            ignored = name in _NOT_ENTERED
+            if (ignored and not dotted) or (name.startswith(".") and not dots):
                 continue
             child_relative = _join(relative, name)
-            stop = examine(directory, child, child_relative)
+            stop = examine(child, child_relative)
             if stop == "file":
                 repository_ctx.watch(child if enterable else child.get_child("package.json"))
             elif stop == None:
-                queue.append((child, child_relative, index if unbounded else index + 1))
+                queue.append((child, child_relative, index if unbounded else index + 1, dotted or name.startswith("."), upward or not ignored))
             elif stop != "missing":
                 return stop, []
     fail("rules_yarn: the walk of the workspaces pattern {} of {} did not finish".format(named, _declarer(workspace)))

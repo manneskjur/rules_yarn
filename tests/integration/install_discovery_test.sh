@@ -166,7 +166,7 @@ echo "# workspaces the install cannot watch"
 
 mkdir -p "$ws/elsewhere/plug/linked" && printf '{"name": "linked", "version": "1.0.0"}\n' >"$ws/elsewhere/plug/linked/package.json" \
   && ln -s ../../elsewhere/plug "$p/plugins/via-link" || die "linking a directory into plugins/ failed"
-! build && log_has "passes through plugins/via-link, which is a symbolic link"
+! build && log_has "passes through plugins/via-link, which is a symbolic link to a directory"
 record $? "Workspace reached through a symbolic link: fetching fails, naming it"
 rm "$p/plugins/via-link" || die "removing the link failed"
 
@@ -216,7 +216,9 @@ manifest extras/one '{"name": "extras-one", "version": "1.0.0"}'
 manifest eg '{"name": "eg", "version": "1.0.0", "workspaces": ["!(skip)/*"]}'
 manifest eg/keep/one '{"name": "eg-keep-one", "version": "1.0.0"}'
 manifest eg/skip/two '{"name": "eg-skip-two", "version": "1.0.0"}'
-edit "$p/package.json" "(s) => s.replace('\"tools/*\"', '\"tools/*\", \"deep/**\", \"{apps,services}/*\", \"./extras//*\", \"eg\", \"linkedbase/*\", \"filebase/*\"')"
+manifest .hidden/node_modules/inner '{"name": "hidden-inner", "version": "1.0.0"}'
+manifest qb/qa/one '{"name": "qa-one", "version": "1.0.0"}'
+edit "$p/package.json" "(s) => s.replace('\"tools/*\"', '\"tools/*\", \"deep/**\", \"{apps,services}/*\", \"./extras//*\", \"eg\", \"linkedbase/*\", \"filebase/*\", \".hidden/*/*\", \"qb/{\\\\\"qa\\\\\",zz}/*\"')"
 cp "$p/package.json" "$work/package.json.saved"
 last_log="$work/lock.log"
 b run //:yarn -- --cwd "$p" install --mode=update-lockfile >"$last_log" 2>&1 || fail_with "$last_log" "locking the project failed"
@@ -225,8 +227,8 @@ has_targets() {
   targets=$(workspace_targets)
   for t in "$@"; do echo "$targets" | grep -qx "@npm//:$t/workspace" || return 1; done
 }
-build && has_targets deep/a/b services/api extras/one eg eg/keep/one && ! workspace_targets | grep -q 'eg/skip/two'
-record $? "Patterns with \`**\`, braces, \`./\` and \`//\`, and an extended glob that starts with \`!(\`: each workspace Yarn takes has its target, and the extended glob is no negation"
+build && has_targets deep/a/b services/api extras/one eg eg/keep/one .hidden/node_modules/inner qb/qa/one && ! workspace_targets | grep -q 'eg/skip/two'
+record $? "Patterns with \`**\`, braces (a quoted alternative among them, which micromatch unquotes), \`./\` and \`//\`, a \`node_modules\` below a segment starting with \`.\`, which Yarn's glob enters, and an extended glob that starts with \`!(\`: each workspace Yarn takes has its target, and the extended glob is no negation"
 
 t0=$(layout_time)
 mkdir -p "$p/deep/a/.next/cache/more" && printf 'y\n' >"$p/deep/a/.next/cache/build.txt" && printf 'y\n' >"$p/deep/a/.next/cache/more/new.txt" \
@@ -300,7 +302,7 @@ echo
 echo "# symbolic links"
 
 ln -s ../../elsewhere/shared "$p/services/shared" || die "linking services/shared failed"
-! build && log_has "passes through services/shared, which is a symbolic link"
+! build && log_has "passes through services/shared, which is a symbolic link to a directory"
 refused=$?
 rm "$p/services/shared"
 build
@@ -308,17 +310,48 @@ ok=$?
 [ "$refused" = 0 ] && [ "$ok" = 0 ]
 record $? "A symbolic link a glob lists, to a directory holding a manifest: fetching fails, naming it, and once removed the next build succeeds"
 
+# A dangling link is watched: its target appearing as a directory fetches
+# again, and is refused then.
 ln -s ../nowhere "$p/services/dangling" || die "linking services/dangling failed"
-! build && log_has "passes through services/dangling, which is a symbolic link"
+build
+accepted=$?
+mkdir "$p/nowhere" || die "creating the dangling link's target failed"
+! build && log_has "passes through services/dangling, which is a symbolic link to a directory"
 refused=$?
-rm "$p/services/dangling"
+rm "$p/services/dangling" && rmdir "$p/nowhere"
+build
+ok=$?
+[ "$accepted" = 0 ] && [ "$refused" = 0 ] && [ "$ok" = 0 ]
+record $? "A dangling symbolic link a glob lists: the build succeeds, its target appearing as a directory fails the next fetch, naming it, and once removed the next build succeeds"
+
+# Links to files inside the project cannot be workspaces, and are watched:
+# one at a level the glob only matches, re-pointed at a directory holding a
+# manifest, fetches again and is refused then.
+printf 'license\n' >"$p/LICENSE" && ln -s ../../LICENSE "$p/plugins/catalog/LICENSE" \
+  && ln -s ../../../README.md "$p/deep/a/b/readme-link.md" || die "linking files failed"
+manifest linkdir '{"name": "linkdir", "version": "1.0.0"}'
+build
+accepted=$?
+ln -sfn ../../linkdir "$p/plugins/catalog/LICENSE" || die "re-pointing the link failed"
+! build && log_has "passes through plugins/catalog/LICENSE, which is a symbolic link to a directory"
+refused=$?
+rm "$p/plugins/catalog/LICENSE" && rm -r "$p/linkdir"
+build
+ok=$?
+[ "$accepted" = 0 ] && [ "$refused" = 0 ] && [ "$ok" = 0 ]
+record $? "Links to files inside the project, at a glob's last level and under a \`**\` tree, are accepted; one re-pointed at a directory fails the next fetch, naming it, and once removed the next build succeeds"
+
+ln -s ../../outside.txt "$p/services/outside.txt" && printf 'outside\n' >"$ws/outside.txt" || die "linking outside failed"
+! build && log_has "passes through services/outside.txt, which is a symbolic link to a file outside the project"
+refused=$?
+rm "$p/services/outside.txt"
 build
 ok=$?
 [ "$refused" = 0 ] && [ "$ok" = 0 ]
-record $? "A dangling symbolic link a glob lists: fetching fails, naming it, and once removed the next build succeeds"
+record $? "A link a glob lists to a file outside the project: fetching fails, naming it, and once removed the next build succeeds"
 
 ln -s ../elsewhere/lb "$p/linkedbase" || die "linking linkedbase failed"
-! build && log_has "passes through linkedbase, which is a symbolic link"
+! build && log_has "passes through linkedbase, which is a symbolic link to a directory"
 refused=$?
 rm "$p/linkedbase"
 build

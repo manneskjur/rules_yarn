@@ -245,9 +245,13 @@ What else that costs:
   match them, as Yarn's glob, which runs without `dot`, skips them: so writes
   inside `.next` or `.turbo` fetch nothing, though creating or removing such
   a directory in a listed one changes that listing. `node_modules`, `.git`
-  and `.yarn` below a pattern's literal leading segments are skipped too, as
-  Yarn's glob ignores them there; a pattern that names one among those
-  segments (`node_modules/*`) is followed into it, as Yarn's is.
+  and `.yarn` are skipped too, as Yarn's glob ignores them, except where it
+  does not: a pattern that names one among its literal leading segments
+  (`node_modules/*`) is followed into it, and one below a segment starting
+  with `.` (`.cache/node_modules/x` for `.cache/*/*`) is entered, as Yarn's
+  glob enters it.
+- A symbolic link to a file inside the project is treated as a file, and
+  watched as one; a dangling link is watched for its target appearing.
 
 Editing a workspace's own files fetches nothing, unless a `**` pattern
 reaches them.
@@ -255,13 +259,12 @@ reaches them.
 Fetching fails, naming the cause, when Yarn cannot read the workspaces, when
 Yarn takes a workspace outside the project, when a `workspaces` pattern, or
 one of its brace alternatives, is absolute, reaches outside the project or
-goes up after a glob, and when a symbolic link is anywhere a pattern could
-pass through — a literal leading segment, an entry of a listed directory, a
-literal segment after a glob — whether it leads to a directory, to a file or
-nowhere: the install does not follow links, so it could not see what one
-leads to change. A name whose case is not the one on disk is refused the
-same way. Such a failure is not kept, so the next build discovers again,
-whatever was fixed.
+goes up after a glob, and when a symbolic link to a directory, or to a file
+outside the project, is anywhere a pattern could pass through — a literal
+leading segment, an entry of a listed directory, a literal segment after a
+glob: Yarn's glob follows links, but the install does not, so it could not
+see what one leads to change. Such a failure is not kept, so the next build
+discovers again, whatever was fixed.
 
 ### Link check
 

@@ -57,7 +57,7 @@ module.exports = {
     const {BaseCommand} = yarnRequire("@yarnpkg/cli");
     const {Cache, Configuration, InstallMode, LinkType, Project, SettingsType, ThrowReport, nodeUtils, structUtils} = yarnRequire("@yarnpkg/core");
     const {npath} = yarnRequire("@yarnpkg/fslib");
-    const {parseSyml, stringifySyml} = yarnRequire("@yarnpkg/parsers");
+    const {parseSyml} = yarnRequire("@yarnpkg/parsers");
     const {patchUtils} = yarnRequire("@yarnpkg/plugin-patch");
     const {NpmSemverFetcher} = yarnRequire("@yarnpkg/plugin-npm");
     const {Option} = yarnRequire("clipanion");
@@ -82,44 +82,18 @@ module.exports = {
       try {
         ({project} = await Project.find(configuration, context.cwd));
       } catch (e) {
-        return {errors: await unreadable(configuration, context.cwd, lockfile, e)};
+        // Rarely reached: before the plan step, or the pin target, can run,
+        // the install's fetch has run the workspaces step (below), whose
+        // Project.find reads the same manifests and lockfile and fails the
+        // fetch on whatever Yarn cannot read in them. Left for a project
+        // that Yarn reads under its defaults but not under the install's
+        // configuration.
+        return {errors: [`Yarn cannot read the project: ${e.message}`]};
       }
       if (project.lockfileLastVersion === -1) return {errors: ["yarn.lock is a Yarn 1 lockfile; only lockfiles written by Yarn 2 or later can be installed"]};
       if (project.lockfileLastVersion === null) return {errors: ["yarn.lock has no __metadata block; it was not written by Yarn 2 or later"]};
       const metadata = parseSyml(fs.readFileSync(lockfile, "utf8")).__metadata;
       return {errors: [], configuration, project, metadata};
-    }
-
-    // Why Project.find failed. It stops at the first entry it cannot read, so
-    // each entry is read by it alone, with the lockfile's `__metadata`, in a
-    // lockfile written in its place (the command runs in a copy of the
-    // project) and put back after; each entry Yarn refuses is named. A
-    // lockfile Yarn cannot parse, or one whose entries Yarn reads alone, gives
-    // Yarn's reason.
-    async function unreadable(configuration, cwd, lockfile, error) {
-      const text = fs.readFileSync(lockfile, "utf8");
-      let root;
-      try {
-        root = parseSyml(text);
-      } catch {
-        return [`yarn.lock cannot be read by Yarn: ${error.message}`];
-      }
-      const errors = [];
-      if (root !== null && typeof root === "object" && Object.hasOwn(root, "__metadata")) {
-        try {
-          for (const key of Object.keys(root).filter((k) => k !== "__metadata").sort()) {
-            fs.writeFileSync(lockfile, stringifySyml({__metadata: root.__metadata, [key]: root[key]}));
-            try {
-              await Project.find(configuration, cwd);
-            } catch (e) {
-              errors.push(`yarn.lock entry ${JSON.stringify(key)} cannot be read by Yarn: ${e.message}`);
-            }
-          }
-        } finally {
-          fs.writeFileSync(lockfile, text);
-        }
-      }
-      return errors.length > 0 ? errors : [`Yarn cannot read the project: ${error.message}`];
     }
 
     class PlanCommand extends BaseCommand {
@@ -152,13 +126,16 @@ module.exports = {
     // The project's workspaces, discovered by Yarn in the checkout at
     // `--project`, through Yarn's published API alone: a configuration of
     // Yarn's defaults rooted at the checkout (`Configuration.create` with an
-    // explicit project directory, which reads no rc file and no environment,
-    // so the checkout's `.yarnrc.yml` and plugins are never read), and
-    // `Project.find`, which roots the project there and runs Yarn's own
-    // discovery over it (each manifest's `workspaces` expanded by
-    // `Workspace.setup`, nested workspaces included, duplicate names refused).
-    // It also reads the checkout's `yarn.lock`, a recorded input of the
-    // install already, and nothing else of it.
+    // explicit project directory, which reads no rc file and no `YARN_*`
+    // variable, so the checkout's `.yarnrc.yml` and plugins are never read;
+    // a few core defaults still come from `process.env` when Yarn's modules
+    // load, as in any Yarn run), and `Project.find`, which roots the project
+    // there and runs Yarn's own discovery over it (each manifest's
+    // `workspaces` expanded by `Workspace.setup`, nested workspaces included,
+    // duplicate names refused). Of the checkout it reads the manifests, the
+    // `yarn.lock` (a recorded input of the install already) and, through
+    // fast-glob, the listings of the directories the patterns reach,
+    // following symbolic links.
     class WorkspacesCommand extends BaseCommand {
       static paths = [["rules-yarn-workspaces"]];
       project = Option.String("--project", {required: true});

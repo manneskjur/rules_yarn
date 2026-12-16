@@ -400,32 +400,17 @@ test("a lockfile without __metadata is refused, though Yarn reads it as one with
   assert.deepEqual(errorsOf(input), ["yarn.lock has no __metadata block; it was not written by Yarn 2 or later"]);
 });
 
+// The workspaces step reads the same lockfile through Project.find before the
+// plan step runs, and fails the fetch on what Yarn cannot read; the plan step
+// gives Yarn's reason alone.
 test("a lockfile Yarn cannot read is refused, with Yarn's reason", () => {
-  for (const lock of ['__metadata:\n  version: "10\n', "__metadata:\n\tversion: 10\n"]) {
+  for (const lock of ['__metadata:\n  version: "10\n', "__metadata:\n\tversion: 10\n", '__metadata:\n  version: 8\n\n"x@npm:1.0.0": text\n']) {
     const input = base("esbuild_typescript.lock");
     input.lock = lock;
     const errors = errorsOf(input);
     assert.equal(errors.length, 1, errors.join("\n"));
-    assert.match(errors[0], /^yarn\.lock cannot be read by Yarn: ./);
+    assert.match(errors[0], /^Yarn cannot read the project: ./);
   }
-});
-
-test("a lockfile entry that is not a mapping is refused, naming it, with Yarn's reason", () => {
-  const input = base("esbuild_typescript.lock");
-  input.lock += '\n"x@npm:1.0.0": text\n';
-  const errors = errorsOf(input);
-  assert.equal(errors.length, 1, errors.join("\n"));
-  assert.match(errors[0], /^yarn\.lock entry "x@npm:1\.0\.0" cannot be read by Yarn: .*resolution/);
-});
-
-test("every lockfile entry Yarn cannot read is named, though Yarn stops at the first", () => {
-  const input = base("esbuild_typescript.lock");
-  input.lock += '\n"x@npm:1.0.0":\n  version: 1.0.0\n  languageName: node\n  linkType: hard\n';
-  input.lock += '\n"y@npm:1.0.0":\n  version: 1.0.0\n  languageName: node\n  linkType: hard\n';
-  const errors = errorsOf(input);
-  assert.equal(errors.length, 2, errors.join("\n"));
-  assert.match(errors[0], /^yarn\.lock entry "x@npm:1\.0\.0" cannot be read by Yarn: .*resolution/);
-  assert.match(errors[1], /^yarn\.lock entry "y@npm:1\.0\.0" cannot be read by Yarn: .*resolution/);
 });
 
 // A project whose root depends on two versions of a native package (each with

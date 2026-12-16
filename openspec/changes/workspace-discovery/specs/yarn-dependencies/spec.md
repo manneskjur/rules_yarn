@@ -13,7 +13,7 @@ Installation SHALL install the dependencies of every workspace the selected Yarn
 - **THEN** every workspace Yarn takes has its target, and a `package.json` no glob reaches has none
 
 #### Scenario: Glob forms Yarn accepts
-- **WHEN** the `workspaces` patterns use `**`, braces, `./` and `//`, and a workspace's own pattern is an extended glob starting with `!(`
+- **WHEN** the `workspaces` patterns use `**`, braces (one with a quoted alternative), `./` and `//`, a `node_modules` below a segment starting with `.`, and a workspace's own pattern is an extended glob starting with `!(`
 - **THEN** every workspace Yarn takes has its target, and the extended glob is not taken for a negation
 
 #### Scenario: Project configuration not read
@@ -28,9 +28,13 @@ Installation SHALL install the dependencies of every workspace the selected Yarn
 - **WHEN** a workspace's `package.json` cannot be read by Yarn, and is then fixed
 - **THEN** fetching fails with Yarn's reason, naming no path of the host, and the next build succeeds without forcing a fetch
 
-#### Scenario: Symbolic link where a pattern could pass through
-- **WHEN** a directory a pattern lists holds a symbolic link, to a directory or nowhere, or a pattern's literal leading segment is one
+#### Scenario: Symbolic link to a directory where a pattern could pass through
+- **WHEN** a directory a pattern lists holds a symbolic link to a directory or to a file outside the project, or a pattern's literal leading segment is a link to a directory
 - **THEN** fetching fails and names the link, and once it is removed the next build succeeds
+
+#### Scenario: Symbolic links that cannot be workspaces
+- **WHEN** a directory a pattern lists holds a symbolic link to a file inside the project, at the pattern's last level or under `**`, or a dangling link
+- **THEN** the install succeeds, and the link later re-pointed at a directory, or its target appearing as one, fails the next fetch, naming it
 
 #### Scenario: Pattern outside the project
 - **WHEN** a `workspaces` pattern, or one of its brace alternatives, is absolute, reaches outside the project or goes up after a glob
