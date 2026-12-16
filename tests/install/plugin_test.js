@@ -329,3 +329,46 @@ test("an install that links nothing reports no layout: update-lockfile is refuse
   assert.match(`${result.stdout}${result.stderr}`, /rules_yarn's layout is taken only from an install that links, not one in mode update-lockfile/);
   assert.equal(fs.existsSync(file), false);
 });
+
+// The build Yarn would run for each installed package, as the hook reports
+// it, against what the fixture registry's packages say (fixture_registry.js):
+// their scripts and whether they ship a binding.gyp. The architectures are
+// AIX's, which no test host is, so that a package for AIX alone is installed
+// but would be skipped by Yarn's own host check.
+test("the hook reports the build Yarn decides for each installed package, whatever host it runs on", () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TEST_TMPDIR || os.tmpdir(), "plugin-builds-")));
+  for (const sub of ["home", "global", "cache", "tmp", "project"]) fs.mkdirSync(path.join(dir, sub), {recursive: true});
+  const root = path.join(dir, "project");
+  fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({
+    name: "root", private: true,
+    dependencies: {"native": "1.0.0", "native-implicit": "1.0.0", "native-odd": "1.0.0", "native-unbound": "1.0.0", "native-broken": "1.0.0", "native-aix": "1.0.0", "scripted": "1.0.0", "left": "1.0.0"},
+    dependenciesMeta: {"native-broken": {built: false}, "native-unbound@1.0.0": {built: true}},
+  }));
+  const architectures = {os: ["aix"], cpu: [process.arch], libc: ["glibc"]};
+  const settings = (layout) => ({
+    ...installSettings({projectPlugins: [], requests: null, loopback: registryUrl(), architectures, plugin: PLUGIN, layout, verifyLinks: layout === null ? null : true}),
+    plugins: [{path: PLUGIN}],
+  });
+  yarn(dir, settings(null), ["install"], {YARN_ENABLE_IMMUTABLE_INSTALLS: "false", YARN_NODE_LINKER: "pnpm"});
+  fs.rmSync(path.join(root, "node_modules"), {recursive: true, force: true});
+  const file = path.join(dir, "layout.json");
+  installFrom(dir, settings(file));
+  const layout = pluginOutput(file, "layout", "");
+  const builds = Object.fromEntries(layout.packages.filter((p) => p.ident !== undefined).map((p) => [`${p.ident}@${p.version}`, p.build]));
+  const script = (name, command) => ({type: "script", name, command});
+  const gyp = {type: "shellcode", command: "node-gyp rebuild"};
+  assert.deepEqual(builds, {
+    "left@1.0.0": {bindingGyp: false, directives: []},
+    "native@1.0.0": {bindingGyp: true, directives: [script("install", "prebuild-install || node-gyp rebuild --release")]},
+    "native-aix@1.0.0": {bindingGyp: true, directives: [script("install", "node-gyp rebuild")]},
+    "native-broken@1.0.0": {bindingGyp: true, skipped: "native-broken@npm:1.0.0 lists build scripts, but its build has been explicitly disabled through configuration."},
+    "native-implicit@1.0.0": {bindingGyp: true, directives: [gyp]},
+    "native-odd@1.0.0": {bindingGyp: true, directives: [gyp]},
+    "native-unbound@1.0.0": {bindingGyp: false, directives: [script("install", "node-gyp rebuild")]},
+    "node-gyp@13.0.0": {bindingGyp: false, directives: []},
+    "prebuild-install@7.0.0": {bindingGyp: false, directives: []},
+    "scripted@1.0.0": {bindingGyp: false, directives: [script("postinstall", "node -e \"require('fs').writeFileSync('postinstall-ran', '')\"")]},
+  });
+  // Workspaces and soft links have no build to report.
+  for (const p of layout.packages.filter((p) => p.linkType !== "HARD" || p.workspace)) assert.equal(p.build, undefined, p.locator);
+});

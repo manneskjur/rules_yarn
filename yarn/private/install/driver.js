@@ -813,30 +813,24 @@ async function install(config) {
   } catch (e) {
     return {errors: [`the install's layout cannot be taken from Yarn: ${e.message}`]};
   }
-  const disabled = new Set(installed.packages.filter((p) => p.disabled).map((p) => p.location));
-  const readManifest = (dir) => {
-    try {
-      return JSON.parse(fs.readFileSync(path.join(project, dir, "package.json"), "utf8"));
-    } catch {
-      return {};
-    }
-  };
+  const byLocation = new Map(installed.packages.map((p) => [p.location, p]));
 
   // The installed packages of the names in `build`: every installed version
-  // of each, as Yarn laid it out, which only node-gyp may build. A version
-  // Yarn disables (`Project.disabledLocators`), being for another platform,
-  // it still lays out, but not as the package, and it is not built.
+  // of each, as Yarn laid it out, which only node-gyp may build, held to the
+  // build Yarn would run for it (builds.js). A version Yarn disables
+  // (`Project.disabledLocators`), being for another platform, it still lays
+  // out, but not as the package, and it is not built.
   const toBuild = new Map();
   const buildRefusals = [];
   const named = new Set(config.build);
   const found = new Set();
   for (const dir of layout.packages) {
-    if (disabled.has(dir)) continue;
-    const manifest = readManifest(dir);
-    if (!named.has(manifest.name)) continue;
-    found.add(manifest.name);
-    toBuild.set(dir, `${manifest.name}@${manifest.version}`);
-    buildRefusals.push(...buildErrors(manifest, fs.existsSync(path.join(project, dir, "binding.gyp"))));
+    const pkg = byLocation.get(dir);
+    if (pkg.disabled || !named.has(pkg.ident)) continue;
+    found.add(pkg.ident);
+    const name = `${pkg.ident}@${pkg.version}`;
+    toBuild.set(dir, name);
+    buildRefusals.push(...buildErrors(name, pkg.build));
   }
   for (const name of named) {
     if (!found.has(name)) buildRefusals.push(`\`build\` names ${name}, but Yarn installed no version of it for the install's architectures`);

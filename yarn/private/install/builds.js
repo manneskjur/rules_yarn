@@ -1,10 +1,17 @@
 "use strict";
-// Whether a package named for building, as Yarn laid it out, can be built by
-// node-gyp alone. The build runs the package's locked node-gyp with `rebuild
-// --release` and nothing else, so a package is refused, naming the reason,
-// unless that is all its lifecycle scripts would have done. The lockfile does
-// not record a package's files and a patch can change its scripts, so this
-// runs after layout rather than in check.js.
+// Whether a package named for building can be built by node-gyp alone. The
+// build Yarn would run for the package is Yarn's decision, which the
+// install's Yarn plugin reports (plugin.cjs, `buildOf`): the lifecycle
+// scripts Yarn runs, Yarn's own `node-gyp rebuild` for a package with a
+// `binding.gyp` and no `install` script, or why Yarn would skip the build.
+// What the build may run is the ruleset's own policy, applied to that: the
+// build runs the package's locked node-gyp with `rebuild --release` and
+// nothing else, in an action outside Yarn (build.js), so a package is
+// refused, naming the reason, unless that is all Yarn would have run. Yarn
+// publishes how it runs a build (`scriptUtils.executePackageScript`), but
+// only within a running Yarn with the project, so it cannot run the build
+// in the action. The lockfile does not record a package's files and a patch
+// can change its scripts, so this runs after layout rather than in check.js.
 
 // A word with no shell syntax in it, so the script is one command line.
 const PLAIN = /^[\w.=@\/-]+$/;
@@ -28,24 +35,20 @@ function onlyNodeGyp(script) {
     words[0].slice(1).every((w) => PLAIN.test(w)) && isRebuild(words[1]);
 }
 
-function buildErrors(manifest, hasBindingGyp) {
-  const name = `${manifest.name}@${manifest.version}`;
+// `name` is the package's name and version; `build` is Yarn's decision for
+// it, as the plugin reports it.
+function buildErrors(name, build) {
+  if (typeof build.skipped === "string") return [`${name} cannot be built: ${build.skipped}`];
   const errors = [];
-  if (!hasBindingGyp) errors.push(`${name} has no binding.gyp for node-gyp to build`);
-  const scripts = manifest.scripts ?? {};
-  if (typeof scripts !== "object" || Array.isArray(scripts)) {
-    errors.push(`${name}'s scripts are not an object`);
-    return errors;
-  }
-  for (const stage of ["preinstall", "install", "postinstall"]) {
-    if (!Object.prototype.hasOwnProperty.call(scripts, stage)) continue;
-    const script = scripts[stage];
-    if (typeof script !== "string") {
-      errors.push(`${name}'s ${stage} script is not a string`);
-    } else if (stage !== "install") {
-      errors.push(`${name} has a ${stage} script, which the build does not run: ${script}`);
-    } else if (!onlyNodeGyp(script)) {
-      errors.push(`${name}'s install script does more than \`node-gyp rebuild --release\`, which is all the build runs: ${script}`);
+  if (!build.bindingGyp) errors.push(`${name} has no binding.gyp for node-gyp to build`);
+  for (const directive of build.directives) {
+    if (directive.type !== "script") {
+      // Yarn's own `node-gyp rebuild`, for a package with no install script.
+      if (!onlyNodeGyp(directive.command)) errors.push(`Yarn would build ${name} with \`${directive.command}\`, which the build does not run`);
+    } else if (directive.name !== "install") {
+      errors.push(`${name} has a ${directive.name} script, which the build does not run: ${directive.command}`);
+    } else if (!onlyNodeGyp(directive.command)) {
+      errors.push(`${name}'s install script does more than \`node-gyp rebuild --release\`, which is all the build runs: ${directive.command}`);
     }
   }
   return errors;

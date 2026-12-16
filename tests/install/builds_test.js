@@ -6,21 +6,31 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const {buildErrors} = require("../../yarn/private/install/builds.js");
 
-const manifest = (scripts) => ({name: "native", version: "1.0.0", ...(scripts === undefined ? {} : {scripts})});
-const errors = (scripts, hasBindingGyp = true) => buildErrors(manifest(scripts), hasBindingGyp);
+// Yarn's decision for native@1.0.0 with these lifecycle scripts, as the
+// plugin reports it (plugin.cjs, `buildOf`): each script Yarn runs, then
+// Yarn's own `node-gyp rebuild` for a binding.gyp with no install script.
+function decided(scripts, bindingGyp = true) {
+  const directives = ["preinstall", "install", "postinstall"]
+    .filter((stage) => Object.prototype.hasOwnProperty.call(scripts, stage))
+    .map((stage) => ({type: "script", name: stage, command: scripts[stage]}));
+  if (bindingGyp && !Object.prototype.hasOwnProperty.call(scripts, "install")) directives.push({type: "shellcode", command: "node-gyp rebuild"});
+  return {bindingGyp, directives};
+}
+const errors = (scripts, bindingGyp = true) => buildErrors("native@1.0.0", decided(scripts, bindingGyp));
 
 test("a package with binding.gyp and no lifecycle script, or only node-gyp's, can be built", () => {
-  assert.deepEqual(errors(undefined), []);
   assert.deepEqual(errors({}), []);
   assert.deepEqual(errors({install: "node-gyp rebuild"}), []);
   assert.deepEqual(errors({install: "node-gyp rebuild --release"}), []);
   assert.deepEqual(errors({install: "prebuild-install || node-gyp rebuild --release"}), []);
   assert.deepEqual(errors({install: "prebuild-install --runtime=napi -r napi  ||  node-gyp rebuild"}), []);
-  assert.deepEqual(errors({install: "node-gyp rebuild", test: "node test.js", build: "anything"}), []);
 });
 
 test("a package without binding.gyp is refused", () => {
   assert.deepEqual(errors({install: "node-gyp rebuild"}, false), [
+    "native@1.0.0 has no binding.gyp for node-gyp to build",
+  ]);
+  assert.deepEqual(errors({}, false), [
     "native@1.0.0 has no binding.gyp for node-gyp to build",
   ]);
 });
@@ -51,11 +61,14 @@ test("an install script that does more than node-gyp, or passes it other flags, 
   refused("");
 });
 
-test("a lifecycle script that is not a string is refused", () => {
-  assert.deepEqual(errors({install: ["node-gyp", "rebuild"]}), [
-    "native@1.0.0's install script is not a string",
+test("a build Yarn would skip is refused with Yarn's reason, whatever its scripts", () => {
+  assert.deepEqual(buildErrors("native@1.0.0", {bindingGyp: true, skipped: "native@npm:1.0.0 lists build scripts, but its build has been explicitly disabled through configuration."}), [
+    "native@1.0.0 cannot be built: native@npm:1.0.0 lists build scripts, but its build has been explicitly disabled through configuration.",
   ]);
-  assert.deepEqual(buildErrors({name: "native", version: "1.0.0", scripts: "node-gyp rebuild"}, true), [
-    "native@1.0.0's scripts are not an object",
+});
+
+test("a shellcode directive other than node-gyp's own is refused", () => {
+  assert.deepEqual(buildErrors("native@1.0.0", {bindingGyp: true, directives: [{type: "shellcode", command: "make"}]}), [
+    "Yarn would build native@1.0.0 with `make`, which the build does not run",
   ]);
 });

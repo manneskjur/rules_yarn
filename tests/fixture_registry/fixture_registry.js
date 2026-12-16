@@ -74,6 +74,11 @@ const PACKAGES = [
   {name: "native-user", version: "1.0.0", dependencies: {"native": "2.0.0"}, files: {"index.js": "module.exports = require('native');\n"}},
   {name: "native-broken", version: "1.0.0", scripts: {install: "node-gyp rebuild"}, files: {"index.js": "", "binding.gyp": "{}\n", "fail-build": ""}},
   {name: "native-unbound", version: "1.0.0", scripts: {install: "node-gyp rebuild"}, files: {"index.js": ""}},
+  // A binding.gyp with no install script Yarn reads: none at all, and one
+  // that is not a string, which Yarn drops; Yarn builds both with its own
+  // `node-gyp rebuild`.
+  {name: "native-implicit", version: "1.0.0", files: {"index.js": "", "binding.gyp": "{}\n"}},
+  {name: "native-odd", version: "1.0.0", scripts: {install: ["node-gyp", "rebuild"]}, files: {"index.js": "", "binding.gyp": "{}\n"}},
   // A native package for a system no test runs on, reached as an optional
   // dependency, so that Yarn installs no version of it.
   {name: "native-aix", version: "1.0.0", os: ["aix"], scripts: {install: "node-gyp rebuild"}, files: {"index.js": "", "binding.gyp": "{}\n"}},

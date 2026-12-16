@@ -97,7 +97,7 @@ const path = require("node:path");
 
 const check = require("./check.js");
 
-const OUTPUT_VERSION = 1;
+const OUTPUT_VERSION = 2;
 
 // The network requests `rules-yarn-record` records while it runs, or null.
 // Kept outside the factory, which Yarn calls again for each configuration it
@@ -294,8 +294,9 @@ module.exports = {
   transportSettingsOf,
   factory: (yarnRequire) => {
     const {BaseCommand} = yarnRequire("@yarnpkg/cli");
-    const {Cache, Configuration, InstallMode, LEGACY_PLUGINS, LinkType, Project, SettingsType, ThrowReport, hashUtils, httpUtils, nodeUtils, structUtils} = yarnRequire("@yarnpkg/core");
-    const {npath} = yarnRequire("@yarnpkg/fslib");
+    const {BuildDirectiveType, Cache, Configuration, InstallMode, LEGACY_PLUGINS, LinkType, Manifest, Project, SettingsType, ThrowReport, hashUtils, httpUtils, nodeUtils, structUtils} = yarnRequire("@yarnpkg/core");
+    const {npath, xfs} = yarnRequire("@yarnpkg/fslib");
+    const {jsInstallUtils} = yarnRequire("@yarnpkg/plugin-pnp");
     const {parseSyml} = yarnRequire("@yarnpkg/parsers");
     const {patchUtils} = yarnRequire("@yarnpkg/plugin-patch");
     const {NpmSemverFetcher, npmHttpUtils} = yarnRequire("@yarnpkg/plugin-npm");
@@ -802,6 +803,59 @@ module.exports = {
       }
     }
 
+    // The build Yarn would run for an installed package, decided as Yarn's
+    // pnpm linker decides it when it installs the package (PnpmLinker.ts,
+    // `installPackage`, in Yarn 4.18.0): its manifest as Yarn reads it
+    // (`Manifest.tryFind`, which drops a script that is not a string),
+    // whether it has a `binding.gyp` (`jsInstallUtils.hasBindingGyp`, given
+    // the package where Yarn laid it out rather than its fetch result), the
+    // project's `dependenciesMeta` for it (`Project.getDependencyMeta` of
+    // its locator without its virtual part), then
+    // `jsInstallUtils.extractBuildRequest`. Two inputs differ from the
+    // linker's, on purpose:
+    //
+    // - `built` is taken as true unless the project sets it to false. The
+    //   install runs Yarn with scripts disabled (`YARN_ENABLE_SCRIPTS`), so
+    //   that Yarn never runs one itself, and a name in the rule's `build`
+    //   stands where `dependenciesMeta.built: true` would.
+    // - The package is given without its `os`/`cpu`/`libc` conditions.
+    //   Which architectures a package is installed for is the install's
+    //   `supported_architectures` (a package for none of them Yarn disables,
+    //   and it is not built), not the host this Yarn runs on, since the
+    //   build runs in an action for the target; the output must not depend
+    //   on the host.
+    //
+    // The answer is the directives (each a manifest script, by name with its
+    // command, or Yarn's own shellcode), or why Yarn would skip the build,
+    // in Yarn's words (the request's `explain`, collected), or none.
+    async function buildOf(project, pkg, location) {
+      const portable = npath.toPortablePath(location);
+      const manifest = (await Manifest.tryFind(portable)) ?? new Manifest();
+      const bindingGyp = jsInstallUtils.hasBindingGyp({packageFs: xfs, prefixPath: portable});
+      const meta = project.getDependencyMeta(structUtils.isVirtualLocator(pkg) ? structUtils.devirtualizeLocator(pkg) : pkg, pkg.version);
+      const request = jsInstallUtils.extractBuildRequest({...pkg, conditions: null}, {manifest, misc: {hasBindingGyp: bindingGyp}}, {...meta, built: meta.built !== false}, {configuration: project.configuration});
+      if (request === null) return {bindingGyp, directives: []};
+      if (request.skipped) {
+        const said = [];
+        const collect = (_name, text) => said.push(String(text).replace(/\u001b\[[0-9;]*m/g, ""));
+        const report = new (class extends ThrowReport {
+          reportInfo(name, text) { collect(name, text); }
+          reportWarning(name, text) { collect(name, text); }
+        })();
+        request.explain(report);
+        if (said.length === 0) throw new Error(`Yarn skips the build of ${structUtils.stringifyLocator(pkg)} without saying why`);
+        return {bindingGyp, skipped: said.join(" ")};
+      }
+      return {
+        bindingGyp,
+        directives: request.directives.map((d) => {
+          if (d.type === BuildDirectiveType.SCRIPT) return {type: "script", name: d.script, command: manifest.scripts.get(d.script)};
+          if (d.type === BuildDirectiveType.SHELLCODE) return {type: "shellcode", command: d.script};
+          throw new Error(`Yarn gives ${structUtils.stringifyLocator(pkg)} a build directive of type ${d.type}, which the install does not know`);
+        }),
+      };
+    }
+
     // The installed layout. The install runs the pnpm linker only
     // (driver.js), whose output this reads: a package Yarn installs is at the
     // location its linker reports, and the links giving it its dependencies
@@ -835,14 +889,16 @@ module.exports = {
         if (!owner) throw new Error(`no linker of the install's Yarn supports ${locator}`);
         const location = npath.fromPortablePath(await owner.findPackageLocation(pkg, {project, report}));
         locations.set(pkg.locatorHash, location);
+        const workspace = project.tryWorkspaceByLocator(pkg) !== null;
         packages.push({
           locator,
           devirtualized: structUtils.stringifyLocator(structUtils.isVirtualLocator(pkg) ? structUtils.devirtualizeLocator(pkg) : pkg),
           location: relative(location),
           linkType: pkg.linkType,
-          workspace: project.tryWorkspaceByLocator(pkg) !== null,
+          workspace,
           disabled: project.disabledLocators.has(pkg.locatorHash),
           bin: Object.fromEntries([...pkg.bin].sort(byText)),
+          ...(pkg.linkType === LinkType.HARD && !workspace ? {ident: structUtils.stringifyIdent(pkg), version: pkg.version, build: await buildOf(project, pkg, location)} : {}),
         });
       }
       const locationOf = (pkg) => {
