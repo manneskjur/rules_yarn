@@ -33,6 +33,8 @@ const zlib = require("node:zlib");
 
 const PACKAGES = [
   {name: "left", version: "1.0.0", files: {"index.js": "module.exports = 'left';\n"}},
+  // A binary in two versions, so that which copy a run finds shows.
+  ...["1.0.0", "2.0.0"].map((version) => ({name: "bintool", version, bin: {bintool: "cli.js"}, files: {"index.js": "", "cli.js": `#!/usr/bin/env node\nconsole.log('bintool ${version}');\n`}})),
   {name: "right", version: "1.0.0", files: {"index.js": "module.exports = 'right 1';\n"}},
   {name: "right", version: "2.0.0", files: {"index.js": "module.exports = 'right 2';\n"}},
   {name: "@fx/scoped", version: "1.0.0", files: {"index.js": "module.exports = 'scoped';\n"}},
@@ -79,6 +81,9 @@ const PACKAGES = [
   // `node-gyp rebuild`.
   {name: "native-implicit", version: "1.0.0", files: {"index.js": "", "binding.gyp": "{}\n"}},
   {name: "native-odd", version: "1.0.0", scripts: {install: ["node-gyp", "rebuild"]}, files: {"index.js": "", "binding.gyp": "{}\n"}},
+  // A native package for x64 alone, not optional, so that an install
+  // supporting another CPU too installs it for every target.
+  {name: "native-x64", version: "1.0.0", cpu: ["x64"], scripts: {install: "node-gyp rebuild"}, files: {"index.js": "", "binding.gyp": "{}\n"}},
   // A native package for a system no test runs on, reached as an optional
   // dependency, so that Yarn installs no version of it.
   {name: "native-aix", version: "1.0.0", os: ["aix"], scripts: {install: "node-gyp rebuild"}, files: {"index.js": "", "binding.gyp": "{}\n"}},

@@ -370,7 +370,7 @@ record $? "The run's linker: a script reading Yarn's nodeLinker sees rules-yarn-
 
 ! b test //proj/packages/a:fail_test >"$work/build.log" 2>&1 \
   && grep -q '^failing-output$' "$testlogs/proj/packages/a/fail_test/test.log" \
-  && grep -qF '`yarn run fail` in packages/a exited with status 3' "$testlogs/proj/packages/a/fail_test/test.log"
+  && grep -qF '`yarn rules-yarn-run packages/a fail` exited with status 3' "$testlogs/proj/packages/a/fail_test/test.log"
 record $? "Script as a test: a script that exits non-zero fails the test, with its output in the test's log"
 
 b test //proj/packages/a:ci_test >"$work/build.log" 2>&1 && ! b test //proj/packages/a:ci_off_test >"$work/build.log" 2>&1

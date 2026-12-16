@@ -8,7 +8,11 @@
 // registry (tests/fixture_registry): an `npm:` alias, a package with
 // platform packages of which the declared architectures disable all but one,
 // a package with a peer, instantiated once per peer set, a workspace with a
-// peer, a workspace with a binary, and a `link:` directory with one.
+// peer, a workspace with a binary, a `link:` directory with one, and a binary
+// in two versions, one at the root and the other in two workspaces, one of
+// them reached by no other. The plugin runs on the copy as it is, and on
+// copies pruned for each workspace as a run builds them
+// (driver.buildProject): with the links of only the workspaces it reaches.
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -71,7 +75,7 @@ function install(dir) {
   const root = path.join(dir, "project");
   writeJson(path.join(root, "package.json"), {
     name: "root", private: true, workspaces: ["packages/*"],
-    dependencies: {"left": "1.0.0", "al": "npm:left@1.0.0", "tool": "1.0.0", "plain": "link:./vendor/plain", "a": "workspace:*", "scripted": "1.0.0"},
+    dependencies: {"left": "1.0.0", "al": "npm:left@1.0.0", "tool": "1.0.0", "plain": "link:./vendor/plain", "a": "workspace:*", "scripted": "1.0.0", "bintool": "2.0.0"},
     scripts: {
       envdump: ENVDUMP,
       bins: BINS,
@@ -94,6 +98,10 @@ function install(dir) {
     scripts: {bins: BINS, use: "a-tool from-a && node -p \"require('w')\"", "w-bin": "w-tool from-a"},
   });
   fs.writeFileSync(path.join(root, "packages/a/a-tool.js"), "#!/usr/bin/env node\nconsole.log('a-tool ' + process.argv.slice(2).join(' '));\n");
+  // Both on bintool 1.0.0, against the root's 2.0.0; nothing depends on c,
+  // so a run of d's script does not reach it.
+  writeJson(path.join(root, "packages/c/package.json"), {name: "c", version: "1.0.0", dependencies: {bintool: "1.0.0"}});
+  writeJson(path.join(root, "packages/d/package.json"), {name: "d", version: "1.0.0", dependencies: {bintool: "1.0.0"}, scripts: {show: "bintool", bins: BINS}});
   writeJson(path.join(root, "vendor/plain/package.json"), {name: "plain", version: "1.0.0", bin: {"plain-tool": "./tool.js"}});
   fs.writeFileSync(path.join(root, "vendor/plain/tool.js"), "#!/usr/bin/env node\nconsole.log('plain-tool');\n");
   fs.writeFileSync(path.join(root, "vendor/plain/index.js"), "module.exports = 'plain';\n");
@@ -157,18 +165,84 @@ function setup() {
   return shared;
 }
 
+// The workspaces each workspace's target reaches: its own, those it links,
+// and the root, which encloses them all (written out from the manifests
+// above).
+const REACH = {
+  ".": [".", "packages/a", "packages/w"],
+  "packages/a": [".", "packages/a", "packages/w"],
+  "packages/w": [".", "packages/w"],
+  "packages/d": [".", "packages/d"],
+};
+
+// The files under `dir`, by path relative to it, without `node_modules`,
+// `.yarn` or the directories in `skip`.
+function filesUnder(dir, skip = []) {
+  const out = [];
+  const walk = (rel) => {
+    for (const name of fs.readdirSync(path.join(dir, rel))) {
+      const child = rel === "" ? name : `${rel}/${name}`;
+      if (name === "node_modules" || name === ".yarn" || skip.includes(child)) continue;
+      if (fs.statSync(path.join(dir, child)).isDirectory()) walk(child);
+      else out.push(child);
+    }
+  };
+  walk("");
+  return out;
+}
+
+// A copy of the installed project as a run of `workspace`'s script builds
+// it (driver.buildProject), from a listing like the one its workspace
+// target gives: the files and dependency links of the workspaces it
+// reaches, and every store directory, the store linked from the install's.
+const pruned = new Map();
+function prunedFor(workspace) {
+  if (pruned.has(workspace)) return pruned.get(workspace);
+  const {own} = setup();
+  const scratch = scratchDir();
+  const project = path.join(scratch, "project");
+  const store = path.join(own.scratch, "store");
+  if (!fs.existsSync(store)) fs.cpSync(path.join(own.project, "node_modules/.store"), store, {recursive: true, verbatimSymlinks: true});
+  const manifests = filesUnder(own.project, ["packages"]).filter((f) => f === "package.json")
+    .concat(fs.readdirSync(path.join(own.project, "packages")).map((w) => `packages/${w}/package.json`));
+  const entries = [];
+  for (const ws of REACH[workspace]) {
+    const dir = ws === "." ? own.project : path.join(own.project, ws);
+    const prefix = ws === "." ? "" : `${ws}/`;
+    for (const f of filesUnder(dir, ["packages", "yarn.lock", RC])) {
+      if (!f.endsWith("package.json") || f.startsWith("vendor/")) entries.push({kind: "file", relative: `${prefix}${f}`, execPath: path.join(dir, f)});
+    }
+    const modules = path.join(dir, "node_modules");
+    for (const name of fs.readdirSync(modules).filter((n) => !n.startsWith("."))) {
+      entries.push({kind: "link", relative: `${prefix}node_modules/${name}`, execPath: path.join(modules, name)});
+    }
+  }
+  for (const slug of fs.readdirSync(store)) entries.push({kind: "store", relative: `node_modules/.store/${slug}`});
+  driver.buildProject({
+    project, entries, store,
+    manifests: manifests.map((m) => [m, path.join(own.project, m)]),
+    lockfile: path.join(own.project, "yarn.lock"),
+    extras: [], locate: (p) => p, mode: "action", workspaceName: "_main",
+  });
+  const side = {scratch, project, env: environment(scratch, false)};
+  pruned.set(workspace, side);
+  return side;
+}
+
 function yarnIn(side, workspace, args) {
   const cwd = workspace === "." ? side.project : path.join(side.project, workspace);
   return normalized(cp.spawnSync(process.execPath, [YARN, ...args], {cwd, env: side.env, encoding: "utf8"}), side.scratch);
 }
 
 // Yarn's `yarn run <script>` on the installed project, and the plugin's
-// `yarn rules-yarn-run <workspace> <script>` on its copy.
+// `yarn rules-yarn-run <workspace> <script>` on its copy, and on the copy
+// pruned for the workspace.
 function both(workspace, script, args = []) {
   const {own, plugin} = setup();
   return {
     own: yarnIn(own, workspace, ["run", script, ...args]),
     plugin: yarnIn(plugin, workspace, ["rules-yarn-run", workspace, script, ...args]),
+    pruned: yarnIn(prunedFor(workspace), workspace, ["rules-yarn-run", workspace, script, ...args]),
   };
 }
 
@@ -184,12 +258,29 @@ test("a workspace's script runs as `yarn run` runs it: the same environment, bin
     [".", "envdump"], [".", "bins"], [".", "call"], [".", "args", ["a", "b c", "--flag", "--", "d", "$HOME"]], [".", "fail"],
     ["packages/w", "envdump"], ["packages/w", "bins"], ["packages/w", "call"],
     ["packages/a", "bins"], ["packages/a", "use"],
+    ["packages/d", "show"], ["packages/d", "bins"],
   ];
   for (const [workspace, script, args] of cases) {
-    const {own, plugin} = both(workspace, script, args);
+    const {own, plugin, pruned: cut} = both(workspace, script, args);
     assert.notEqual(own.stdout, "", `${workspace} ${script}: Yarn's own run printed nothing:\n${own.stderr}`);
-    assert.deepEqual({...plugin, stdout: linkerLine(plugin.stdout)}, {...own, stdout: virtualWorkspace(own.stdout)}, `${workspace} ${script}`);
+    const expected = {...own, stdout: virtualWorkspace(own.stdout)};
+    assert.deepEqual({...plugin, stdout: linkerLine(plugin.stdout)}, expected, `${workspace} ${script}`);
+    assert.deepEqual({...cut, stdout: linkerLine(cut.stdout)}, expected, `${workspace} ${script}, pruned`);
   }
+});
+
+// A workspace the run does not reach has no node_modules in the run's tree;
+// its dependency on bintool 1.0.0, the version the run's workspace uses
+// too, must not be taken from the root's link, which is 2.0.0.
+test("each workspace gets its own version of a dependency the root has in another, also beside a workspace the run does not reach", () => {
+  const {own, plugin, pruned: cut} = both("packages/d", "show");
+  assert.equal(own.stdout, "bintool 1.0.0\n", own.stderr);
+  assert.equal(plugin.stdout, "bintool 1.0.0\n", plugin.stderr);
+  assert.equal(cut.stdout, "bintool 1.0.0\n", cut.stderr);
+  assert.ok(!fs.existsSync(path.join(prunedFor("packages/d").project, "packages/c/node_modules")), "the pruned copy holds the unreached workspace's links");
+  // The root's own is 2.0.0.
+  const root = yarnIn(setup().plugin, ".", ["rules-yarn-run", ".", "bins"]);
+  assert.match(root.stdout, /^bintool: .*bintool-npm-2\.0\.0-[0-9a-f]+\/package\/cli\.js/m);
 });
 
 test("each binary is the one Yarn gives: a dependency's, an alias's, a peer instance's and a workspace's, its own and a dependency's", () => {
@@ -345,60 +436,36 @@ test("the linker gives every package the location Yarn's pnpm linker gives it, a
   assert.match(ours.locations["tool-darwin-arm64@npm:1.0.0"], /^node_modules\/\.store\/tool-darwin-arm64-npm-1\.0\.0-[0-9a-f]+\/package$/);
 });
 
-// Yarn asks a linker which package owns a location in one place: when a
-// `yarn` command starts in a directory whose nearest package.json is no
-// workspace's (Project.find, `findLocatorForLocation(`${packageCwd}/`, {strict:
-// true})`), the case the Linker interface names: an installed package's
-// script running another of its own. Yarn's pnpm linker cannot answer there
-// at all, since Project.find asks before any install state is restored; and
-// even with its state restored, it records only the packages it copies into
-// its store, and walks up from the location as given, so the trailing slash
-// Yarn asks with makes it miss even those. The run's linker answers for every
-// location in the project, the nearest package recorded at or above it, so
-// Yarn's strict check then accepts exactly a package's own directory.
-test("the linker finds the package owning a location: as Yarn's pnpm linker does where that answers, and for every location in the project", () => {
+// Yarn asks a linker which package owns a location when a `yarn` command
+// starts in a directory whose nearest package.json is no workspace's
+// (Project.find, `findLocatorForLocation(`${packageCwd}/`, {strict:
+// true})`). The run's linker answers as Yarn's pnpm linker does with its
+// state: only store packages are recorded, so a workspace, a `link:`
+// directory, a link and a directory that is no package give null, and so
+// does a package's own directory asked with a trailing slash, as Yarn asks.
+test("the linker finds the package owning a location as Yarn's pnpm linker does", () => {
   const {own, plugin} = setup();
   const queries = queriesFor(plugin.project);
   const theirs = probe(own, queries);
   const ours = probe(plugin, queries);
-  const answered = Object.entries(theirs.locators).filter(([, v]) => v !== null);
-  assert.ok(answered.length >= 3, JSON.stringify(theirs.locators));
-  for (const [query, locator] of answered) assert.equal(ours.locators[query], locator, query);
+  assert.deepEqual(ours.locators, theirs.locators);
   const store = (prefix) => queries.find((q) => q.startsWith(`node_modules/.store/${prefix}`));
   const left = store("left-npm-").replace(/\/package.*$/, "/package");
   const peerbins = queries.filter((q) => q.startsWith("node_modules/.store/peerbin-"));
-  const plain = "plain@link:./vendor/plain::locator=root%40workspace%3A.";
   assert.deepEqual(ours.locators, {
-    ".": "root@workspace:.", "./": "root@workspace:.",
-    "packages/w": "w@workspace:packages/w", "packages/w/": "w@workspace:packages/w", "packages/a/sub": "a@workspace:packages/a",
-    "vendor/plain": plain, "vendor/plain/": plain,
-    [left]: "left@npm:1.0.0", [`${left}/`]: "left@npm:1.0.0", [`${left}/index.js`]: "left@npm:1.0.0",
-    ...Object.fromEntries(peerbins.map((q) => [q, theirs.locators[q]])),
-    // A link is not where a package is; the nearest package above it is.
-    "node_modules/left": "root@workspace:.", "node_modules/left/": "root@workspace:.", "vendor": "root@workspace:.",
-    "/": null,
+    ...Object.fromEntries(queries.map((q) => [q, null])),
+    [left]: "left@npm:1.0.0", [`${left}/index.js`]: "left@npm:1.0.0",
+    ...Object.fromEntries(peerbins.map((q) => [q, ours.locators[q]])),
   });
   for (const q of peerbins) assert.match(ours.locators[q], /^peerbin@virtual:[0-9a-f]+#npm:1\.0\.0$/);
-  assert.equal(theirs.locators[`${left}/`], null);
 });
 
-test("a `yarn run` started in an installed package's directory runs that package's script", () => {
-  const {own, plugin} = setup();
-  const run = (side) => {
-    const dir = path.join(side.project, "node_modules", "scripted");
-    const real = path.join(side.project, "node_modules", path.dirname(fs.readlinkSync(dir)), "package");
-    const result = cp.spawnSync(process.execPath, [YARN, "run", "postinstall"], {cwd: real, env: side.env, encoding: "utf8"});
-    const ran = fs.existsSync(path.join(real, "postinstall-ran"));
-    fs.rmSync(path.join(real, "postinstall-ran"), {force: true});
-    return {...normalized(result, side.scratch), ran};
-  };
-  const ours = run(plugin);
-  assert.equal(ours.status, 0, ours.stdout + ours.stderr);
-  assert.ok(ours.ran, "the package's script did not run");
-  // Yarn's own pnpm linker is asked before its state is restored (above).
-  const theirs = run(own);
-  assert.notEqual(theirs.status, 0);
-  assert.match(theirs.stdout, /doesn't seem to have been installed/);
+test("in a run's pruned tree, a store package the run does not reach owns no location", () => {
+  const side = prunedFor("packages/d");
+  const right = fs.readdirSync(path.join(side.project, "node_modules/.store")).find((n) => n.startsWith("right-npm-1.0.0-"));
+  const left = fs.readdirSync(path.join(side.project, "node_modules/.store")).find((n) => n.startsWith("left-npm-"));
+  const found = probe(side, [`node_modules/.store/${right}/package`, `node_modules/.store/${left}/package`]).locators;
+  assert.deepEqual(found, {[`node_modules/.store/${right}/package`]: null, [`node_modules/.store/${left}/package`]: "left@npm:1.0.0"});
 });
 
 test("a package missing from the tree fails the run, naming it: the tree does not match the lockfile", () => {
@@ -449,14 +516,11 @@ test("the command runs only from the directory of the workspace it names, with t
   assert.match(wrong.stdout, new RegExp(`rules-yarn-run needs nodeLinker "${LINKER}", not "pnpm"`));
 });
 
-test("Yarn cannot install while the run plugin is loaded", () => {
-  const {plugin} = setup();
-  // A project with nothing to fetch, so that Yarn reaches the link step,
-  // where it makes every linker's installer.
-  const mini = path.join(plugin.scratch, "mini");
-  writeJson(path.join(mini, "package.json"), {name: "mini", private: true});
-  fs.writeFileSync(path.join(mini, "yarn.lock"), "");
-  const result = normalized(cp.spawnSync(process.execPath, [YARN, "install", "--no-immutable"], {cwd: mini, env: plugin.env, encoding: "utf8"}), plugin.scratch);
-  assert.notEqual(result.status, 0);
-  assert.match(result.stdout, /rules_yarn's run plugin is loaded, so Yarn cannot install here/);
+test("Yarn cannot install while the run plugin is loaded: in a run's tree, it refuses before it resolves anything", () => {
+  for (const side of [setup().plugin, prunedFor("packages/d")]) {
+    const result = normalized(cp.spawnSync(process.execPath, [YARN, "install"], {cwd: side.project, env: side.env, encoding: "utf8"}), side.scratch);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stdout, /rules_yarn's run plugin is loaded, so Yarn cannot install here/);
+    assert.doesNotMatch(result.stdout, /Resolution step/);
+  }
 });

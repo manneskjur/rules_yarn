@@ -361,7 +361,7 @@ function run(config, extraArgs) {
     if (result.error) throw new RunError(`Yarn could not be started: ${result.error.message}`);
     if (result.status !== 0) {
       const how = result.status === null ? `was killed by ${result.signal}` : `exited with status ${result.status}`;
-      process.stderr.write(`rules_yarn: \`yarn run ${config.script}\` in ${config.workspace} ${how}\n`);
+      process.stderr.write(`rules_yarn: \`yarn rules-yarn-run ${config.workspace} ${config.script}\` ${how}\n`);
       return result.status === null ? 1 : result.status;
     }
     if (mode === "action") copyOutputs(project, config.outputs, locate);

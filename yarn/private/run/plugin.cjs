@@ -20,10 +20,12 @@
 //   record in `.yarn/install-state.gz`, which only an install writes and
 //   which is Yarn's private format. This linker answers from the tree on
 //   disk instead, the documented output a linker leaves for Node.js: a
-//   workspace is at its directory; any other package where Node.js would
-//   find it from a package that depends on it, walking Yarn's resolved
-//   dependency graph (`Package.dependencies` through
-//   `project.storedResolutions`) out from the workspaces. It never installs.
+//   workspace is at its directory; any other package at the target of the
+//   link the pnpm linker wrote for it beside a package that depends on it,
+//   walking Yarn's resolved dependency graph (`Package.dependencies` through
+//   `project.storedResolutions`) out from the workspaces. It never installs:
+//   it refuses in Yarn's `validateProject` hook, before anything is
+//   resolved or fetched.
 // - A command, `yarn rules-yarn-run <workspace> <script> [args...]`, run
 //   in the workspace's directory: it reads the project (`Project.find`),
 //   resolves it from the lockfile alone (`Project.resolveEverything` with
@@ -42,38 +44,48 @@ module.exports = {
   LINKER,
   factory: (yarnRequire) => {
     const {BaseCommand} = yarnRequire("@yarnpkg/cli");
-    const {Configuration, Project, ThrowReport, scriptUtils, structUtils} = yarnRequire("@yarnpkg/core");
+    const {Configuration, LinkType, MessageName, Project, ThrowReport, scriptUtils, structUtils} = yarnRequire("@yarnpkg/core");
     const {Filename, npath, ppath, xfs} = yarnRequire("@yarnpkg/fslib");
     const {Option, UsageError} = yarnRequire("clipanion");
 
-    // Where a dependency named `name` of the package at `from` is, as Node.js
-    // finds it: `<dir>/node_modules/<name>` for `from` and each directory
-    // above it, nearest first, skipping a directory that is itself a
-    // node_modules; never above the project's root, since nothing there is
-    // the project's. The first entry found ends the search, as it ends
-    // Node's: a link is the package at its target, resolved once and not
-    // followed further, which is the location Yarn records for the package
-    // (the pnpm linker's links lead to `<store>/<slug>/package`, and a link
-    // to a workspace or a `link:` directory to that directory, none of them
-    // real paths); a directory is the package itself. An entry whose target
-    // is not on disk, or no entry at all, gives null.
-    function dependencyDir(project, from, name) {
-      for (let dir = from; ; dir = ppath.dirname(dir)) {
-        if (ppath.basename(dir) !== Filename.nodeModules) {
-          const entry = ppath.join(dir, Filename.nodeModules, name);
-          let stat = null;
-          try {
-            stat = xfs.lstatSync(entry);
-          } catch {
-            stat = null;
-          }
-          if (stat !== null) {
-            const location = stat.isSymbolicLink() ? ppath.resolve(ppath.dirname(entry), xfs.readlinkSync(entry)) : entry;
-            return xfs.existsSync(location) ? location : null;
-          }
-        }
-        if (dir === project.cwd || ppath.dirname(dir) === dir) return null;
+    // Why Yarn cannot install while the plugin is loaded.
+    const NO_INSTALL = "rules_yarn's run plugin is loaded, so Yarn cannot install here: a package-script run uses the tree yarn.install laid out, as it is";
+
+    // The directory where the pnpm linker writes the links that give the
+    // package at `location` its dependencies, or null for a package it gives
+    // none: a workspace's own `node_modules`, which a peer instance of the
+    // workspace shares; `<store>/<slug>/node_modules` for a store package,
+    // which the linker puts at `<store>/<slug>/package`; and none for a
+    // `link:` directory (PnpmLinker.ts, `installPackageSoft` and
+    // `getPackagePaths`, Yarn 4.18.0). Nothing above that directory is
+    // looked at: a package that does not find a dependency where its links
+    // are does not get the one some other package links, which in a run's
+    // tree, where a workspace the run does not reach has no `node_modules`,
+    // would be another package's copy.
+    function linksOf(project, pkg, location) {
+      if (project.tryWorkspaceByLocator(pkg) !== null) return ppath.join(location, Filename.nodeModules);
+      if (pkg.linkType === LinkType.HARD) return ppath.join(ppath.dirname(location), Filename.nodeModules);
+      return null;
+    }
+
+    // Where the link named `name` in `modules` leads: its target, resolved
+    // once and not followed further, which is the location Yarn records for
+    // the package (the pnpm linker's links lead to `<store>/<slug>/package`,
+    // a workspace's directory or a `link:` directory, none of them real
+    // paths). An entry that is not a link is not one the pnpm linker writes,
+    // and a link whose target is not on disk leads nowhere: both, and no
+    // entry at all, give null.
+    function linkTarget(modules, name) {
+      const entry = ppath.join(modules, name);
+      let stat = null;
+      try {
+        stat = xfs.lstatSync(entry);
+      } catch {
+        return null;
       }
+      if (!stat.isSymbolicLink()) return null;
+      const location = ppath.resolve(ppath.dirname(entry), xfs.readlinkSync(entry));
+      return xfs.existsSync(location) ? location : null;
     }
 
     // The tree of one project, walked breadth first from its workspaces,
@@ -102,22 +114,27 @@ module.exports = {
       }
 
       // Visits the next package of the walk: each dependency it declares is
-      // where Node.js finds it by its declared name, an alias's included
-      // (an `npm:` alias is linked under its own name), and a workspace's
-      // at the workspace's directory, to which its link leads.
+      // at the target of its link among the package's links, by its declared
+      // name, an alias's included (an `npm:` alias is linked under its own
+      // name), and a workspace's at the workspace's directory, to which its
+      // link leads.
       step() {
         const project = this.project;
         const locatorHash = this.queue[this.next++];
         const pkg = project.storedPackages.get(locatorHash);
+        // An assertion: every locator queued was recorded from the project's
+        // own workspaces or resolutions.
         if (pkg === undefined) throw new Error(`Assertion failed: Yarn resolved no package for a locator the walk reached (${locatorHash})`);
-        const from = this.locations.get(locatorHash);
+        const modules = linksOf(project, pkg, this.locations.get(locatorHash));
+        if (modules === null) return;
         for (const descriptor of pkg.dependencies.values()) {
           const resolution = project.storedResolutions.get(descriptor.descriptorHash);
+          // An assertion: a resolved project resolves every dependency.
           if (resolution === undefined) {
             throw new UsageError(`Yarn resolved no package for ${structUtils.prettyDescriptor(project.configuration, descriptor)}, a dependency of ${structUtils.prettyLocator(project.configuration, pkg)}`);
           }
           if (this.locations.has(resolution)) continue;
-          const location = dependencyDir(project, from, structUtils.stringifyIdent(descriptor));
+          const location = linkTarget(modules, structUtils.stringifyIdent(descriptor));
           if (location !== null) this.record(resolution, location);
         }
       }
@@ -129,24 +146,36 @@ module.exports = {
         return this.locations.get(locatorHash);
       }
 
-      // The package the location belongs to: the one recorded there or at
-      // the nearest directory above it, up to the project's root, where the
-      // root workspace is; null outside the project, where nothing is
-      // recorded (the install refuses a `link:` outside the project).
+      // The package the location belongs to, as the pnpm linker answers it
+      // (PnpmLinker.ts, `findPackageLocator`), over the store packages the
+      // walk reached in place of its record of the ones it installed: the
+      // one at the location or the nearest directory above it. (The pnpm
+      // linker first tries the `node_modules/<name>` the location is
+      // inside, which never holds one of its store packages, all at
+      // `<store>/<slug>/package`; so that step is left out.) Workspaces and
+      // `link:` directories are
+      // not among them, so a location they own gives null, as do a store
+      // directory the walk did not reach and a package's own directory asked
+      // with the trailing slash Yarn asks with (Project.find,
+      // `${packageCwd}/`), whose parent is the store directory.
       locatorAt(location) {
         if (this.byLocation === null) {
           while (this.next < this.queue.length) this.step();
           this.byLocation = new Map();
           for (const [locatorHash, at] of this.locations) {
-            if (!this.byLocation.has(at)) this.byLocation.set(at, this.project.storedPackages.get(locatorHash));
+            const pkg = this.project.storedPackages.get(locatorHash);
+            if (pkg.linkType === LinkType.HARD && this.project.tryWorkspaceByLocator(pkg) === null && !this.byLocation.has(at)) this.byLocation.set(at, pkg);
           }
         }
-        // Yarn asks with a trailing slash (Project.find, `${packageCwd}/`).
-        for (let dir = location.length > 1 ? location.replace(/\/+$/, "") : location; ; dir = ppath.dirname(dir)) {
-          const pkg = this.byLocation.get(dir);
+        let next = location;
+        let current;
+        do {
+          current = next;
+          next = ppath.dirname(current);
+          const pkg = this.byLocation.get(current);
           if (pkg !== undefined) return pkg;
-          if (dir === this.project.cwd || ppath.dirname(dir) === dir) return null;
-        }
+        } while (next !== current);
+        return null;
       }
     }
 
@@ -195,6 +224,7 @@ module.exports = {
       // a package missing from it is the install's tree not matching the
       // lockfile, never something to skip.
       async findPackageLocation(locator, opts) {
+        // An assertion: Yarn asks only the linker that supports the package.
         if (!enabled(opts.project)) throw new Error(`Assertion failed: nodeLinker "${LINKER}" is not the one selected`);
         const workspace = opts.project.tryWorkspaceByLocator(locator);
         if (workspace !== null) return workspace.cwd;
@@ -212,10 +242,11 @@ module.exports = {
 
       // Yarn makes an installer of every linker for any install
       // (Project.linkEverything), so this refuses every install while the
-      // plugin is loaded: the run's tree is the install's, read-only, and
-      // the run has no network.
+      // plugin is loaded, whichever linker is selected: the run's tree is
+      // the install's, read-only, and the run has no network. With this
+      // linker selected, `validateProject` refuses first (below).
       makeInstaller() {
-        throw new UsageError(`rules_yarn's run plugin is loaded, so Yarn cannot install here: a package-script run uses the tree yarn.install laid out, as it is`);
+        throw new UsageError(NO_INSTALL);
       }
     }
 
@@ -253,6 +284,16 @@ module.exports = {
     return {
       linkers: [TreeLinker],
       commands: [RunCommand],
+      hooks: {
+        // Yarn's first step of an install, before anything is resolved or
+        // fetched (Project.install): with the run's linker selected, the
+        // install is refused here, so that a script's `yarn install` fails
+        // with this, not with whatever the read-only, offline tree makes
+        // Yarn fail at first.
+        validateProject(project, report) {
+          if (enabled(project)) report.reportError(MessageName.UNNAMED, NO_INSTALL);
+        },
+      },
     };
   },
 };
