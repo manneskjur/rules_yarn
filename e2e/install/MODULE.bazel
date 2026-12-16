@@ -42,7 +42,7 @@ yarn.install(
     pins = "//native:yarn_pins.json",
     yarnrc = "//native:.yarnrc.yml",
 )
-use_repo(yarn, "npm_native")
+use_repo(yarn, "npm_native", "npm_native_pin")
 
 bazel_dep(name = "llvm", version = "0.8.27", dev_dependency = True)
 bazel_dep(name = "platforms", version = "1.1.0", dev_dependency = True)
