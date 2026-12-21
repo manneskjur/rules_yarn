@@ -5,7 +5,7 @@ description: Every pinned input in the repository, where each is declared, how a
 tags: [pinning, lockfile, bzlmod, integrity, maintenance]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-21T10:32:11.631Z
+    at: 2026-12-21T11:40:37.946Z
 sources:
   - id: openwiki-source-61e437e4689f6b29dc54938b
     resource: repo://.bazelrc

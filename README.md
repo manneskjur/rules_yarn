@@ -548,7 +548,7 @@ On Bazel 8, the `llvm` toolchain also needs `common
 Every installed version of each named package, patched or not, is built by
 running the package's own locked node-gyp — the one Yarn adds to its
 dependencies — as `node-gyp rebuild --release`, in an action whose Python is
-rules_python's, whose `make` is GNU make built from source, whose compiler,
+rules_python's, whose `make` comes from a pinned Debian binary, whose compiler,
 linker and archiver come from the registered C/C++ toolchain, and whose
 headers are the Node.js toolchain's. The package's own install scripts never
 run, so `prebuild-install` downloads nothing. The built package then takes
@@ -584,10 +584,10 @@ With no package named, the install uses no C/C++ or Python toolchain at all.
 
 Known limits:
 
-- Linux only: on any other host, naming a package for building fails,
-  naming the package. A Linux host asked for another target platform fails
-  earlier, resolving the Node.js toolchain, since its toolchains are for one
-  platform.
+- Native packages require Linux target and execution platforms. On a non-Linux
+  target, requesting one fails with the package name. Other targets of the same
+  install that do not reach that native artifact can still build on macOS.
+  A non-Linux executor fails before invoking node-gyp.
 - The module is built for the Node.js toolchain's ABI, and loads only in a
   Node.js with that ABI.
 - The Makefiles node-gyp writes run the host's shell and coreutils (`sh`,

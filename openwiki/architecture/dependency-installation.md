@@ -5,7 +5,7 @@ description: How pinned Yarn inputs become per-package Bazel artifacts and cache
 tags: [yarn-install, repository-rule, module-extension, integrity, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-21T10:56:01.781Z
+    at: 2026-12-21T11:42:53.937Z
 sources:
   - id: openwiki-source-d92bdd4d3d554717b6869e2d
     resource: repo://MODULE.bazel
@@ -23,6 +23,8 @@ sources:
     resource: repo://README.md
   - id: openwiki-source-0a3b1034f06d7d11f2f65afd
     resource: repo://yarn/private/install/archive.js
+  - id: openwiki-source-5e468f7d2c202d45c6c999ba
+    resource: repo://yarn/private/install/BUILD.bazel
   - id: openwiki-source-9e1e67b90ea3e259fedb1f39
     resource: repo://yarn/private/install/node_modules.bzl
   - id: openwiki-source-0d62f35222cb697418b5f7ff
@@ -33,7 +35,7 @@ sources:
     resource: repo://yarn/private/install/repository.bzl
   - id: openwiki-source-4ea75ec50617436e212f308e
     resource: repo://yarn/private/install/syml.js
-generated: { by: "codex", at: "2026-12-21T10:50:33.124Z" }
+generated: { by: "codex", at: "2026-12-21T11:40:37.946Z" }
 ---
 
 # Installing a project's dependencies
@@ -44,7 +46,7 @@ generated: { by: "codex", at: "2026-12-21T10:50:33.124Z" }
 
 The install exposes `@<name>//:node_modules` and an individual target for each direct dependency. Each target provides the dependency links and reachable package artifacts from Yarn's pnpm layout. When a project declares its sources, a workspace target also carries the files and links needed to resolve its workspaces. The repository emits one directory artifact per store package. The extraction action validates the files it takes from a pinned tarball against the package manifest produced during preparation.
 
-Named native packages can be built with node-gyp on Linux. The build uses Bazel's Node.js, Python, make and C/C++ toolchains. On other platforms a target that requires a named native package fails when Bazel requests that package's build. Workspace targets whose closures exclude it can still use the install.
+Named native packages can be built with node-gyp on Linux. The build uses Bazel's Node.js, Python and C/C++ toolchains together with a pinned GNU Make binary package for the Linux execution platform. On other platforms a target that requires a named native package fails when Bazel requests that package's build. Workspace targets whose closures exclude it can still use the install.
 
 ## Hoisted dependency archives
 

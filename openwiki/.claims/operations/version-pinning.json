@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:009a9721dea2c6b1d1f6627b30fe15cae229b5c7c4b7b70c8b61e69c46eb725d",
+  "pageVersion": "sha256:db3dc673d42d15bc654bdbed3143336d59cdbba1e6bb568d76a582779ad86115",
   "claims": [
     {
       "id": "claim_f94f369481c3466db1302dc475650602",
@@ -75,22 +75,8 @@
       "statement": "MODULE.bazel pins js-yaml 4.3.0 by URL and the npm registry's integrity through http_archive.",
       "evidence": [
         {
-          "resource": "repo://MODULE.bazel#L59-L79",
+          "resource": "repo://MODULE.bazel#L58-L78",
           "version": "repo-lines-v1:sha256:7d8ec100c3f4098a3fe91658816f6782d3bb746b71f9785f88326198317bc43b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRhZTYyMDViYTA0YzM5ZmFlOTE5Nzk1MDYzZTQ0NjFjOWE3ZmJiMjhhNzk5ODFiN2FkNzNkZDU4MTYzNTk0N2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUxYzcxMGMxOGU5ZWY4NmJkNDgzZmYyMDBmZDYxNDY3OWVlODk4NjExZGMzM2MzNzhhYjY4MGZhOWIwMGM3ODAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY2NTViNDNhZGUyZDJiODk2ZTc1YTIyYzlmYWY5ZGE2NjQ5ODgyNDg0YzYwZDJlOGQ1NmQzMTk4NDA0Y2EyMDQifQ"
-        }
-      ]
-    },
-    {
-      "id": "claim_9749949ebcd849c585496179dd3ceb19",
-      "statement": "MODULE.bazel depends on tar.bzl 0.10.9 and brings in its four per-platform bsdtar repositories for the install repository.",
-      "evidence": [
-        {
-          "resource": "repo://MODULE.bazel#L20-L20",
-          "version": "repo-lines-v1:sha256:fcf107a554f0e81f725f02f62881451c8c891ae67d9eea8dd22bffda20f4782f:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmNmMTA3YTU1NGYwZTgxZjcyNWYwMmY2Mjg4MTQ1MWM4Yzg5MWFlNjdkOWVlYThkZDIyYmZmZGEyMGY0NzgyZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmNmMTA3YTU1NGYwZTgxZjcyNWYwMmY2Mjg4MTQ1MWM4Yzg5MWFlNjdkOWVlYThkZDIyYmZmZGEyMGY0NzgyZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGI3NmQzYjg0YWJhZDBhY2FkMmI0N2M1NjVlZGIzZDYyNmU5MjZiYzA0ZDM1NTBlNGVlNmVlYTY0OTNkYTg2OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzIwNmM4NWQ3NmYwYmRhZjExNDgxMWYxMmVmMjU4NzE5NzgxN2FkYjhhMWFhYTI1OGZhMzNhYzU2ODE1ODEzMiJ9"
-        },
-        {
-          "resource": "repo://MODULE.bazel#L46-L57",
-          "version": "repo-lines-v1:sha256:9e0a944fd07f05bcde9e66ce0e302bfb61a868cc8aff5793f6bbc53b0e6fc179:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMmIyY2MxNjM0NWRlNjFlOTk0NTZhMjY4N2Q4NmZhZDY4MDE4Mzk3NDk0MzU2ZTRmZDMwZDIwOWYyZDc4ZTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjliMDBmY2I0NGY3ZTg3Y2M2NGRjMmQ0MDYyNzVkN2YzNmQ4ZTcxOTYzNWY4N2FkYTY5NzY3NTZmZDRmYWI2MTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAzMThhZGE2NmM2NDdmMWE0Yjg0MDg2YWQ1ZTFmYjFhZjUyNzVjNDhhZTVkZWY1ZTcxYWI4NjdiMjhlMjQzZTQifQ"
         }
       ]
     },
@@ -127,6 +113,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-21T10:32:11.631Z"
+    "at": "2026-12-21T11:40:37.946Z"
   }
 }

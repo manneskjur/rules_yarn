@@ -17,3 +17,10 @@ The rules SHALL produce a platform-specific archive of the dependency paths, rel
 - WHEN a macOS action needs only dependencies outside that package's closure
 - THEN Bazel can build the requested pure dependencies
 - AND a target requiring the native artifact fails with the package name and supported platform
+
+#### Scenario: Use a declared GNU Make release for a native build
+
+- GIVEN an install that requests a native addon for a supported Linux architecture
+- WHEN Bazel prepares its native build inputs
+- THEN GNU Make is extracted from an integrity-pinned binary package
+- AND no compilation of GNU Make or Autoconf is part of the build graph

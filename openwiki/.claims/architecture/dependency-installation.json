@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:b4063dc83d82f8ce9b72881552123832aec4deb7d93a773c0051367ffc645131",
+  "pageVersion": "sha256:fa7610672307116f985b2e0acde231d2d16ff9523e73f5500f14aa7019734816",
   "claims": [
     {
       "id": "claim_74d13eaef1554fd38d95617e4fd2dbb1",
       "statement": "yarn.lock and .yarnrc.yml are read with js-yaml 4.3.0, FAILSAFE_SCHEMA and json mode through a port of Yarn's parseSyml that refuses the Yarn 1 format; js-yaml is fetched by http_archive with the npm registry's integrity.",
       "evidence": [
         {
-          "resource": "repo://MODULE.bazel#L59-L79",
+          "resource": "repo://MODULE.bazel#L58-L78",
           "version": "repo-lines-v1:sha256:7d8ec100c3f4098a3fe91658816f6782d3bb746b71f9785f88326198317bc43b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRhZTYyMDViYTA0YzM5ZmFlOTE5Nzk1MDYzZTQ0NjFjOWE3ZmJiMjhhNzk5ODFiN2FkNzNkZDU4MTYzNTk0N2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUxYzcxMGMxOGU5ZWY4NmJkNDgzZmYyMDBmZDYxNDY3OWVlODk4NjExZGMzM2MzNzhhYjY4MGZhOWIwMGM3ODAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY2NTViNDNhZGUyZDJiODk2ZTc1YTIyYzlmYWY5ZGE2NjQ5ODgyNDg0YzYwZDJlOGQ1NmQzMTk4NDA0Y2EyMDQifQ"
         },
         {
@@ -153,10 +153,24 @@
           "version": "repo-lines-v1:sha256:f9da489dd58457581f6e32edcc423bdc4dc09bf0d0bfd5278815058f4e9bd05d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIzMDgyNjkyM2QwMDE2MzBkODRmNDRiZWNmYzczYWNiNGMxNmRkNTBiYTcyMjIzMGUwMDI2ZDg5M2MxMGY2NzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUyNzBjOWQyMzE3YTdjZTBlMTAyY2ZiZTIyYTA3NTNjZmE1Yjc2ODkyMWNiYjI5YjIxNTM4M2MyMDcyNTlhZDEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImEyM2Q0MDQ0MDZjZmFhNmZlYWViMmNlYTEwMzIzZDM3MjgyNTQ5MTFjNzcxMTM5MWUzZmE5ODIzYWNmNGY0NWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI3ZjNkOGMxZTg0MDMwYWNkNTA1M2FiNTBmZWU0ZDYxMTBkNDUwMjU3YWI1OGI1ZmU4YTE1MWYwNjhhMmI5OWYifQ"
         }
       ]
+    },
+    {
+      "id": "claim_372e16c1b594469f924c3a9b5514bccf",
+      "statement": "The native addon build uses GNU Make extracted from a pinned Debian binary package.",
+      "evidence": [
+        {
+          "resource": "repo://MODULE.bazel#L93-L108",
+          "version": "repo-lines-v1:sha256:bfe26aa0976972a69e1c35d25c560a40e58d1f91231b8ab656bac1d24a6f0cf3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRlYzkxMjMwYTc3NGNkNDNmYmNjYWVlYzMyNzZmOTFmZTdhMTc0Y2ZkMjc0NmJmYjc1MTk5YjA4MzMzNTRkN2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY0OWEwMzkxY2ZlMDRmYTY5MzMxOGEwOTJjNmYxOTQ1Y2Y2MDc4NzUwZDYyODhiZDllMDkwNDZkZDIwY2IxYWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkwYzMxZWFhYzc4MGEyYzE0MDEwMTA4NDBlNTM1NmU1Nzc2ZjFlN2EwMzIzNzU5YTliOGRiMTMxNWE2MmRkNzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQyNjcxYTU5Y2YxNDI2YTA0ODE4OTNiMDc0MGE4ZjUwMWVkOTQ4ODUxZTdmNDljY2Q2NThmYzdkOGU4M2U4OWMifQ"
+        },
+        {
+          "resource": "repo://yarn/private/install/BUILD.bazel#L12-L20",
+          "version": "repo-lines-v1:sha256:71ce423d33aa3b397dc0e4505d7d499afda265ee40544b30faec51e79448108d:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjJjMWI4YjE0NjhhNTJkOTQ2ZWI2MjBlZGMyNDUzOGI5YmM4NDQ2NzhlMzVjYzMxYmFiZWU4OTIxMjA3ZmVmMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFjYjQ1YjAxOWJmODg1ZDk4MWFjYWYzYjRkYmQwZmFlMGViM2VkNjNmZWU4OTE1N2U5Nzg1MGU4MzY0NGQwYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmVkMTM1ODc2NjRlZmJhYWJkZWU1YTc1ZWEyM2RhZTQ0MzBmY2MxNjUxMTg1OGI0ZTEyM2M1NmMzNWIwMzJmNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTJkYjJhM2FjZWVhNDYxOWI1NWFiOTUwMWVhYjI0Yjg4Y2FmNzRkZGY3NDY3MzcxNGQ1MTRiNWFlYmRjOTEyMSJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-21T10:56:01.781Z"
+    "at": "2026-12-21T11:42:53.937Z"
   }
 }
