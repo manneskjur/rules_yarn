@@ -11,11 +11,11 @@ The rules SHALL produce a platform-specific gzip-compressed tar archive of the d
 - THEN both archives contain the same bytes, including Yarn's workspace links
 - AND the action inputs exclude ordinary workspace source files
 
-#### Scenario: Bound the pnpm linker during repository preparation
+#### Scenario: Bound Yarn's package preparation concurrency
 
-- GIVEN a project declares `pnpmInstallConcurrency` in `.yarnrc.yml`
+- GIVEN a project declares its `pnpmInstallConcurrency` and `taskPoolConcurrency` in `.yarnrc.yml`
 - WHEN the install repository prepares the locked project
-- THEN Yarn reads that concurrency setting while linking dependencies
+- THEN Yarn uses those settings while preparing the locked package cache and layout
 
 #### Scenario: A shared install includes a Linux-only native build
 

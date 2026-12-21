@@ -156,7 +156,7 @@ What it guarantees:
   your own and Yarn's built-in ones — work as Yarn does them. Yarn sees none of
   the host's configuration, and nothing from your `.yarnrc.yml` but
   `packageExtensions`, `enableTransparentWorkspaces`, `defaultProtocol`,
-  `compressionLevel`, `pnpmInstallConcurrency`, and enabled plugins (see
+  `compressionLevel`, `pnpmInstallConcurrency`, `taskPoolConcurrency`, and enabled plugins (see
   [Project plugins](#project-plugins)): no proxy or network setting reaches
   it, and a project that lists a plugin fails to fetch until you do. A
   plugin you enable is trusted code: the install gates only the network
