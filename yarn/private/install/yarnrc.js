@@ -9,8 +9,8 @@
 // network gate. Only the settings below are carried. Another setting that
 // changes what the lockfile records makes the immutable install fail; one
 // whose effect the lockfile does not record is not reproduced, and is not
-// detected — which is why these four, the ones that shape a locked install,
-// are carried exactly.
+// detected. The settings below control the locked layout and how much work
+// Yarn's linker can perform in parallel.
 //
 // Nothing here interprets those settings. `carriedFiles` keeps the document as
 // Yarn parsed it (syml.js) and removes every top-level setting but the carried
@@ -29,7 +29,7 @@
 
 const {parseSyml} = require("./syml.js");
 
-const CARRIED = ["packageExtensions", "enableTransparentWorkspaces", "defaultProtocol", "compressionLevel"];
+const CARRIED = ["packageExtensions", "enableTransparentWorkspaces", "defaultProtocol", "compressionLevel", "pnpmInstallConcurrency"];
 
 function isObject(data) {
   return typeof data === "object" && data !== null && !Array.isArray(data);
