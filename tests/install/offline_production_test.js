@@ -44,16 +44,19 @@ test("archives the focused workspace layout deterministically with the network d
       workspaces: ["--production"],
       architectures: {os: [process.platform], cpu: [process.arch]},
     };
-    const first = path.join(root, "first.tar");
-    const second = path.join(root, "second.tar");
+    const first = path.join(root, "first.tar.gz");
+    const second = path.join(root, "second.tar.gz");
     prepare(configuration, first);
     prepare(configuration, second);
-    assert.deepEqual(fs.readFileSync(first), fs.readFileSync(second));
+    const firstBytes = fs.readFileSync(first);
+    assert.deepEqual(firstBytes, fs.readFileSync(second));
+    assert.equal(firstBytes.readUInt16BE(0), 0x1f8b);
+    assert.equal(firstBytes.readUInt32LE(4), 0);
     const listing = execFileSync(tar, ["-tvf", first], {encoding: "utf8"});
     assert.match(listing, /node_modules\/library -> \.\.\/packages\/library/);
     assert.doesNotMatch(listing, /node_modules\/tooling/);
     assert.doesNotMatch(listing, /\.yarn-state|\.package-map|package\.json/);
-    const development = path.join(root, "development.tar");
+    const development = path.join(root, "development.tar.gz");
     prepare({...configuration, production: false}, development);
     const developmentListing = execFileSync(tar, ["-tvf", development], {encoding: "utf8"});
     assert.match(developmentListing, /node_modules\/tooling -> \.\.\/packages\/tooling/);

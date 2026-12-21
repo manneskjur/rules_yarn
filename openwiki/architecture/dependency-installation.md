@@ -5,7 +5,7 @@ description: How pinned Yarn inputs become per-package Bazel artifacts and cache
 tags: [yarn-install, repository-rule, module-extension, integrity, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-21T11:42:53.937Z
+    at: 2026-12-21T12:13:52.400Z
 sources:
   - id: openwiki-source-d92bdd4d3d554717b6869e2d
     resource: repo://MODULE.bazel
@@ -35,7 +35,7 @@ sources:
     resource: repo://yarn/private/install/repository.bzl
   - id: openwiki-source-4ea75ec50617436e212f308e
     resource: repo://yarn/private/install/syml.js
-generated: { by: "codex", at: "2026-12-21T11:40:37.946Z" }
+generated: { by: "codex", at: "2026-12-21T12:13:52.400Z" }
 ---
 
 # Installing a project's dependencies
@@ -54,6 +54,6 @@ Enable `production_cache = True` to expose `@<name>//:production_inputs`. This t
 
 `yarn_production_archive` resolves the Node.js and BSD tar execution tools and runs Yarn focus as a Bazel action with network access and lifecycle scripts disabled. A caller selects workspaces and an explicit target platform and may supply projected manifests that only remove dependencies. The default closure excludes development dependencies. A caller building or testing a workspace can request development dependencies explicitly.
 
-The archive records the root and workspace-local `node_modules` paths, along with relative links and executable modes. It normalizes owner and time metadata. The action uses dependency inputs, so changing workspace source files alone can reuse it. Consumers assemble the workspace sources or compiled outputs at the paths described by its links.
+The gzip-compressed tar archive records the root and workspace-local `node_modules` paths, along with relative links and executable modes. It normalizes owner and time metadata and omits the gzip header timestamp. The action uses dependency inputs, so changing workspace source files alone can reuse it. Consumers assemble the workspace sources or compiled outputs at the paths described by its links.
 
 See the [Yarn documentation](../../README.md#installing-a-projects-dependencies) for install link checks, plugin settings, native build constraints, and the optional provider-based layouts.

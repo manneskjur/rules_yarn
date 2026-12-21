@@ -2,7 +2,7 @@
 
 ### Requirement: Offline production archive
 
-The rules SHALL produce a platform-specific archive of the dependency paths, relative links, and executable bits written by Yarn's node-modules linker.
+The rules SHALL produce a platform-specific gzip-compressed tar archive of the dependency paths, relative links, and executable bits written by Yarn's node-modules linker.
 
 #### Scenario: Reconstruct a focused workspace offline
 

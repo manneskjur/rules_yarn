@@ -617,7 +617,7 @@ supply projected workspace manifests for a deployable package graph.
 Set `production = False` for consumers that need the focused workspace's
 development dependencies in the same hoisted layout.
 
-The archive contains root and workspace-local `node_modules` trees, including
+The gzip-compressed archive contains root and workspace-local `node_modules`, including
 Yarn's relative links and executable modes. The consumer places the workspace
 files at the linked locations. Bazel runs focus without network or lifecycle
 scripts and can reuse the archive across source edits.

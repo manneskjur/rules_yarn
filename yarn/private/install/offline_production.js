@@ -64,7 +64,10 @@ function archive(project, tar, output) {
   findInstalls("");
   const mtree = path.join(path.dirname(project), "dependencies.mtree");
   fs.writeFileSync(mtree, entries.join("\n") + "\n");
-  execFileSync(tar, ["--format", "pax", "-cf", output, "@" + mtree], {cwd: project, stdio: "inherit"});
+  execFileSync(tar, [
+    "--format", "pax", "--options", "gzip:!timestamp,gzip:compression-level=1",
+    "-czf", output, "@" + mtree,
+  ], {cwd: project, stdio: "inherit"});
 }
 
 function prepare(configuration, output) {

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:eea292e18593d7c0cd0759051b8000f43e5c78d861b6b74135a79c46e4ca9da8",
+  "pageVersion": "sha256:b325924b3bdf5093b8f4ef15db092e9e4950518440e859d0aa2bbb7f6db8abb8",
   "claims": [
     {
       "id": "claim_80120293013247f8b2a4c96dba175e61",
@@ -275,8 +275,8 @@
       "statement": "The offline archive test compares production archives byte for byte and verifies the workspace links added only by development focus.",
       "evidence": [
         {
-          "resource": "repo://tests/install/offline_production_test.js#L11-L71",
-          "version": "repo-lines-v1:sha256:55c6a4d81dc8199fdb6b208b732386c8e366b96824f28e91d8e9bab492082c19:eyJzZWxlY3RlZExpbmVDb3VudCI6NjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNiMmJhMTU4MDYxZDNhNTAwMzUwZTExZjJhZTRkYjE3ZWIwOWEyYWQ3YmZmZjc2M2Q4YmNmY2YwNTU5MWRhMzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU2MWMxOGIxNWNmZDc1YjVjZmM1NzZjZWE5NDgwMmFmNjBhNmE0NGY2ZTdlYTk2ZTdlMjBjYjQyNjA3NzhhYmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAyMjIyMGRjN2UxYTJmNTI5YWE0OGNkNTM4Njg2MTkxNTdiY2IyMmQ2MThiN2RmYmRmYmIzMzdiNDA5YmFkZTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI0ZmM0ZDhlNzNmNjc3YmZjNjU4N2U5ZjVmY2FjMGFhMDU5MDEyM2Y1NGU3YTFhNmEwYTg5ZjZjYzc2NzcwYjMifQ"
+          "resource": "repo://tests/install/offline_production_test.js#L47-L62",
+          "version": "repo-lines-v1:sha256:458ae398aaf770f4f0c4b37aa87d27bba30f4484f0caa32a3f0325b5b78331f3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3ZDM1ZmFhOWRmNzljMWVjZjgyNTY4YTE1OGZjNzk1YTU2YTNiYmEyZmU1NzYxNzgxZjgzZTIxN2MxNzhiMDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjExNTdiN2ExZWQ2Y2M5M2RhY2I5OGNjYTM2OTUwZGMzZDE0ZGQ2MzA3YWY1OWE1M2ZhYmVlMDQwNTEwOGU5NjUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY1ZDVlNDhlOWI5YWVmMTliMTE3M2Y5NzI1ZDZhNzQyZDJiNGZkOTEzMjg0MzFlZmEwYWYzZTJlYjRmOTMyMTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE1NzViNTA1NzJkMmQzMDFhMWRhYjQ4NTI2MzY1OWM3M2NhNjY0YjZmYTFiYmE4YWI1YzYxN2FhMGJmOTdkYzMifQ"
         }
       ]
     },
@@ -303,6 +303,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-21T10:50:33.124Z"
+    "at": "2026-12-21T12:13:52.400Z"
   }
 }

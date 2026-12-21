@@ -77,7 +77,7 @@ def _archive_impl(ctx):
         "workspaces": ctx.attr.workspaces,
         "yarn": ctx.file.yarn.path,
     }))
-    archive = ctx.actions.declare_file(ctx.label.name + ".tar")
+    archive = ctx.actions.declare_file(ctx.label.name + ".tar.gz")
     ctx.actions.run(
         executable = node,
         arguments = [ctx.file._driver.path, config.path, archive.path],
