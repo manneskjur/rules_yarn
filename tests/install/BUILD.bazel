@@ -412,3 +412,24 @@ sh_test(
     ],
     deps = ["@bazel_tools//tools/bash/runfiles"],
 )
+
+sh_test(
+    name = "offline_production_test",
+    size = "small",
+    srcs = ["node_test.sh"],
+    args = [
+        "$(rlocationpath @nodejs//:node_bin)",
+        "$(rlocationpath offline_production_test.js)",
+        "BSDTAR=$(rlocationpath :bsdtar)",
+        "YARN_JS=$(rlocationpath @yarn)",
+    ],
+    data = [
+        ":bsdtar",
+        "offline_production_test.js",
+        "//yarn/private/install:offline_production.js",
+        "@nodejs//:node_bin",
+        "@yarn",
+    ],
+    tags = ["block-network"],
+    deps = ["@bazel_tools//tools/bash/runfiles"],
+)

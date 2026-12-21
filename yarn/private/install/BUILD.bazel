@@ -9,6 +9,9 @@ exports_files(
         "build.js",
         "copy.js",
         "extract.js",
+        "offline_production.js",
+        "offline_production.bzl",
+        "plugin.cjs",
     ],
     visibility = ["//visibility:public"],
 )
@@ -21,7 +24,6 @@ exports_files(
         "layout.js",
         "node_modules.bzl",
         "pin.cjs",
-        "plugin.cjs",
         "production.js",
         "repository.bzl",
         "syml.js",
@@ -96,4 +98,10 @@ filegroup(
         "yarnrc.js",
     ],
     visibility = ["//visibility:public"],
+)
+
+bzl_library(
+    name = "offline_production",
+    srcs = ["offline_production.bzl"],
+    visibility = ["//yarn:__pkg__"],
 )

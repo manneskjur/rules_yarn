@@ -3,6 +3,9 @@ type: workflow
 title: Development workflow
 description: The rules a change must satisfy, the OpenSpec planning cycle, and the automation that enforces each — pre-commit, the editor guard, the wiki staleness gate, and CI.
 tags: [workflow, agents, openspec, pre-commit, hooks, ci]
+verified:
+  - by: openwiki/0.11.0
+    at: 2026-12-21T10:32:11.631Z
 sources:
   - id: openwiki-source-1fe463fcf07912e5cdbb5a91
     resource: repo://.claude/settings.json
@@ -12,16 +15,12 @@ sources:
     resource: repo://.pre-commit-config.yaml
   - id: openwiki-source-8037e2358a2c4f9b2c722a11
     resource: repo://AGENTS.md
-  - id: openwiki-source-a2371d6362e5db4bc834ad03
-    resource: repo://CLAUDE.md
   - id: openwiki-source-805b0f293ac32600ebf6dbf0
     resource: repo://openspec/changes/archive/2026-10-19-require-completed-tasks/design.md
   - id: openwiki-source-8451e67edb1540b343fed3ed
     resource: repo://openspec/changes/archive/2026-10-20-correct-the-completion-gate-records/design.md
   - id: openwiki-source-38af7bdd34d817fbd3c29077
     resource: repo://openspec/config.yaml
-  - id: openwiki-source-dbc74d28193fcb310b3e1626
-    resource: repo://tests/integration/BUILD.bazel
   - id: openwiki-source-b556aad9e4bffdbb4dc7c367
     resource: repo://tools/hooks/fixtures/failing_tool.sh
   - id: openwiki-source-f62aa9ed7021af1727946d31
@@ -32,10 +31,7 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-1182253f19cc7fc5a1a4410d
     resource: repo://tools/hooks/protect_generated.sh
-generated: { by: "claude-code", at: "2026-11-19T18:41:03.606Z" }
-verified:
-  - by: openwiki/0.5.1
-    at: 2026-11-19T19:25:05.306Z
+generated: { by: "codex", at: "2026-12-21T10:32:11.631Z" }
 ---
 
 # Development workflow
@@ -213,7 +209,7 @@ so bypassing is a stated decision rather than a quiet one.
 `AGENTS.md` carries the matching obligation in `## Before commit`: regenerate
 the wiki when the change touches anything the claims cite, and commit it with
 the change. That rule also carries its own correction, because the `## OpenWiki`
-section below it still names a scheduled workflow as what refreshes the wiki —
+section below it points to the documented wiki maintenance process —
 a paragraph inside the marker block OpenWiki owns and restores on every run, so
 the repository cannot hold an edit to it.
 

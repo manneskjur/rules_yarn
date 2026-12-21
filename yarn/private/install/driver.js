@@ -913,6 +913,28 @@ async function install(config) {
     }
     scripts[workspace] = installed.scripts[workspace];
   }
+  if (config.productionCache) {
+    fs.renameSync(path.join(work, "cache"), path.join(config.out, "production_cache"));
+    const destination = path.join(config.out, "production_project");
+    fs.mkdirSync(destination);
+    const paths = {};
+    let index = 0;
+    function copy(relative) {
+      const source = path.join(config.project, relative);
+      if (fs.statSync(source).isDirectory()) {
+        for (const name of fs.readdirSync(source).sort(byBytes)) {
+          copy(relative === "" ? name : relative + "/" + name);
+        }
+      } else {
+        const filename = "production_project/" + index++;
+        fs.copyFileSync(source, path.join(config.out, filename));
+        paths[filename] = relative;
+      }
+    }
+    copy("");
+    writeJson(path.join(config.out, "production_project.json"), paths);
+
+  }
   fs.rmSync(work, {recursive: true, force: true});
   return {
     errors: [],

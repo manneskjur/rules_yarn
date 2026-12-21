@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:4b2142ec432bd360583c39607815d0c55b88fa4a755391774a79770e87d838b2",
+  "pageVersion": "sha256:98dd62efd250b0fcca3d1952b8f1382d7b27de880f92aae06ef5f6f112d8ce66",
   "claims": [
     {
       "id": "claim_4937ff2c7dfc4c0bb7a1f0824afbd578",
@@ -163,20 +163,6 @@
       ]
     },
     {
-      "id": "claim_0241be774e5c468285be068704a8e41d",
-      "statement": "Only the root module may declare yarn.install, which is where the ruleset's dependency-installation guarantees come from.",
-      "evidence": [
-        {
-          "resource": "repo://README.md",
-          "version": "repo-file-v1:sha256:3fec3783a8a88498d9c16ff54f378cd16f292a5c3eec5c70d063aa9a7cd7372d"
-        },
-        {
-          "resource": "repo://yarn/private/extensions.bzl#L78-L130",
-          "version": "repo-lines-v1:sha256:f83c697cf33d488caaca1a6fb673dfc59ef39cc711af4d02d3058c6e72f9c029:eyJzZWxlY3RlZExpbmVDb3VudCI6NTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE5ZDUzOWVjMjgxZWU2OGFlYTk5M2I2ZTBiNDQ1ZmYxOGNjNjdmMzYzNzMwZWVjYTVmYTk2YmU1MWFhYWI4OGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJjYzI4NzkxYzMxOTA0MDUzMTY0MWNiMjZhZTFiYjY2ZmZmNzgwYjE3NzAzODhhMDBlZTAwYzhlZWU2MmM1ZjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQwYzVhMjcyZDY5Y2JkOWY2YjI4NTI2YzVhZTg4OGUzMmY2ZGIyMTc3MzZhN2IwMTdiYjA5OGRjZjg0ODYxZGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBmYjhmYjlkYTQwNTE4YjNhZTg2ZDhiOTllMzQ4NWUyYmZmYjIwMTdmMzZhZmFkZmMzZDAzZmY5MzVhZjE1YjkifQ"
-        }
-      ]
-    },
-    {
       "id": "claim_9f03165a20aa42ebb4832e095dc623ae",
       "statement": "release_prep.sh has release_docs.sh build rules_yarn-<tag>.docs.tar.gz, the starlark_doc_extract outputs built in an output base of its own by the registry's recipe, writing nothing to standard output, and source.template.json links it as docs_url.",
       "evidence": [
@@ -301,10 +287,20 @@
           "version": "repo-lines-v1:sha256:d05987e7660884fccd891f72691859b75662a37563c36fd892f905b0589ed16f:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDJiYzdkMmQwMGVlYWFjMWJhMDIzNjBkMzA2MTkyYzFhZjUwOTlhNmNhMTJlYzJlNDU4NDcyYmYzZmVhMTIzYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTBjYzQ3NmEwNWUwYzEwMzYyNTY2ZDhlYzM2NDAxZTE5Y2RiOTFlMWM3MWY5NjQzZjEzYmMzYzRhYjc0OGJjMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWQ5MGZmNTE2ZjRlMjk4NjljZGY1YWRlNGQ2YTc4YzY2OTA2NDNiNGU5YjhlZWM1M2Q0NjA2ODhhMzZlNmRhZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMGQyNGViNThkOGU3NmIyN2M5MDFiZDMzYjIyOTgxMDE0ZWVmNWI3M2FmYTQwMWUxNDlkOWZiYTA3NTBjY2JmMiJ9"
         }
       ]
+    },
+    {
+      "id": "claim_0d8e3ba8ccc44062a232a663ccd580c4",
+      "statement": "The ruleset currently accepts yarn.install declarations only from the root module.",
+      "evidence": [
+        {
+          "resource": "repo://yarn/private/extensions.bzl#L80-L146",
+          "version": "repo-lines-v1:sha256:e602806fb3e58a24a6a777855912cecccd30369d1ccab84eed99d82a9fee6b21:eyJzZWxlY3RlZExpbmVDb3VudCI6NjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE5ZDUzOWVjMjgxZWU2OGFlYTk5M2I2ZTBiNDQ1ZmYxOGNjNjdmMzYzNzMwZWVjYTVmYTk2YmU1MWFhYWI4OGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZmYzJjZjE1ZDE4MDA1M2EwMzZlMWQ2NjJjOTk5ODBiZDZhMGNiYThkNTBmM2RmN2Y0Mzk2YmQ3OGIxNDEzMDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQwYzVhMjcyZDY5Y2JkOWY2YjI4NTI2YzVhZTg4OGUzMmY2ZGIyMTc3MzZhN2IwMTdiYjA5OGRjZjg0ODYxZGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNmYTZiNGI5NTI1ZWYyNjAxNTkwYzEwNzhiMzk0ZDgxZjQ5ZDk5ZjI1NzgwNTQwNjI4MDc1MGYxYzBjMjEwYTYifQ"
+        }
+      ]
     }
   ],
   "verification": {
-    "by": "openwiki/0.5.1",
-    "at": "2026-11-28T19:02:08.499Z"
+    "by": "openwiki/0.11.0",
+    "at": "2026-12-21T10:32:11.631Z"
   }
 }

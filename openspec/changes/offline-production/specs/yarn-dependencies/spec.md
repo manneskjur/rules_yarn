@@ -1,0 +1,19 @@
+## ADDED Requirements
+
+### Requirement: Offline production archive
+
+The rules SHALL produce a platform-specific archive of the dependency paths, relative links, and executable bits written by Yarn's node-modules linker.
+
+#### Scenario: Reconstruct a focused workspace offline
+
+- GIVEN a pinned Yarn bundle and the inputs of a locked project
+- WHEN Bazel runs the production action twice without networking
+- THEN both archives contain the same bytes, including Yarn's workspace links
+- AND the action inputs exclude ordinary workspace source files
+
+#### Scenario: A shared install includes a Linux-only native build
+
+- GIVEN a locked install with an explicitly named native package
+- WHEN a macOS action needs only dependencies outside that package's closure
+- THEN Bazel can build the requested pure dependencies
+- AND a target requiring the native artifact fails with the package name and supported platform

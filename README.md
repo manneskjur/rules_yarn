@@ -604,7 +604,25 @@ Known limits:
 - Two named packages that depend on each other, directly or through other
   packages, form a cycle of actions, which Bazel refuses.
 
-### Production closures
+### Offline production archives
+
+Set `production_cache = True` on `yarn.install` to expose the staged manifests,
+lockfile and the checked Yarn cache as `@<install>//:production_inputs`.
+Set the install's `supported_architectures` to include every platform the
+archive actions will prepare. Pass that target, the pinned Yarn bundle, and
+the target OS, CPU and (on Linux) libc to
+`yarn_production_archive` from `//yarn:defs.bzl`. Set `workspaces` to the
+packages to focus. An empty list focuses all workspaces. A consumer can
+supply projected workspace manifests for a deployable package graph.
+Set `production = False` for consumers that need the focused workspace's
+development dependencies in the same hoisted layout.
+
+The archive contains root and workspace-local `node_modules` trees, including
+Yarn's relative links and executable modes. The consumer places the workspace
+files at the linked locations. Bazel runs focus without network or lifecycle
+scripts and can reuse the archive across source edits.
+
+## Production closures
 
 `production` names workspaces, by directory (`.` for the root), to give a
 production closure: exactly what `yarn workspaces focus <workspace>

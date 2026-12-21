@@ -1,4 +1,4 @@
-load("@parkrevil_rules_yarn//yarn:defs.bzl", "yarn_run_test")
+load("@parkrevil_rules_yarn//yarn:defs.bzl", "yarn_production_archive", "yarn_run_test")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load(":production.bzl", "production_manifest")
 load(":provider_root.bzl", "provider_root")
@@ -240,4 +240,23 @@ sh_test(
         "@nodejs//:node_bin",
     ],
     deps = ["@rules_shell//shell/runfiles"],
+)
+
+genrule(
+    name = "production_manifest_input",
+    srcs = ["package.json"],
+    outs = ["production-manifest.json"],
+    cmd = "cp $(location package.json) $@",
+)
+
+yarn_production_archive(
+    name = "offline_production",
+    architectures = {
+        "cpu": ["x64"],
+        "libc": ["glibc"],
+        "os": ["linux"],
+    },
+    install = "@npm_offline//:production_inputs",
+    manifests = {":production_manifest_input": "package.json"},
+    yarn = "@yarn",
 )
