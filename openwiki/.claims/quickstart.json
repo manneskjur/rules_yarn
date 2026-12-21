@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:1ebef04c0322bf31503a29574a82c1722dbc13d2f052ac5f970dcb487f19b238",
+  "pageVersion": "sha256:0db72148813cd0955d04930978c96e923019e896ba2728a54efee2b85d5c45b5",
   "claims": [
     {
       "id": "claim_1d0ab9af655c484f9776c3946e287216",
@@ -91,8 +91,8 @@
       "statement": "The ruleset exposes workspace package scripts and offline Yarn closures as Bazel actions.",
       "evidence": [
         {
-          "resource": "repo://yarn/defs.bzl#L4-L10",
-          "version": "repo-lines-v1:sha256:b40e955a8aec0ec29c5381924fe04ab6d12fe40757353e3984076ff11e1a6430:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWY3MTAxMmNjYjQ4NDFkYjlmZGIwMjQ1Yzc1NTgxZGU3MjcyNGNkYzM1MDJhY2Y1NTNiYzI0ZmUzOTY0ZmZmZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWY5ZTRhMDI3YTFhZGExZGExYTIxOGY5MzZlNWY1ZjM1MjA3YjljOWVkNzAwNjZkYWYyNzQ2ZWNhYTQwNjA0NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjE4M2QxNDhmMGQ4ZThiM2NjMjNkMjQzYjQ1NTA5MDQ5MTY0MGY3MGY2OGM2NWU0Y2M1OTM1MjFlMTExZDVmZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+          "resource": "repo://yarn/defs.bzl#L3-L4",
+          "version": "repo-lines-v1:sha256:2dc06ecf0ec8cfe70608f5a78a055f4c7bce11f6263a4a2474a756f116691650:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWY3MTAxMmNjYjQ4NDFkYjlmZGIwMjQ1Yzc1NTgxZGU3MjcyNGNkYzM1MDJhY2Y1NTNiYzI0ZmUzOTY0ZmZmZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTRlNjY0N2FhOWY5ZjZhNzZlNjNkNjk3MGU1YTQ2ZWQ3Y2Y5MzYxNWIzYjYzZGYzZmFkM2NmNThiYmRiYTE3NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjIsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjNjZjIyY2QwNzU2ZmYwYjU5YjIwYjY4MzM4ZTExOTkwYmI0ZDlhNzU4NTY3OGE3ZDlhMWFkMzExOTUwN2JlMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODZlNDNmZWQzNjNmZDY4ZjY4NTI1ZTQzMzljOTg4ZTdlOThmYzk0NDQwMjg1ODg5MmMzZjAxMTgxNjk5OGU0YSJ9"
         }
       ]
     },
@@ -109,6 +109,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-21T10:32:11.631Z"
+    "at": "2026-12-21T10:56:35.641Z"
   }
 }

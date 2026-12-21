@@ -3,7 +3,8 @@
 _NODE = Label("@rules_nodejs//nodejs:toolchain_type")
 _TAR = Label("@tar.bzl//tar/toolchain:type")
 
-OfflineProductionInputs = provider(
+OfflineProductionInputsInfo = provider(
+    doc = "The pinned project and Yarn cache used by an offline archive action.",
     fields = {
         "files": "Mapping from staging path to input file.",
         "plugins": "Project-relative paths to the project's Yarn plugins.",
@@ -18,7 +19,7 @@ def _inputs_impl(ctx):
     }
     files.update({"cache/" + file.basename: file for file in ctx.files.cache})
     files["settings.yml"] = ctx.file.settings
-    return [OfflineProductionInputs(
+    return [OfflineProductionInputsInfo(
         files = files,
         plugins = ctx.attr.plugins,
         requests = {
@@ -39,7 +40,7 @@ offline_production_inputs = rule(
 )
 
 def _archive_impl(ctx):
-    inputs = ctx.attr.install[OfflineProductionInputs]
+    inputs = ctx.attr.install[OfflineProductionInputsInfo]
     files = dict(inputs.files)
     manifests = {}
     for target, relative in ctx.attr.manifests.items():
@@ -98,7 +99,7 @@ yarn_production_archive = rule(
     doc = "Runs Yarn focus offline and archives the linked dependency paths. Development dependencies are excluded by default.",
     attrs = {
         "architectures": attr.string_list_dict(mandatory = True, doc = "Yarn supported architectures for this archive. Set os and cpu to the target platform and libc for Linux."),
-        "install": attr.label(mandatory = True, providers = [OfflineProductionInputs], doc = "The install repository's production_inputs target."),
+        "install": attr.label(mandatory = True, providers = [OfflineProductionInputsInfo], doc = "The install repository's production_inputs target."),
         "manifests": attr.label_keyed_string_dict(allow_files = True, doc = "Optional projected manifests, keyed by label with project-relative path as the value. Projections can only remove declared dependencies."),
         "production": attr.bool(default = True, doc = "Set to False to include development dependencies in the focused closure."),
         "workspaces": attr.string_list(doc = "Workspace package names to focus. Defaults to all workspaces."),

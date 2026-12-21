@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:e4c2368934d08928b4f07d0d1c8b32f90974baaa66368fef19cc04489ef2444a",
+  "pageVersion": "sha256:b4063dc83d82f8ce9b72881552123832aec4deb7d93a773c0051367ffc645131",
   "claims": [
     {
       "id": "claim_74d13eaef1554fd38d95617e4fd2dbb1",
@@ -129,8 +129,8 @@
       "statement": "The archive action uses Bazel's Node.js and BSD tar and accepts explicit architectures, workspaces and manifest projections.",
       "evidence": [
         {
-          "resource": "repo://yarn/private/install/offline_production.bzl#L41-L109",
-          "version": "repo-lines-v1:sha256:e6b96983faf154211cf94426a07fb361ec67085d6d43139b08fd9c9400d64d8b:eyJzZWxlY3RlZExpbmVDb3VudCI6NjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg5NjBiN2ZmNWVhNmQ0OTM2N2FlMDY1NDU2NTk0MTU0OWJiMTAwNTQ2MjFiZDQ3M2NmYzVjMDM0YTM0MjljYjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ2MGI4Mjc4ZmE5M2FhZDY1MzVlOWZhMWNkNzZlMzY4ZGM4MjA0Y2VhYTFmMjUwZGY3NWJiY2M2MDhlNjljMzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5YTYwY2YwNGYzZjg0N2MyOTg5N2FiNDAzMGE2Mjc1Y2QwZmMxMzJhY2MyMDgxYWYzOGFkMDMzZWJjZDI5NGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgifQ"
+          "resource": "repo://yarn/private/install/offline_production.bzl#L42-L110",
+          "version": "repo-lines-v1:sha256:f986908668881fb1460913256905ecc98e50e825b95abc72be5bd70ddeb3ba13:eyJzZWxlY3RlZExpbmVDb3VudCI6NjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg5NjBiN2ZmNWVhNmQ0OTM2N2FlMDY1NDU2NTk0MTU0OWJiMTAwNTQ2MjFiZDQ3M2NmYzVjMDM0YTM0MjljYjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ2MGI4Mjc4ZmE5M2FhZDY1MzVlOWZhMWNkNzZlMzY4ZGM4MjA0Y2VhYTFmMjUwZGY3NWJiY2M2MDhlNjljMzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5YTYwY2YwNGYzZjg0N2MyOTg5N2FiNDAzMGE2Mjc1Y2QwZmMxMzJhY2MyMDgxYWYzOGFkMDMzZWJjZDI5NGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgifQ"
         }
       ]
     },
@@ -157,6 +157,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-21T10:50:33.124Z"
+    "at": "2026-12-21T10:56:01.781Z"
   }
 }

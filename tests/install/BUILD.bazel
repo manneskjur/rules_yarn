@@ -424,8 +424,8 @@ sh_test(
         "YARN_JS=$(rlocationpath @yarn)",
     ],
     data = [
-        ":bsdtar",
         "offline_production_test.js",
+        ":bsdtar",
         "//yarn/private/install:offline_production.js",
         "@nodejs//:node_bin",
         "@yarn",
