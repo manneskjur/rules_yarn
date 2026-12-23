@@ -587,10 +587,11 @@ With no package named, the install uses no C/C++ or Python toolchain at all.
 
 Known limits:
 
-- Linux only: on any other host, naming a package for building fails,
-  naming the package. A Linux host asked for another target platform fails
-  earlier, resolving the Node.js toolchain, since its toolchains are for one
-  platform.
+- Linux only: on any other host, a target that holds a package named for
+  building fails when it is built, naming the package. The others build, so
+  work that reaches no native module goes on there. A Linux host asked for
+  another target platform fails earlier, resolving the Node.js toolchain,
+  since its toolchains are for one platform.
 - The module is built for the Node.js toolchain's ABI, and loads only in a
   Node.js with that ABI.
 - The Makefiles node-gyp writes run the host's shell and coreutils (`sh`,

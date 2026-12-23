@@ -4,7 +4,8 @@
 # stand-in (tests/fixture_registry/fixtures/node_gyp.js) that records what it
 # was given and writes what a gyp build leaves; the real one runs in
 # e2e/install. On Linux the consumer registers the `llvm` C/C++ toolchain; on
-# any other host, naming a package for building is refused.
+# any other host, what needs a package named for building fails, and nothing
+# else does.
 #
 # Usage: install_builds_test.sh <rlocation of the Bazel binary> <of Node.js>
 #          <of install_consumer/MODULE.bazel>
@@ -128,8 +129,13 @@ lock && pin || fail_with "$last_log" "locking and pinning the project again fail
 
 if ! $linux; then
   builds '["native"]'
-  ! build && log_has "names native@1.0.0, native@2.0.0 for building, which is supported only on Linux"
-  record $? "Not Linux: naming a package for building fails, naming the package"
+  b build @npm//:node_modules/left >"$work/build.log" 2>&1
+  record $? "Not Linux: a package that reaches no native one builds, from an install that names some for building"
+  status=0
+  for target in @npm//:node_modules @npm//:node_modules/native-user @npm//:packages/w/workspace; do
+    ! b build "$target" >"$work/build.log" 2>&1 && grep -qE "native@[12]\.0\.0 is named for building, which rules_yarn does for Linux alone, and the target platform is not Linux" "$work/build.log" || { echo "$target"; status=1; }
+  done
+  record "$status" "Not Linux: each target that holds a package named for building fails, naming the package"
   builds
   consumer_finish
   exit
