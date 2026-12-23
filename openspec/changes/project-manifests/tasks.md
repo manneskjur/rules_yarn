@@ -6,4 +6,4 @@
 - [x] 1.4 `e2e/install`: an archive given a manifest whose `scripts` differ.
 - [x] 1.5 Independent review; findings checked against a failing test.
   - 2026-12-24: an archive given a manifest for a workspace whose `package.json` is in `plugin_inputs` failed, the one projected and the other whole; a case failed and passes. No test had a plugin read a field; one now does, in the install, the pin target and the archives. The pin target could not stage a read-only `package.json`, and an empty one, which Yarn takes, stopped the fetch; unit tests cover both.
-- [ ] 1.6 Full gate and CI.
+- [x] 1.6 Full gate: the four roots and all 27 integration tests on macOS (2026-12-24).

@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts �
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T20:37:19.287Z
+    at: 2026-12-23T20:40:17.587Z
 sources:
   - id: openwiki-source-6baa3bd517a8e6434ec03836
     resource: repo://e2e/install/BUILD.bazel
@@ -65,6 +65,8 @@ sources:
     resource: repo://tests/integration/install_pin_file_test.sh
   - id: openwiki-source-69f69e286af84c142fbcc7cf
     resource: repo://tests/integration/install_plugins_test.sh
+  - id: openwiki-source-6584b7cfe049162746e781bb
+    resource: repo://tests/integration/install_projection_test.sh
   - id: openwiki-source-bbb5bcd1f33855c01068e6e3
     resource: repo://tests/integration/install_refusals_test.sh
   - id: openwiki-source-922de84fd4dc63d2d7137214
@@ -109,6 +111,10 @@ sources:
     resource: repo://yarn/private/install/plugin.cjs
   - id: openwiki-source-4946fe38c1280de2010c6ba7
     resource: repo://yarn/private/install/production.js
+  - id: openwiki-source-632a20b96f86d64d1e5767a5
+    resource: repo://yarn/private/install/project_repository.bzl
+  - id: openwiki-source-749fc1901ac12c63ef7bd85f
+    resource: repo://yarn/private/install/project.js
   - id: openwiki-source-6da6376cacb3a4c5f3725a78
     resource: repo://yarn/private/install/repository.bzl
   - id: openwiki-source-2e245e3b3302b17bbd848ae8
@@ -127,7 +133,7 @@ sources:
     resource: repo://yarn/private/native/native.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-23T20:37:19.287Z" }
+generated: { by: "claude-code", at: "2026-12-23T20:40:17.587Z" }
 ---
 
 # Installing a project's dependencies
@@ -148,10 +154,11 @@ result.
 
 | Step | Owner | Output |
 | --- | --- | --- |
-| Which installs exist, one repository per pinned file | `yarn/private/extensions.bzl` | `yarn_tarball` and `yarn_pinned_file` repositories, and one `yarn_pin_repository` and one `yarn_install_repository` per install |
+| Which installs exist, one repository per pinned file | `yarn/private/extensions.bzl` | `yarn_tarball` and `yarn_pinned_file` repositories, and one `yarn_pin_repository`, one `yarn_project_repository` and one `yarn_install_repository` per install |
 | Fetching one tarball by its pinned integrity | `yarn/private/install/tarball.bzl` | `package.tgz` |
 | Fetching one project plugin or plugin request by its pinned SHA-256 | `yarn/private/install/pinned_file.bzl` | the file, or for an optional one a status |
-| Finding the workspaces and staging the project's inputs | `yarn/private/install/stage.bzl`, for the install and the pin target alike | the staged project, or refusals |
+| Finding the workspaces and writing each `package.json`, whole and with only the fields an install reads | `yarn/private/install/project_repository.bzl`, with `driver.js` and `project.js` | the repository `<name>___project`, or refusals |
+| Staging the project's inputs | `yarn/private/install/stage.bzl`, for the install and the pin target alike | the staged project, or refusals |
 | Laying the project out and generating the targets | `yarn/private/install/repository.bzl` and `driver.js` | `layout.json`, a manifest or an archive per package, a generated `BUILD.bazel` |
 | Reading and checking the project inside Yarn | `yarn/private/install/plugin.cjs` and `check.js`, a Yarn plugin the driver loads | the refusals, the tarballs to fetch, the installed layout |
 | Turning the layout into artifacts | `yarn/private/install/node_modules.bzl` | one directory artifact per package, one symlink artifact per link |
@@ -193,7 +200,8 @@ as npm and pnpm lockfiles record theirs.
 The pin target is a `yarn_binary` in a repository of its own, which depends
 on no pinned file, so it builds even when a pin is stale or the install
 cannot be fetched. It stages the project with the install's own code, so it
-refuses the same workspaces and patches with the same message.
+refuses the same workspaces and patches with the same message, and Yarn sees the
+same fields of each `package.json` there.
 
 ## Step 2 — one repository per tarball
 
@@ -215,10 +223,40 @@ the file, so writing it re-runs the extension.
 
 ## Step 3 — checking and laying out
 
-The install repository copies the project's declared inputs into a staged
-project — the root `package.json`, `yarn.lock`, each workspace's
-`package.json`, each patch file, each file in `plugin_inputs` — and watches
-each, so changing any of them installs again. The project's `.yarnrc.yml`, if
+### What installs again
+
+Bazel fetches a repository again when a file it watched changes at all; it
+cannot watch part of a file. So a repository of its own, `<name>___project`,
+stands between the checkout and the install. It finds the workspaces, watches
+their manifests and every place a workspace could appear, and writes each
+`package.json` twice: whole, and with only the fields Yarn resolves, links and
+lays a project out by. `project.js` lists those fields. Of the manifests,
+the install watches only what this repository wrote, and any that `plugin_inputs`
+names. An edit of `scripts`, `exports` or `sideEffects`, or
+of the file's layout, leaves the projected file as it was, so it starts Yarn
+once to find the workspaces and installs nothing. An edit of `version`, a
+dependency or another listed field installs again.
+
+The pin target and the offline archives read the same projection. Package
+scripts do not: `yarn_run` and `yarn_run_test` have the whole files, and take
+the script names from this repository too, so a new script needs no install.
+
+A Yarn plugin of the project may read a field that is not listed. It finds the
+field missing unless one of two attributes provides it:
+
+- `manifest_fields` names further fields to keep in every workspace's manifest;
+- `plugin_inputs` may name a workspace's `package.json`, which is then staged
+  whole, so any edit of it installs again.
+
+The list of fields was read from Yarn 4.18.0's source. A later Yarn could read
+another, so adding a Yarn version has to check it.
+
+### Staging and running the driver
+
+The install repository copies the project's inputs into a staged
+project — `yarn.lock`, each patch file, each file in `plugin_inputs`, and the
+root's and each workspace's `package.json` as `<name>___project` projected it —
+and watches each, so changing any of them installs again. The project's `.yarnrc.yml`, if
 there is one, is copied beside the staged project and watched, and the pin file
 is watched where it is. The repository also watches the driver and
 every module the driver loads, because changing only JavaScript in a
@@ -229,7 +267,9 @@ reason. Bazel's whole environment is removed before the driver runs.
 
 The driver has four modes, run in this order: `workspaces` finds the
 project's workspaces, `plugins` lists the Yarn plugins its configuration
-loads, `plan` checks it, and `install` lays it out.
+loads, `plan` checks it, and `install` lays it out. The first runs in
+`<name>___project`, and in the pin repository for the pin target; the install
+repository runs the other three.
 
 ### The project is read by Yarn itself
 
@@ -247,7 +287,7 @@ Yarn find them from the root `package.json`, as `Project.find` does, with none
 of the checkout's configuration read. A workspace outside the project is
 refused.
 
-An install must also notice a workspace that appears later. For each
+A workspace that appears later must be noticed too. For each
 `workspaces` pattern, `stage.bzl` watches the listing of every directory a
 glob segment could enter and the `package.json` of every directory it could
 match, whether or not it exists. A symbolic link to a directory anywhere a
@@ -259,7 +299,8 @@ file below them.
 
 A refused workspace or patch fails the fetch itself rather than becoming an
 error target. So does a manifest or a lockfile Yarn cannot read, since finding
-the workspaces reads both. Bazel keeps no failed fetch, so the next build stages again.
+the workspaces reads both; but when only `yarn.lock` has changed since they were found,
+the install reads it first and reports it as an error target. Bazel keeps no failed fetch, so the next build stages again.
 
 ### Plan
 
@@ -476,7 +517,7 @@ tarball bsdtar and Yarn extract differently — it keeps an archive of Yarn's
 tree. Extraction, normalisation, manifest and comparison live in one
 module, `extract.js`, which the build action runs too. `layout.json`, version
 6, records each package's source, the links, the `.bin` entries, each direct
-dependency's reach and each scope, each workspace's script names, the
+dependency's reach and each scope, the workspaces each workspace reaches, the
 architecture set and the Yarn and Node.js versions.
 
 ### When an install is reused
@@ -587,7 +628,9 @@ A project's `.yarnrc.yml` may list Yarn plugins. The install loads none by
 default: a listed plugin fails the install, naming the attribute that would
 enable it. `local_plugins` admits plugins whose file is in the project, and
 `external_plugins` those Yarn would download, from a file pinned by SHA-256.
-Files the plugins read are named in `plugin_inputs`.
+Files the plugins read are named in `plugin_inputs`, and fields of a
+`package.json` that an install does not read in `manifest_fields`; see [What
+installs again](#what-installs-again).
 
 A plugin may ask the network for something while Yarn resolves, as the
 Backstage plugin does for its release manifest. The pin target records those
@@ -666,8 +709,15 @@ as a closure's focus does. It holds every resolution to `yarn.lock` and each
 cached package to its checksum there. `yarn.lock` has no checksum for a package that
 only some platforms use; what holds those is the integrity Bazel checks each
 tarball against when it downloads it. Entries are written without times or owners, so equal
-inputs give equal bytes. `manifests` replaces a workspace's `package.json`
-with one that may only leave dependencies out.
+inputs give equal bytes.
+
+`manifests` replaces a workspace's `package.json` with one that may only leave
+dependencies out. Only the fields an install reads, and those in
+`manifest_fields`, are compared: an action of its own, `YarnProjectManifest`,
+projects the given file first, so an edit of any other field makes no archive
+again. Where `plugin_inputs` names the workspace's `package.json`, the given
+file is used whole, and a difference in any field but a dependency left out
+fails the build.
 
 A closure suits a rule that places each package itself, such as one image
 layer per package. An archive is one file, rewritten whole when a dependency
