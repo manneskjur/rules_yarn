@@ -2,7 +2,7 @@
 
 ### Requirement: Native builds
 
-On Linux, installation SHALL build the native module of each package the install declaration names for building, by running that package's locked node-gyp in an action whose Python, make, C/C++ toolchain and Node.js headers all come from Bazel, and SHALL NOT run the package's own lifecycle scripts. The built package SHALL replace the package's store directory for every target that holds it, and SHALL keep what gyp produced in `build/Release` without its object files, dependency files or Makefiles. A named package that is not installed, is a workspace or a `link:` directory, has no locked `node-gyp` dependency, has no `binding.gyp`, or has a lifecycle script other than none, `node-gyp rebuild` or `prebuild-install || node-gyp rebuild` (with `--release` the only node-gyp flag) SHALL be refused, naming it and the reason. On any target platform other than Linux a target that holds a named package SHALL fail when it is built, naming the package and why, and a target that holds none SHALL build. With no package named, the install SHALL resolve no C/C++ or Python toolchain.
+On Linux, installation SHALL build the native module of each package the install declaration names for building, by running that package's locked node-gyp in an action whose Python, make, C/C++ toolchain and Node.js headers all come from Bazel, and SHALL NOT run the package's own lifecycle scripts. The built package SHALL replace the package's store directory for every target that holds it, and SHALL keep what gyp produced in `build/Release` without its object files, dependency files or Makefiles. A named package that is not installed, is a workspace or a `link:` directory, has no locked `node-gyp` dependency, has no `binding.gyp`, or has a lifecycle script other than none, `node-gyp rebuild` or `prebuild-install || node-gyp rebuild` (with `--release` the only node-gyp flag) SHALL be refused, naming it and the reason. The action SHALL run on an execution platform of the target platform's operating system and CPU. Where none is registered, or the target platform is not Linux, a target that holds a named package SHALL fail when it is built, naming the package, the target platform and what to do, and a target that holds none SHALL build. With no package named, the install SHALL resolve no C/C++ or Python toolchain.
 
 #### Scenario: Named package builds
 - **WHEN** the install names `better-sqlite3` for building on Linux, with a C/C++ toolchain registered
@@ -38,7 +38,15 @@ On Linux, installation SHALL build the native module of each package the install
 
 #### Scenario: Not Linux
 - **WHEN** an install names a package for building, the target platform is not Linux, and a dependency that does not reach the package is built, and one that does
-- **THEN** the first builds, and the second fails, naming the package and saying that it is built for Linux alone
+- **THEN** the first builds, and the second fails, naming the package and the target platform and saying that it is built for Linux alone
+
+#### Scenario: Linux target with nowhere to build
+- **WHEN** the target platform is Linux on another CPU than the host's, no execution platform of that CPU is registered, and a dependency that does not reach a named package is built, and one that does
+- **THEN** the first builds, and the second fails, naming the package and the target platform and saying where it can be built
+
+#### Scenario: Linux executor among others
+- **WHEN** a macOS execution platform and one of Linux on another CPU are registered before one of the target platform's
+- **THEN** the node-gyp action's execution platform is the target platform's, and it runs that platform's Node.js
 
 #### Scenario: Named package that cannot be built
 - **WHEN** a name given for building matches no installed package, or a workspace, or a `link:` directory, or a package without a locked `node-gyp`, without `binding.gyp`, or with a lifecycle script that does more than node-gyp

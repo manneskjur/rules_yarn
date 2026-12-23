@@ -1,9 +1,14 @@
 "use strict";
 // The driver's check, after Yarn has laid the tree out, that a package named
-// for building can be built by node-gyp alone.
+// for building can be built by node-gyp alone, and the build's own, that it runs
+// on the platform it is for.
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const cp = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 const {buildErrors} = require("../../yarn/private/install/builds.js");
 
 // Yarn's decision for native@1.0.0 with these lifecycle scripts, as the
@@ -77,4 +82,13 @@ test("a package not compatible with every supported architecture is refused, nam
   const message = "native@1.0.0 is not compatible with every architecture the install supports (not with linux-arm64-glibc, linux-arm64-musl), so Yarn would build it for some targets and not others, and the build does not choose among them; narrow `supported_architectures` or remove it from `build`";
   assert.deepEqual(buildErrors("native@1.0.0", {...decided({install: "node-gyp rebuild"}), incompatible: ["linux-arm64-glibc", "linux-arm64-musl"]}), [message]);
   assert.deepEqual(buildErrors("native@1.0.0", {bindingGyp: true, incompatible: ["linux-arm64-glibc", "linux-arm64-musl"], skipped: "anything"}), [message]);
+});
+
+test("a build run on another platform than the one it is for is refused before node-gyp runs", () => {
+  const dir = fs.mkdtempSync(path.join(process.env.TEST_TMPDIR ?? os.tmpdir(), "build-"));
+  const config = path.join(dir, "config.json");
+  fs.writeFileSync(config, JSON.stringify({name: "native@1.0.0", arch: "other"}));
+  const result = cp.spawnSync(process.execPath, [require.resolve("../../yarn/private/install/build.js"), config], {encoding: "utf8"});
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr, `building native@1.0.0: it is for linux-other, and node-gyp, which builds for the platform it runs on, was run on ${process.platform}-${process.arch}\n`);
 });

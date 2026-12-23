@@ -587,11 +587,35 @@ With no package named, the install uses no C/C++ or Python toolchain at all.
 
 Known limits:
 
-- Linux only: on any other host, a target that holds a package named for
-  building fails when it is built, naming the package. The others build, so
-  work that reaches no native module goes on there. A Linux host asked for
-  another target platform fails earlier, resolving the Node.js toolchain,
-  since its toolchains are for one platform.
+- Linux on x86_64 or aarch64 only, and only on an execution platform of the
+  target's operating system and CPU, since node-gyp builds for the Node.js that
+  runs it. Bazel takes such a platform when one is registered, wherever it is
+  in the list, and you register nothing else for it: on macOS, with a Linux
+  remote executor's platform registered and `--platforms` naming one like it,
+  the build runs there. When none is, or the target platform is not Linux, a
+  target that holds a package named for building fails when it is built, naming
+  the package, the target platform and what to do. So does a build for Linux
+  arm64 whose only Linux executors are x86_64. The others build, so work that
+  reaches no native module goes on.
+- That execution platform needs a registered C/C++ toolchain that runs on it
+  and builds for it. Without one, every target of the install fails, with
+  Bazel's message that no matching toolchain was found, since GNU make is built
+  with it too.
+- Such a target is not skipped, so `bazel test //...` on macOS reports it as
+  failed. To have it skipped, say on each target of yours that reaches a native
+  package that it is for Linux:
+
+  ```starlark
+  yarn_run_test(
+      name = "test",
+      target_compatible_with = ["@platforms//os:linux"],
+      # ...
+  )
+  ```
+
+  A target for each native package, which would have Bazel skip these by
+  itself, is planned, and so are builds for another CPU. The OpenSpec change
+  `fail-native-builds-when-run` records both.
 - The module is built for the Node.js toolchain's ABI, and loads only in a
   Node.js with that ABI.
 - The Makefiles node-gyp writes run the host's shell and coreutils (`sh`,

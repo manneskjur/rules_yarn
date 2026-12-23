@@ -22,12 +22,18 @@ bazel_dep(name = "tar.bzl", version = "0.10.9")
 # What yarn_node_modules_built, used only when an install names packages for
 # building, needs: the C/C++ toolchain API and its toolchain type, rules_python's
 # exec-tools toolchain type (PyExecToolsInfo.exec_runtime, first in 1.9.0),
-# GNU make built from source, and the Linux constraint it checks. The consumer
-# registers the C/C++ toolchain.
+# GNU make built from source, and the constraints of the platforms it builds on.
+# The consumer registers the C/C++ toolchain.
 bazel_dep(name = "make", version = "4.4.1.bcr.3")
 bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "rules_cc", version = "0.2.17")
 bazel_dep(name = "rules_python", version = "1.9.0")
+
+# Which platforms build a native module: each for itself.
+register_toolchains(
+    "//yarn/private/native:linux_arm64_toolchain",
+    "//yarn/private/native:linux_x64_toolchain",
+)
 
 bazel_dep(name = "rules_testing", version = "0.9.0", dev_dependency = True)
 
