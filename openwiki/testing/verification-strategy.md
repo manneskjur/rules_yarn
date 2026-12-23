@@ -110,10 +110,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-23T16:08:39.131Z" }
+generated: { by: "claude-code", at: "2026-12-23T16:32:18.244Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T16:08:39.131Z
+    at: 2026-12-23T16:32:18.244Z
 ---
 
 # Verification strategy
@@ -222,9 +222,9 @@ Yarn, or the host's bsdtar from `tar.bzl`.
 | `hoisted_test` | the hoisted layout, its refusals, its content digests and its listing |
 | `offline_production_test` | an archive's contents, its bytes being the same each time, no scripts run, and what fails it |
 | `layout_test` | links and `.bin` entries derived from what the plugin reports, compared with the links Yarn itself wrote for captured projects; each direct dependency's store packages and `.bin` entries, through cycles, scopes and workspaces; a link a target name cannot hold refused |
-| `yarnrc_test` | which settings are carried, and the YAML cases reviews found, each stating what Yarn reads |
+| `yarnrc_test` | which settings are carried, a limit on Yarn's work left out when the environment sets it, and the YAML cases reviews found, each stating what Yarn reads |
 | `yarnrc_yarn_test` | the pinned Yarn's own effective configuration: the same carried values from the project's file and from the file the driver writes |
-| `driver_test` | errors reported instead of thrown, the settings the install fixes, the host an install is for and when it may be reused, and paths kept out of messages |
+| `driver_test` | errors reported instead of thrown, a Yarn ended by a signal reported with the signal, the settings the install fixes, the host an install is for and when it may be reused, and paths kept out of messages |
 | `extract_test` | extracting with the host's bsdtar, normalising, the manifest and its comparison, case and Unicode-normalisation collisions, and the build action's check failing on a manifest that is not the tarball's |
 | `watched_test` | the repository rule watching every module the driver loads; the pin target and the archive action given every module their programs load |
 
@@ -367,7 +367,7 @@ they wrote, so when a chain of them stops, the failing step's log is printed.
 | `install_fetching_test` | the first pin; the host's platform package only, under the planted configuration; a scoped package; nothing changed installs nothing; a lockfile change and a pin-only change install again; a new version is installed; named architectures |
 | `install_tarballs_test` | plain packages extracted at build time with no archive kept; nine tarballs shaped the way some registry tarballs are — directories without an execute bit, a mode-0000 file, a hard link, a contiguous file, an absolute path, a `./package/` prefix, a `..` entry, a FIFO, and, where the filesystem keeps case apart, names differing only by case — each installing Yarn's tree, the first two from their tarballs and the rest from archives |
 | `install_targets_test` | building one dependency's target builds only its package's directory; a cycle held whole by one package's target; a scope's target holding both its packages; a dependency cycle and a file named `col:on.js` used from an action in the host's own sandbox |
-| `install_refusals_test` | integrity, checksum, unreadable-configuration, out-of-date-lockfile and link refusals; no dependency's target after a failed install; `packageExtensions` and the immutable install; a changed checksum on a patched entry; a patch outside the project |
+| `install_refusals_test` | integrity, checksum, unreadable-configuration, out-of-date-lockfile and link refusals; a limit on Yarn's work from an environment variable left out, and said so; no dependency's target after a failed install; `packageExtensions` and the immutable install; a changed checksum on a patched entry; a patch outside the project |
 | `install_pin_file_test` | a malformed and a missing pin file repaired through `:pin`; the lockfile's checksum being the digest of Yarn's cache archive, not of the tarball the pin records; the pin target run from a copy of its runfiles; a temporary directory inside the checkout, or below another configuration file, refused |
 | `install_host_test` | a poisoned `node`, `yarn` and `corepack` first on the `PATH` repository rules see; the host home, its Yarn global folder included, unchanged in content and metadata; a plugin outside the project refused and not loaded, and a project proxy seeing nothing |
 | `install_downloader_test` | a cold fetch from the repository cache with the registry blocked; credentials from a credential helper and from `.netrc` |
