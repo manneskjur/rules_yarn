@@ -594,7 +594,11 @@ Known limits:
   runs it. Bazel takes such a platform when one is registered, wherever it is
   in the list, and you register nothing else for it: on macOS, with a Linux
   remote executor's platform registered and `--platforms` naming one like it,
-  the build runs there. When none is, or the target platform is not Linux, a
+  the build runs there. That rests on how Bazel ranks execution platforms, by
+  how many of an action's optional toolchains each has
+  (`countToolchainsOnPlatform` in its `ToolchainResolutionFunction.java`, read
+  at 8.3.0 and 9.2.0), which its documentation does not promise; a test checks
+  it on both versions. When none is, or the target platform is not Linux, a
   target that holds a package named for building fails when it is built, naming
   the package, the target platform and what to do. So does a build for Linux
   arm64 whose only Linux executors are x86_64. The others build, so work that

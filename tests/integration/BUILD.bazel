@@ -180,7 +180,9 @@ sh_library(
 # install_reproducible_test, since 8.3.0's repository contents cache keys
 # neither the host's system nor its CPU, install_discovery_test, since what
 # fetches again rests on Bazel's watching of files and directory listings,
-# install_builds_test, since where node-gyp runs rests on toolchain resolution,
+# install_builds_test, since where node-gyp runs rests on how Bazel ranks
+# platforms by their optional toolchains, which it does not document, so this one
+# stays whatever the other version is,
 # and production_archive_test, since what configurations share rests on path
 # mapping, which is experimental.
 [

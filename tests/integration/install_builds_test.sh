@@ -162,6 +162,7 @@ refused() {
 $linux || refused "A target that is not Linux" "which rules_yarn does for Linux alone, and the target platform, @@(platforms//host:host|bazel_tools//tools:host_platform), is not Linux\. Build it for a Linux platform"
 refused "A Linux target of another CPU than the host's" "which is done on the operating system and CPU it is for, and for the target platform, @@//:linux_$other, no registered execution platform is .*\. Build it on a Linux host" "--platforms=//:linux_$other"
 $linux || refused "A Linux target whose only Linux executor has another CPU" "which is done on the operating system and CPU it is for, and for the target platform, @@//:linux_$cpu, no registered execution platform is .*\. Build it on a Linux host" "--platforms=//:linux_$cpu" "--extra_execution_platforms=@platforms//host,//:linux_$other"
+refused "A Linux executor with no Python toolchain" "and no Python toolchain is registered that runs on Linux on the CPU of the target platform, @@//:linux_$cpu, and builds for it" "--platforms=//:linux_$cpu" "--extra_execution_platforms=@platforms//host,//:linux_$cpu" "--@@rules_python+//python/config_settings:exec_tools_toolchain=disabled"
 
 # The other platforms come first, as a macOS host with a Linux remote executor
 # may have them, and the toolchain builds for Linux on each.
