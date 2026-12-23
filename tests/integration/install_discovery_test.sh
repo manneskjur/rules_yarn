@@ -2,9 +2,9 @@
 # yarn.install's workspaces, which Yarn discovers and no attribute lists:
 # globs over two directory trees, one of them two levels deep, and a
 # workspace's own workspaces; and fetching again when a workspace appears,
-# disappears or has its manifest edited, while an edit nothing could make a
-# workspace of fetches nothing. Run under 9.2.0 and, as
-# install_discovery_bazel_8_test, under 8.3.0.
+# disappears, while an edit nothing could make a workspace of fetches nothing,
+# and an edit of a workspace's scripts gives their names without fetching. Run
+# under 9.2.0 and, as install_discovery_bazel_8_test, under 8.3.0.
 #
 # A workspace always has a lockfile entry, so a change that adds or removes
 # one changes yarn.lock too, which fetches again by itself. So each case first
@@ -68,7 +68,6 @@ next_lockfile() {
 }
 # The install repository's workspace targets, by label, sorted.
 workspace_targets() { b query "attr(name, 'workspace\$', @npm//:all)" 2>"$work/query.log" | sed "s|^@@[^/]*//|@npm//|" | LC_ALL=C sort; }
-generated() { cat "$output_base/external/$npm_repo/BUILD.bazel"; }
 
 last_log="$work/lock.log"
 b run //:yarn -- --cwd "$p" install --mode=update-lockfile >"$last_log" 2>&1 || fail_with "$last_log" "locking the project failed"
@@ -158,8 +157,9 @@ echo
 echo "# a workspace's manifest is edited"
 
 edit "$p/plugins/search/node/package.json" "(s) => s.replace('\"version\": \"1.0.0\"', '\"version\": \"1.0.0\", \"scripts\": {\"discovered-script\": \"true\"}')"
-build && generated | grep -qF '"plugins/search/node": ["discovered-script"]'
-record $? "A workspace's manifest edited without a lockfile change: the next build fetches again and takes its scripts"
+t0=$(layout_time)
+build && grep -qF '"discovered-script"' "$output_base/external/${npm_repo}___project/scripts.bzl" && [ "$(layout_time)" = "$t0" ]
+record $? "A workspace's scripts edited: the next build has their names, and installs nothing again"
 
 echo
 echo "# workspaces the install cannot watch"

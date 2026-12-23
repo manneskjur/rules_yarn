@@ -49,8 +49,11 @@ genrule(
 [
     yarn_production_archive(
         name = name,
-        architectures = {"cpu": ["x64"], "libc": ["glibc"], "os": ["linux"]},
         install = "@npm//:production_inputs",
+        libc = select({
+            "@platforms//os:linux": "glibc",
+            "//conditions:default": "",
+        }),
         manifests = manifests,
         yarn = "@yarn",
     )
@@ -68,7 +71,8 @@ yarn_run(
 )
 BUILD
 printf 'exports_files(["package.json"], visibility = ["//visibility:public"])\n' | tee "$ws/packages/lib/BUILD.bazel" >>"$ws/packages/app/BUILD.bazel"
-edit "$ws/MODULE.bazel" "(s) => s.replace('yarnrc = ', 'production_cache = True,\n    sources = \"//:sources\",\n    yarnrc = ')"
+edit "$ws/MODULE.bazel" "(s) => s.replace('yarnrc = ', 'production_cache = True,\n    sources = \"//:sources\",\n    yarnrc = ').replace('bazel_dep(name = \"rules_nodejs\"', 'bazel_dep(name = \"platforms\", version = \"1.1.0\")\nbazel_dep(name = \"rules_nodejs\"')"
+architectures '{"os": ["linux", "darwin"], "cpu": ["x64", "arm64"], "libc": ["glibc"]}'
 lock && pin || fail_with "$last_log" "locking and pinning the project failed"
 
 targets=(//:archive //:archive_override //packages/app:hello)
@@ -104,13 +108,14 @@ edit "$lib" "(s) => s.replace('1.0.0', '1.0.1')"
 all && installs && [ "$(ran | cut -d' ' -f1)" = 2 ]
 record $? "A version: the install and both archives"
 edit "$app" "(s) => s.replace('\"dependencies\"', '\"dependenciesMeta\": {\"right\": {\"built\": false}}, \"dependencies\"')"
-! all && log_has 'yarn.install(name = "npm") cannot install the project' && log_has 'dependenciesMeta'
+! build && log_has 'yarn.install(name = "npm") cannot install the project' && log_has 'dependenciesMeta'
 record $? "dependenciesMeta, which yarn.lock records and does not have: the install refuses it"
 edit "$app" "(s) => s.replace('\"dependenciesMeta\": {\"right\": {\"built\": false}}, ', '')"
-edit "$app" "(s) => s.replace(', \"right\": \"1.0.0\"', '')"
-! all && log_has 'yarn.install(name = "npm") cannot install the project'
+# As JSON, whose layout Yarn changes as it locks.
+edit "$app" "(s) => { const m = JSON.parse(s); delete m.dependencies.right; return JSON.stringify(m, null, 2) + '\\n'; }"
+! build && log_has 'yarn.install(name = "npm") cannot install the project'
 record $? "A dependency yarn.lock still has: the install refuses it"
-edit "$app" "(s) => s.replace('\"lib\": \"workspace:*\"', '\"lib\": \"workspace:*\", \"right\": \"1.0.0\"')"
+edit "$app" "(s) => { const m = JSON.parse(s); m.dependencies.right = '1.0.0'; return JSON.stringify(m, null, 2) + '\\n'; }"
 all && installs
 record $? "The dependency put back: installs"
 

@@ -82,6 +82,9 @@ so do the runfiles and output paths built from them.
   the attribute, until you enable the kind of plugin it lists
   (`local_plugins` or `external_plugins`; see [Project
   plugins](#project-plugins)), then run the pin target again.
+- A project whose Yarn plugins read a field of a `package.json` that Yarn does
+  not install by must name it in `manifest_fields`; see [What installs
+  again](#what-installs-again).
 
 ## Usage
 
@@ -236,9 +239,11 @@ manifests and `yarn.lock`, so a lockfile Yarn cannot read fails discovery
 with Yarn's reason. Each workspace has its targets, `production` names them
 by directory, and they are what Yarn installs.
 
-Adding, removing, moving or editing a workspace fetches again. Each
-workspace's `package.json` is a recorded input of the install, and so is
-every place a workspace could appear. For each pattern, after expanding its
+Adding, removing or moving a workspace is seen by the next build, and so is an
+edit of its `package.json`; what that then installs again is under [What
+installs again](#what-installs-again). Every place a workspace could appear is
+watched, and a change there discovers the workspaces again, which starts Yarn
+once and downloads nothing. For each pattern, after expanding its
 braces as Yarn's glob (fast-glob) does: the directories its literal leading
 segments name are followed one by one, each watched for appearing if it does
 not exist; from there, the listing (names only, not contents) of each
@@ -249,23 +254,23 @@ exists. So `packages/*` watches the listing of `packages` and each
 `packages/<name>/package.json`, and `plugins/*/*` the listings of `plugins`
 and of each directory in it.
 
-What else that costs:
+What that costs:
 
-- Adding or removing any entry in a listed directory fetches again, even a
+- Adding or removing any entry in a listed directory discovers again, even a
   file, since the listing changes. For `packages/*` that is only entries
   directly in `packages`; for `packages/**` it is any entry anywhere in the
   tree, outside the directories named below.
 - A file in a listed directory is watched too, so that it becoming a
-  directory of the same name, which leaves the listing as it was, fetches
-  again. At a level the glob only matches (`packages/README` for
-  `packages/*`), that is its `README/package.json`, and editing it fetches
+  directory of the same name, which leaves the listing as it was, is seen.
+  At a level the glob only matches (`packages/README` for
+  `packages/*`), that is its `README/package.json`, and editing it does
   nothing; at a level the glob enters (every level of a `**` pattern, and all
   but the last of `plugins/*/*`), it is the file itself, so editing it
-  fetches again. Under `packages/**` that is every file in the tree: prefer
+  discovers again. Under `packages/**` that is every file in the tree: prefer
   patterns of fixed depth.
 - Names starting with `.` are skipped where the pattern's segment could not
   match them, as Yarn's glob, which runs without `dot`, skips them: so writes
-  inside `.next` or `.turbo` fetch nothing, though creating or removing such
+  inside `.next` or `.turbo` do nothing, though creating or removing such
   a directory in a listed one changes that listing. `node_modules`, `.git`
   and `.yarn` are skipped too, as Yarn's glob ignores them, except where it
   does not: a pattern that names one among its literal leading segments
@@ -275,8 +280,8 @@ What else that costs:
 - A symbolic link to a file inside the project is treated as a file, and
   watched as one; a dangling link is watched for its target appearing.
 
-Editing a workspace's own files fetches nothing, unless a `**` pattern
-reaches them.
+Editing a workspace's own files discovers nothing again, unless a `**`
+pattern reaches them.
 
 Fetching fails, naming the cause, when Yarn cannot read the workspaces, when
 Yarn takes a workspace outside the project, when a `workspaces` pattern, or
@@ -287,6 +292,38 @@ leading segment, an entry of a listed directory, a literal segment after a
 glob: Yarn's glob follows links, but the install does not, so it could not
 see what one leads to change. Such a failure is not kept, so the next build
 discovers again, whatever was fixed.
+
+### What installs again
+
+An install reads each workspace's `package.json` through a projection that
+holds only the fields Yarn resolves, links and lays a project out by:
+
+`bin`, `cpu`, `dependencies`, `dependenciesMeta`, `devDependencies`,
+`installConfig`, `languageName`, `libc`, `name`, `optionalDependencies`, `os`,
+`packageManager`, `peerDependencies`, `peerDependenciesMeta`, `resolutions`,
+`version` and `workspaces`.
+
+An edit of one of them installs again, and builds the project's [offline
+production archives](#offline-production-archives) again. An edit of any other,
+such as `scripts`, `exports` or `sideEffects`, or of the file's layout, does
+neither. `yarn_run` and `yarn_run_test` have the whole file, so a script's edit
+runs it again, and a new script can be named by the next build.
+
+A Yarn plugin of the project may read a field of its own. Name it:
+
+```starlark
+yarn.install(
+    name = "npm",
+    manifest_fields = ["backend"],
+    # ...
+)
+```
+
+The install, the pin target and the archives then see that field, and an edit
+of it installs again. A plugin that reads a field you did not name finds it
+missing, as in a `package.json` without it: neither Yarn nor a plugin says
+which it reads. To give a plugin a workspace's whole `package.json`, name the
+file in `plugin_inputs`.
 
 ### Project plugins
 
@@ -451,7 +488,9 @@ a `filegroup` or another rule, or a file outside the project, fails the
 fetch naming the attribute. The pin target stages the project with the
 install's own code, so it refuses such a file, a patch outside the project
 and a workspace the install cannot watch alike, with the same message. A file a plugin reads that is not listed is
-missing in the install's copy of the project. The project's plugins are not
+missing in the install's copy of the project, and so is a `package.json` field
+that is neither one an install reads nor in `manifest_fields` ([What installs
+again](#what-installs-again)). The project's plugins are not
 loaded by `yarn_run` and `yarn_run_test`.
 
 The pin target holds to the same attributes. With neither on it downloads
@@ -664,7 +703,7 @@ it, from the pin file.
 
 `manifests` gives a manifest to use in place of a workspace's, to leave
 dependencies out of the archive. Any other difference from the project's own
-manifest fails the build.
+manifest, in a field [an install reads](#what-installs-again), fails the build.
 
 An archive or a [production closure](#production-closures)? Both are what
 `yarn workspaces focus --production` lays out.
@@ -1142,6 +1181,7 @@ Repository naming and version selection follow Bazel's
 | `local_plugins` | `False` | Whether to load the project's Yarn plugins whose files are in the project; see [Project plugins](#project-plugins). |
 | `external_plugins` | `False` | Whether to load the project's Yarn plugins Yarn would download, from the files the pin file pins for their URLs; see [Project plugins](#project-plugins). |
 | `plugin_inputs` | `[]` | Source files of the project its Yarn plugins read, each named by its own label (a directory, a `filegroup` or a file outside the project is refused), staged at their paths in the install's copy of the project and in the pin target's. |
+| `manifest_fields` | `[]` | Fields of the workspaces' `package.json` files that the project's Yarn plugins read, besides those an install reads; see [What installs again](#what-installs-again). |
 | `sources` | none | A target holding the project's own files, typically a `filegroup` globbing the project. It must be `//visibility:public`, since the install repository's name is not stable. Needed for the workspace targets. |
 | `patches` | `[]` | Every patch file a `patch:` entry applies, other than Yarn's built-in ones. |
 | `supported_architectures` | host | Yarn's `supportedArchitectures`: lists under `os`, `cpu` and `libc`. |
@@ -1225,7 +1265,7 @@ and adds `--test_arg`s after them. The test's status is the script's.
 | `workspaces` | `[]` | Workspaces to archive the dependencies of, by package name. Empty, all of them. |
 | `libc` | none | `glibc` or `musl`, required for a Linux target platform and refused for any other. |
 | `production` | `True` | Whether development dependencies are left out. |
-| `manifests` | `{}` | Manifests to use in place of the project's: a map from a target giving one file to the path of the `package.json` it replaces. One may only leave dependencies out. |
+| `manifests` | `{}` | Manifests to use in place of the project's: a map from a target giving one file to the path of the `package.json` it replaces. In the fields an install reads, one may only leave dependencies out. |
 
 It gives one file, `<name>.tar.gz`.
 
