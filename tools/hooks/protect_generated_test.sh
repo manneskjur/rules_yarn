@@ -88,7 +88,12 @@ realpath_without_m_is() {
   done
   printf '#!%s\necho "realpath: illegal option -- m" >&2\nexit 1\n' "$BASH" >"$stub/realpath"
   chmod +x "$stub/realpath"
-  [ "$grealpath" = absent ] || ln -s "$gnu_realpath" "$stub/grealpath"
+  # Started under its own name: where coreutils is one program that acts by the
+  # name it is called by, as Ubuntu 26.04's is, a link named grealpath is none.
+  [ "$grealpath" = absent ] || {
+    printf '#!%s\nexec "%s" "$@"\n' "$BASH" "$gnu_realpath" >"$stub/grealpath"
+    chmod +x "$stub/grealpath"
+  }
   # Not piped in: a guard that refuses before it reads would break the pipe.
   payload=$(jq -nc --arg p "$path" '{tool_input: {file_path: $p}}')
   if ! got=$(PATH=$stub "$BASH" "$hook" <<<"$payload" 2>/dev/null |
