@@ -18,7 +18,7 @@ Installation SHALL run Yarn with the `pnpmInstallConcurrency` and `taskPoolConcu
 
 ### Requirement: A Yarn ended by a signal
 
-Where an install, the pin target or a production archive runs Yarn and a signal ends it, the failure SHALL name the signal, and, where that run of Yarn has the project's carried settings, each limit on Yarn's work that was left out of them.
+Where an install, the pin target or a production archive runs Yarn and a signal ends it, the failure SHALL name the signal, and, where the install or the pin target's recording of requests ran Yarn with the project's settings, each limit on Yarn's work that was left out of them.
 
 #### Scenario: Yarn killed in an install
 - **WHEN** Yarn is ended by SIGKILL while the install's checks, or the install itself, run

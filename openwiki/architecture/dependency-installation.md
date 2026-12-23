@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts �
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T16:08:39.131Z
+    at: 2026-12-23T16:32:18.244Z
 sources:
   - id: openwiki-source-6baa3bd517a8e6434ec03836
     resource: repo://e2e/install/BUILD.bazel
@@ -111,7 +111,7 @@ sources:
     resource: repo://yarn/private/install/yarnrc.js
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-23T16:08:39.131Z" }
+generated: { by: "claude-code", at: "2026-12-23T16:32:18.244Z" }
 ---
 
 # Installing a project's dependencies
@@ -275,6 +275,16 @@ driver's entry point turns anything a step throws into a reported error too.
 A thrown error would fail the repository; a reported one leaves targets that
 say what is wrong.
 
+A Yarn that a signal ended prints nothing of why, as when a host out of memory
+kills it. Wherever the install, the pin target or a production archive runs
+Yarn, the failure then names the signal. Where the install, or the pin target
+recording plugin requests, ran Yarn with the project's carried settings, the
+failure also names each limit left out because an environment variable sets it;
+see [the carried settings](#six-settings-carried-nothing-else). An archive's
+names only the signal. There is one exception: when Yarn was also refused a
+request, the plan, an archive, and an install that was asked for registry
+metadata report the refused request and not the signal.
+
 ### Install
 
 The driver copies the staged project into a scratch directory, starts an
@@ -304,7 +314,7 @@ turns the network off except for 127.0.0.1, points the registry at the
 loopback server, injects no environment files, and lists the ruleset's plugin,
 then the project's own when they are enabled.
 
-### Four settings carried, nothing else
+### Six settings carried, nothing else
 
 The project's `.yarnrc.yml` never reaches Yarn, because Yarn acts on it at
 start-up in ways a fetch must not: it runs the plugins a file's top-level
@@ -314,6 +324,14 @@ project's `packageExtensions`, Yarn lays its packages out differently, and the
 immutable install fails only when the difference reaches the lockfile — so
 four are carried: `packageExtensions`, `enableTransparentWorkspaces`,
 `defaultProtocol` and `compressionLevel`.
+
+Two more are carried that change no result: `pnpmInstallConcurrency` and
+`taskPoolConcurrency`, which limit how much Yarn does at once. By default Yarn
+starts as many workers as the host has processors, and a host with little
+memory may kill it. The limits hold where the install runs Yarn with
+the carried settings, and in the pin target's runs that record plugin requests.
+The actions that run Yarn on what was installed, package scripts and production
+archives, are given the carried settings without them, so a changed limit runs none of those again.
 
 The ruleset does not interpret them. It keeps the project's document as Yarn
 parsed it, removes every other top-level setting — keeping an `onConflict`
@@ -336,8 +354,11 @@ read is therefore refused, not installed without its settings. A marker around
 the whole document whose value is not a mapping is left out of the layered
 file, where it would make Yarn drop the install's own settings too.
 
-A carried setting holding `${` is refused: Yarn would fill it from an
-environment the install does not share with the developer. The cache key the
+One of the four settings that shape an install is refused when it holds `${`:
+Yarn would fill it from an environment the install does not share with the
+developer. A limit that holds `${` is left out instead, since it changes no
+result. Yarn then runs with its default, and the fetch prints which limit it
+left out and why. The cache key the
 lockfile must have is asked of Yarn under the install's configuration, not
 computed.
 
@@ -682,7 +703,8 @@ Refused, each with its reason: resolution through `git:`, `exec:`, `file:`,
 `node_modules` or `.yarn`, or to the workspace that declares it or one above
 it; registries whose tarballs are
 not at the conventional path; packages containing symbolic links; Yarn 1
-lockfiles; a carried setting that depends on the environment; a project plugin
+lockfiles; a carried setting, other than a limit on Yarn's work, that depends
+on the environment; a project plugin
 no attribute enables.
 No dependency build script runs, whatever `dependenciesMeta`
 says: `skip-build` returns before the build step, and a production focus, which
