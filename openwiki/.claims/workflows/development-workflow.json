@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:8506507346b6af17ff2802c9ff1d5f76e62d4d01ffa580fed57f92a793497c48",
+  "pageVersion": "sha256:a5cca114c6f74a3ac9da402f8d0514d9593ee1b2fa7ee940a76d70d85b0471f6",
   "claims": [
     {
       "id": "claim_c38b93dc025f46fc826511043240f374",
@@ -49,8 +49,8 @@
       "statement": "The generated-file guard denies writes to OpenWiki's bookkeeping files and to anything under openspec/specs/, while leaving OpenWiki page bodies writable because the agent authors them during a run.",
       "evidence": [
         {
-          "resource": "repo://tools/hooks/protect_generated.sh#L65-L81",
-          "version": "repo-lines-v1:sha256:25db066c2973a0f68a3cb1c09934071eb7edb30080ae2a17040382ff67b9f3f4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzMWViNGU1OTNmOGY1ZjdjMmQ5M2E5N2FiMWFhMjc0YTYwOTBiNzc3NWY3ODg2NzhiOTc3M2FlZjc2NzdmYmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNlYjg5MTBjNzQ1N2U4MTliZmNmNTAyNWYwMzRjNTYxODczNzBlNDA1OWZlMWM1NmMzNTRiOGRjYjRlMDdjMmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZlYTc3MTNiODAyOTkxMWM5ODRkOTIyNGQwOTYxZjc1NTM1ZDU3MjljODZlOGFmNjllNTYzY2RhY2ViMTc5Y2UifQ"
+          "resource": "repo://tools/hooks/protect_generated.sh#L65-L82",
+          "version": "repo-lines-v1:sha256:32f992a12a57a2833aff9e24a4c6d5ff17190f2477af66ef3ce17ee773785471:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5ODU1NThhZjRlOGE5MTA0Y2M1MTA3ZTZmODViNGM2MGE3YTcwZTZjM2NlOGFlMjE5ZTcwNjNkMjNkZjYzZmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI5ZTUzNDMxOGEyZjhmN2I2NDY2OWJiMWU4N2NiNWNkNDJmMGYxZTVkYWEzZmViN2QyOTkzM2Q4OTNjOWYwOGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZlYTc3MTNiODAyOTkxMWM5ODRkOTIyNGQwOTYxZjc1NTM1ZDU3MjljODZlOGFmNjllNTYzY2RhY2ViMTc5Y2UifQ"
         }
       ]
     },
@@ -67,7 +67,7 @@
           "version": "repo-lines-v1:sha256:fbe7f8633dc34e139e51587fe45d277022a0baeaef6f7fe6b55b8b2345632dc8:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjk1NDQ5YTdkZWFhZjVkZDdjODMwZjA0YTVlYTg3ZTYzM2QyZWEwMmJiYTczYmJkY2MwYTE1ZWM4MWNlOTkwNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjJhZDZhOWQ3OWJhMzU3OTE3N2ZjM2RmZjZlMWZjNjA1NzllODEyYmZjZjBhODRkOGM4N2RkMjZiNDhlMTQ5NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmI1NTViNDBhZjJkODVjYjE1MDIxODdjYWVjY2M2MDE1NTRhYmVmMjZjNmM2ZGU4MGMxYmRkNzJiY2U5NGQ3MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTA3ZjY3MzM0YTVlZmZhYjhkYWJhOWRhNWNhMTQ1NzcwNjE3YjNlMjg2MzQ0YjFkOGZiMjA2NWU1MmY3ZjRiNyJ9"
         },
         {
-          "resource": "repo://tools/hooks/protect_generated.sh#L94-L96",
+          "resource": "repo://tools/hooks/protect_generated.sh#L95-L97",
           "version": "repo-lines-v1:sha256:f7b284e882c5de4a0ad011e7140dcbb7686df7def0a89d2dcf8cf3d4e96243bf:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWQ5MDA5NWUyNWIxMTI3NWQwYmU3NDBkMTFjMWNhZmEzNTkyZGZmNDNiZDk5ZjliZmVjYzU2MDE5OGVhM2U4MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWRjOGEyMDEyNmJjMjNjY2QwNTdiN2MyNTcwNzI2NGRlZGMyZTUzMjg1OGJmOTM2MDE1OWU0NjZmYTZlMzc1MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2QxYzUxNzMwMWQxMTUzNDQ2ODJmNGI2NDAwMzYxMzUwNzAwNTA0ZGI1NGZiNzkwZTY2NDAzMzljNGMzMDQ2NCJ9"
         }
       ]
@@ -77,11 +77,11 @@
       "statement": "The guard resolves every path twice, following symlinks and not following them, finds the repository among the spelled path's ancestors by directory identity, and recognises generated paths in any case and OpenWiki bookkeeping by shape — a dot-named entry at any depth — rather than by a list, so a bookkeeping file added later is covered without the guard being edited.",
       "evidence": [
         {
-          "resource": "repo://tools/hooks/protect_generated.sh#L61-L81",
-          "version": "repo-lines-v1:sha256:627d9056bddf920a197e193130fdea1ab5422307b77db748a8c0f1a9e9c57d90:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2YmYzYWRkMTkwYTUzOWQwOTdjN2I2NTczNTljMjMxYTVjZmY4NzUyNWVjMTBhNzIzYTNmM2E3MTFhOWQwODQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFmYTljZjM5ZmNiNjMyOGRiZjgwZjc4YzU4NDFiMzhjZjU4OTIyNDA5NzQ2MzgyMjkyNDc0NTM2MjRlZjg3YzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZlYTc3MTNiODAyOTkxMWM5ODRkOTIyNGQwOTYxZjc1NTM1ZDU3MjljODZlOGFmNjllNTYzY2RhY2ViMTc5Y2UifQ"
+          "resource": "repo://tools/hooks/protect_generated.sh#L61-L82",
+          "version": "repo-lines-v1:sha256:2f59822ba8de2b8f777df57d605db3d1665a3a0d93d8264ace6ef1d3736d660d:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2YmYzYWRkMTkwYTUzOWQwOTdjN2I2NTczNTljMjMxYTVjZmY4NzUyNWVjMTBhNzIzYTNmM2E3MTFhOWQwODQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFmYTljZjM5ZmNiNjMyOGRiZjgwZjc4YzU4NDFiMzhjZjU4OTIyNDA5NzQ2MzgyMjkyNDc0NTM2MjRlZjg3YzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZlYTc3MTNiODAyOTkxMWM5ODRkOTIyNGQwOTYxZjc1NTM1ZDU3MjljODZlOGFmNjllNTYzY2RhY2ViMTc5Y2UifQ"
         },
         {
-          "resource": "repo://tools/hooks/protect_generated.sh#L98-L118",
+          "resource": "repo://tools/hooks/protect_generated.sh#L99-L119",
           "version": "repo-lines-v1:sha256:7ef0bebe132ec725c0255083d71f0c07a7f4d1e282c3a6dbe7e4c7b7113cc75c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc0NDBkNWI1MzdkNTZmOGYwN2Q4YzZmZWQxODYxZTVlMDdlYjI1ZTczZTdlYmIxZmVkMTY5MmUwYjVkY2Y0YTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxMTdmYTAwNmJhOTIwODUwMGIyOTMwY2U2OWNiZGU0MzZjNjQ3YWZhOTE3Y2I3Mzk2YTliYzkxMTFhNDZkZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEyZjNhNmJhZmMzYzhlMGYwMmQ2NWJmNDRmOTIwN2U2NTYwNTFhYTJhZjhkYjcxNzAyYzc5ODVkNzJiNzZmYzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY4OTFkYmRmYzA0MDJjZDRiYTYwZmFiMWJlMzI0NWRmZWM1NTljNWQ3YWZjN2UyMWI4N2U3OTVhNzNkMDVlNWYifQ"
         }
       ]
@@ -267,6 +267,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-23T08:54:40.747Z"
+    "at": "2026-12-23T10:07:26.313Z"
   }
 }

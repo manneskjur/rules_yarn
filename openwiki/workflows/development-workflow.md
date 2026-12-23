@@ -5,7 +5,7 @@ description: The rules a change must satisfy, the OpenSpec planning cycle, and t
 tags: [workflow, agents, openspec, pre-commit, hooks, ci]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T08:54:40.747Z
+    at: 2026-12-23T10:07:26.313Z
 sources:
   - id: openwiki-source-1fe463fcf07912e5cdbb5a91
     resource: repo://.claude/settings.json
