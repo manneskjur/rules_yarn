@@ -191,7 +191,7 @@ BZL
 cat >"$p/BUILD.bazel" <<'BUILD'
 load("@parkrevil_rules_yarn//yarn:defs.bzl", "yarn_run")
 
-exports_files(["package.json", ".yarnrc.yml", "pins.json", "yarn.lock"])
+exports_files(["package.json", ".yarnrc.yml", "pins.json", "yarn.lock", "pair/x", "pair/X/y"])
 
 # A glob does not cross into a workspace's package; its files come from there.
 filegroup(
@@ -308,8 +308,8 @@ yarn_run_test(name = "placed_test", placed = PLACED, script = "placed-check", ta
 yarn_run(name = "bad_placed_overlap", outs = ["x.txt"], placed = {":a_tree": "embedded", ":another_tree": "embedded/more"}, script = "env", tags = ["manual"], workspace = W)
 
 # Two source files of the checkout that differ in case alone, where the disk has
-# both.
-yarn_run(name = "case_pair", srcs = ["pair/x", "pair/X/y"], outs = ["x.txt"], script = "env", tags = ["manual"], workspace = W)
+# both. They are of no workspace's target, which would give each itself.
+yarn_run(name = "case_pair", srcs = ["//proj:pair/x", "//proj:pair/X/y"], outs = ["x.txt"], script = "env", tags = ["manual"], workspace = W)
 
 # The same overlaps, in names some file systems take for one, both ways round.
 yarn_run(name = "bad_placed_overlap_case", outs = ["x.txt"], placed = {":a_tree": "Embedded/site", ":another_tree": "embedded/site/more"}, script = "env", tags = ["manual"], workspace = W)
@@ -691,7 +691,7 @@ placed_refused on_output_case '`outs` names x.txt, which overlaps packages/a/X.t
 if [ -e "$a/INDEX.js" ]; then
   echo "      (this disk ignores case, so it cannot hold two files that differ in it)"
 else
-  mkdir -p "$a/pair/X" && echo x >"$a/pair/x" && echo y >"$a/pair/X/y"
+  mkdir -p "$p/pair/X" && echo x >"$p/pair/x" && echo y >"$p/pair/X/y"
   b build --nobuild //proj/packages/a:case_pair >"$work/build.log" 2>&1
   record $? "Two files of the checkout whose paths overlap but for case, where the disk has both: allowed"
 fi
