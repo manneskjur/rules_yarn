@@ -917,6 +917,34 @@ The rule must be in the workspace's own package (the root's for
 `out_dirs = ["dist"]` above is the project's `packages/app/dist`. The root's
 `sources` then lists `//packages/app:files` beside its own glob.
 
+An input whose Bazel path is not the path the script expects goes in `placed`,
+a map from a target to a path relative to the project:
+
+```starlark
+yarn_run_test(
+    name = "server_test",
+    placed = {
+        # What a bundler's rule built for another workspace, in a directory
+        # it named, where that workspace's package.json says its build is.
+        "//packages/lib:bundle": "packages/lib/dist",
+        # A directory of another package, at a path the checkout does not have.
+        "//tools/site": "embedded/site",
+    },
+    script = "test",
+    workspace = "@npm//:packages/app/workspace",
+)
+```
+
+Each target gives one file or one directory (a tree artifact, as each of
+`out_dirs` is). A path that leaves the project, is under `node_modules` or
+`.yarn`, names `yarn.lock`, or overlaps another file of the run or an output
+is refused at analysis; in a test, so are two inputs that overlap in its
+runfiles, as one file built in two configurations does, unless both are source
+files. What a directory holds
+shows only when the script runs: a `yarn.lock` in it is refused then, and a
+`package.json` at a path the root's `workspaces` globs match is a workspace
+`yarn.lock` does not have, which Yarn refuses.
+
 What a run does:
 
 - **Through Yarn.** It runs the script as `yarn run <script> <args>` runs
@@ -935,7 +963,8 @@ What a run does:
   it); Yarn's links between them, as Yarn wrote them; and each
   `node_modules` a real directory, whose only link out of the project is
   `node_modules/.store`, to the installed packages. `srcs` (`data` for a
-  test) adds inputs at their paths in the project.
+  test) adds inputs at their paths in the project, and `placed` at paths you
+  choose.
 - **Over the installed tree, with no install state.** Yarn asks a linker
   where each installed package is. The run's plugin, which the home
   folder's `.yarnrc.yml` lists, registers a linker of `rules_yarn`'s own,
@@ -1141,6 +1170,7 @@ why, `:pin` and `production.bzl` exist.
 | `outs` | `[]` | Files the script writes, relative to the workspace. |
 | `out_dirs` | `[]` | Directories the script writes, relative to the workspace. At least one output, among both, is required. |
 | `srcs` | `[]` | Further inputs, placed at their paths in the project. |
+| `placed` | `{}` | Further inputs at paths you choose: a map from a target giving one file or directory to its path in the project. |
 | `env` | `{}` | Variables added to the script's environment, except those the run, Yarn or Bazel's test protocol sets. |
 | `ci` | `True` | Whether `CI` is `true`; `False` leaves it unset. |
 

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:1787ea827f1b9fbfdcec3bd7687125af9dc2d7c2efc5113bbbc762cbe7d2df4a",
+  "pageVersion": "sha256:21bd21390c1210da3a4fe632253ad701a4096e357e88cd0326e05d5badf08d06",
   "claims": [
     {
       "id": "claim_74d13eaef1554fd38d95617e4fd2dbb1",
@@ -85,8 +85,8 @@
       "statement": "Install targets expose the whole pnpm layout and individual direct dependencies with the package artifacts each reaches.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1090-L1100",
-          "version": "repo-lines-v1:sha256:a644a55522898eda76c22f731f3bb9f1ba6ac04b1b25d68d4feb3687b1659545:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA4ZTgwMTRiZmFlZWM1N2Y2MjZjNDJkMzAwZTg5NDQxNGU4OTdiZTI3YTM2ZjczNmI4MjNjYjQxM2RmMTg0Y2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU5YjY2NDBhOTA5Yzg3ZGFkMjFmMjhjNDk3ZGJmNTczYjczNzcyNTRjYmEwZWQyNTJjMzAxMmIxMzZhNmEyMzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlhOWY2YjgxZTQ5MmFkMGM4NzhmYzhiNjc0NWQ5MWQxOGQxYTc3Mzc2MjA4NzNkODUwNTRiYmFlNzFkNjAwODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU2YmY1Njg3MjEwYWFmZTRmNzhiMjBjZGUzYTlhZmM1YmMxNzIxZGVhN2NhMTFiMWFlMjM5ZjFmN2M1NDYwZmIifQ"
+          "resource": "repo://README.md#L1147-L1157",
+          "version": "repo-lines-v1:sha256:60b834c7e7ceea253b460f341db2517b75a804fbc0a3ab9857b4f5dd2d18dde1:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhODcyMDBjNDZiMzBmZTRlODI5MTA4MzBjZGNkYTI4NjIyNTcxNGUxNGE5Mjk2MDdjZThjZmQzMTUxMjRjOTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkN2QzOWQ2YzczZDkwNDIyOTE0NTc4ZmZhNzQ0YTAwMzRjNjA1MDZmMDAwMDUwZTMxYjA4MjIyNTM1ZmU2NDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUwODAxYWQyZTE3MDY3NjRkZWI3ZjEyNzBlMDIwYjllZjBhNmU3OGYwOTc3YzhiNzFkYzJkNWQ3ZGExNWM1NzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIxMGExZTQ3MjkwYzYyZDY0YzNhYTZjNTFmMTk2N2UyYjk2MThlMzU5YjEwZGMxNTVhYzFhNjczMjZlYzQzNzMifQ"
         }
       ]
     },
@@ -95,7 +95,7 @@
       "statement": "A workspace target includes its declared project sources and the dependency parts and local links it reaches.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1103-L1118",
+          "resource": "repo://README.md#L1132-L1147",
           "version": "repo-lines-v1:sha256:54a67b77bf310e8394b30bee31220c980f4d58ebf49b0c17689145276fc8dea6:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM3MGJlNTE5NDE2MWM1MjdkNTM5OTFkOTU3NTc4ZjgwZDI5YTk4ZDk0NzEwZTk1NTBjMDVjZWY3YTMyN2NiMTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhODcyMDBjNDZiMzBmZTRlODI5MTA4MzBjZGNkYTI4NjIyNTcxNGUxNGE5Mjk2MDdjZThjZmQzMTUxMjRjOTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgzNDJkNTA3MjZlOWJiOWU3MDExYmRkYTA5YWEyNWRjODI5YjI1OTA1NDEwNDkxMTMxMzU5OWM2ZmRjMGMxZjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk3N2NlMjJjYzI2MzY4NGUzOWQ3NzIwZjEzNGU0M2E4MGUwMWNjZjg3NTkzYTdkZTBjMzMyNmM0M2Y0NTZiYzUifQ"
         }
       ]
@@ -175,6 +175,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-21T12:13:52.400Z"
+    "at": "2026-12-23T09:52:04.610Z"
   }
 }

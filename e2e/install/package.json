@@ -17,6 +17,7 @@
     }
   },
   "scripts": {
+    "embedded": "node embedded.js",
     "typecheck": "tsc -p tsconfig.json --listFiles"
   },
   "resolutions": {

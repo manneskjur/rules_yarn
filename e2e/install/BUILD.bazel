@@ -138,6 +138,7 @@ filegroup(
     name = "sources",
     srcs = [
         "check.ts",
+        "embedded.js",
         "package.json",
         "root.json",
         "tsconfig.json",
@@ -259,4 +260,13 @@ yarn_production_archive(
     install = "@npm_offline//:production_inputs",
     manifests = {":production_manifest_input": "package.json"},
     yarn = "@yarn",
+)
+
+# Another workspace's build output, at a path of this rule's choosing.
+yarn_run_test(
+    name = "embedded_test",
+    size = "small",
+    placed = {"//packages/app:build": "embedded/app"},
+    script = "embedded",
+    workspace = "@npm//:workspace",
 )

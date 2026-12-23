@@ -5,7 +5,7 @@ description: How the yarn_binary rule resolves toolchains, expands a shell launc
 tags: [rule, toolchain, runfiles, launcher, bazel-run]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-21T10:32:11.631Z
+    at: 2026-12-23T09:15:47.083Z
 sources:
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
@@ -15,11 +15,15 @@ sources:
     resource: repo://tests/launcher/testdata/yarn_path_project/.yarnrc.yml
   - id: openwiki-source-d066155d67929b81ea0f151f
     resource: repo://tests/launcher/yarn_cli_test.sh
+  - id: openwiki-source-54e97e2384da1dd9104dfb0e
+    resource: repo://yarn/private/run/driver.js
+  - id: openwiki-source-16100a98bebfcff7ed1223f3
+    resource: repo://yarn/private/run/run.bzl
   - id: openwiki-source-d9081795909674dafc7044aa
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-c20b05d8b903795173b9a3b2
     resource: repo://yarn/private/yarn_binary.sh.tpl
-generated: { by: "codex", at: "2026-12-21T10:32:11.631Z" }
+generated: { by: "claude-code", at: "2026-12-23T09:15:47.083Z" }
 ---
 
 # Launcher and execution model
@@ -96,7 +100,7 @@ streams are the target's.
 
 ## Running package scripts
 
-`yarn_run` and `yarn_run_test` use the launcher to run package scripts with the workspace artifact layout and the declared inputs. Use `yarn_binary` for interactive commands that need a writable checkout.
+`yarn_run` and `yarn_run_test` use the launcher to run package scripts with the workspace artifact layout and the declared inputs. `srcs` and `data` put an input at its own path in the project; `placed` puts a target's one file or directory at a path the rule names, from any package or repository. A path another input has, or one under `node_modules`, is refused at analysis, and the driver refuses one the file system takes for a path already there, or that leads out of the project. Use `yarn_binary` for interactive commands that need a writable checkout.
 
 ## Consequences
 

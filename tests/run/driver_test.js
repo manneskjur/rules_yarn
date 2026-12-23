@@ -304,3 +304,45 @@ test("Yarn runs the plugin's command in the workspace's directory, naming the wo
 test("a run whose plugin is not there is refused before Yarn starts", () => {
   assert.throws(() => fakeRun("action", {plugin: path.join(tmp("none"), "plugin.cjs")}), /rules_yarn's run plugin is not at .*plugin\.cjs/);
 });
+
+test("an extra input whose path the file system already has is refused, however it is spelled", () => {
+  const tree = installTree();
+  const extra = path.join(tmp("extra"), "x");
+  write(extra, "x");
+  assert.throws(() => build(tree, {extras: [["packages/a/index.js", extra]]}), /packages\/a\/index\.js is already in the project/);
+  // Only where the file system takes both spellings for one file.
+  const insensitive = fs.existsSync(path.join(tree.root, "PACKAGE.json"));
+  const spelled = () => build(tree, {extras: [["packages/a/INDEX.js", extra]]});
+  if (insensitive) assert.throws(spelled, /packages\/a\/INDEX\.js is already in the project/);
+  else spelled();
+});
+
+test("an extra input whose path leads out of the project through a link is refused, and nothing is written there", () => {
+  const tree = installTree();
+  const extra = path.join(tmp("extra"), "x");
+  write(extra, "x");
+  assert.throws(() => build(tree, {extras: [["node_modules/.store/new/x", extra]]}), /node_modules\/\.store\/new\/x leads out of the project/);
+  assert.ok(!fs.existsSync(path.join(tree.root, "node_modules/.store/new")));
+});
+
+test("an extra input that is a link to nothing is refused, naming it", () => {
+  const link = path.join(tmp("extra"), "link");
+  fs.symlinkSync("nowhere", link);
+  assert.throws(() => build(installTree(), {extras: [["packages/a/x", link]]}), /extra input for packages\/a\/x cannot be read: .*ENOENT/);
+});
+
+test("an extra input below a path that is a file is refused, naming it", () => {
+  const extra = path.join(tmp("extra"), "x");
+  write(extra, "x");
+  assert.throws(() => build(installTree(), {extras: [["packages/a/index.js/x", extra]]}), /packages\/a\/index\.js\/x is below packages\/a\/index\.js, which is a file/);
+});
+
+test("a yarn.lock inside an extra input is refused in any case", () => {
+  const extra = tmp("extra");
+  write(path.join(extra, "Yarn.lock"), "");
+  assert.throws(() => build(installTree(), {extras: [["packages/a/gen", extra]]}), /packages\/a\/gen\/Yarn\.lock is a yarn\.lock inside an extra input/);
+});
+
+test("an output that is there before the script runs is refused, however it is spelled", () => {
+  assert.throws(() => fakeRun("action", {outputs: [["packages/a/index.js", "/nowhere", "file"]]}), /packages\/a\/index\.js is already in the project/);
+});

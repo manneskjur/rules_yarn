@@ -103,9 +103,31 @@ function copyWritable(from, to) {
 const LOCKFILE = "yarn.lock";
 
 // Whether a project path is, or is under, something named yarn.lock: Yarn
-// checks only that the name exists, so a directory of that name counts too.
+// checks only that the name exists, so a directory of that name counts too, and
+// a file system may find it in any case.
 function namesLockfile(relative) {
-  return relative.split("/").includes(LOCKFILE);
+  return relative.toLowerCase().split("/").includes(LOCKFILE);
+}
+
+// Puts an extra input into the project. The rules refuse a path another file
+// has and one under node_modules; what they compare is text, and a file
+// system may take two spellings for one path, so the disk is asked too: the
+// path must be free, and its directory inside the project, whose one link out
+// is to the installed store.
+function addExtra(file, project, relative) {
+  const to = path.join(project, relative);
+  let above = path.dirname(to);
+  while (!fs.existsSync(above)) above = path.dirname(above);
+  if (!fs.statSync(above).isDirectory()) throw new RunError(`${relative} is below ${path.relative(project, above)}, which is a file`);
+  const root = fs.realpathSync(project);
+  if (!`${fs.realpathSync(above)}/`.startsWith(`${root}/`)) throw new RunError(`${relative} leads out of the project, so no input may be there`);
+  if (fs.existsSync(to)) throw new RunError(`${relative} is already in the project, where an extra input would replace it`);
+  try {
+    fs.statSync(file);
+  } catch (e) {
+    throw new RunError(`the extra input for ${relative} cannot be read: ${e.message}`);
+  }
+  copyExtra(file, to, relative);
 }
 
 // An extra input, file or directory, copied writable to its project path
@@ -115,7 +137,7 @@ function copyExtra(from, to, relative) {
   if (!stat.isDirectory()) return copyWritable(from, to);
   fs.mkdirSync(to, {recursive: true});
   for (const name of fs.readdirSync(from)) {
-    if (name === LOCKFILE) throw new RunError(`${relative}/${name} is a yarn.lock inside an extra input; Yarn would take ${relative} as a project root`);
+    if (namesLockfile(name)) throw new RunError(`${relative}/${name} is a yarn.lock inside an extra input; Yarn would take ${relative} as a project root`);
     copyExtra(path.join(from, name), path.join(to, name), `${relative}/${name}`);
   }
 }
@@ -178,7 +200,7 @@ function buildProject({project, entries, manifests, lockfile, store, extras, loc
   if (reachesStore) fs.symlinkSync(store, path.join(project, "node_modules", ".store"));
   for (const [relative, file] of extras) {
     if (namesLockfile(relative)) throw new RunError(`${relative} is a yarn.lock, or under a directory of that name, among the extra inputs`);
-    copyExtra(file, path.join(project, relative), relative);
+    addExtra(file, project, relative);
   }
 }
 
@@ -337,6 +359,11 @@ function run(config, extraArgs) {
       mode,
       workspaceName: config.workspaceName,
     });
+    // One the file system already has, under whatever spelling, would be taken
+    // for what the script wrote.
+    for (const [relative] of config.outputs) {
+      if (fs.existsSync(path.join(project, relative))) throw new RunError(`${relative} is already in the project before the script runs, so it cannot be an output`);
+    }
     // Not written here: Yarn writes it, if a script runs `yarn`.
     const statePath = path.join(scratch, "install-state.gz");
 

@@ -63,7 +63,11 @@ cat >"$a/package.json" <<'JSON'
     "fail": "echo failing-output && exit 3",
     "ci": "node -e \"process.exit(process.env.CI === 'true' ? 0 : 1)\"",
     "link-out": "mkdir linked && ln -s ../index.js linked/alias",
-    "protocol": "node protocol.js"
+    "protocol": "node protocol.js",
+    "placed": "node placed.js > placed.txt",
+    "placed-check": "node placed.js",
+    "sources": "cat ../../embedded/target/exec ../../embedded/exec",
+    "modes": "cat ../../embedded/target ../../embedded/exec > modes.txt"
   }
 }
 JSON
@@ -98,6 +102,16 @@ console.log(`YARN_ENABLE_NETWORK=${process.env.YARN_ENABLE_NETWORK} COREPACK_ROO
 console.log(`npmRegistryServer=${registry}`);
 if (process.argv[2] === "check" && (process.env.YARN_ENABLE_NETWORK !== "0" || process.env.COREPACK_ROOT !== undefined || registry.includes("127.0.0.1:9"))) process.exit(1);
 JS
+cat >"$a/placed.js" <<'JS'
+// What the run placed: b's build output under b's own directory, required
+// through b's name; a directory the checkout does not have; and a file of
+// another repository, which runs. Placed files are writable copies.
+const fs = require("fs");
+console.log(`b/dist ${require("b/dist/greet.js")}`);
+console.log(`embedded ${fs.readFileSync("../../embedded/site/sub/index.html", "utf8").trim()}`);
+console.log(`node ${require("child_process").execFileSync("./tools/node", ["-p", "6 * 7"], {encoding: "utf8"}).trim()}`);
+fs.appendFileSync("../../embedded/site/sub/index.html", "written\n");
+JS
 cat >"$a/protocol.js" <<'JS'
 // What Bazel's test protocol gives a test: it fails unless the report and
 // undeclared-outputs locations are set, says it supports sharding when
@@ -117,7 +131,8 @@ const {TESTBRIDGE_TEST_ONLY: only = "unset", TEST_SHARD_INDEX: index = "unset", 
 fs.writeFileSync(path.join(out, "seen.txt"), `${only} ${index} ${total}\n`);
 fs.writeFileSync(path.join(out, "names.json"), JSON.stringify(Object.keys(process.env)));
 JS
-printf '{"name": "b", "version": "1.0.0"}\n' >"$p/packages/b/package.json"
+printf '{"name": "b", "version": "1.0.0", "scripts": {"build": "node build.js"}}\n' >"$p/packages/b/package.json"
+printf 'const fs = require("fs");\nfs.mkdirSync("built");\nfs.writeFileSync("built/greet.js", `module.exports = "built by b";\\n`);\n' >"$p/packages/b/build.js"
 printf 'exports.name = "b";\n' >"$p/packages/b/index.js"
 printf '{"name": "c", "version": "1.0.0", "scripts": {"hello": "echo hello from $npm_package_name", "uses-file": "node c.js"}}\n' >"$p/packages/c/package.json"
 printf 'console.log("c.js ran");\n' >"$p/packages/c/c.js"
@@ -139,6 +154,27 @@ twice = rule(
         "target": attr.label(allow_single_file = True),
     },
 )
+
+def _exec_file_impl(ctx):
+    return [DefaultInfo(files = depset([ctx.file.src]))]
+
+# A target's file as the exec configuration builds it.
+exec_file = rule(
+    implementation = _exec_file_impl,
+    attrs = {"src": attr.label(allow_single_file = True, cfg = "exec")},
+)
+
+def _tree_impl(ctx):
+    out = ctx.actions.declare_directory(ctx.label.name)
+    ctx.actions.run_shell(
+        outputs = [out],
+        command = 'mkdir -p "$1/sub" && echo page > "$1/sub/index.html"',
+        arguments = [out.path],
+    )
+    return [DefaultInfo(files = depset([out]))]
+
+# A directory holding sub/index.html, named as its target is.
+tree = rule(implementation = _tree_impl)
 
 def _env_dump_test_impl(ctx):
     executable = ctx.actions.declare_file(ctx.label.name)
@@ -205,6 +241,12 @@ files_target='exports_files(["package.json"])\n\nfilegroup(\n    name = "files",
 for w in b c; do
   printf "$files_target" >"$p/packages/$w/BUILD.bazel"
 done
+cat >>"$p/packages/b/BUILD.bazel" <<'BUILD'
+
+load("@parkrevil_rules_yarn//yarn:defs.bzl", "yarn_run")
+
+yarn_run(name = "build", out_dirs = ["built"], script = "build", visibility = ["//proj:__subpackages__"], workspace = "@npm//:packages/b/workspace")
+BUILD
 printf 'load("@parkrevil_rules_yarn//yarn:defs.bzl", "yarn_run", "yarn_run_test")\n\n' >"$a/BUILD.bazel"
 printf "$files_target" >>"$a/BUILD.bazel"
 cat >>"$a/BUILD.bazel" <<'BUILD'
@@ -221,7 +263,78 @@ yarn_run(name = "other", outs = ["other.txt"], script = "other", workspace = W)
 
 yarn_run(name = "host", outs = ["host.txt"], script = "host", workspace = W)
 
-load(":rules.bzl", "env_dump_test", "twice")
+load(":rules.bzl", "env_dump_test", "exec_file", "tree", "twice")
+
+# Named for none of the places they are given.
+PLACED = {
+    ":a_tree": "embedded/site",
+    "//proj/packages/b:build": "packages/b/dist",
+    "@nodejs//:node_bin": "packages/a/tools/node",
+}
+
+tree(name = "a_tree")
+
+tree(name = "another_tree")
+
+yarn_run(name = "placed", outs = ["placed.txt"], placed = PLACED, script = "placed", workspace = W)
+
+yarn_run_test(name = "placed_test", placed = PLACED, script = "placed-check", tags = ["manual"], workspace = W)
+
+# Refused at analysis: one directory at each path.
+[yarn_run(name = "bad_placed_" + name, outs = ["x.txt"], placed = {":a_tree": path}, script = "env", tags = ["manual"], workspace = W) for name, path in {
+    "absolute": "/embedded",
+    "dot": "packages/./embedded",
+    "empty": "",
+    "lockfile": "packages/a/yarn.lock",
+    "lockfile_case": "packages/a/Yarn.lock",
+    "node_modules": "packages/a/node_modules/embedded",
+    "node_modules_case": "Node_modules/.store/embedded",
+    "on_output": "packages/a/x.txt",
+    "on_source": "packages/a/index.js",
+    "on_workspace": "packages/b",
+    "trailing": "embedded/",
+    "up": "packages/../../embedded",
+    "yarn": ".yarn/embedded",
+}.items()]
+
+yarn_run(name = "bad_placed_overlap", outs = ["x.txt"], placed = {":a_tree": "embedded", ":another_tree": "embedded/more"}, script = "env", tags = ["manual"], workspace = W)
+
+yarn_run(name = "bad_placed_on_src", srcs = [":gen_extra"], outs = ["x.txt"], placed = {":a_tree": "packages/a/gen"}, script = "env", tags = ["manual"], workspace = W)
+
+# One path in the output tree, built for the target and for the exec
+# configuration.
+genrule(name = "mode", outs = ["mode.txt"], cmd = "echo $(COMPILATION_MODE) > $@", tags = ["manual"])
+
+exec_file(name = "mode_exec", tags = ["manual"], src = ":mode")
+
+MODES = {":mode": "embedded/target", ":mode_exec": "embedded/exec"}
+
+yarn_run(name = "placed_modes", outs = ["modes.txt"], placed = MODES, script = "modes", tags = ["manual"], workspace = W)
+
+yarn_run_test(name = "bad_placed_modes", placed = MODES, script = "ci", tags = ["manual"], workspace = W)
+
+yarn_run_test(name = "bad_placed_data_modes", data = [":mode"], placed = {":mode_exec": "embedded/exec"}, script = "ci", tags = ["manual"], workspace = W)
+
+# One path in runfiles where the file system takes a name in any case.
+genrule(name = "mode_case", outs = ["Mode.txt"], cmd = "echo > $@", tags = ["manual"])
+
+yarn_run_test(name = "bad_placed_runfiles_case", placed = {":mode": "embedded/one", ":mode_case": "embedded/two"}, script = "ci", tags = ["manual"], workspace = W)
+
+# A directory whose path in runfiles is that of a file's package.
+tree(name = "inner")
+
+# A source directory and a file in it are the same files wherever they are.
+yarn_run_test(name = "placed_sources_test", placed = {"plain": "embedded/target", "plain/exec": "embedded/exec"}, script = "sources", tags = ["manual"], workspace = W)
+
+yarn_run_test(name = "bad_placed_inside", placed = {":inner": "embedded/tree", "//proj/packages/a/inner:sub/index.html": "embedded/file"}, script = "ci", tags = ["manual"], workspace = W)
+
+filegroup(name = "no_files")
+
+filegroup(name = "two_files", srcs = [":a_tree", ":another_tree"])
+
+yarn_run(name = "bad_placed_none", outs = ["x.txt"], placed = {":no_files": "embedded"}, script = "env", tags = ["manual"], workspace = W)
+
+yarn_run(name = "bad_placed_two", outs = ["x.txt"], placed = {":two_files": "embedded"}, script = "env", tags = ["manual"], workspace = W)
 
 yarn_run(name = "link_out", out_dirs = ["linked"], script = "link-out", tags = ["manual"], workspace = W)
 
@@ -302,6 +415,8 @@ BUILD
 # A source file outside the project, and one in the workspace's directory but
 # in a package of its own, so in no target the install copies: an output on
 # the latter overlaps only it, not a generated file Bazel itself would refuse.
+mkdir -p "$a/plain" && echo plain >"$a/plain/exec" || die "creating $a/plain failed"
+mkdir -p "$a/inner/sub" && echo source >"$a/inner/sub/index.html" && printf 'exports_files(["sub/index.html"])\n' >"$a/inner/BUILD.bazel" || die "creating $a/inner failed"
 for dir in "$ws/elsewhere" "$a/extra"; do
   mkdir -p "$dir" && : >"$dir/x.txt" && printf 'exports_files(["x.txt"])\n' >"$dir/BUILD.bazel" || die "creating $dir failed"
 done
@@ -338,6 +453,18 @@ record $? "Yarn's environment: the workspace's name, the script's name and CI=tr
 b build //proj/packages/a:resolve >"$work/build.log" 2>&1 \
   && [ "$(out packages/a/resolve.txt)" = "$(printf 'b b inside\ngreeting hello inside\nright right 1\nroot the root')" ]
 record $? "Resolution from copied files: a workspace dependency, a link: directory, a root-only package and a root file resolve; the project directories' real paths are inside the project root"
+
+b build //proj/packages/a:placed >"$work/build.log" 2>&1 \
+  && [ "$(out packages/a/placed.txt)" = "$(printf 'b/dist built by b\nembedded page\nnode 42')" ]
+record $? "Inputs at a chosen path, in an action: a dependency's build output under its directory, a directory the checkout lacks and a file of another repository, each where \`placed\` puts it, writable"
+b test --test_output=all //proj/packages/a:placed_test >"$work/build.log" 2>&1 \
+  && log_has 'b/dist built by b' && log_has 'embedded page' && log_has 'node 42'
+record $? "Inputs at a chosen path, in a test: the same inputs at the same paths"
+
+b test --test_output=all //proj/packages/a:placed_sources_test >"$work/build.log" 2>&1 && [ "$(grep -cx plain "$work/build.log")" = 2 ]
+record $? "Inputs at a chosen path, in a test: a source directory and a file in it, each at its own"
+b build //proj/packages/a:placed_modes >"$work/build.log" 2>&1 && [ "$(out packages/a/modes.txt)" = "$(printf 'fastbuild\nopt')" ]
+record $? "Inputs at a chosen path, in an action: one file built in two configurations gives each at its own"
 
 b build //proj/packages/a:other >"$work/build.log" 2>&1 \
   && other=$(out packages/a/other.txt) \
@@ -455,7 +582,7 @@ echo
 echo "# refused at analysis"
 
 refused() { ! b build "//proj/packages/a:$1" >"$work/build.log" 2>&1 && log_has "$2"; }
-refused bad_script "workspace packages/a has no script hello in its package.json; its scripts are: build, ci, env, fail, host, host-check, link-out, other, protocol, resolve"
+refused bad_script "workspace packages/a has no script hello in its package.json; its scripts are: build, ci, env, fail, host, host-check, link-out, modes, other, placed, placed-check, protocol, resolve, sources"
 record $? "Script not the workspace's: analysis fails naming the workspace's scripts"
 ! b build //proj:misplaced >"$work/build.log" 2>&1 && log_has "so it must be in that workspace's package, //proj/packages/a"
 record $? "Rule outside the workspace's directory: analysis fails naming the package"
@@ -491,9 +618,9 @@ refused bad_unnormalized '`outs` names , which is not a normalized path' \
   && log_has '`outs` names ./x.txt, which is not a normalized path' && log_has '`outs` names y//z.txt, which is not a normalized path' \
   && log_has '`out_dirs` names ., which is not a normalized path'
 record $? "Outputs not normalized (\"\", ., ./x.txt, y//z.txt): analysis fails naming each"
-refused bad_out_on_extra '`out_dirs` names extra, which overlaps the extra input proj/packages/a/extra/x.txt'
+refused bad_out_on_extra '`out_dirs` names extra, which overlaps packages/a/extra/x.txt, where proj/packages/a/extra/x.txt is'
 record $? "Output overlapping an extra input: analysis fails naming it"
-refused bad_extras_overlap 'proj/packages/a/gen/extra.txt and proj/packages/a/gen/extra.txt overlap in the project, at packages/a/gen/extra.txt'
+refused bad_extras_overlap 'proj/packages/a/gen/extra.txt is at packages/a/gen/extra.txt, which overlaps packages/a/gen/extra.txt, where proj/packages/a/gen/extra.txt is'
 record $? "Two extra inputs at one path: analysis fails naming them"
 refused bad_extra_repo 'is in another repository than the project'
 record $? "Extra input in another repository: analysis fails naming it"
@@ -503,6 +630,29 @@ refused bad_extra_yarn 'proj/packages/a/.yarn/gen.txt is under a node_modules or
 record $? "Extra input under .yarn: analysis fails naming it"
 refused bad_extra_node_modules 'proj/packages/a/node_modules/gen.txt is under a node_modules or .yarn directory'
 record $? "Extra input under node_modules: analysis fails naming it"
+placed_refused() { refused "bad_placed_$1" "$2" && record 0 "$3" || record 1 "$3"; }
+at() { echo "\`placed\` puts @@//proj/packages/a:a_tree at $1, which $2"; }
+placed_refused empty "$(at '""' 'is not a normalized path')" "Placed at an empty path: analysis fails naming the target"
+placed_refused dot "$(at packages/./embedded 'is not a normalized path')" "Placed at a path with a . segment: analysis fails naming it"
+placed_refused trailing "$(at embedded/ 'is not a normalized path')" "Placed at a path ending in a slash: analysis fails naming it"
+placed_refused absolute "$(at /embedded 'leaves the project')" "Placed at an absolute path: analysis fails naming it"
+placed_refused up "$(at packages/../../embedded 'leaves the project')" "Placed above the project: analysis fails naming it"
+placed_refused node_modules "$(at packages/a/node_modules/embedded 'is under a node_modules or .yarn directory')" "Placed under node_modules: analysis fails naming it"
+placed_refused yarn "$(at .yarn/embedded 'is under a node_modules or .yarn directory')" "Placed under .yarn: analysis fails naming it"
+placed_refused lockfile "$(at packages/a/yarn.lock 'is a yarn.lock')" "Placed as yarn.lock: analysis fails naming it"
+placed_refused lockfile_case "$(at packages/a/Yarn.lock 'is a yarn.lock')" "Placed as Yarn.lock, which some file systems take for yarn.lock: analysis fails naming it"
+placed_refused node_modules_case "$(at Node_modules/.store/embedded 'is under a node_modules or .yarn directory')" "Placed under Node_modules: analysis fails naming it"
+placed_refused modes '`placed` puts @@//proj/packages/a:mode_exec at embedded/exec, but among the test'"'"'s runfiles proj/packages/a/mode.txt overlaps proj/packages/a/mode.txt' "Two configurations' builds of one file in a test, whose runfiles hold one: analysis fails naming it"
+placed_refused runfiles_case 'among the test'"'"'s runfiles proj/packages/a/Mode.txt overlaps proj/packages/a/mode.txt' "Two files whose runfiles paths differ only in case, one path to some file systems: analysis fails naming both"
+placed_refused data_modes 'among the test'"'"'s runfiles proj/packages/a/mode.txt overlaps proj/packages/a/mode.txt' "The same with one of them in data: analysis fails naming it"
+placed_refused inside 'among the test'"'"'s runfiles proj/packages/a/inner/sub/index.html overlaps proj/packages/a/inner' "A file whose path is inside a placed directory's among a test's runfiles: analysis fails naming both"
+placed_refused on_source "\`placed\` puts @@//proj/packages/a:a_tree at packages/a/index.js, where the workspace's target already places packages/a/index.js" "Placed on a source: analysis fails naming both"
+placed_refused on_workspace "\`placed\` puts @@//proj/packages/a:a_tree at packages/b, where the workspace's target already places packages/b/" "Placed over a workspace's directory: analysis fails naming both"
+placed_refused on_output '`outs` names x.txt, which overlaps packages/a/x.txt, where `placed` puts @@//proj/packages/a:a_tree' "Placed on an output: analysis fails naming both"
+placed_refused on_src '`placed` puts @@//proj/packages/a:a_tree at packages/a/gen, which overlaps packages/a/gen/extra.txt, where proj/packages/a/gen/extra.txt is' "Placed over one of srcs: analysis fails naming both"
+placed_refused overlap '`placed` puts @@//proj/packages/a:another_tree at embedded/more, which overlaps embedded, where `placed` puts @@//proj/packages/a:a_tree' "Two placed inputs overlapping: analysis fails naming both"
+placed_refused none '`placed` puts @@//proj/packages/a:no_files at embedded, but it gives no file' "Placed target giving no file: analysis fails naming it"
+placed_refused two '`placed` puts @@//proj/packages/a:two_files at embedded, but it gives 2 files' "Placed target giving two: analysis fails naming it"
 ! b build //proj:bad_nested >"$work/build.log" 2>&1 && log_has '`outs` names packages/b/x.txt, which is in workspace packages/b, not in the root workspace'
 record $? "Root output inside a nested workspace: analysis fails naming the workspace"
 

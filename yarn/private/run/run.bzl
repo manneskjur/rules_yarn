@@ -138,6 +138,17 @@ def _owner(relative, workspaces):
             return directory
     return "."
 
+def _refused_path(relative):
+    """Why no input may be at a normalized project path, or None."""
+
+    # In any case: macOS's file system takes Node_modules for node_modules.
+    segments = relative.lower().split("/")
+    if "node_modules" in segments or ".yarn" in segments:
+        return "is under a node_modules or .yarn directory"
+    if _LOCKFILE in segments:
+        return "is a yarn.lock, or under a directory of that name: the project's only yarn.lock is the root's, from the install, and Yarn would take another's directory as the project root"
+    return None
+
 def _extra_path(file, info):
     """An extra input's project path, or an error message."""
 
@@ -156,14 +167,30 @@ def _extra_path(file, info):
     if not path.startswith(prefix) or path.startswith("../"):
         return None, "{} is outside the project at //{}".format(file.short_path, info.project)
     relative = path[len(prefix):]
-    segments = relative.split("/")
-    if "node_modules" in segments or ".yarn" in segments:
-        return None, "{} is under a node_modules or .yarn directory".format(file.short_path)
-    if _LOCKFILE in segments:
-        return None, "{} is a yarn.lock, or under a directory of that name: the project's only yarn.lock is the root's, from the install, and Yarn would take another's directory as the project root".format(file.short_path)
-    return relative, None
+    refusal = _refused_path(relative)
+    return (None, "{} {}".format(file.short_path, refusal)) if refusal else (relative, None)
 
-def _check(ctx, info, extra_files, outputs):
+def _placed_file(target, path):
+    """The one file or directory of a target in `placed`, or an error message."""
+    files = target[DefaultInfo].files.to_list()
+    if len(files) != 1:
+        return None, "`placed` puts {} at {}, but it gives {}; it takes a target that gives one file, or one directory holding what the script needs".format(
+            target.label,
+            path or '""',
+            "{} files".format(len(files)) if files else "no file",
+        )
+    segments = path.split("/")
+    if path.startswith("/") or ".." in segments:
+        refusal = "leaves the project"
+    elif "" in segments or "." in segments:
+        refusal = "is not a normalized path"
+    else:
+        refusal = _refused_path(path)
+    if refusal:
+        return None, "`placed` puts {} at {}, which {}".format(target.label, path or '""', refusal)
+    return files[0], None
+
+def _check(ctx, info, extra_files, outputs, in_runfiles):
     """Every refusal of the rule's attributes, and each extra input by its project path.
 
     Args:
@@ -171,6 +198,8 @@ def _check(ctx, info, extra_files, outputs):
       info: the workspace's YarnRunWorkspaceInfo.
       extra_files: the files of `srcs` or `data`.
       outputs: a list of [path relative to the workspace, attribute name].
+      in_runfiles: whether the run finds its inputs among runfiles, each at its
+        short path, rather than at its execution path.
 
     Returns:
       A list of [project path, file] for the extra inputs.
@@ -213,19 +242,45 @@ def _check(ctx, info, extra_files, outputs):
     # workspace's package.json and the lockfile.
     taken = info.sources + info.manifests.keys() + [_LOCKFILE]
 
-    extras = []
+    located = []
     for file in extra_files:
         relative, error = _extra_path(file, info)
         if error:
             errors.append(error)
-            continue
+        else:
+            located.append([relative, file, "{} is at {}".format(file.short_path, relative), file.short_path + " is"])
+    for target, path in ctx.attr.placed.items():
+        file, error = _placed_file(target, path)
+        if error:
+            errors.append(error)
+        else:
+            puts = "`placed` puts {}".format(target.label)
+            located.append([path, file, "{} at {}".format(puts, path), puts])
+
+    extras = []
+    sources = []
+    runfiles = []
+    for relative, file, at, source in located:
         for other in taken:
             if _overlaps(relative, other):
-                errors.append("{} is at {}, where the workspace's target already places {}".format(file.short_path, relative, other))
+                errors.append("{}, where the workspace's target already places {}".format(at, other))
                 break
-        for other, other_file in extras:
+        for other, other_source in sources:
             if _overlaps(relative, other):
-                errors.append("{} and {} overlap in the project, at {} and {}".format(file.short_path, other_file.short_path, relative, other))
+                errors.append("{}, which overlaps {}, where {}".format(at, other, other_source))
+
+        # A runfiles tree holds one thing at a path, and a test would read it
+        # for both: one file built in two configurations has one short path
+        # (File.short_path, Bazel 9.2.0), and a directory's may be that of a
+        # package holding the other. Some file systems take a name in any case.
+        # Two source files are what they are in the source tree, whichever path
+        # leads to them.
+        if in_runfiles:
+            for other in runfiles:
+                if other != file and not (file.is_source and other.is_source) and _overlaps(file.short_path.lower(), other.short_path.lower()):
+                    errors.append("{}, but among the test's runfiles {} overlaps {}, another input, so the test would find one of them at both; build one of them under another name, or in the same configuration".format(at, file.short_path, other.short_path))
+            runfiles.append(file)
+        sources.append([relative, source])
         extras.append([relative, file])
 
     declared = []
@@ -249,9 +304,9 @@ def _check(ctx, info, extra_files, outputs):
             if _overlaps(relative, other):
                 errors.append("`{}` names {}, which overlaps {}, a file the workspace's target places there".format(attribute, path, other))
                 break
-        for other, file in extras:
+        for other, source in sources:
             if _overlaps(relative, other):
-                errors.append("`{}` names {}, which overlaps the extra input {}".format(attribute, path, file.short_path))
+                errors.append("`{}` names {}, which overlaps {}, where {}".format(attribute, path, other, source))
         for other, _ in declared:
             if _overlaps(relative, ws_prefix + other):
                 errors.append("`{}` names {}, which overlaps the output {}".format(attribute, path, other))
@@ -314,6 +369,7 @@ def _yarn_run_impl(ctx):
         info,
         ctx.files.srcs,
         [[o, "outs"] for o in ctx.attr.outs] + [[o, "out_dirs"] for o in ctx.attr.out_dirs],
+        in_runfiles = False,
     )
     ws_prefix = "" if info.workspace == "." else info.workspace + "/"
     outputs = []
@@ -354,7 +410,7 @@ def _yarn_run_impl(ctx):
 
 def _yarn_run_test_impl(ctx):
     info = ctx.attr.workspace[YarnRunWorkspaceInfo]
-    extras = _check(ctx, info, ctx.files.data, [])
+    extras = _check(ctx, info, ctx.files.data, [], in_runfiles = True)
     listing = _listing(ctx, info)
     config = ctx.actions.declare_file("_rules_yarn_run/{}/config.json".format(ctx.label.name))
     ctx.actions.write(config, _config(ctx, info, "test", extras, listing, [], lambda file: to_rlocation_path(ctx, file)))
@@ -379,6 +435,10 @@ _COMMON_ATTRS = {
     ),
     "env": attr.string_dict(
         doc = "Variables added to the script's environment, which otherwise holds only what the run sets. Names the run, Yarn or Bazel's test protocol sets are refused: `BERRY_BIN_FOLDER`, `CI`, `HOME`, `INIT_CWD`, `LANG`, `NODE_OPTIONS`, `PROJECT_CWD`, `PWD`, `SHLVL`, `TMPDIR`, `TZ`, `BAZEL_TEST`, `JAVA_RUNFILES`, `XML_OUTPUT_FILE`, `TESTBRIDGE_TEST_ONLY`, every `TEST_*` variable of the Test Encyclopedia, `TEST_BINARY` and `TEST_UNUSED_RUNFILES_LOG_FILE`, and every name starting `COREPACK_`, `XDG_` or `npm_`, as written; `PATH` and every name starting `YARN_`, in any case.",
+    ),
+    "placed": attr.label_keyed_string_dict(
+        allow_files = True,
+        doc = "Further inputs at paths of your choosing: a map from a target to the path, relative to the project, at which the script finds the one file or directory (a tree artifact) the target gives. The target may be of any package or repository, and the path need not exist in the checkout. Refused: a path that leaves the project, is not normalized, is under `node_modules` or `.yarn` or names `yarn.lock`, one that overlaps another file of the run or a declared output, a target giving no file or several, and, in a test, two inputs that overlap in its runfiles, in any case, unless both are source files: one file built in two configurations, or a directory whose own path holds the other.",
     ),
     "script": attr.string(
         mandatory = True,
