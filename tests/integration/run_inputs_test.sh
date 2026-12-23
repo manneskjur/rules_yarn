@@ -225,7 +225,7 @@ record $? "Every workspace by default: the run has the project's yarn.lock"
 ! b build //proj/packages/a:other_manifest_test >"$work/build.log" 2>&1 && log_has "without \`reached_workspaces_only\` the run has every workspace's"
 record $? "Another workspace's manifest as an input: refused, naming reached_workspaces_only"
 
-! b build //proj/packages/a:placed_manifest_test >"$work/build.log" 2>&1 && log_has "overlaps packages/c/package.json, the package.json of a workspace"
+! b build //proj/packages/a:placed_manifest_test >"$work/build.log" 2>&1 && log_has "overlaps packages/c/package.json, the package.json of another workspace"
 record $? "Another workspace's manifest put at its place, in another letter case: refused"
 
 for s in $whole_project; do
