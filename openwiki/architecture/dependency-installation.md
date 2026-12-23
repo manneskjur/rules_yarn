@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts â
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T20:09:39.316Z
+    at: 2026-12-23T20:47:58.587Z
 sources:
   - id: openwiki-source-6baa3bd517a8e6434ec03836
     resource: repo://e2e/install/BUILD.bazel
@@ -39,6 +39,8 @@ sources:
     resource: repo://tests/install/layout_test.js
   - id: openwiki-source-5acd8082cf092648ed8281d5
     resource: repo://tests/install/offline_production_test.js
+  - id: openwiki-source-35bcb6a38aebd8c48a15fbfe
+    resource: repo://tests/install/plugin_test.js
   - id: openwiki-source-1340e180358c3a9c414f3567
     resource: repo://tests/install/production_test.js
   - id: openwiki-source-eaed2efce41053a555a6b9ea
@@ -75,6 +77,8 @@ sources:
     resource: repo://tests/integration/production_refusals_test.sh
   - id: openwiki-source-bea5717eda229b5bce3e4d21
     resource: repo://tests/integration/production_test.sh
+  - id: openwiki-source-9a6b944b8db33142d18aee3f
+    resource: repo://tests/integration/run_inputs_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
   - id: openwiki-source-0a3b1034f06d7d11f2f65afd
@@ -123,7 +127,7 @@ sources:
     resource: repo://yarn/private/native/native.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-23T20:09:39.316Z" }
+generated: { by: "claude-code", at: "2026-12-23T20:47:58.587Z" }
 ---
 
 # Installing a project's dependencies
@@ -503,7 +507,9 @@ check is in the action rather than in a validation action because Bazel does
 not run validation actions for a target used as a tool. An archived package is
 filled by a `YarnUnpack` action running the archive program on the exec
 Node.js toolchain. Each package is cached on its own, and using the tree needs
-no network.
+no network. The manifest or archive an action reads is named after the package's
+directory in Yarn's store, so installing another package does not run it again,
+unless Yarn gives the package another directory for it.
 
 The unpacker refuses an archive whose entries are not relative, repeat a path,
 or would collide on a case-folding filesystem, and writes into an empty
@@ -548,11 +554,24 @@ target of its own; it is reached through a workspace's target.
 With `sources`, a target holding the project's own files, the install also
 gives `:<workspace>/workspace` and, for the root, `:workspace`. The project's
 files are copied beside the installed tree, one action per workspace, and the
-links Yarn writes to workspaces and `link:` directories are created. A
-workspace's target holds its own files, its installed packages, the part of
-every workspace it links to, and the part of the root and of each workspace
-enclosing it, because Node.js looks for packages by walking up. Two
-workspaces that depend on each other each hold the other.
+links Yarn writes to workspaces and `link:` directories are created. The list
+each action reads is named after its workspace, so adding another workspace does
+not run it again.
+
+A workspace's target holds its own files, its installed packages, and the part
+of every workspace it reaches. The ruleset's plugin works out what each reaches
+from the project as Yarn resolved it, by following dependencies. The root and
+each workspace enclosing a reached one count, because Node.js looks for packages
+by walking up. So does a workspace whose `workspaces` declares a reached one,
+because without it Yarn would not have that one in the project. Two workspaces
+that depend on each other each hold the other.
+
+With `sources` the plugin also writes a lockfile for the script runs of each
+workspace, at `_rules_yarn/lockfiles/<workspace>/yarn.lock` in the install
+repository, and the root's at `_rules_yarn/lockfiles/yarn.lock`. It gives Yarn's
+own `Project.generateLockfile` only the resolutions the workspace reaches. A
+script's run takes that file unless it has every workspace; see [What a run
+reaches](launcher-execution.md#what-a-run-reaches).
 
 The targets are `manual`, so an install without `sources` still builds with
 `...`; building one without `sources` fails and names the attribute. Analysis

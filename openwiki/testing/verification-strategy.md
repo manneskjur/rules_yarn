@@ -16,6 +16,10 @@ sources:
     resource: repo://BUILD.bazel
   - id: openwiki-source-6baa3bd517a8e6434ec03836
     resource: repo://e2e/install/BUILD.bazel
+  - id: openwiki-source-bdd807df48d34cb61bbd3120
+    resource: repo://e2e/install/packages/app/BUILD.bazel
+  - id: openwiki-source-15239656e72a98e2bd60826d
+    resource: repo://e2e/install/packages/lib/BUILD.bazel
   - id: openwiki-source-9166404a3cbd4408b80101ce
     resource: repo://e2e/smoke/BUILD.bazel
   - id: openwiki-source-bf3f205da02e00511cb718fc
@@ -114,10 +118,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-23T20:09:39.316Z" }
+generated: { by: "claude-code", at: "2026-12-23T20:47:58.587Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T20:09:39.316Z
+    at: 2026-12-23T20:47:58.587Z
 ---
 
 # Verification strategy
@@ -218,7 +222,7 @@ Yarn, or the host's bsdtar from `tar.bzl`.
 | --- | --- |
 | `archive_test` | the archive format: round trips, byte-identical packing regardless of listing order, refused links, malformed archives, name collisions |
 | `check_test` | the lockfile, project and pin checks, one refusal at a time; which tarballs a host fetches, a patch's source included; and the tarball paths Yarn requests |
-| `plugin_test` | what rules_yarn's Yarn plugin reports of an install — packages, links, platforms, builds — and the link check, on and off |
+| `plugin_test` | what rules_yarn's Yarn plugin reports of an install — packages, links, platforms, builds — and the link check, on and off; the workspaces each workspace reaches, and the lockfile written for its runs, which Yarn takes unchanged |
 | `workspaces_test` | the workspaces Yarn finds in a checkout, read without its configuration, and the refusals |
 | `project_plugins_test` | which project plugins are loaded or refused, requests answered only from pinned files, and what the pin target records and redacts |
 | `builds_test` | which packages node-gyp may build, and each refusal; a build run on another platform than the one it is for refused before node-gyp runs |
@@ -305,8 +309,9 @@ place of the workspace's.
 
 Other tests there check that the targets of two workspaces hold exactly the
 packages and directories they reach, type-check the project with a root script
-through `yarn_run_test`, run one that finds another workspace's build output
-where `placed` put it, load a workspace's production dependencies from a copy
+through `yarn_run_test`, check that a script of the root and one of
+`packages/lib` see every workspace, run a root script that finds another
+workspace's build output where `placed` put it, load a workspace's production dependencies from a copy
 of its closure, and, on Linux, load a native module Bazel built.
 `yarn_production_archive` is built there too, and one workspace's declarations
 from another's.
@@ -330,8 +335,9 @@ from inside a module that has already fetched. The tests in
 `tests/integration/` each run a Bazel of their own, inside the test, on a
 fresh copy of a consumer, the child workspace `install_consumer/`. That
 Bazel is the 9.2.0 binary `MODULE.bazel` pins by digest, not one found on the
-host (see Version pinning). Four tests — `install_builds`,
-`install_discovery`, `install_reproducible` and `production_archive` — run again under Bazel 8.3.0,
+host (see Version pinning). Five tests — `install_builds`,
+`install_discovery`, `install_reproducible`, `production_archive` and
+`run_inputs` — run again under Bazel 8.3.0,
 because what they show rests on Bazel behavior that differs between versions,
 is experimental, or, for `install_builds`, is not documented. The layout follows `rules_bazel_integration_test`'s
 pattern without that module as a dependency:
@@ -344,13 +350,15 @@ pattern without that module as a dependency:
 - the tests are `exclusive`, `manual` and `requires-network`, and the
   `integration_tests` suite that lists them is `manual` too, so neither the
   root's `//...` nor the release workflow runs them. CI runs the suite;
-- six of them — `declarations_test`, `hoisted_test`, `install_targets_test`,
-  `production_archive_test`, `production_test` and `run_scripts_test` — are
+- seven of them — `declarations_test`, `hoisted_test`, `install_targets_test`,
+  `production_archive_test`, `production_test`, `run_inputs_test` and
+  `run_scripts_test` — are
   also `no-sandbox`, because their cases run actions in the nested Bazel's own
   sandbox, and on macOS a sandbox does not nest: inside the outer
   `darwin-sandbox`, the nested Bazel registered no `darwin-sandbox` strategy at
-  all (CI run 44596357423). `production_archive_bazel_8_test`, the same test
-  under Bazel 8.3.0, is `no-sandbox` too. The others keep the outer sandbox.
+  all (CI run 44596357423). `production_archive_bazel_8_test` and
+  `run_inputs_bazel_8_test`, the same tests under Bazel 8.3.0, are `no-sandbox`
+  too. The others keep the outer sandbox.
 
 Each test copies the runfiles tree's `_main` into a `mktemp` directory under
 `/tmp` and works there, never in the runfiles, whose links lead into the
@@ -396,6 +404,7 @@ they wrote, so when a chain of them stops, the failing step's log is printed.
 | `production_archive_test` | one target built for three platforms; no source among its inputs; the same bytes in a second output base; the refusals |
 | `hoisted_test` | the hoisted layout compared with Yarn's own install; the same listing from two fetches; the refusals |
 | `run_scripts_test` | scripts run as actions and as tests: their environment, what they resolve, inputs at the paths `placed` names, the test protocol, results taken from the cache in another compilation mode, and the refusals |
+| `run_inputs_test` | which workspaces and lockfile entries a run's project holds, with and without `reached_workspaces_only` and for a workspace that holds others; that Yarn's whole-project commands see every workspace by default and are refused with it; which actions a change to another workspace, to a dependency or to the set of workspaces executes again; the refusal of an input at the `package.json` of a workspace the run leaves out |
 | `declarations_test` | a chain of workspaces compiled each from its dependencies' declarations; which edits compile a dependent again; the same bytes in another output base and compilation mode; imports that must not resolve — a workspace `deps` leaves out, an npm package only another workspace names, and a workspace the importer's `package.json` does not name, in `deps` or not — and one the root names, which does; the refusals |
 
 On a filesystem that folds case Yarn itself cannot lay out the case-differing

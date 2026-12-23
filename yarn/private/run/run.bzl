@@ -332,7 +332,7 @@ def _check(ctx, info, extra_files, outputs, in_runfiles):
                 break
         for other, other_folded in unreached:
             if _overlaps(relative, other) if checked_out else _overlaps(folded, other_folded):
-                errors.append("{}, which overlaps {}, the package.json of a workspace {} does not reach; without `reached_workspaces_only` the run has every workspace's".format(at, other, workspace_name))
+                errors.append("{}, which overlaps {}, the package.json of another workspace, which {} does not reach; without `reached_workspaces_only` the run has every workspace's".format(at, other, workspace_name))
         for other, other_folded, other_source, other_checked_out in sources:
             if _overlaps(relative, other) if checked_out and other_checked_out else _overlaps(folded, other_folded):
                 errors.append("{}, which overlaps {}, where {}".format(at, other, other_source))
