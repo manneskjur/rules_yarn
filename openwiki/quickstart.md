@@ -27,7 +27,7 @@ sources:
 generated: { by: "claude-code", at: "2026-12-23T20:09:39.316Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T20:47:58.587Z
+    at: 2026-12-23T21:19:17.477Z
 ---
 
 # Quickstart

@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts â
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T20:47:58.587Z
+    at: 2026-12-23T21:19:17.477Z
 sources:
   - id: openwiki-source-6baa3bd517a8e6434ec03836
     resource: repo://e2e/install/BUILD.bazel
@@ -127,7 +127,7 @@ sources:
     resource: repo://yarn/private/native/native.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-23T20:47:58.587Z" }
+generated: { by: "claude-code", at: "2026-12-23T21:19:17.477Z" }
 ---
 
 # Installing a project's dependencies
@@ -662,7 +662,9 @@ named for Linux, because no `@platforms` constraint says it, and is refused
 elsewhere. The action takes the cache files for that platform and those Yarn
 reads whatever the platform. It asks to be kept from the network. It runs no
 install script, a workspace's own included: it edits the manifests of its copy
-as a closure's focus does. It holds every resolution to `yarn.lock` and each
+as a closure's focus does. It lays the dependencies out in its temporary
+directory, where a remote worker's limit on an action's files may still apply,
+and writes nothing to the output tree but the archive, with no hard link in it. It holds every resolution to `yarn.lock` and each
 cached package to its checksum there. `yarn.lock` has no checksum for a package that
 only some platforms use; what holds those is the integrity Bazel checks each
 tarball against when it downloads it. Entries are written without times or owners, so equal

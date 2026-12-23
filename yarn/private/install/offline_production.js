@@ -10,6 +10,7 @@
 // as a tar whose bytes depend on nothing else.
 
 const fs = require("node:fs");
+const {tmpdir} = require("node:os");
 const path = require("node:path");
 const {execFileSync, spawnSync} = require("node:child_process");
 const {isDeepStrictEqual} = require("node:util");
@@ -42,7 +43,10 @@ function archive(project, tar, output) {
     const file = path.join(project, relative);
     const stat = fs.lstatSync(file);
     const name = escape("./" + relative);
-    const metadata = "uid=0 gid=0 time=0";
+    // One link each: bsdtar takes two files, or two links, that the disk gives
+    // one inode for hard links of each other, and a remote worker's file system
+    // may give one to two that are alike.
+    const metadata = "uid=0 gid=0 time=0 nlink=1";
     if (stat.isSymbolicLink()) {
       const target = fs.readlinkSync(file);
       const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(relative), target));
@@ -102,9 +106,11 @@ function parseArguments([file, ...rest]) {
 }
 
 function prepare({output, yarn, tar, plugin, settings, os, cpu, libc, production, workspaces, workspaceManifests, projectPlugins, cache, project: files, manifests, requests}) {
-  // Beside the output, which is on the disk Bazel gave the action.
-  const work = path.resolve(`${output}.work`);
-  fs.rmSync(work, {recursive: true, force: true});
+  // Never beside the output: a remote worker may limit how many files an action
+  // writes there (Buildbarn's `maximumFilePoolFileCount`), while a project's
+  // dependencies can be hundreds of thousands. A worker that keeps the temporary
+  // directory there too applies its limit all the same.
+  const work = fs.realpathSync(fs.mkdtempSync(path.join(tmpdir(), "rules-yarn-archive-")));
   try {
     const project = path.join(work, "project");
     for (const directory of ["project", "cache", "home", "global", "tmp"]) fs.mkdirSync(path.join(work, directory), {recursive: true});
