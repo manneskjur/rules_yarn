@@ -56,10 +56,10 @@ sources:
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-23T19:32:26.848Z" }
+generated: { by: "claude-code", at: "2026-12-23T20:37:19.287Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T19:32:26.848Z
+    at: 2026-12-23T20:37:19.287Z
 ---
 
 # Public API surface

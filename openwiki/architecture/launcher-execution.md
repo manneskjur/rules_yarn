@@ -36,10 +36,10 @@ sources:
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-c20b05d8b903795173b9a3b2
     resource: repo://yarn/private/yarn_binary.sh.tpl
-generated: { by: "claude-code", at: "2026-12-23T19:32:26.848Z" }
+generated: { by: "claude-code", at: "2026-12-23T20:37:19.287Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T19:32:26.848Z
+    at: 2026-12-23T20:37:19.287Z
 ---
 
 # Launcher and execution model
@@ -176,10 +176,12 @@ workspaces.
 
 Yarn finds nothing wrong with a project of the reached workspaces alone, so a
 check of the whole project would pass having checked a part. The run's plugin
-therefore refuses Yarn's commands that look for workspaces through the whole
-project, such as `yarn constraints`, `yarn dedupe` and `yarn workspaces list`,
+therefore refuses, in the run's own project, Yarn's commands that look for
+workspaces through the whole project, such as `yarn constraints`, `yarn dedupe` and `yarn workspaces list`,
 naming the attribute; the README lists them. The driver then fails the run even
-if the script hides the refusal, as a pipe does.
+if the script hides the refusal, as a pipe does. They are
+refused in a copy of that project too, but not in a project the script makes for
+itself.
 
 **Do not set `reached_workspaces_only` for a script or tool that finds the
 workspaces itself**, by a glob over `package.json` files for example. Nothing

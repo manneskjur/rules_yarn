@@ -38,12 +38,14 @@ sources:
     resource: repo://yarn/private/install/offline_production.bzl
   - id: openwiki-source-4a8aac35345f6fe313b4b1d6
     resource: repo://yarn/private/native/BUILD.bazel
+  - id: openwiki-source-53f43c678872a0db985db4a0
+    resource: repo://yarn/private/run/plugin.cjs
   - id: openwiki-source-847ceba95f7fcfa239c5f25b
     resource: repo://yarn/private/versions.bzl
-generated: { by: "claude-code", at: "2026-12-23T19:32:26.848Z" }
+generated: { by: "claude-code", at: "2026-12-23T20:37:19.287Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T19:32:26.848Z
+    at: 2026-12-23T20:37:19.287Z
 ---
 
 # Version pinning and lockfiles
@@ -100,6 +102,12 @@ A version absent from this map cannot be requested: the module extension rejects
 it during evaluation, before any network access. A digest that does not match
 what the URL serves fails the fetch. Between them there is no path by which a
 build silently gets a different Yarn than the one named.
+
+A new Yarn version may also have new commands. A run with
+`reached_workspaces_only` refuses only the ones `WHOLE_PROJECT` in
+`yarn/private/run/plugin.cjs` lists, so that list has to be checked against each
+new version; see [What a run
+reaches](../architecture/launcher-execution.md#what-a-run-reaches).
 
 ## Lockfile enforcement is declared per module root
 

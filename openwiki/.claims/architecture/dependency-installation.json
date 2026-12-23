@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:e81497b18d77d34990558d8443bb17a81daa5612dd68bbe18e966d00e952f2bc",
+  "pageVersion": "sha256:2420c34d521eb20f9fe46d57848fabb2af0c916741b42756958b5a7ace59ae8b",
   "claims": [
     {
       "id": "claim_54350d03825b4543a2e34ff911ba1463",
@@ -1277,7 +1277,7 @@
       ]
     },
     {
-      "id": "claim_52e274de9b394581ad3f853009c712e0",
+      "id": "claim_f3a0c1ab53054c979169113816e961f2",
       "statement": "The plugin works out the workspaces each workspace reaches: itself, the root, those enclosing or declaring a reached one, those it or its packages depend on, and those holding a directory reached through link:.",
       "evidence": [
         {
@@ -1291,7 +1291,7 @@
       ]
     },
     {
-      "id": "claim_0cc7e9b5ff8849cc9a0acb10497b39eb",
+      "id": "claim_05c98d1de220417da0d52391ecfd16f4",
       "statement": "With sources, the plugin writes a lockfile for each workspace's runs under _rules_yarn/lockfiles, with Yarn's own Project.generateLockfile given only the resolutions reached, and Yarn takes each unchanged for a project of those workspaces alone.",
       "evidence": [
         {
@@ -1317,11 +1317,11 @@
       ]
     },
     {
-      "id": "claim_6e1b2d1a20eb45f8baf3bb44ea40d513",
+      "id": "claim_ee56810d2618470797f420e58ee5b118",
       "statement": "What an extraction or unpacking reads is named after the package's store directory and what a copy reads after its workspace, so another package's new version or a new workspace runs only its own actions, unless Yarn gives a package another directory.",
       "evidence": [
         {
-          "resource": "repo://tests/integration/run_inputs_test.sh#L244-L277",
+          "resource": "repo://tests/integration/run_inputs_test.sh#L260-L293",
           "version": "repo-lines-v1:sha256:147f8302e015711642164cdda302be8cbd41ab9914dc46f8c04a0ef26a8a41c5:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2MTVlZjEzYTA5NzM5YjI5MDc5NzI2YWE0NWQwZjI0NDlkOGQ0YzE2YTNjN2ExNDY2YzRlMzFkZWQ5MzE3MjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ4ODgxYmJhNDI5NDI4NDA0ZGU3YTI4NjQ4Njc2ZjhhYzY1NGZkMmViMTZhNmEzNjc1NWUwZmE3MzIwZTBmZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRlNmQzZGE4OGUxODY0M2E0NDFjN2MzZGFmMmQwZWUzODNiODgzZmVkZTBmODUyM2Y0MzU2MTY5OTEwNDdkMDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk2MjNjY2QzMzk2ZmRkYjIxMmRlMGZhZjU0MTUzOWU2MzU2Mzg0ODRjNDRkNTIxMTljNGIzZGJmYTkyMTcxYzIifQ"
         },
         {
@@ -1337,6 +1337,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-23T19:32:26.848Z"
+    "at": "2026-12-23T20:37:19.287Z"
   }
 }

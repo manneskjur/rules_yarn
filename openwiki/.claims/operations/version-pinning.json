@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:d4a62202c256ba65379daac44362cbd1ba7803536131c0b8a24cf62b83469582",
+  "pageVersion": "sha256:9d7f5f28d97fd06f1ea936c586d1bf75b526d11f9bc44d84ea86a7b39421fa17",
   "claims": [
     {
       "id": "claim_f94f369481c3466db1302dc475650602",
@@ -123,8 +123,8 @@
       "statement": "Refreshing locks after a dependency change is one bazel mod deps --lockfile_mode=update per root that keeps a lock — the repository, e2e/smoke and e2e/install; tests/bcr has none, and changing e2e/install's dependencies also means regenerating its yarn.lock and pins.",
       "evidence": [
         {
-          "resource": "repo://AGENTS.md#L19-L24",
-          "version": "repo-lines-v1:sha256:203643919356d55528364ad6b95f754fd7f59b0793e262069e84c9042592915e:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjc0NDk3M2RiYWY4NTU3NTdhMzQ3MzdmODI0Mjc3NGRhNWE5ZDQ5MGE0ZDJlODFhYWNkMDkwYmY5NGZmNDVkNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmZlOWFkMzkzNjQ5NTk4NTBjOGM3OGVhZjAyYjI2MDNiMzRiMjYzODljNzZmZDM0YjQ2ODM1ZDhmN2E1MmJiYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjgxZGUxODM3YWRhNmM4NjYyOGU4Y2I5MzYyNGQ5NTNjN2ZjYTYyNWU5MGEwMTIwNTBhYjM0MzAyZDQzOTk4YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODgxNTM0ZTI2MTAwNjkzNWU3ODUwYzk3MGQzZGM4YWQxYzUwODc5MzIwODNhNmJkMmU2ZGU1NWI3MjU1ZDg2MiJ9"
+          "resource": "repo://AGENTS.md#L19-L25",
+          "version": "repo-lines-v1:sha256:cfb1080c2e7bfce76dcafbe7a9b098a894e73b52a14b1797e7f278e1081502e4:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjc0NDk3M2RiYWY4NTU3NTdhMzQ3MzdmODI0Mjc3NGRhNWE5ZDQ5MGE0ZDJlODFhYWNkMDkwYmY5NGZmNDVkNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmZlOWFkMzkzNjQ5NTk4NTBjOGM3OGVhZjAyYjI2MDNiMzRiMjYzODljNzZmZDM0YjQ2ODM1ZDhmN2E1MmJiYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjgxZGUxODM3YWRhNmM4NjYyOGU4Y2I5MzYyNGQ5NTNjN2ZjYTYyNWU5MGEwMTIwNTBhYjM0MzAyZDQzOTk4YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODgxNTM0ZTI2MTAwNjkzNWU3ODUwYzk3MGQzZGM4YWQxYzUwODc5MzIwODNhNmJkMmU2ZGU1NWI3MjU1ZDg2MiJ9"
         }
       ]
     },
@@ -215,10 +215,24 @@
           "version": "repo-lines-v1:sha256:ec114ce0ad416d76f9728fe9229b88a06168a592765ab95da2036facc092c5a5:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA1NTk0Y2FlZTU0NTIxODJmMzNhMjdiMzg4NmY3ZTgyMmU3YjE2Y2U0ZWZmNzc5Y2JkNjFlZjEzZWU5MzlhOWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5NDE2ZTA5Zjc4YmEzMTZjMDMyNTY4MjEzYjg1NWVlNzU2ZTQxNTY1ZDkxOGYwOTUxOWM4MWZkNjIwZjQwNjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgzZWU3M2NlYmYyMDc5NDJmMDM5ZDI4YTE2Njg2ZWNjNWRkYWE2Y2E1NmFhZGY2ZGY0Zjg4ZDcxYzVkODQyMzIifQ"
         }
       ]
+    },
+    {
+      "id": "claim_a9803abdb9d149ff98c155ff6267bf80",
+      "statement": "A new Yarn version calls for going through its commands again, since a run with reached_workspaces_only refuses only those WHOLE_PROJECT lists.",
+      "evidence": [
+        {
+          "resource": "repo://AGENTS.md#L24-L24",
+          "version": "repo-lines-v1:sha256:1c0329e0ac645c93f6eff8b8b42a9432ba191d49c7d7e23b00791ccb8e20d88e:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWMwMzI5ZTBhYzY0NWM5M2Y2ZWZmOGI4YjQyYTk0MzJiYTE5MWQ0OWM3ZDdlMjNiMDA3OTFjY2I4ZTIwZDg4ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWMwMzI5ZTBhYzY0NWM5M2Y2ZWZmOGI4YjQyYTk0MzJiYTE5MWQ0OWM3ZDdlMjNiMDA3OTFjY2I4ZTIwZDg4ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGZjY2U0YjBkZjc5NTY5OTYyMTBlMzAyMTkyZGVkMWU0NTU5Y2JlMDVjMzE4NWYzYWEzNGQ4NWQ4ZGNhYmNmOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDIwYzIxZDU3M2FmYzY0ODVmNzEzYjg0ZDdlZGIzN2NjYTI5MmRiMDRmNTk4ZjFmYWU3YTYyNzA4Yjg4OWM2MyJ9"
+        },
+        {
+          "resource": "repo://yarn/private/run/plugin.cjs#L56-L118",
+          "version": "repo-lines-v1:sha256:2812acced5608231a3788868374a7c265cc60811a15c6fb3ff96693f386cca05:eyJzZWxlY3RlZExpbmVDb3VudCI6NjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBmZGU0NzM0YTQyZTIwMjI1NDliYzk0Y2ZlODIwMGYzZjRkMTgzYjQ5NzFhM2ZhMjMyNmYzMWYwOWFmNDNiNmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZiYjliMzRkZjgyYjRjMzkxMmRmZWY0ZTBkYmVlOTQ4ZDE1ZjBkYWE5ZTk2MWYyNDQxZjE2ZDllMGI5OGMzYjUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFkYzIyNGVjZGViNDczMmM5YzcwODE3YjhjYTE4NThjNjFhOWU2NzUxODAwMGQzYzc5MGVkZjk0M2VlYmY5NzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc2ODY5YjUxMTE5Mzk2ZTk4ZjQ0OWJjYmJmZDQyYWY2YzIxZTlkNWI5YTljODhiNTlhMjk1MTMwMGE0Mzk0ZDMifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-23T19:32:26.848Z"
+    "at": "2026-12-23T20:37:19.287Z"
   }
 }
