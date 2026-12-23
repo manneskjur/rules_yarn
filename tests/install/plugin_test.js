@@ -250,6 +250,23 @@ test("the hook reports every link of an install from a registry, the store's inc
   for (const p of layout.packages.filter((q) => q.disabled)) assert.ok(fs.existsSync(path.join(root, p.location)), p.location);
 });
 
+test("the hook reports the platforms of each package only some have for an install that archives are made of, and for no other", () => {
+  const {dir} = registryProject();
+  const file = path.join(dir, "layout.json");
+  const settings = registrySettings(file);
+  installFrom(dir, settings);
+  const {declared, conditional} = pluginOutput(file, "layout", "");
+  assert.deepEqual([declared, conditional], [undefined, undefined]);
+  fs.rmSync(file);
+  installFrom(dir, {...settings, rulesYarnArchives: true});
+  const archives = pluginOutput(file, "layout", "");
+  const {os: [os_], cpu: [cpu], libc: [libc]} = settings.supportedArchitectures;
+  assert.deepEqual(archives.declared, [`${os_}-${cpu}-${libc}`]);
+  const tools = Object.entries(archives.conditional).filter(([name]) => name.startsWith("tool-")).map(([name, platforms]) => [name.replace(/-npm-.*/, ""), platforms]).sort();
+  assert.deepEqual(tools.find(([name]) => name === `tool-${os_}-${cpu}`), [`tool-${os_}-${cpu}`, archives.declared]);
+  assert.ok(tools.filter(([name]) => name !== `tool-${os_}-${cpu}`).every(([, platforms]) => platforms.length === 0), JSON.stringify(tools));
+});
+
 // A plugin listed before rules_yarn's, whose hook changes the tree after Yarn
 // linked it and before rules_yarn's hook reads it.
 function tamper(dir, action) {

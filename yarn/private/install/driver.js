@@ -304,7 +304,7 @@ function plan(config) {
     encoding: "utf8",
     maxBuffer: 1 << 30,
   });
-  const yarnOutput = outputOf(result);
+  const yarnOutput = outputOf(result, loaded.carried);
   let planned;
   try {
     const refused = requests && requests.refused();
@@ -509,7 +509,7 @@ function record(config) {
         args.push("--input", path.join(dir, "input.json"));
       }
       const result = cp.spawnSync(process.execPath, args, {cwd: project, env: yarnEnvironment(dir, rcName), encoding: "utf8", maxBuffer: 1 << 30});
-      const yarnOutput = outputOf(result);
+      const yarnOutput = outputOf(result, carried);
       if (result.status !== 0) throw new Error(`Yarn could not resolve the project from its lockfile for the pin target:\n${yarnOutput}`);
       return pluginOutput(output, `${command} output`, yarnOutput);
     };
@@ -600,6 +600,8 @@ function serve(tarballs, paths) {
 // - verifyLinks: with `layout`, whether the hook holds every link on disk to
 //   Yarn's model of the project (the install's `verify_links`), true or
 //   false and always written; without it, null;
+// - archives: with `layout`, whether the hook also reports what archives need
+//   (the install's `production_cache`);
 // - projectPlugins: the project's own plugins, by their paths, listed after
 //   rules_yarn's, so that Yarn loads them in the order `.yarnrc.yml` gives
 //   and rules_yarn's `wrapNetworkRequest` is the innermost (Configuration
@@ -608,7 +610,7 @@ function serve(tarballs, paths) {
 // - requests: with project plugins, the file that says how rules_yarn's
 //   hook handles their requests: answered (servedRequests) or, for the pin
 //   target, recorded (record); it needs `plugin`. Without, null.
-function installSettings({loopback, architectures, plugin, layout, verifyLinks, projectPlugins, requests}) {
+function installSettings({loopback, architectures, plugin, layout, verifyLinks, archives = false, projectPlugins, requests}) {
   if (!Array.isArray(projectPlugins)) throw new Error("installSettings needs `projectPlugins` as a list");
   if (requests !== null && typeof requests !== "string") throw new Error("installSettings needs `requests` as a string or null");
   if ((projectPlugins.length > 0) !== (requests !== null)) throw new Error("installSettings needs `requests` exactly when it loads project plugins");
@@ -637,16 +639,18 @@ function installSettings({loopback, architectures, plugin, layout, verifyLinks, 
   if (layout !== null) {
     rc.rulesYarnLayoutPath = layout;
     rc.rulesYarnVerifyLinks = verifyLinks;
+    if (archives) rc.rulesYarnArchives = true;
   }
   return rc;
 }
 
 // What a run of Yarn printed, and what ended it when Yarn did not: a system
-// out of memory kills Yarn with a signal, and Yarn then says nothing.
-function outputOf({stdout, stderr, error, signal}) {
+// out of memory kills Yarn with a signal, and Yarn then says nothing. A limit
+// left out of the carried settings (yarnrc.js) may be why, so it is told again.
+function outputOf({stdout, stderr, error, signal}, carried = null) {
   const printed = `${stdout ?? ""}${stderr ?? ""}${error ? error.message : ""}`;
   if (!signal) return printed;
-  return `${printed}${printed === "" || printed.endsWith("\n") ? "" : "\n"}Yarn was ended by ${signal}`;
+  return `${printed}${printed === "" || printed.endsWith("\n") ? "" : "\n"}${[`Yarn was ended by ${signal}`, ...(carried?.notices ?? [])].join("\n")}`;
 }
 
 // The whole environment Yarn runs in, under `work`.
@@ -706,6 +710,7 @@ async function install(config) {
       plugin: layout === null && requests === null ? null : config.plugin,
       layout,
       verifyLinks: layout === null ? null : config.verifyLinks,
+      archives: config.productionCache === true,
       ...projectPluginSettings(config, dir, requests),
     });
     // The requests the project's plugins made that the install refused.
@@ -717,7 +722,7 @@ async function install(config) {
       child.stdout.on("data", (d) => { stdout += d; output += d; });
       child.stderr.on("data", (d) => (output += d));
       child.on("error", (e) => resolve({code: -1, stdout, output: `${output}\n${e.message}`}));
-      child.on("close", (code, signal) => resolve({code, stdout, output: outputOf({stdout: output, signal})}));
+      child.on("close", (code, signal) => resolve({code, stdout, output: outputOf({stdout: output, signal}, loaded.carried)}));
     });
     const env = yarnEnvironment(work, rcName);
     const yarn = (args) => run(project, env, args);
