@@ -598,9 +598,9 @@ Known limits:
   arm64 whose only Linux executors are x86_64. The others build, so work that
   reaches no native module goes on.
 - That execution platform needs a registered C/C++ toolchain that runs on it
-  and builds for it. Without one, every target of the install fails, with
-  Bazel's message that no matching toolchain was found, since GNU make is built
-  with it too.
+  and builds for it. Where no registered one builds for it at all, every target
+  of the install fails, with Bazel's message that no matching toolchain was
+  found, since GNU make is built for it too.
 - Such a target is not skipped, so `bazel test //...` on macOS reports it as
   failed. To have it skipped, say on each target of yours that reaches a native
   package that it is for Linux:
