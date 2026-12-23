@@ -17,6 +17,13 @@
   repository through a symlink on every host.
   - 2026-12-23: `failures: 0` on macOS (Bash from Homebrew and `/bin/bash`
     3.2) and, three times over, in `debian:bookworm-slim`.
+  - 2026-12-23: CI's `ubuntu-latest` is Ubuntu 26.04, whose coreutils (uutils
+    0.10.0) is one program acting by the name it is called by. The test's
+    stand-in `grealpath`, a link, was no program there: one failure,
+    reproduced in `ubuntu:26.04`. It is now a script; `failures: 0` there, in
+    `ubuntu:24.04` and on macOS. The guard itself was right. Reviewed
+    independently: the row still fails against a guard that never tries
+    `grealpath`.
 - [x] 1.5 Independent review; findings checked against a failing test.
   - 2026-12-23: no path the old guard refused is permitted. Case variants
     (`openwiki/INDEX.md`) were permitted, by the old guard too: three cases

@@ -28,3 +28,7 @@ any path through the repository's root, but not under a path through another
 link to a directory inside the repository (`alias -> openwiki`, with
 `openwiki/index.md` itself a link elsewhere). Writing there changes what the
 link leads to, not a generated file. The repository tracks no symlinks.
+
+Case is ignored as Bash's `nocasematch` ignores it. macOS's file system also
+folds a few letters outside ASCII (`ſ` to `s`, the Kelvin sign to `k`), so a
+path spelled with one is not recognised. No tool writes such a path unasked.
