@@ -110,4 +110,13 @@ edit "$ws/MODULE.bazel" "(s) => s.replace('$patches_line', '')"
 ! grep -q 'patches = ' "$ws/MODULE.bazel" || die "removing the patch from MODULE.bazel failed"
 lock && pin || fail_with "$last_log" "locking and pinning without the patch failed"
 
+# A patch outside the project, which the install does not stage, is refused
+# by the install and the pin target alike.
+edit "$ws/MODULE.bazel" "(s) => s.replace('    yarnrc = \"//:.yarnrc.yml\",\n', '    yarnrc = \"//:.yarnrc.yml\",\n    patches = [\"@bazel_tools//tools:BUILD\"],\n')"
+! build && refused_alike "\`patches\` names @@bazel_tools//tools:BUILD, which is not inside the project"
+status=$?
+[ "$status" -eq 0 ] || sed 's/^/    /' "$last_log"
+record "$status" "A patch outside the project: the install and the pin target refuse it alike, naming the attribute"
+edit "$ws/MODULE.bazel" "(s) => s.replace('    patches = [\"@bazel_tools//tools:BUILD\"],\n', '')"
+
 consumer_finish

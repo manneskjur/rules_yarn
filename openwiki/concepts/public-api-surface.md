@@ -65,7 +65,8 @@ loads its files under the module's name.
 | `@parkrevil_rules_yarn//yarn:extensions.bzl` | `yarn` | declares which Yarn version to fetch (`yarn.distribution`) and which projects to install (`yarn.install`), in `MODULE.bazel` |
 | `@parkrevil_rules_yarn//yarn:providers.bzl` | `YarnNodeModulesInfo` | reads an installed tree from a rule of its own |
 | a distribution repository | `@yarn` | the label passed to `yarn_binary`'s `yarn` attribute |
-| an install repository | `@<name>//:node_modules`, `@<name>//:pin` | the installed tree as artifacts, carrying `YarnNodeModulesInfo`; the command that writes the pin file |
+| an install repository | `@<name>//:node_modules` | the installed tree as artifacts, carrying `YarnNodeModulesInfo` |
+| an install's pin repository | `@<name>_pin//:pin` | the command that writes the pin file, in a repository of its own that depends on no pinned file |
 | an install repository | `@<name>//:node_modules/<package>`, `@<name>//:node_modules/@<scope>`, `@<name>//:<workspace>/node_modules/<package>` | one direct dependency's or scope's part of the tree — what it reaches through Yarn's links — carrying `YarnNodeModulesInfo` for that part |
 
 A dependency's or scope's target is named after the link Yarn writes for it,

@@ -554,7 +554,7 @@ b build @npm//:packages/a/workspace >"$work/build.log" 2>&1 || fail_with "$work/
 # A second Bazel with an output root of its own, sharing the first's
 # repository cache.
 b2() {
-  (cd "$ws" && env -i PATH="$PATH" HOME="$work/home" TMPDIR="$work/tmp" \
+  (cd "$ws" && env -i PATH="$PATH" HOME="$work/home" TMPDIR="$tmp" \
     "$bazel" --nosystem_rc --nohome_rc --output_user_root="$work/obase2" --max_idle_secs=60 "$@")
 }
 b2 build --repository_cache="$work/obase/cache/repos" @npm//:node_modules >"$work/build.log" 2>&1 \

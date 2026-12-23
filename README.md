@@ -71,6 +71,18 @@ The canonical names of the module's repositories change with it — for
 example `rules_yarn++yarn+npm` becomes `parkrevil_rules_yarn++yarn+npm` — and
 so do the runfiles and output paths built from them.
 
+### Upgrading from 0.2.0
+
+- The pin target moved into a repository of its own, so that it builds when
+  a pinned file cannot be fetched: `bazel run @npm//:pin` becomes `bazel run
+  @npm_pin//:pin`, and generally `@<name>//:pin` becomes `@<name>_pin//:pin`.
+- Add the pin repository to the root module's `use_repo`, beside the install:
+  `use_repo(yarn, "npm", "npm_pin")`.
+- A project whose `.yarnrc.yml` lists Yarn plugins now fails to fetch, naming
+  the attribute, until you enable the kind of plugin it lists
+  (`local_plugins` or `external_plugins`; see [Project
+  plugins](#project-plugins)), then run the pin target again.
+
 ## Usage
 
 In a `BUILD.bazel` file:
@@ -107,13 +119,14 @@ yarn.install(
     pins = "//:yarn_pins.json",
     yarnrc = "//:.yarnrc.yml",
 )
-use_repo(yarn, "npm", "yarn")
+use_repo(yarn, "npm", "npm_pin", "yarn")
 ```
 
-The pin file need not exist yet; the pin target writes it:
+The pin file need not exist yet; the pin target, in a repository of its own
+named after the install, writes it:
 
 ```shell
-bazel run @npm//:pin
+bazel run @npm_pin//:pin
 ```
 
 Commit it beside `yarn.lock`, and run the same command whenever the lockfile
@@ -131,7 +144,9 @@ What it guarantees:
   then; the pin target names those packages.
   That puts the packages in Bazel's repository cache, and makes `--distdir`,
   `--downloader_config` and `--credential_helper` apply. A
-  private registry's credentials reach Bazel through a credential helper.
+  private registry's credentials reach Bazel through a credential helper,
+  or through `.netrc` (`$NETRC`, or `~/.netrc`), which each download reads
+  as `http_archive` does.
 - **The installed versions are exactly the lockfile's.** A lockfile that would
   have to change, a checksum it records that does not match, or a pin file
   that does not match it, fails the fetch with what to do.
@@ -141,8 +156,11 @@ What it guarantees:
   your own and Yarn's built-in ones — work as Yarn does them. Yarn sees none of
   the host's configuration, and nothing from your `.yarnrc.yml` but
   `packageExtensions`, `enableTransparentWorkspaces`, `defaultProtocol` and
-  `compressionLevel`: none of your plugins, and no proxy or network setting,
-  reaches it.
+  `compressionLevel`, and the plugins it lists when you enable them (see
+  [Project plugins](#project-plugins)): no proxy or network setting reaches
+  it, and a project that lists a plugin fails to fetch until you do. A
+  plugin you enable is trusted code: the install gates only the network
+  requests it makes through Yarn's own `httpUtils`.
 - **What is checked is what Yarn reads.** The lockfile, each resolution and
   patch, the cache key, which packages are fetched for the declared
   architectures, the pnpm layout the install builds its targets from and each
@@ -175,8 +193,8 @@ What it guarantees:
   that cache reuses it without running Yarn when nothing it read has changed:
   the declaration, the listed files, every workspace's `package.json` and the
   directory listings and paths a workspace could appear through (see
-  [Workspaces](#workspaces)), the pins file and the
-  tarballs it pins,
+  [Workspaces](#workspaces)), the project plugins' files and paths, the
+  pins file and the tarballs and files it pins,
   the Yarn bundle, Node.js, bsdtar, js-yaml and the ruleset's own programs.
   Its key holds the host's system and CPU, on Linux its libc, and whether the
   output base's file system tells names apart by case, so another host
@@ -265,6 +283,215 @@ leading segment, an entry of a listed directory, a literal segment after a
 glob: Yarn's glob follows links, but the install does not, so it could not
 see what one leads to change. Such a failure is not kept, so the next build
 discovers again, whatever was fixed.
+
+### Project plugins
+
+A project whose `.yarnrc.yml` lists Yarn plugins under `plugins` — such as the
+Backstage plugin, which gives `backstage:^` its meaning — fails to fetch,
+naming the attribute to set, until you enable the kind of plugin it lists.
+Both kinds are off by default. Enabling either means trusting the plugins'
+code, with the network included: it runs in the install's repository rule,
+which Bazel does not sandbox (see [What the gate does not
+isolate](#what-the-gate-does-not-isolate)).
+
+```starlark
+yarn.install(
+    name = "npm",
+    # ...
+    yarnrc = "//:.yarnrc.yml",
+    local_plugins = True,
+    # The files the plugins read, if any.
+    plugin_inputs = ["//:backstage.json"],
+)
+```
+
+Which plugins a file lists, and of which kind, follows what Yarn 4.18.0 does
+with each entry (`Configuration.find`), read by the selected Yarn itself: an
+entry is a path or a mapping with `path`, `spec` and `checksum`; its path is
+resolved against the file's directory; a file there is loaded as it is, and
+only a missing one is downloaded from `spec`. An entry Yarn skips as a legacy
+plugin is skipped. `plugins` that is not a list, as when a conflict marker
+wraps it, loads nothing.
+
+- **Local** (`local_plugins`): the path is inside the project and the file is
+  there — what `yarn plugin import` leaves under `.yarn/plugins` for you to
+  commit. The file is an input of the install.
+- **External** (`external_plugins`): the path is inside the project and no
+  file is there, so Yarn would download it from `spec`, an http(s) URL. The
+  pin target pins that URL by the SHA-256 of what it serves, and the install
+  takes the file through Bazel's downloader and repository cache, putting it
+  where Yarn would have downloaded it to; nothing is fetched live. Its path in
+  the checkout is watched either way.
+
+With `external_plugins` on, the pin target pins what every entry's http(s)
+`spec` serves, which is what a clean checkout's Yarn would download, a local
+plugin's included, and warns when a local plugin's file is not that, or when
+it cannot download a local plugin's `spec` (an install that needs that pin
+then names it and the pin target). Yarn writes what it downloads into the
+checkout whenever you run it there, so a plugin kept out of version control
+has a file wherever Yarn has run: a local plugin
+whose file is byte for byte the pinned download of its `spec` is that
+download, and `external_plugins` loads it too. A committed plugin whose
+`spec` now serves something else, as a moving tag such as Backstage's
+`v1/tags/main/yarn-plugin` comes to, is a plugin of its own, which only
+`local_plugins` loads. A pinned download is fetched only when the install
+uses it — an external plugin's under `external_plugins`, a local plugin's
+when `external_plugins` alone compares the file with it — so a tag that has
+moved since the pin breaks no install that does not need it. One that is
+needed and that Bazel cannot fetch by the pinned SHA-256 — its URL now
+serving other bytes, the host unreachable, or downloading disabled with the
+file in no repository cache or distdir — fails the fetch, naming the URL,
+the pinned digest, the pin target, and which of those it is: the URL is
+downloaded once more without the digest, for the message alone, its bytes
+hashed and discarded. Nothing is kept, so the next build tries again. The pin target is in a repository of its own, `@<name>_pin`,
+that depends on no pinned file, so it still builds, and running it repairs
+a stale pin.
+
+An entry's `checksum`, Yarn's SHA-512 of the plugin, is checked by Yarn's own
+function for either kind, and a plugin that does not have it fails the fetch.
+Yarn itself checks it only on a download; a committed plugin that differs
+from its entry was changed after it was imported. Fetching also fails, whatever
+the attributes, for an entry whose path is outside the project, which Yarn
+would load from, or download to, a file the install cannot declare; for an
+entry Yarn could not load, or a directory at its path; and, before any
+install, for a setting of a project plugin that `.yarnrc.yml` sets, since only
+the settings above are carried and the plugin would run without it.
+
+The install's Yarn loads the enabled plugins as Yarn loads them, in the
+file's order, after `rules_yarn`'s own plugin, in every run that reads the
+project: the plan, the install, production closures and the hoisted layout.
+Each request a plugin makes through Yarn's `httpUtils` with the install's
+configuration, as the Backstage plugin's request for its release manifest
+is, passes through `rules_yarn`'s plugin by Yarn's published
+`wrapNetworkRequest` hook, and is answered only from the pin file:
+
+- The pin target records the requests made while the selected Yarn resolves
+  the project from its lockfile — where a plugin's `reduceDependency` runs —
+  under exactly the install's conditions: in a copy of the project staged as
+  the install stages it, with the install's settings, the settings it
+  carries from `.yarnrc.yml`, and its environment, none of yours. So a
+  request is recorded as the install will make it, even when your
+  environment would point the plugin elsewhere (the Backstage plugin's
+  `BACKSTAGE_VERSIONS_BASE_URL`). Only `rules_yarn`'s recorder reaches the
+  network, with your Yarn's transport settings for the checkout — its
+  proxies, certificate authority, client certificate, strict TLS, per-host
+  network settings and plain-HTTP hosts — and nothing else of yours; the
+  plugin downloads above are made the same way.
+- It then checks the recording as the install's plan would use it: Yarn
+  resolves again, in a fresh copy, answered only from what was recorded.
+  Every recorded request is pinned, by URL and the SHA-256 of what it
+  returned, under `requests`. One the check makes again is required: the
+  install fails to fetch when Bazel cannot fetch its answer. One the check
+  does not make again (a fallback raced against a slow answer) is pinned
+  too, since the install's run may make it, but marked `optional`: Bazel's
+  failure to fetch its answer fails nothing, and the install refuses a
+  request for it, naming the URL, why Bazel could not fetch it, and the
+  `bazel fetch --force --repo=…` that fetches it again, Bazel keeping that
+  outcome until then. A request the check
+  makes that was not recorded — one that failed while recording, even
+  when the plugin recovered from it, as the Backstage plugin goes on with
+  its GitHub fallback — fails the pin, naming it and why it failed, since
+  the install would refuse it; run the pin target again once it succeeds.
+  A request a plugin starts after Yarn finished resolving, which Yarn does
+  not wait for, fails the pin too.
+- As a short-term reproducibility check, each recorded URL is then
+  downloaded once more through Yarn's own client, a plain `GET` with your
+  transport settings and no header of Yarn's or a plugin's. It is not
+  Bazel's fetch, which the install makes later with Bazel's client and
+  settings; it only shows an answer that changes from one request to the
+  next. A URL that returns other bytes then, or different bytes to two
+  requests while recording, fails the pin, naming it, since the install
+  fetches each answer by its SHA-256. A download that fails then — a rate
+  limit, say — says nothing of the answer: the pin fails, saying it was a
+  transport failure, and running the pin target again is the remedy.
+- A request whose URL may carry a credential is refused rather than written
+  to the pin file, which is committed: one with a user name or password;
+  one with a query or fragment parameter whose name, decoded until it is
+  stable, holds anywhere one of the words `auth`, `bearer`, `cred`, `jwt`,
+  `key`, `pass`, `pwd`, `secret`, `session`, `sig` or `token`
+  (`access_token`, `apitoken`, `clientsecret`, `X-Amz-Signature`, `apiKey`,
+  and also `monkey` or `passage`: the match fails closed, so such a URL
+  needs another; a value, as in `?text=author:x`, is not looked at); and one
+  holding, anywhere, as written or escaped, the value of one of your secret
+  settings — every setting Yarn declares a secret (`SettingsType.SECRET`),
+  at the top level or within a map or shape setting such as `npmScopes` and
+  `npmRegistries`, a plugin's own included, read with the project's
+  admitted plugins loaded, and the password within an `npmAuthIdent`. The
+  check is best-effort — another credential elsewhere in a URL is not seen
+  — and applies to plugin `spec`s and package tarball URLs too. Bazel's
+  downloader authenticates through a credential helper
+  (`--credential_helper`) or `.netrc` instead. So is a request that is not a
+  plain `GET` without a body or headers of its own, which no pinned file can
+  answer.
+- Wherever the pin target or the install shows a URL, in a message or a
+  warning, a user name and password, the value of every parameter whose
+  name holds one of those words, and every value of your secret settings,
+  as written, escaped or decoded, are replaced by `<redacted>`; so are the
+  secrets' values anywhere in a message the pin target fails with.
+- The install fetches each through Bazel's downloader by that SHA-256, and the
+  hook answers exactly those URLs with those bytes, an optional one only
+  when Bazel could fetch it. Any other request is
+  refused, and fails the fetch naming the URL and the pin target, even when
+  the plugin that made it goes on without it — in the install, a production
+  focus or the hoisted run alike. A request to the install's own loopback
+  registry passes as before.
+
+A request a plugin makes only while Yarn fetches or links, not while it
+resolves, is not recorded, and is refused; one whose URL differs from run to
+run fails the pin target's check, or, if it happens to repeat then, is
+refused by the install. Files a plugin reads from the project, such as the Backstage
+plugin's `backstage.json`, go in `plugin_inputs`, each a source file of the
+project named by its own label: Yarn publishes no way to learn which files a
+plugin reads, and a repository rule reads only source files, so a directory,
+a `filegroup` or another rule, or a file outside the project, fails the
+fetch naming the attribute. The pin target stages the project with the
+install's own code, so it refuses such a file, a patch outside the project
+and a workspace the install cannot watch alike, with the same message. A file a plugin reads that is not listed is
+missing in the install's copy of the project. The project's plugins are not
+loaded by `yarn_run` and `yarn_run_test`.
+
+The pin target holds to the same attributes. With neither on it downloads
+and runs none of the project's plugins and pins nothing for them; when the
+install would refuse a listed plugin, it records no request and says why.
+It never runs Yarn in your checkout: it reads your settings for the checkout
+— registries and their authentication for the lockfile's packages, the
+transport settings above, and your credential settings — through Yarn's
+`Configuration.find`, from a Yarn started in a scratch directory with your
+environment, loading no plugin the checkout's rc files list, so none runs
+or is downloaded there. When the install would load every plugin the
+project lists, the registry is asked with them loaded, from the files the
+install loads them from, so that a plugin that authenticates registry
+requests does so for the pin target too. It writes nothing to the checkout
+but the pin file. That Yarn starts as any `yarn` you run does, so the
+plugins your home `.yarnrc.yml` lists, and those your `YARN_PLUGINS` names,
+which must be absolute paths, run in it. One of yours with the name of one
+of the project's plugins is refused, since Yarn keeps the first plugin of a
+name and would skip the project's without a word. A temporary directory
+inside the checkout, or with any other rc file above it — `.yarnrc.yml`, or
+the name your `YARN_RC_FILENAME` gives — whose plugins would run too, is
+refused: set `TMPDIR` elsewhere. Yarn reads its environment variables
+without regard to case, and so does the pin target, for `YARN_PLUGINS` and
+`YARN_RC_FILENAME` alike.
+
+#### What the gate does not isolate
+
+The hook sees only the requests a plugin makes through Yarn's `httpUtils`
+with a configuration that loaded `rules_yarn`'s plugin, as the install's
+does. A plugin that reaches the network another way — Node's `http`,
+`https` or `net`, the global `fetch`, a child process, or `httpUtils` with
+a configuration of its own (`Configuration.create`) — is not stopped, in
+the install or when the pin target records, and a plugin can read and write
+any file the repository rule can, since Bazel does not sandbox repository
+rules. Enable only plugins you trust as you trust the rest of your build.
+
+Nor does the gate isolate the pin target. The project's plugins that the
+install admits are loaded when the pin target asks the registry for the
+lockfile's packages and reads your secret settings, from a Yarn started with
+your full environment: they run with your environment variables, your home
+`.yarnrc.yml`, your credentials and your network, ungated, and can read or
+send any of them. The recording runs under the install's conditions, but
+the plugins' code still runs as you. Running the pin target is running the
+project's plugins as yourself.
 
 ### Link check
 
@@ -799,8 +1026,11 @@ Repository naming and version selection follow Bazel's
 | `name` | required | Name of the repository holding the installed packages. Only the root module may declare installs. |
 | `package_json` | required | The project's root `package.json`. Yarn discovers the workspaces from it; see [Workspaces](#workspaces). |
 | `lockfile` | required | The project's `yarn.lock`. |
-| `pins` | required | The pin file `bazel run @<name>//:pin` writes. It need not exist, or may be empty, before the first pin. |
+| `pins` | required | The pin file `bazel run @<name>_pin//:pin` writes: every registry tarball, and for project plugins what each `spec` serves and the requests they make, each fetched only when the install uses it. It need not exist, or may be empty, before the first pin. |
 | `yarnrc` | none | The project's `.yarnrc.yml`. Only the settings listed above are read from it. |
+| `local_plugins` | `False` | Whether to load the project's Yarn plugins whose files are in the project; see [Project plugins](#project-plugins). |
+| `external_plugins` | `False` | Whether to load the project's Yarn plugins Yarn would download, from the files the pin file pins for their URLs; see [Project plugins](#project-plugins). |
+| `plugin_inputs` | `[]` | Source files of the project its Yarn plugins read, each named by its own label (a directory, a `filegroup` or a file outside the project is refused), staged at their paths in the install's copy of the project and in the pin target's. |
 | `sources` | none | A target holding the project's own files, typically a `filegroup` globbing the project. It must be `//visibility:public`, since the install repository's name is not stable. Needed for the workspace targets. |
 | `patches` | `[]` | Every patch file a `patch:` entry applies, other than Yarn's built-in ones. |
 | `supported_architectures` | host | Yarn's `supportedArchitectures`: lists under `os`, `cpu` and `libc`. |

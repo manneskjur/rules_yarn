@@ -44,18 +44,33 @@ record $? "Missing pin file: the build says so, and the pin target, still availa
 # missing, not found beside its source.
 last_log="$work/pin-copy.log"
 copy="$work/pin-copy"
-b build @npm//:pin >"$last_log" 2>&1 \
+b build @npm_pin//:pin >"$last_log" 2>&1 \
   && rm -rf "$copy" && mkdir -p "$copy" \
-  && cp -RL "$bazel_bin/external/$npm_repo/pin.runfiles" "$copy/pin.runfiles" \
-  && cp "$bazel_bin/external/$npm_repo/pin" "$copy/pin" \
+  && cp -RL "$bazel_bin/external/$pin_repo/pin.runfiles" "$copy/pin.runfiles" \
+  && cp "$bazel_bin/external/$pin_repo/pin" "$copy/pin" \
   && rm "$copy/pin.runfiles/MANIFEST" \
   && rm "$ws/pins.json" \
-  && (cd "$work" && env -i PATH="$PATH" HOME="$work/home" TMPDIR="$work/tmp" BUILD_WORKING_DIRECTORY="$ws" BUILD_WORKSPACE_DIRECTORY="$ws" "$copy/pin") >>"$last_log" 2>&1 \
+  && (cd "$work" && env -i PATH="$PATH" HOME="$work/home" TMPDIR="$tmp" BUILD_WORKING_DIRECTORY="$ws" BUILD_WORKSPACE_DIRECTORY="$ws" "$copy/pin") >>"$last_log" 2>&1 \
   && cmp -s "$ws/pins.json" "$work/pins.good"
 status=$?
 [ "$status" -eq 0 ] || tail -20 "$last_log" | sed 's/^/    /'
 record "$status" "A copy of the pin target's runfiles, links resolved, writes the pin file: they hold every file it loads"
 cp "$work/pins.good" "$ws/pins.json"
+
+# The developer's Yarn starts only in a temporary directory outside the
+# checkout with no rc file above it but the home one: TMPDIR inside the
+# checkout, or below the rc file the harness plants in $work, is refused, and
+# the pin file is left as it was.
+copy_pin() { (cd "$work" && env -i PATH="$PATH" HOME="$work/home" TMPDIR="$1" BUILD_WORKING_DIRECTORY="$ws" BUILD_WORKSPACE_DIRECTORY="$ws" "$copy/pin") >"$last_log" 2>&1; }
+mkdir -p "$ws/tmp" "$work/tmp" || die "making the temporary directories failed"
+last_log="$work/pin-scratch.log"
+! copy_pin "$ws/tmp" && grep -qF "the temporary directory $(cd "$ws/tmp" && pwd -P) is inside the checkout" "$last_log" && grep -qF "set TMPDIR to a directory outside the checkout" "$last_log" \
+  && ! copy_pin "$work/tmp" && grep -qF "the temporary directory $(cd "$work/tmp" && pwd -P) has the rc file $(cd "$work" && pwd -P)/.yarnrc.yml above it" "$last_log" \
+  && cmp -s "$ws/pins.json" "$work/pins.good"
+status=$?
+[ "$status" -eq 0 ] || tail -20 "$last_log" | sed 's/^/    /'
+record "$status" "TMPDIR inside the checkout, or below an rc file other than the home one: the pin target refuses to start the developer's Yarn there, naming the directory and the rc file, and writes nothing"
+rm -rf "$ws/tmp"
 
 # Why the pin file exists: the lockfile's checksum is the SHA-512 of Yarn's own
 # cache archive, not of the registry's tarball, whose digest is the one pinned.

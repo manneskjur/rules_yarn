@@ -27,4 +27,4 @@ yarn.install(
     supported_architectures = {},
     yarnrc = "//:.yarnrc.yml",
 )
-use_repo(yarn, "npm", "yarn")
+use_repo(yarn, "npm", "npm_pin", "yarn")

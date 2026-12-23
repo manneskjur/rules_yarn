@@ -408,7 +408,7 @@ record $? "No repository name: every label in production.bzl is written Label(\"
 
 # The same project in a second output base.
 b2() {
-  (cd "$ws" && env -i PATH="$PATH" HOME="$work/home" TMPDIR="$work/tmp" \
+  (cd "$ws" && env -i PATH="$PATH" HOME="$work/home" TMPDIR="$tmp" \
     "$bazel" --nosystem_rc --nohome_rc --output_user_root="$work/obase" --output_base="$work/obase/second" --max_idle_secs=60 "$@")
 }
 b2 build @npm//:packages/app/production >"$work/build2.log" 2>&1 \
