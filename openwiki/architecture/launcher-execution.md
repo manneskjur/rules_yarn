@@ -4,6 +4,10 @@ title: Launcher and execution model
 description: How the yarn_binary rule resolves toolchains, expands a shell launcher, finds Node.js and the Yarn entry point through runfiles, and controls the working directory and environment Yarn runs under, and how yarn_run and yarn_run_test run a package script.
 tags: [rule, toolchain, runfiles, launcher, bazel-run]
 sources:
+  - id: openwiki-source-23775c3de52f3ab95a13cb8b
+    resource: repo://README.md
+  - id: openwiki-source-9a6b944b8db33142d18aee3f
+    resource: repo://tests/integration/run_inputs_test.sh
   - id: openwiki-source-8a52f3cc97aa21919ea82129
     resource: repo://tests/launcher/launcher_test.sh
   - id: openwiki-source-fcdc68f3e44110f07c155369
@@ -14,6 +18,8 @@ sources:
     resource: repo://tests/run/driver_test.js
   - id: openwiki-source-eb3dcfac0b874f311a6353ac
     resource: repo://tests/yarn_binary/yarn_binary_tests.bzl
+  - id: openwiki-source-9e1e67b90ea3e259fedb1f39
+    resource: repo://yarn/private/install/node_modules.bzl
   - id: openwiki-source-f25531ccc0e0de3ac109650a
     resource: repo://yarn/private/install/pin_entry.bzl
   - id: openwiki-source-65e4c1ca2c8f7cc751e096c7
@@ -28,10 +34,10 @@ sources:
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-c20b05d8b903795173b9a3b2
     resource: repo://yarn/private/yarn_binary.sh.tpl
-generated: { by: "claude-code", at: "2026-12-23T16:04:19.307Z" }
+generated: { by: "claude-code", at: "2026-12-23T17:56:08.563Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T16:04:19.307Z
+    at: 2026-12-23T17:56:08.563Z
 ---
 
 # Launcher and execution model
@@ -117,9 +123,11 @@ and `yarn_run_test` runs one as a test. Both take a workspace's target from
 launcher as `yarn_binary`; the action runs Node.js directly. Both then run the
 same driver, `yarn/private/run/driver.js`.
 
-The driver builds a project root in scratch space. It holds every workspace's
-`package.json`, the lockfile, writable copies of the files of the workspaces
-the run's workspace reaches, and the links Yarn wrote between them. The only
+The driver builds a project root in scratch space. It holds the `package.json`
+and writable copies of the files of each workspace the run's workspace reaches,
+a `yarn.lock`, the rule's extra inputs, and the links Yarn wrote between the
+workspaces. Some runs have every workspace's `package.json` instead; see [What a
+run reaches](#what-a-run-reaches). The only
 link out of it is `node_modules/.store`, which leads to the installed
 packages. The driver then starts the install's Yarn with `rules-yarn-run
 <workspace> <script> <args>`, a command of the ruleset's own Yarn plugin. The
@@ -137,6 +145,61 @@ For `yarn_run`, each declared output is copied out after the script succeeds.
 A missing output, or a symbolic link in one, fails the action. The rule has to
 be in the workspace's own package, so that a declared output's path is its
 path in the project.
+
+### What a run reaches
+
+A workspace reaches:
+
+- itself and the root;
+- each workspace whose directory encloses one it reaches, or whose `workspaces`
+  declares one;
+- each workspace that it, or a package it reaches, depends on;
+- each workspace holding a directory that one of those links with `link:`.
+
+The install works this out with Yarn; see [A target per
+workspace](dependency-installation.md#a-target-per-workspace). A run has the
+`package.json` of those workspaces alone. Its `yarn.lock` holds only the entries
+of the project's that they resolve to, as Yarn's own code writes them. Yarn then
+knows no other workspace. So editing another workspace's `package.json`, or
+changing the version of a package only other workspaces depend on, does not run
+the script again, but for the two limits at the end of this section.
+
+Two kinds of run have every workspace's `package.json` and the project's whole
+`yarn.lock`:
+
+- a run of a workspace whose directory holds another workspace's, as the root's
+  does. Its scripts are where a project keeps the checks of all its workspaces;
+- a run whose rule sets `all_workspaces = True`.
+
+Any change to a manifest or to the lockfile runs these scripts again.
+
+**Set `all_workspaces` for any other script that checks or lists the project's
+workspaces, reads the whole lockfile, or runs a workspace its own does not
+depend on. Without it the script may not fail: it can pass, having checked
+less.** That includes a script of a workspace whose `workspaces` declares others
+outside its directory. The attribute brings the manifests and the lockfile, not
+the other workspaces' files.
+
+An extra input that is the `package.json` of a workspace the run does not have
+is refused at analysis, naming `all_workspaces`.
+
+The root's `package.json` and every other file of `sources` that belongs to the
+root are inputs of every run, so editing one runs every script again. So does a
+change to a `.yarnrc.yml` setting that the install carries, other than the limits
+`pnpmInstallConcurrency` and `taskPoolConcurrency`.
+
+Two known limits run a script again though nothing it loads changed:
+
+- Yarn installs a package with peer dependencies once for all the workspaces
+  that give it the same peers, in a directory named after one of them. A change
+  to the dependencies of any workspace that uses the package, or adding one that
+  does, can change that name. The other workspaces' scripts then run again.
+- On Bazel 8.3.0 every `yarn_run_test` runs again when any package's version
+  changes, because Bazel lists the install's packages in each test's runfiles.
+  Bazel 9 does not by default. `yarn_run` actions have no runfiles, so they are
+  not affected.
+
+### What is not isolated
 
 Three things are not isolated:
 
@@ -163,8 +226,9 @@ dependencies](dependency-installation.md).
 
 `yarn_run` and `yarn_run_test` make a stronger promise. The project a script
 runs in holds only the files of its workspace's target, the extra inputs the
-rule names, every workspace's `package.json` and the lockfile. What it writes in the scratch space outside its declared
-outputs is discarded.
+rule names, and the `package.json` files and lockfile described in [What a run
+reaches](#what-a-run-reaches). What it writes in the scratch space outside its
+declared outputs is discarded.
 
 ## Tests that hold this
 
@@ -191,3 +255,5 @@ For package scripts, `tests/run/driver_test.js` covers the scratch project, the
 environment and the copying of outputs, `tests/run/plugin_test.js` compares the
 plugin with what the pinned Yarn does on its own, and
 `tests/integration/run_scripts_test.sh` runs both rules in a consumer.
+`tests/integration/run_inputs_test.sh` checks what a run's project holds and
+which changes run a script again.

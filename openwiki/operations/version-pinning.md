@@ -40,10 +40,10 @@ sources:
     resource: repo://yarn/private/native/BUILD.bazel
   - id: openwiki-source-847ceba95f7fcfa239c5f25b
     resource: repo://yarn/private/versions.bzl
-generated: { by: "claude-code", at: "2026-12-23T16:41:50.557Z" }
+generated: { by: "claude-code", at: "2026-12-23T17:56:08.563Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T17:43:20.770Z
+    at: 2026-12-23T17:56:08.563Z
 ---
 
 # Version pinning and lockfiles
@@ -149,7 +149,7 @@ It must be the version in `.bazelversion`, and
 fails if it is not, so a change to one is a change to both.
 
 Bazel 8.3.0, the oldest version the module supports, is pinned the same way for
-the four tests that run under both. `//tests/integration:bazel_8_binary_test`
+the five tests that run under both. `//tests/integration:bazel_8_binary_test`
 holds it to the version in `tests/integration/bazel_8.version`. The aliases and
 the tests are `manual`, so a root `//...` does not fetch either binary.
 
