@@ -1,11 +1,11 @@
 ---
 type: architecture
 title: Installing a project's dependencies
-description: How yarn.install turns a project's yarn.lock into Bazel artifacts — the pin file, one integrity-checked repository per tarball, a layout repository rule whose driver runs the pinned Yarn offline against a loopback server, per-package archives unpacked by actions, the provider consumers read, and what is refused or not claimed.
+description: How yarn.install turns a project's yarn.lock into Bazel artifacts — the pin file, one integrity-checked repository per tarball, a layout repository rule whose driver runs the pinned Yarn offline against a loopback server, one artifact per package, workspace targets, project plugins, production closures and archives, the hoisted layout, native modules, and what is refused or not claimed.
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
-  - by: openwiki/0.5.1
-    at: 2026-11-19T18:41:03.606Z
+  - by: openwiki/0.11.0
+    at: 2026-12-23T17:56:08.563Z
 sources:
   - id: openwiki-source-6baa3bd517a8e6434ec03836
     resource: repo://e2e/install/BUILD.bazel
@@ -25,30 +25,70 @@ sources:
     resource: repo://openspec/changes/archive/2026-10-07-per-package-targets/design.md
   - id: openwiki-source-9e003ae0d9981e801dc26d77
     resource: repo://openspec/changes/archive/2026-10-07-per-package-targets/tasks.md
+  - id: openwiki-source-23775c3de52f3ab95a13cb8b
+    resource: repo://README.md
+  - id: openwiki-source-f45ade4089a2193f7ab45fab
+    resource: repo://tests/install/builds_test.js
+  - id: openwiki-source-3ce7f56f250315f8c4bfb8d8
+    resource: repo://tests/install/check_test.js
   - id: openwiki-source-3a9d47c216ac83ae687d3e65
     resource: repo://tests/install/driver_test.js
   - id: openwiki-source-186e1eeea778492c4f3de07f
     resource: repo://tests/install/extract_test.js
   - id: openwiki-source-e2f407b8e02db47e00a29b1f
     resource: repo://tests/install/layout_test.js
-  - id: openwiki-source-bb76665a0173e3c463c3f320
-    resource: repo://tests/install/sources_test.js
+  - id: openwiki-source-5acd8082cf092648ed8281d5
+    resource: repo://tests/install/offline_production_test.js
+  - id: openwiki-source-35bcb6a38aebd8c48a15fbfe
+    resource: repo://tests/install/plugin_test.js
+  - id: openwiki-source-1340e180358c3a9c414f3567
+    resource: repo://tests/install/production_test.js
+  - id: openwiki-source-eaed2efce41053a555a6b9ea
+    resource: repo://tests/install/project_plugins_test.js
   - id: openwiki-source-de9ac9bca103f5df1400a559
     resource: repo://tests/install/watched_test.js
+  - id: openwiki-source-53b66d1561a1f14e64157673
+    resource: repo://tests/install/workspaces_test.js
   - id: openwiki-source-3acfc65272985ab92f4e511f
     resource: repo://tests/install/yarnrc_test.js
   - id: openwiki-source-ca84f08526069556e5f272aa
     resource: repo://tests/install/yarnrc_yarn_test.js
+  - id: openwiki-source-dbc74d28193fcb310b3e1626
+    resource: repo://tests/integration/BUILD.bazel
+  - id: openwiki-source-378087b1724aef33a09daa50
+    resource: repo://tests/integration/hoisted_test.sh
+  - id: openwiki-source-a8c6f39f704289cd0efe3214
+    resource: repo://tests/integration/install_builds_test.sh
+  - id: openwiki-source-dfd323321c7dcb1ab1899410
+    resource: repo://tests/integration/install_discovery_test.sh
+  - id: openwiki-source-ca2861281fbd246dd3d023e8
+    resource: repo://tests/integration/install_pin_file_test.sh
+  - id: openwiki-source-69f69e286af84c142fbcc7cf
+    resource: repo://tests/integration/install_plugins_test.sh
   - id: openwiki-source-bbb5bcd1f33855c01068e6e3
     resource: repo://tests/integration/install_refusals_test.sh
+  - id: openwiki-source-922de84fd4dc63d2d7137214
+    resource: repo://tests/integration/install_reproducible_test.sh
+  - id: openwiki-source-4c430b26de6651bd42871913
+    resource: repo://tests/integration/install_workspaces_test.sh
+  - id: openwiki-source-d7c777912a102c1d37cede94
+    resource: repo://tests/integration/production_archive_test.sh
+  - id: openwiki-source-7f156bf8fa9955bd090fbdee
+    resource: repo://tests/integration/production_refusals_test.sh
+  - id: openwiki-source-bea5717eda229b5bce3e4d21
+    resource: repo://tests/integration/production_test.sh
+  - id: openwiki-source-9a6b944b8db33142d18aee3f
+    resource: repo://tests/integration/run_inputs_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
   - id: openwiki-source-0a3b1034f06d7d11f2f65afd
     resource: repo://yarn/private/install/archive.js
+  - id: openwiki-source-358a8e7dfaea92e8dbd35b18
+    resource: repo://yarn/private/install/build.js
+  - id: openwiki-source-986486eaa102b6fdc2db8545
+    resource: repo://yarn/private/install/builds.js
   - id: openwiki-source-c1e215f3cfa9ac9fdb59b5b5
     resource: repo://yarn/private/install/check.js
-  - id: openwiki-source-f15dca4e7dc723999f735b3f
-    resource: repo://yarn/private/install/conditions.js
   - id: openwiki-source-fa80dfa9d053206fdf5a7f9e
     resource: repo://yarn/private/install/driver.js
   - id: openwiki-source-5b97d2d7fb6db0ae06724904
@@ -57,21 +97,37 @@ sources:
     resource: repo://yarn/private/install/layout.js
   - id: openwiki-source-9e1e67b90ea3e259fedb1f39
     resource: repo://yarn/private/install/node_modules.bzl
+  - id: openwiki-source-0d62f35222cb697418b5f7ff
+    resource: repo://yarn/private/install/offline_production.bzl
+  - id: openwiki-source-e6de4dfc0de4c8baadacc969
+    resource: repo://yarn/private/install/offline_production.js
   - id: openwiki-source-f178751c97048e9fbd3613dd
     resource: repo://yarn/private/install/pin.cjs
+  - id: openwiki-source-9234334cd558bbaaca374087
+    resource: repo://yarn/private/install/pinned_file.bzl
+  - id: openwiki-source-6842649418fe2683b0a481b8
+    resource: repo://yarn/private/install/plugin.cjs
+  - id: openwiki-source-4946fe38c1280de2010c6ba7
+    resource: repo://yarn/private/install/production.js
   - id: openwiki-source-6da6376cacb3a4c5f3725a78
     resource: repo://yarn/private/install/repository.bzl
-  - id: openwiki-source-9496e4d2064ef23f84cb2a45
-    resource: repo://yarn/private/install/sources.js
+  - id: openwiki-source-2e245e3b3302b17bbd848ae8
+    resource: repo://yarn/private/install/scripts.js
+  - id: openwiki-source-2490af0f0965c82943422ce4
+    resource: repo://yarn/private/install/stage.bzl
   - id: openwiki-source-4ea75ec50617436e212f308e
     resource: repo://yarn/private/install/syml.js
   - id: openwiki-source-bf79b2e0e01f2ead3871382e
     resource: repo://yarn/private/install/tarball.bzl
   - id: openwiki-source-17487a07a18559614bffff8e
     resource: repo://yarn/private/install/yarnrc.js
+  - id: openwiki-source-4a8aac35345f6fe313b4b1d6
+    resource: repo://yarn/private/native/BUILD.bazel
+  - id: openwiki-source-e14eca2d12c6968d1f0b91c9
+    resource: repo://yarn/private/native/native.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-11-19T18:41:03.606Z" }
+generated: { by: "claude-code", at: "2026-12-23T17:56:08.563Z" }
 ---
 
 # Installing a project's dependencies
@@ -84,42 +140,60 @@ ordinary build actions.
 
 The shape is four steps: pin, fetch, lay out, unpack. Bazel does every
 download; Yarn does only the layout, offline; the result is one artifact per
-package.
+package. Everything else on this page — workspace targets, production
+closures, archives, the hoisted layout, native modules — is built on that
+result.
 
 ## Responsibility split
 
 | Step | Owner | Output |
 | --- | --- | --- |
-| Which installs exist, one repository per pinned tarball | `yarn/private/extensions.bzl` | `yarn_tarball` repositories and one `yarn_install_repository` per install |
+| Which installs exist, one repository per pinned file | `yarn/private/extensions.bzl` | `yarn_tarball` and `yarn_pinned_file` repositories, and one `yarn_pin_repository` and one `yarn_install_repository` per install |
 | Fetching one tarball by its pinned integrity | `yarn/private/install/tarball.bzl` | `package.tgz` |
-| Checking the project and laying it out | `yarn/private/install/repository.bzl` and `driver.js` | `layout.json`, one archive per package, a generated `BUILD.bazel` |
+| Fetching one project plugin or plugin request by its pinned SHA-256 | `yarn/private/install/pinned_file.bzl` | the file, or for an optional one a status |
+| Finding the workspaces and staging the project's inputs | `yarn/private/install/stage.bzl`, for the install and the pin target alike | the staged project, or refusals |
+| Laying the project out and generating the targets | `yarn/private/install/repository.bzl` and `driver.js` | `layout.json`, a manifest or an archive per package, a generated `BUILD.bazel` |
+| Reading and checking the project inside Yarn | `yarn/private/install/plugin.cjs` and `check.js`, a Yarn plugin the driver loads | the refusals, the tarballs to fetch, the installed layout |
 | Turning the layout into artifacts | `yarn/private/install/node_modules.bzl` | one directory artifact per package, one symlink artifact per link |
 | Writing the pin file | `yarn/private/install/pin.cjs`, run as `@<name>_pin//:pin` | the project's pin file |
 
 ## Step 1 — the pin file
 
 Yarn's lockfile records a checksum for most packages, but it is a checksum of
-Yarn's own cache archive, not of the registry tarball, and it is absent for
-the conditional packages Yarn treats as optional builds. So the lockfile alone cannot tell Bazel's
+Yarn's own cache archive, not of the registry tarball, and it is absent for a
+package that only some platforms use. So the lockfile alone cannot tell Bazel's
 downloader what bytes to expect. The pin file does: for every `npm:` entry of
 the lockfile, a tarball URL and a SHA-512 integrity.
 
-`bazel run @<name>_pin//:pin` writes it. It runs the pinned Yarn's
-`yarn npm info … --fields name,version,dist --json` in the developer's
-checkout, a hundred locators per call, so the project's registry, scopes and
-credentials apply exactly as they do to `yarn install`. Because `yarn npm info`
-answers a version that does not exist with the latest one, an answer whose name
-and version do not match the request is not accepted. The integrity is the
-registry's published SHA-512; only a package whose registry publishes none is
-downloaded and its bytes hashed, and the target names such packages. The file
-is written sorted, as version 1.
+`bazel run @<name>_pin//:pin` writes it. The pinned Yarn reads the lockfile's
+entries, then rules_yarn's plugin asks the registry for each package's
+metadata through Yarn's own `npmHttpUtils`, sixteen entries at a time. The
+developer's settings for the checkout apply, so the project's registry, scopes
+and credentials are the ones `yarn install` uses. An entry whose exact version
+the registry does not publish is an error. The integrity is the registry's
+published SHA-512; only a package whose registry publishes none is downloaded
+and its bytes hashed, and the target names such packages. The file is written
+sorted, as version 1.
+
+Yarn never runs in the checkout. It starts in a scratch directory with the
+developer's environment and reads the checkout's settings from there. It loads
+the plugins the checkout lists only when the install admits every one of them;
+see [Project plugins](#project-plugins). A scratch directory inside the
+checkout, or below any configuration file but the home one, is refused, since
+that file's plugins would run too. The target writes nothing to the checkout
+but the pin file.
+
+The pin file is committed, so a URL that may carry a credential is refused
+rather than written, and URLs in messages are redacted.
 
 That is trust on first download: the digest is whatever the registry
 published when the developer pinned, recorded and reviewed in version control,
 as npm and pnpm lockfiles record theirs.
 
-The pin target is a `yarn_binary` whose entry point is `pin.cjs`, generated in
-the install's own repository, so it exists even when the install cannot.
+The pin target is a `yarn_binary` in a repository of its own, which depends
+on no pinned file, so it builds even when a pin is stale or the install
+cannot be fetched. It stages the project with the install's own code, so it
+refuses the same workspaces and patches with the same message.
 
 ## Step 2 — one repository per tarball
 
@@ -127,43 +201,109 @@ The extension reads the pin file with `module_ctx.read`, so changing it re-runs
 the extension, and creates one `yarn_tarball` repository per pin. Each does a
 single `repository_ctx.download` with the pinned integrity. That puts every
 package through Bazel's downloader: the repository cache, `--distdir`,
-`--downloader_config` and credential helpers all apply, and a
+`--downloader_config`, credential helpers and `.netrc` all apply, and a
 digest that does not match fails the fetch. These repositories are marked
 reproducible, which is true because their content is fixed by digest.
 
+What a project plugin needs is pinned in the same file, by SHA-256, and gets a
+repository each; see [Project plugins](#project-plugins).
+
 A pin file that is missing, empty or not a pin file yields no tarball
 repositories rather than an error at this stage; the install repository
-reports what is wrong, and its pin target still works. The extension watches
+reports what is wrong, and the pin target still works. The extension watches
 the file, so writing it re-runs the extension.
 
 ## Step 3 — checking and laying out
 
-The install repository stages the project's declared inputs — the root
-`package.json`, `yarn.lock`, each workspace's `package.json`, each patch file,
-the optional `.yarnrc.yml` — each through `repository_ctx.watch`, so changing
-any of them installs again. It also watches the driver and every module the
-driver loads, because changing only JavaScript in a rules_yarn upgrade must
-reinstall too, and `repository_ctx.path` alone does not watch a file; a test
-checks that list against what the driver actually loads. Bazel's whole
-environment is removed before the driver runs.
+The install repository copies the project's declared inputs into a staged
+project — the root `package.json`, `yarn.lock`, each workspace's
+`package.json`, each patch file, each file in `plugin_inputs` — and watches
+each, so changing any of them installs again. The project's `.yarnrc.yml`, if
+there is one, is copied beside the staged project and watched, and the pin file
+is watched where it is. The repository also watches the driver and
+every module the driver loads, because changing only JavaScript in a
+rules_yarn upgrade must reinstall too, and `repository_ctx.path` alone does
+not watch a file; a test checks that list against what the driver actually
+loads. The Yarn bundle, bsdtar, Node.js and js-yaml are watched for the same
+reason. Bazel's whole environment is removed before the driver runs.
 
-The driver runs twice.
+The driver has four modes, run in this order: `workspaces` finds the
+project's workspaces, `plugins` lists the Yarn plugins its configuration
+loads, `plan` checks it, and `install` lays it out.
 
-**Plan.** It reads the lockfile and the carried settings, checks the project
-and the pins, and chooses which tarballs to fetch. Every check reports through
-a list of errors rather than throwing, because a throw would fail the
-repository and take the pin target that repairs it down too. It refuses, by
-name: a Yarn 1 lockfile; a `packageManager` naming
-another Yarn; any resolution other than `npm:`, `patch:` on an `npm:` package,
-or `workspace:`; an entry carrying its own archive URL; a workspace or patch
-file the declaration does not list; and a pin file that is malformed or does
-not match the lockfile, each with the command that fixes it — and conditions
-it cannot parse, or a manifest or lockfile whose shape the checks cannot
-handle, are reported the same way. The driver's entry point turns anything
-either step throws into a reported error too, so the pin target survives
-whatever the project holds.
+### The project is read by Yarn itself
 
-**Install.** It copies the staged project into a scratch directory, starts an
+The checks need answers only Yarn has: what a resolution means, which packages
+an architecture leaves out, where the linker put a package. The driver gets
+them from the selected Yarn through a Yarn plugin of the ruleset's own,
+`plugin.cjs`, which the generated configuration lists. Its commands run inside
+that Yarn and use the API Yarn gives plugins. If the plugin is missing, cannot
+be loaded or writes nothing, the install fails and says so.
+
+### Workspaces are discovered, not declared
+
+Nothing in the declaration lists the workspaces. The `workspaces` mode has
+Yarn find them from the root `package.json`, as `Project.find` does, with none
+of the checkout's configuration read. A workspace outside the project is
+refused.
+
+An install must also notice a workspace that appears later. For each
+`workspaces` pattern, `stage.bzl` watches the listing of every directory a
+glob segment could enter and the `package.json` of every directory it could
+match, whether or not it exists. A symbolic link to a directory anywhere a
+pattern could pass through is refused: Yarn's glob would follow it, and a
+change behind it would go unseen. A link to a file outside the project is
+refused as well. So is a pattern that is absolute, leaves the project, or goes
+up (`..`) after a glob. The cost falls on `**` patterns, which watch every
+file below them.
+
+A refused workspace or patch fails the fetch itself rather than becoming an
+error target. So does a manifest or a lockfile Yarn cannot read, since finding
+the workspaces reads both. Bazel keeps no failed fetch, so the next build stages again.
+
+### Plan
+
+The plan reads the carried settings and the pins, then has Yarn read a copy of
+the staged project and resolve it from the lockfile alone. It refuses, by
+name:
+
+- a Yarn 1 lockfile, or one without `__metadata`;
+- a cache key that is not the one the selected Yarn computes for the
+  project's compression level, so a lockfile written for another cache format
+  is not installed;
+- a `packageManager` naming another Yarn or another tool;
+- any resolution other than `npm:`, `patch:` on an `npm:` package,
+  `workspace:`, or `link:` to a directory inside the project that is not under
+  `node_modules` or `.yarn`;
+- a workspace `yarn.lock` resolves that the project does not have;
+- workspaces in the staged copy, as Yarn reads it, that are not those found in
+  the checkout;
+- an entry carrying its own archive URL;
+- a patch file that `patches` does not list, or that is outside the project;
+- a pin file that is malformed or does not match the lockfile, each with the
+  command that fixes it;
+- a setting in `.yarnrc.yml` that belongs to a loaded project plugin, since the
+  install does not carry it and the plugin would run without it;
+- conditions Yarn cannot read, with Yarn's reason.
+
+Every check reports through a list of errors rather than throwing, and the
+driver's entry point turns anything a step throws into a reported error too.
+A thrown error would fail the repository; a reported one leaves targets that
+say what is wrong.
+
+A Yarn that a signal ended prints nothing of why, as when a host out of memory
+kills it. Wherever the install, the pin target or a production archive runs
+Yarn, the failure then names the signal. Where the install, or the pin target
+recording plugin requests, ran Yarn with the project's carried settings, the
+failure also names each limit left out because an environment variable sets it;
+see [the carried settings](#six-settings-carried-nothing-else). An archive's
+names only the signal. There is one exception: when Yarn was also refused a
+request, the plan, an archive, and an install that was asked for registry
+metadata report the refused request and not the signal.
+
+### Install
+
+The driver copies the staged project into a scratch directory, starts an
 HTTP server on 127.0.0.1 that serves only the selected tarballs — at exactly the
 paths Yarn requests, a scope's `/` as `%2f` and the plain spelling Yarn retries
 with — writes the only configuration Yarn will see, and runs the pinned Yarn on
@@ -180,16 +320,17 @@ driver points `HOME` at an empty directory of its own, and names the
 configuration file through `YARN_RC_FILENAME` with a name drawn from 128 random
 bits for each run. A fixed name would hide every `.yarnrc.yml`, but Yarn would
 still look for the fixed name above the project, where it could be planted
-with a plugin; a review demonstrated exactly that against an earlier version.
+with a plugin.
 
 The environment is a fixed table: the Node.js directory as the whole `PATH`,
 private global and cache folders, the global cache and the mirror off,
 immutable installs, checksum mismatches thrown, the `pnpm` linker, scripts off,
-telemetry off. The configuration file turns the network off except for
-127.0.0.1, points the registry at the loopback server, and injects no
-environment files.
+hardened mode off, `yarnPath` ignored, telemetry off. The configuration file
+turns the network off except for 127.0.0.1, points the registry at the
+loopback server, injects no environment files, and lists the ruleset's plugin,
+then the project's own when they are enabled.
 
-### Four settings carried, nothing else
+### Six settings carried, nothing else
 
 The project's `.yarnrc.yml` never reaches Yarn, because Yarn acts on it at
 start-up in ways a fetch must not: it runs the plugins a file's top-level
@@ -200,16 +341,24 @@ immutable install fails only when the difference reaches the lockfile — so
 four are carried: `packageExtensions`, `enableTransparentWorkspaces`,
 `defaultProtocol` and `compressionLevel`.
 
+Two more are carried that change no result: `pnpmInstallConcurrency` and
+`taskPoolConcurrency`, which limit how much Yarn does at once. By default Yarn
+starts as many workers as the host has processors, and a host with little
+memory may kill it. The limits hold where the install runs Yarn with
+the carried settings, and in the pin target's runs that record plugin requests.
+The actions that run Yarn on what was installed, package scripts and production
+archives, are given the carried settings without them, so a changed limit runs none of those again.
+
 The ruleset does not interpret them. It keeps the project's document as Yarn
 parsed it, removes every other top-level setting — keeping an `onConflict`
 marker around the whole document if there is one — writes that back, and
 checks that reading it back gives the same tree. Yarn reads that file from one
 directory above the project and the install's own settings from a file in the
 project, which is nearer and so decides wherever both speak; Yarn resolves the
-carried settings itself. An earlier version resolved them and wrote the
-result, and three reviews in a row found Yarn reading the result differently —
-a marker around the whole document, `hardReset`, a dependency literally named
-`onConflict`, nulls. A test now asks the pinned Yarn for each carried setting
+carried settings itself. Resolving them here and writing the result would be
+simpler, but Yarn reads such a result differently in several cases: a marker
+around the whole document, `hardReset`, a dependency literally named
+`onConflict`, nulls. A test asks the pinned Yarn for each carried setting
 from the project's file and from the two files, and requires the same answer.
 
 Yarn also judges the carried settings at every install. Before installing,
@@ -221,13 +370,16 @@ read is therefore refused, not installed without its settings. A marker around
 the whole document whose value is not a mapping is left out of the layered
 file, where it would make Yarn drop the install's own settings too.
 
-A carried setting holding `${` is refused: Yarn would fill it from an
-environment the install does not share with the developer. The compression
-level a lockfile's cache key must match is asked of Yarn under the install's
-configuration, not computed.
+One of the four settings that shape an install is refused when it holds `${`:
+Yarn would fill it from an environment the install does not share with the
+developer. A limit that holds `${` is left out instead, since it changes no
+result. Yarn then runs with its default, and the fetch prints which limit it
+left out and why. The cache key the
+lockfile must have is asked of Yarn under the install's configuration, not
+computed.
 
-Configuration outside the project — the developer's home configuration,
-environment variables, plugins — is not read at all. Where it would change what
+Configuration outside the project — the developer's home configuration and
+environment variables — is not read at all. Where it would change what
 the lockfile records, the immutable install fails; where it would change only
 the layout, it is not reproduced and not detected. `packageExtensions` is the
 case that matters: Yarn records the dependencies an extension adds only in the
@@ -238,49 +390,60 @@ layout is always Yarn's `pnpm` linker.
 
 ### YAML is read with Yarn's own parser
 
-Yarn 4.18.0 reads both `yarn.lock` and `.yarnrc.yml` with `parseSyml`, which
-loads text with js-yaml and the failsafe schema in JSON mode: every scalar a
-string, a repeated key taking its last value. The ruleset reads both files the
-same way — js-yaml 4.3.0, the version Yarn's own lockfile resolves at that tag,
-fetched by `http_archive` with the registry's integrity, through a port of
-`parseSyml` that refuses the Yarn 1 format.
+The selected Yarn reads `yarn.lock` itself. What the ruleset still reads
+outside a running Yarn is the project's `.yarnrc.yml` and the
+`.yarn-state.yml` Yarn's `node-modules` linker writes. Yarn 4.18.0 reads YAML
+with `parseSyml`, which loads text with js-yaml and the failsafe schema in
+JSON mode: every scalar a string, a repeated key taking its last value. The
+ruleset reads its two files the same way — js-yaml 4.3.0, the version Yarn's
+own lockfile resolves at that tag, fetched by `http_archive` with the
+registry's integrity, through a port of `parseSyml` that refuses the Yarn 1
+format.
 
-It began with readers of its own, compared against js-yaml on generated
-documents. Every review still found YAML they read differently — an open quote
+A reader of its own would differ from Yarn on some valid YAML — an open quote
 after an anchor, a comma and a quote in a plain scalar, a no-break space that
 JavaScript's `trim` removes and YAML keeps — and in `.yarnrc.yml` such a
 difference silently changes which settings are carried. Reading with the same
-parser removes the class rather than another instance of it, and each case
-found is now a test stating what Yarn reads.
+parser removes the class rather than one instance of it, and each case
+found is a test stating what Yarn reads.
 
 ### Which tarballs are fetched
 
 Platform-specific packages are installed for the host unless
 `supported_architectures` names others, with Yarn's meaning: `os`, `cpu` and
 `libc` are independent sets, so two systems and two CPUs admit four
-combinations. Conditions are evaluated by a port of the expression grammar Yarn
-uses.
+combinations.
 
-Every `npm:` entry is fetched except a conditional one that has no recorded
-checksum, is reached only through optional dependencies, and is incompatible
-with the architecture set. Yarn leaves out exactly those, and keeps their
-checksums out of the lockfile for the same reason, so an entry with a checksum
-is one Yarn fetches everywhere. A large-project measurement found the case
-that rule exists for: the macOS-only `fsevents` is the source of Yarn's
-built-in patch, not an optional dependency, and Yarn requested it on Linux.
-Fetching a package Yarn ends up not needing costs a download; missing one it
-needs fails loudly at the loopback server.
+Yarn decides which packages that leaves out. The plan has it resolve the
+project from the lockfile alone, and fetches every `npm:` package in the
+result except the ones Yarn disables for those architectures. Virtual
+packages, which Yarn makes for peer dependencies, are not fetched on their
+own. So a conditional package that some dependent needs without marking it
+optional is fetched on every platform, and so is one that is the source of a
+patch: the macOS-only `fsevents`, for example, is the source of Yarn's
+built-in patch, and Yarn requests it on Linux. A package the plan missed would
+fail loudly at the loopback server.
 
 ### The result of the layout
 
-Yarn's `pnpm` linker writes a store of packages and a package map. The driver
-derives from the map every store package, every link between them, every
-`.bin` entry of the root's and workspaces' direct dependencies — each
-manifest's `bin` read as Yarn's `Manifest.load` reads it — and the
-workspace-to-workspace links it records but does not create. A package
-containing a symbolic link is refused, naming it.
+Yarn's `pnpm` linker writes a store of packages and links between them. After
+the install, the plugin's hook reports what it wrote: each package's locator,
+its location as the linker gives it, its executables as Yarn read them, and
+every dependency link on disk. The driver derives from that every store
+package, every link between them, every `.bin` entry of the root's and
+workspaces' direct dependencies, and the links to workspaces and `link:`
+directories, which are held apart because they lead into the project. When two
+dependencies provide one command, the first by name keeps it. A bin outside
+its package is refused, and so is a package containing a symbolic link, naming
+it.
 
-It also walks Yarn's links from each direct dependency of the root and of each
+The hook also holds each link to the one Yarn's resolved project gives. A
+link that is missing, leads elsewhere, is not a link, or is not Yarn's fails
+the install. Yarn does not publish where the `pnpm` linker puts links, so this
+check encodes three conventions of the linker in 4.18.0. `verify_links =
+False` turns it off, for a Yarn release that changes one of them.
+
+The driver also walks Yarn's links from each direct dependency of the root and of each
 workspace that is a store package: its link, the store package it points at,
 the links in that package's own `node_modules`, and so on, each store package
 once, so a cycle — every store package even links to itself — ends where it
@@ -298,10 +461,9 @@ keeping a second, uncompressed copy of them would double the install's disk.
 `tar.bzl`'s bsdtar; it extracts in the repository only what it must change.
 The install does the same where it can show it is safe.
 
-For each store package the driver names a candidate tarball — the `npm:`
-resolution whose store path, computed as Yarn's `slugifyLocator` computes it,
-is this package's, or for a peer-dependency instance the resolution its
-`package.json` names — and then does what the build will do: it extracts the
+For each store package the driver takes a candidate tarball: the fetched one
+of the package's locator, without the virtual part a peer-dependency instance
+adds. It then does what the build will do: it extracts the
 tarball with the host's bsdtar from `tar.bzl`, with the same flags and locale,
 makes every directory traversable and every file readable as Yarn's own
 extraction leaves them, and compares the result with Yarn's tree, path by path
@@ -311,16 +473,26 @@ one file where an executor that does not sees two. If the trees are equal, the
 package is built from its tarball and the driver records Yarn's tree as a
 manifest; otherwise — a patched package, a stub for another platform, a
 tarball bsdtar and Yarn extract differently — it keeps an archive of Yarn's
-tree, as before. Extraction, normalisation, manifest and comparison live in one
+tree. Extraction, normalisation, manifest and comparison live in one
 module, `extract.js`, which the build action runs too. `layout.json`, version
-3, records each package's source, the links, the `.bin` entries, each direct
-dependency's reach and each scope, the architecture set and the Yarn and
-Node.js versions.
+6, records each package's source, the links, the `.bin` entries, each direct
+dependency's reach and each scope, each workspace's script names, the
+architecture set and the Yarn and Node.js versions.
 
-The repository is not marked reproducible. Its contents depend on the host —
-the platform packages chosen for it, the Node.js that ran — and it holds
-absolute paths into the output base, so it must not be reused across
-workspaces; the tarballs it was made from are cached on their own.
+### When an install is reused
+
+A successful install is marked reproducible, so Bazel keeps it in its
+repository contents cache and reuses it in another output base, or for a
+checkout at another path, without running Yarn. That holds because the
+repository names no path of the output base or the project: what it needs is
+copied in, not linked, and the driver replaces paths in its messages.
+
+The contents still depend on the host, so the host is an attribute of the
+repository and part of the cache's key: the system, the CPU, on Linux the
+libc, and whether the file system tells names apart by case. The driver checks
+that attribute against the host it runs on. If they differ, or if a Linux
+host's libc is unknown while the install leaves libc to the host, the install
+works but is not marked reproducible. A failed install is never kept.
 
 ## Step 4 — unpacking into artifacts
 
@@ -335,20 +507,22 @@ check is in the action rather than in a validation action because Bazel does
 not run validation actions for a target used as a tool. An archived package is
 filled by a `YarnUnpack` action running the archive program on the exec
 Node.js toolchain. Each package is cached on its own, and using the tree needs
-no network.
+no network. The manifest or archive an action reads is named after the package's
+directory in Yarn's store, so installing another package does not run it again,
+unless Yarn gives the package another directory for it.
 
 The unpacker refuses an archive whose entries are not relative, repeat a path,
 or would collide on a case-folding filesystem, and writes into an empty
 directory only.
 
-When a check fails, the same file instead instantiates `yarn_install_error`,
-which fails analysis with every error found. So fetching does not fail —
-`:pin` stays buildable — but anything depending on the install does, saying
-why.
+When a check fails, the same file instead instantiates `yarn_install_error`
+for `:node_modules` and for each production, archive-input and hoisted target
+asked for. Each fails analysis with every error found, so whatever depends on
+the install says why.
 
 `node_modules.bzl` is private to `parkrevil_rules_yarn`'s own repository, yet a
-generated repository has to load it. Each install repository holds a symlink
-to it at its root and loads it from its own root package, which Bazel's load
+generated repository has to load it. Each install repository holds a copy
+of it at its root and loads it from its own root package, which Bazel's load
 visibility allows and a consumer's package does not. Because the file is
 loaded from there, a relative label in it would name the install repository,
 so it and the `BUILD.bazel` the repository rule writes reach the ruleset's own
@@ -372,8 +546,206 @@ packages that depend on each other are artifacts of one target, not targets
 depending on each other, so a cycle needs none of the extra targets `rules_js`
 uses to break one. Bazel runs only the actions of the files requested, so
 building a dependency's target extracts or unpacks only the packages it
-reaches. A dependency on another workspace gets no target, since those links
-are not created.
+reaches. A dependency on another workspace or a `link:` directory gets no
+target of its own; it is reached through a workspace's target.
+
+### A target per workspace
+
+With `sources`, a target holding the project's own files, the install also
+gives `:<workspace>/workspace` and, for the root, `:workspace`. The project's
+files are copied beside the installed tree, one action per workspace, and the
+links Yarn writes to workspaces and `link:` directories are created. The list
+each action reads is named after its workspace, so adding another workspace does
+not run it again.
+
+A workspace's target holds its own files, its installed packages, and the part
+of every workspace it reaches. The ruleset's plugin works out what each reaches
+from the project as Yarn resolved it, by following dependencies. The root and
+each workspace enclosing a reached one count, because Node.js looks for packages
+by walking up. So does a workspace whose `workspaces` declares a reached one,
+because without it Yarn would not have that one in the project. Two workspaces
+that depend on each other each hold the other.
+
+With `sources` the plugin also writes a lockfile for the script runs of each
+workspace, at `_rules_yarn/lockfiles/<workspace>/yarn.lock` in the install
+repository, and the root's at `_rules_yarn/lockfiles/yarn.lock`. It gives Yarn's
+own `Project.generateLockfile` only the resolutions the workspace reaches. A
+script's run takes that file unless it has every workspace; see [What a run
+reaches](launcher-execution.md#what-a-run-reaches).
+
+The targets are `manual`, so an install without `sources` still builds with
+`...`; building one without `sources` fails and names the attribute. Analysis
+also fails for a source outside the project, under `node_modules` or `.yarn`,
+at a reserved name, or named `yarn.lock`, and for two sources at one path.
+
+These targets are what `yarn_run` and `yarn_run_test` run package scripts
+over; see [Launcher and execution model](launcher-execution.md).
+
+## Project plugins
+
+A project's `.yarnrc.yml` may list Yarn plugins. The install loads none by
+default: a listed plugin fails the install, naming the attribute that would
+enable it. `local_plugins` admits plugins whose file is in the project, and
+`external_plugins` those Yarn would download, from a file pinned by SHA-256.
+Files the plugins read are named in `plugin_inputs`.
+
+A plugin may ask the network for something while Yarn resolves, as the
+Backstage plugin does for its release manifest. The pin target records those
+requests, under the install's own settings and environment, then resolves
+again with only the recorded answers. If the install would refuse any of the
+listed plugins, the pin target runs none of them, records no requests and says
+so. The answers are pinned by URL and
+SHA-256, and Bazel fetches them. During the install the ruleset's plugin
+answers a request only from those files; any other fails the install, even when
+the plugin that made it recovers. An answer the second resolution did not ask
+for is pinned as optional: Bazel failing to fetch it does not fail the
+install unless something requests it.
+
+Enabling a plugin means trusting its code. The gate covers only requests made
+through Yarn's `httpUtils`. A plugin that opens its own connection is not
+stopped, because Bazel does not sandbox repository rules. The pin target also
+loads the admitted plugins when it asks the registry for tarballs, and there
+they run with the developer's environment and credentials and without the gate.
+
+## Production closures
+
+`production` names workspaces by directory. For each, the install runs the
+selected Yarn's own `workspaces focus <workspace> --production` on a fresh
+copy of the staged project, with the install's settings, cache and loopback
+registry and the `node-modules` linker. `:<workspace>/production` then carries
+`YarnProductionInfo`: every location Yarn installed a package at, the links it
+wrote, the directories those lead to, and which files are executable.
+
+The focus runs no install script. Yarn's `enableScripts: false` does not stop a
+workspace's own `preinstall`, `install` and `postinstall`, nor a package's that
+the root's `dependenciesMeta` marks `built: true`, and `workspaces focus` has no
+`--mode=skip-build`. So `scripts.js` takes both out of the copy's manifests
+before Yarn runs; the project's own files are not changed.
+
+Nothing is copied. Each location is matched to the install's own artifact of
+that package, and the files must be the same, byte for byte, apart from the
+execute bit Yarn gives `.bin` targets. A package has one target however many
+locations use it, `:store/<name>@<version>-<hash>`, whose hash comes from the
+locator without its virtual part. `production.bzl` gives the same data while
+`BUILD` files load.
+
+The install refuses `production` when:
+
+- `supported_architectures` does not name `os`, `cpu` and `libc`;
+- an entry is not a workspace, is given twice, or has a `package.json` without
+  a `name`;
+- `.yarnrc.yml` sets a `node-modules` linker setting, or any manifest sets
+  `installConfig`;
+- a workspace in the closure declares `bin`;
+- a package named in `build` is in the closure;
+- a package in the closure ships files in its own `node_modules`, which Yarn's
+  linker empties;
+- the focus asks the registry for something the install did not fetch, as when
+  a dev dependency gives the same package another range.
+
+These do not fail the fetch. Like the plan's refusals they become error
+targets, so building `:node_modules` or a production target fails analysis with
+the reasons. Loading `production.bzl` fails with them too.
+
+## Offline production archives
+
+`yarn_production_archive` gives one `.tar.gz` of the `node_modules`
+directories instead. It is a rule, so the focus runs in a build action, and
+one install serves several platforms, workspace sets and manifests. The
+install needs `production_cache = True`, which keeps Yarn's cache and gives
+`:production_inputs`. With it the install requires `supported_architectures`
+to name `os`, `cpu` and `libc`, and refuses a `node-modules` linker setting in
+`.yarnrc.yml`.
+
+The operating system and CPU come from the target platform; `libc` must be
+named for Linux, because no `@platforms` constraint says it, and is refused
+elsewhere. The action takes the cache files for that platform and those Yarn
+reads whatever the platform. It asks to be kept from the network. It runs no
+install script, a workspace's own included: it edits the manifests of its copy
+as a closure's focus does. It holds every resolution to `yarn.lock` and each
+cached package to its checksum there. `yarn.lock` has no checksum for a package that
+only some platforms use; what holds those is the integrity Bazel checks each
+tarball against when it downloads it. Entries are written without times or owners, so equal
+inputs give equal bytes. `manifests` replaces a workspace's `package.json`
+with one that may only leave dependencies out.
+
+A closure suits a rule that places each package itself, such as one image
+layer per package. An archive is one file, rewritten whole when a dependency
+changes.
+
+## The hoisted layout
+
+`hoisted = True` gives `:hoisted`, the whole project as Yarn's `node-modules`
+linker lays it out, dev dependencies included. It is for tools that need a
+hoisted tree. Like a production closure it is data over the install's own
+artifacts, carried in `YarnHoistedInfo`, and each package is compared with
+Yarn's tree the same way; the consumer places the packages. A `listing` output
+group names each location with a digest of its contents, so two hosts' layouts
+can be compared.
+
+The layout is for one platform. `supported_architectures` must name exactly
+one `os`, `cpu` and `libc`, none of them `current`. It is refused together
+with `build`, with a `node-modules` linker setting in `.yarnrc.yml` or an
+`installConfig` in any manifest, and when a workspace declares `bin`.
+
+## Native modules
+
+No dependency's build script runs during an install. On Linux, `build` names
+packages whose native module Bazel builds instead. Each installed version is
+built by its own locked node-gyp, `rebuild --release`, in a `YarnNodeGyp`
+action. Python, make, the C/C++ toolchain and the Node.js headers come from
+Bazel, and the built package replaces the unbuilt one in every target that
+holds it. The Makefiles still run the host's shell and coreutils from
+`/usr/bin` and `/bin`.
+
+Which build a package has is Yarn's decision, reported by the plugin. The
+package is refused when Yarn would run more than node-gyp: a `preinstall` or
+`postinstall` script, or an `install` script other than `node-gyp rebuild` or
+`prebuild-install || node-gyp rebuild`. It is also refused without a
+`binding.gyp` or a locked node-gyp, or when it does not support every
+architecture the install names. The install reports these refusals, so they
+stop every target of it.
+
+node-gyp builds for the operating system and CPU of the Node.js that runs it,
+so its action runs only on an execution platform of the target's own: Linux,
+on x86_64 or aarch64. Neither the Node.js nor the C/C++ toolchain type says
+that the two platforms are the same. A toolchain type in `yarn/private/native/`
+does, and the ruleset's `MODULE.bazel` registers its two toolchains, so a
+consumer registers none. Bazel passes over other execution platforms registered
+before a suitable one. That rests on how Bazel ranks execution platforms: by how
+many of the action's optional toolchains each has. Bazel's documentation does
+not promise it, so a test checks it on 9.2.0 and on 8.3.0. `build.js` checks the system and CPU again before it
+runs node-gyp, because an execution strategy could still run the action
+elsewhere.
+
+A package that cannot be built fails in an action of its own,
+`YarnRefuseNativeBuild`, and not in analysis. That is so when the target
+platform is not Linux, when no execution platform of its CPU is registered, and
+when that platform has no C/C++ or Python toolchain. The message names the
+package and the target platform. For a Linux target it also says which toolchains
+are missing or needed. When Bazel takes a platform that is not the target's own,
+the message asks for a Linux platform of that CPU with C/C++ and Python
+toolchains. That covers a Linux platform without Python registered after a macOS
+one that has it. When Bazel takes the target's own platform, the message names
+the toolchain that is missing. One target has every package
+of the install, so a failed analysis would stop work that needs no native
+module. This way each target that holds such a package fails when it is built,
+and the others build. Bazel does not skip the failing ones: a consumer marks its
+own targets with `target_compatible_with` for that.
+
+For this the action's exec group takes the platform, C/C++ and Python
+toolchains as optional. Two kinds of fault still fail the analysis of every
+target of the install:
+
+- No registered C/C++ toolchain builds for the group's execution platform. GNU
+  make is built for that platform, so Bazel reports that no toolchain matches.
+- The toolchains are found, but node-gyp cannot use one of them: the Node.js
+  one gives only a host path, the Python one has no interpreter file, or the
+  C/C++ one names no tool for an action node-gyp needs or sets one environment
+  variable differently for two of them.
+
+An install that names nothing uses a rule without the C/C++ and Python
+toolchains, so it resolves none.
 
 ## What a consumer reads
 
@@ -390,19 +762,24 @@ A dependency's or scope's target carries the same provider for its part:
 link or scope is in — a workspace's for a workspace's dependency — so the same
 consumer, taking `files` as inputs and resolving from `root`, works on every
 target; the layout version stays 1. Another `e2e/install` test resolves
-`packages/lib`'s `is-number` that way.
+`packages/lib`'s `is-number` that way. A workspace's target carries it too,
+with that workspace's `node_modules` as `root`.
 
 ## What is refused, and what is not claimed
 
 Refused, each with its reason: resolution through `git:`, `exec:`, `file:`,
-`link:`, `portal:` or a tarball URL; registries whose tarballs are not at the
-conventional path; packages containing symbolic links; Yarn 1 lockfiles; a
-carried setting that depends on the environment.
+`portal:` or a tarball URL; `link:` to a directory outside the project, under
+`node_modules` or `.yarn`, or to the workspace that declares it or one above
+it; registries whose tarballs are
+not at the conventional path; packages containing symbolic links; Yarn 1
+lockfiles; a carried setting, other than a limit on Yarn's work, that depends
+on the environment; a project plugin
+no attribute enables.
 No dependency build script runs, whatever `dependenciesMeta`
-says, because `skip-build` returns before the build step.
-
-Not part of this change: running the project's scripts and builds as actions,
-creating the workspace-to-workspace links, and running dependency builds.
+says: `skip-build` returns before the build step, and a production focus, which
+has no such mode, runs with scripts off on manifests without `built: true`.
+Only `build` has a
+native module built.
 
 Limits of the approach: for a 717-entry project, the install repository keeps
 53 MB of archives — the patched packages and the stubs — and 4.8 MB of
@@ -414,11 +791,14 @@ case cannot be installed on a filesystem that folds case: Yarn itself cannot
 lay it out there, and the install reports Yarn's error.
 A dependency's target cuts what is extracted, staged and hashed, not what is
 fetched: analysing it analyses `:node_modules`, which names every pinned
-tarball, so every tarball is downloaded. When the install fails, only
-`:node_modules`, which reports why, and `:pin` exist, so a consumer depending
-on a dependency's target sees Bazel's "no such target", as `install_refusals_test` shows. On the 717-entry
+tarball, so every tarball is downloaded. When the install fails, no
+dependency's target exists, so a consumer depending
+on one sees Bazel's "no such target", as `install_refusals_test` shows;
+`:node_modules` reports why. On the 717-entry
 project, building `:node_modules/react` wrote 3 store packages (339 KB) in
 0.36 s, against 732 (425 MB) in 2.54 s for `:node_modules`; the generated
 `BUILD` file grew from 403 KB to 476 KB, and analysis time did not change.
+These figures were recorded when each part was built, and have not been
+measured again.
 Installation runs on Linux and macOS, x86-64 and ARM64, and remote execution
 is not established by any measurement.

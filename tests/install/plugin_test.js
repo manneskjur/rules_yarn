@@ -250,6 +250,88 @@ test("the hook reports every link of an install from a registry, the store's inc
   for (const p of layout.packages.filter((q) => q.disabled)) assert.ok(fs.existsSync(path.join(root, p.location)), p.location);
 });
 
+test("the hook writes a lockfile for each workspace's runs, which Yarn takes as it is for a project of the workspaces reached", () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TEST_TMPDIR || os.tmpdir(), "plugin-runs-")));
+  for (const sub of ["home", "global", "cache", "tmp"]) fs.mkdirSync(path.join(dir, sub));
+  const root = path.join(dir, "project");
+  const manifests = {
+    ".": {name: "root", private: true, workspaces: ["packages/*", "packages/outer/inner"], resolutions: {"tool": "1.0.0", "left@npm:1.0.0": "patch:left@npm%3A1.0.0#./left.patch"}},
+    // Through peers, a peer dependency, an alias, a range `resolutions`
+    // replaces and platform packages.
+    "packages/a": {name: "a", dependencies: {peers: "workspace:*", right: "2.0.0", al: "npm:right@1.0.0", tool: "^1.0.0"}},
+    "packages/peers": {name: "peers", peerDependencies: {right: "*"}, devDependencies: {right: "1.0.0"}},
+    // Through a directory of another workspace, and two that need each other.
+    "packages/b": {name: "b", dependencies: {vendored: "link:../c/vendored"}},
+    "packages/c": {name: "c", dependencies: {d: "workspace:*", left: "1.0.0"}},
+    "packages/d": {name: "d", devDependencies: {c: "workspace:*"}, dependencies: {"pb-one": "1.0.0"}},
+    // Through the directory that holds it.
+    "packages/outer": {name: "outer", dependencies: {"@fx/scoped": "1.0.0"}},
+    "packages/outer/inner": {name: "inner"},
+    // Declared by a workspace that neither holds it nor is the root, and
+    // reached by another through a dependency.
+    "packages/declares": {name: "declares", workspaces: ["../../elsewhere/*"]},
+    "elsewhere/declared": {name: "declared"},
+    "packages/user": {name: "user", dependencies: {declared: "workspace:*"}},
+  };
+  const write = (at, workspaces, lockfile) => {
+    for (const workspace of workspaces) {
+      fs.mkdirSync(path.join(at, workspace), {recursive: true});
+      fs.writeFileSync(path.join(at, workspace, "package.json"), JSON.stringify(manifests[workspace]));
+    }
+    if (workspaces.includes("packages/c")) {
+      fs.mkdirSync(path.join(at, "packages/c/vendored"));
+      fs.writeFileSync(path.join(at, "packages/c/vendored/index.js"), "");
+    }
+    fs.writeFileSync(path.join(at, "left.patch"), "diff --git a/index.js b/index.js\n--- a/index.js\n+++ b/index.js\n@@ -1 +1 @@\n-module.exports = 'left';\n+module.exports = 'patched';\n");
+    fs.writeFileSync(path.join(at, "yarn.lock"), lockfile);
+  };
+  write(root, Object.keys(manifests), "");
+  yarn(dir, registrySettings(null), ["install"], {YARN_ENABLE_IMMUTABLE_INSTALLS: "false", YARN_NODE_LINKER: "pnpm"});
+  const file = path.join(dir, "layout.json");
+  const lockfiles = path.join(dir, "lockfiles");
+  installFrom(dir, {...registrySettings(file), rulesYarnRunLockfiles: lockfiles});
+  const {reached} = pluginOutput(file, "layout", "");
+  assert.deepEqual(reached, {
+    ".": ["."],
+    "elsewhere/declared": [".", "elsewhere/declared", "packages/declares"],
+    "packages/a": [".", "packages/a", "packages/peers"],
+    "packages/b": [".", "packages/b", "packages/c", "packages/d"],
+    "packages/c": [".", "packages/c", "packages/d"],
+    "packages/d": [".", "packages/c", "packages/d"],
+    "packages/declares": [".", "packages/declares"],
+    "packages/outer": [".", "packages/outer"],
+    "packages/outer/inner": [".", "packages/outer", "packages/outer/inner"],
+    "packages/peers": [".", "packages/peers"],
+    "packages/user": [".", "elsewhere/declared", "packages/declares", "packages/user"],
+  });
+  // Yarn's own check that a lockfile is the one it would write, for the
+  // project of those workspaces alone.
+  for (const [workspace, workspaces] of Object.entries(reached)) {
+    const lockfile = fs.readFileSync(path.join(lockfiles, workspace, "yarn.lock"), "utf8");
+    fs.rmSync(root, {recursive: true});
+    write(root, workspaces, lockfile);
+    installFrom(dir, registrySettings(null));
+    assert.equal(fs.readFileSync(path.join(root, "yarn.lock"), "utf8"), lockfile);
+  }
+});
+
+test("the hook reports the platforms of each package only some have for an install that archives are made of, and for no other", () => {
+  const {dir} = registryProject();
+  const file = path.join(dir, "layout.json");
+  const settings = registrySettings(file);
+  installFrom(dir, settings);
+  const {declared, conditional} = pluginOutput(file, "layout", "");
+  assert.deepEqual([declared, conditional], [undefined, undefined]);
+  fs.rmSync(file);
+  installFrom(dir, {...settings, rulesYarnArchives: true});
+  const archives = pluginOutput(file, "layout", "");
+  const {os: [os_], cpu: [cpu], libc: [libc]} = settings.supportedArchitectures;
+  assert.deepEqual(archives.declared, [`${os_}-${cpu}-${libc}`]);
+  const tools = Object.entries(archives.conditional).filter(([name]) => name.startsWith("tool-")).map(([name, platforms]) => [name.replace(/-npm-.*/, ""), platforms]).sort();
+  assert.deepEqual(tools.find(([name]) => name === `tool-${os_}-${cpu}`), [`tool-${os_}-${cpu}`, archives.declared]);
+  assert.ok(tools.filter(([name]) => name !== `tool-${os_}-${cpu}`).every(([, platforms]) => platforms.length === 0), JSON.stringify(tools));
+});
+
 // A plugin listed before rules_yarn's, whose hook changes the tree after Yarn
 // linked it and before rules_yarn's hook reads it.
 function tamper(dir, action) {

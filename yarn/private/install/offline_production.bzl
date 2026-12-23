@@ -173,14 +173,34 @@ yarn_production_archive = rule(
         "production": attr.bool(default = True, doc = "Whether development dependencies are left out."),
         "workspaces": attr.string_list(doc = "Workspaces to archive the dependencies of, by package name. Empty, all of them."),
         "yarn": attr.label(mandatory = True, allow_single_file = True, doc = "The pinned Yarn release bundle, `@<distribution>//:yarn`."),
+        # The constraints of platforms 1.1.0 that Node.js 24 documents a name
+        # for (https://nodejs.org/docs/latest-v24.x/api/process.html,
+        # `process.arch` and `process.platform`), which is what a package's
+        # `cpu` and `os` give. Those of mips say no byte order, and Node.js's
+        # names do. `nixos` and `chromiumos` are left out: a program for
+        # another Linux need not run there.
         "_cpu": attr.label_keyed_string_dict(default = {
+            Label("@platforms//cpu:aarch32"): "arm",
             Label("@platforms//cpu:aarch64"): "arm64",
+            Label("@platforms//cpu:armv6"): "arm",
+            Label("@platforms//cpu:armv7"): "arm",
+            Label("@platforms//cpu:i386"): "ia32",
+            Label("@platforms//cpu:loongarch64"): "loong64",
+            Label("@platforms//cpu:ppc64le"): "ppc64",
+            Label("@platforms//cpu:riscv64"): "riscv64",
+            Label("@platforms//cpu:s390x"): "s390x",
+            Label("@platforms//cpu:x86_32"): "ia32",
             Label("@platforms//cpu:x86_64"): "x64",
         }),
         "_driver": attr.label(default = Label(":offline_production.js"), allow_single_file = True),
         "_os": attr.label_keyed_string_dict(default = {
+            Label("@platforms//os:aix"): "aix",
+            Label("@platforms//os:android"): "android",
+            Label("@platforms//os:freebsd"): "freebsd",
             Label("@platforms//os:linux"): "linux",
+            Label("@platforms//os:openbsd"): "openbsd",
             Label("@platforms//os:osx"): "darwin",
+            Label("@platforms//os:windows"): "win32",
         }),
         "_project": attr.label(default = Label(":project.js"), allow_single_file = True),
         "_plugin": attr.label(default = Label(":plugin.cjs"), allow_single_file = True),

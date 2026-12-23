@@ -159,6 +159,15 @@ yarn_run_test(
     workspace = "@npm//:workspace",
 )
 
+# A root script that needs every workspace of the project, not only lib, which
+# the root depends on: a root script's project has them all.
+yarn_run_test(
+    name = "every_workspace_test",
+    size = "small",
+    script = "every-workspace",
+    workspace = "@npm//:workspace",
+)
+
 # A workspace's own target: its runfiles hold its files, the root's, the
 # workspaces it links and the installed packages those reach, and nothing else;
 # its copied entry point resolves a workspace dependency, a link: directory, a

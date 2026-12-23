@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:4b2142ec432bd360583c39607815d0c55b88fa4a755391774a79770e87d838b2",
+  "pageVersion": "sha256:5f327cf2e247c2ab44e610e0085139b344e3d76191829edd6487f7ab175fb743",
   "claims": [
     {
       "id": "claim_4937ff2c7dfc4c0bb7a1f0824afbd578",
@@ -167,12 +167,12 @@
       "statement": "Only the root module may declare yarn.install, which is where the ruleset's dependency-installation guarantees come from.",
       "evidence": [
         {
-          "resource": "repo://README.md",
-          "version": "repo-file-v1:sha256:3fec3783a8a88498d9c16ff54f378cd16f292a5c3eec5c70d063aa9a7cd7372d"
+          "resource": "repo://README.md#L1370-L1372",
+          "version": "repo-lines-v1:sha256:6546fc6c9f9e6103973acb8a4e5677392d8fe9e249cbdb530e4e322a4bbbbc42:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjZkNjFkNmRjOTQyOGM5NTA0Y2U3NGZiNTQ0YjUxNmQ5ZmM0NmZlMmNmYTY4NTAyOTg1MTQ3ZDdhZTBiZTM2NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjRlMjI5OWY3NjUyYTBhNGY0YzBjNzVlNmY0MmEyMzU2MDQwYmNjYmU1MTJiMzQxMTYzYTdhMTA5ZjNiMGZlYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTQ1NmNlMGQwNjBhMjA5MmM1OWVmZTg0Njk4ZjE4NjFhZmJkNjhhYTg3MTBhY2ZlMDMxYzIyMDQ0ODZmYmQ5OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjg5ZjY4NjU5YzEyMTg5NmMxZmM1MDkyNWZiOTk2MTliZmEwMzljMjI3YWVlYjM5NzE5ZTAyYmU1MDIwNmU2YyJ9"
         },
         {
-          "resource": "repo://yarn/private/extensions.bzl#L78-L130",
-          "version": "repo-lines-v1:sha256:f83c697cf33d488caaca1a6fb673dfc59ef39cc711af4d02d3058c6e72f9c029:eyJzZWxlY3RlZExpbmVDb3VudCI6NTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE5ZDUzOWVjMjgxZWU2OGFlYTk5M2I2ZTBiNDQ1ZmYxOGNjNjdmMzYzNzMwZWVjYTVmYTk2YmU1MWFhYWI4OGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJjYzI4NzkxYzMxOTA0MDUzMTY0MWNiMjZhZTFiYjY2ZmZmNzgwYjE3NzAzODhhMDBlZTAwYzhlZWU2MmM1ZjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQwYzVhMjcyZDY5Y2JkOWY2YjI4NTI2YzVhZTg4OGUzMmY2ZGIyMTc3MzZhN2IwMTdiYjA5OGRjZjg0ODYxZGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBmYjhmYjlkYTQwNTE4YjNhZTg2ZDhiOTllMzQ4NWUyYmZmYjIwMTdmMzZhZmFkZmMzZDAzZmY5MzVhZjE1YjkifQ"
+          "resource": "repo://yarn/private/extensions.bzl#L80-L144",
+          "version": "repo-lines-v1:sha256:59818004c2e84ad751cef80967d8e8851fe4ad94710a140b0e2809b41cceaec7:eyJzZWxlY3RlZExpbmVDb3VudCI6NjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE5ZDUzOWVjMjgxZWU2OGFlYTk5M2I2ZTBiNDQ1ZmYxOGNjNjdmMzYzNzMwZWVjYTVmYTk2YmU1MWFhYWI4OGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJjYzI4NzkxYzMxOTA0MDUzMTY0MWNiMjZhZTFiYjY2ZmZmNzgwYjE3NzAzODhhMDBlZTAwYzhlZWU2MmM1ZjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQwYzVhMjcyZDY5Y2JkOWY2YjI4NTI2YzVhZTg4OGUzMmY2ZGIyMTc3MzZhN2IwMTdiYjA5OGRjZjg0ODYxZGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBmYjhmYjlkYTQwNTE4YjNhZTg2ZDhiOTllMzQ4NWUyYmZmYjIwMTdmMzZhZmFkZmMzZDAzZmY5MzVhZjE1YjkifQ"
         }
       ]
     },
@@ -304,7 +304,7 @@
     }
   ],
   "verification": {
-    "by": "openwiki/0.5.1",
-    "at": "2026-11-28T19:02:08.499Z"
+    "by": "openwiki/0.11.0",
+    "at": "2026-12-23T17:56:08.563Z"
   }
 }

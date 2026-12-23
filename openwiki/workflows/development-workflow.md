@@ -32,10 +32,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-1182253f19cc7fc5a1a4410d
     resource: repo://tools/hooks/protect_generated.sh
-generated: { by: "claude-code", at: "2026-11-19T18:41:03.606Z" }
+generated: { by: "claude-code", at: "2026-12-23T16:04:19.307Z" }
 verified:
-  - by: openwiki/0.5.1
-    at: 2026-11-19T19:25:05.306Z
+  - by: openwiki/0.11.0
+    at: 2026-12-23T17:56:08.563Z
 ---
 
 # Development workflow
@@ -66,10 +66,6 @@ of recording it as a known limit; applying a rule the change states to
 everything that change touches, with a verdict recorded for each — including
 what is left alone; and regenerating the wiki when the change touches anything
 the claims cite.
-
-Four of the five were added after they were broken. The reviewer clause names
-itself because a commit to this file went in without one, on the argument that
-the file was not code.
 
 ## Planning
 
@@ -212,10 +208,11 @@ so bypassing is a stated decision rather than a quiet one.
 
 `AGENTS.md` carries the matching obligation in `## Before commit`: regenerate
 the wiki when the change touches anything the claims cite, and commit it with
-the change. That rule also carries its own correction, because the `## OpenWiki`
-section below it still names a scheduled workflow as what refreshes the wiki —
-a paragraph inside the marker block OpenWiki owns and restores on every run, so
-the repository cannot hold an edit to it.
+the change. The same rule says that nothing regenerates the wiki on a schedule:
+the workflow that did was removed, because it needed a model API key the
+repository does not hold. The `## OpenWiki` section below it is a marker block
+OpenWiki writes. It names no workflow, and tells the reader to check the
+repository's configuration before relying on automatic updates.
 
 ## CI
 

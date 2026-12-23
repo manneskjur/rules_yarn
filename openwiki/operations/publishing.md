@@ -44,10 +44,10 @@ sources:
     resource: repo://tests/bcr/MODULE.bazel
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-11-28T19:02:08.499Z" }
+generated: { by: "claude-code", at: "2026-12-23T16:04:19.307Z" }
 verified:
-  - by: openwiki/0.5.1
-    at: 2026-11-28T19:02:08.499Z
+  - by: openwiki/0.11.0
+    at: 2026-12-23T17:56:08.563Z
 ---
 
 # Releasing and publishing
@@ -235,5 +235,6 @@ Being in a registry makes the ruleset dependable — pinnable, and usable
 through a dependency rather than only from a root module — but changes nothing
 about what it does. A Yarn command run through `yarn_binary` still gets no
 caching, sandboxing or dependency-installation guarantees from Bazel; those
-come only from `yarn.install`, which only a root module may declare. Windows
+come from `yarn.install`, which only a root module may declare, and from the
+rules that use what it installs. Windows
 is still unsupported, and the version table still records one Yarn version.

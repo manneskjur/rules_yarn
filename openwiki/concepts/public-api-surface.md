@@ -1,7 +1,7 @@
 ---
 type: concept
 title: Public API surface
-description: What consumers of rules_yarn may depend on — the yarn_binary rule, the yarn module extension, and the repository they produce — and the load-visibility boundary that keeps everything else internal.
+description: What consumers of rules_yarn may depend on — the rules, the yarn module extension, the providers, and the repositories the extension creates — and the load-visibility boundary that keeps everything else internal.
 tags: [public-api, starlark, visibility, bzl-library, consumer-contract]
 sources:
   - id: openwiki-source-59d9ddc709e90a3c0e34a2d0
@@ -14,8 +14,6 @@ sources:
     resource: repo://MODULE.bazel
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
-  - id: openwiki-source-82caa9f3eab4a43e183311bb
-    resource: repo://tests/docs/BUILD.bazel
   - id: openwiki-source-a8aba4c9b8a07e5ed3cadfbc
     resource: repo://tests/docs/docs_test.js
   - id: openwiki-source-b24cb6f741eb257166e5a139
@@ -32,25 +30,43 @@ sources:
     resource: repo://yarn/private/install/BUILD.bazel
   - id: openwiki-source-9e1e67b90ea3e259fedb1f39
     resource: repo://yarn/private/install/node_modules.bzl
+  - id: openwiki-source-0d62f35222cb697418b5f7ff
+    resource: repo://yarn/private/install/offline_production.bzl
+  - id: openwiki-source-f25531ccc0e0de3ac109650a
+    resource: repo://yarn/private/install/pin_entry.bzl
+  - id: openwiki-source-65e4c1ca2c8f7cc751e096c7
+    resource: repo://yarn/private/install/pin_repository.bzl
   - id: openwiki-source-6da6376cacb3a4c5f3725a78
     resource: repo://yarn/private/install/repository.bzl
+  - id: openwiki-source-2490af0f0965c82943422ce4
+    resource: repo://yarn/private/install/stage.bzl
+  - id: openwiki-source-4a8aac35345f6fe313b4b1d6
+    resource: repo://yarn/private/native/BUILD.bazel
+  - id: openwiki-source-e14eca2d12c6968d1f0b91c9
+    resource: repo://yarn/private/native/native.bzl
   - id: openwiki-source-77af9b38275467de97821b41
     resource: repo://yarn/private/repositories.bzl
+  - id: openwiki-source-d7475435fc09cef72cba8dd5
+    resource: repo://yarn/private/run/BUILD.bazel
+  - id: openwiki-source-67768b176adf638922c74968
+    resource: repo://yarn/private/run/info.bzl
+  - id: openwiki-source-16100a98bebfcff7ed1223f3
+    resource: repo://yarn/private/run/run.bzl
   - id: openwiki-source-d9081795909674dafc7044aa
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-11-19T18:41:03.606Z" }
+generated: { by: "claude-code", at: "2026-12-23T17:56:08.563Z" }
 verified:
-  - by: openwiki/0.5.1
-    at: 2026-11-19T18:41:03.606Z
+  - by: openwiki/0.11.0
+    at: 2026-12-23T17:56:08.563Z
 ---
 
 # Public API surface
 
-The ruleset exposes three symbols and two kinds of generated repository.
-Everything else is an implementation detail, and that statement is enforced by
-the build rather than by convention.
+The ruleset exposes four rules, one module extension, three providers, and the
+repositories the extension creates. Everything else is an implementation
+detail, and Bazel's visibility rules enforce most of that boundary.
 
 ## The surface
 
@@ -62,12 +78,28 @@ loads its files under the module's name.
 | Entry point | Symbol | What a consumer does with it |
 | --- | --- | --- |
 | `@parkrevil_rules_yarn//yarn:defs.bzl` | `yarn_binary` | declares a runnable Yarn target in a `BUILD.bazel` file |
+| `@parkrevil_rules_yarn//yarn:defs.bzl` | `yarn_run`, `yarn_run_test` | runs a workspace's `package.json` script as a build action or a test; `all_workspaces = True` gives the run every workspace's `package.json` and the whole `yarn.lock` |
+| `@parkrevil_rules_yarn//yarn:defs.bzl` | `yarn_production_archive` | builds one `.tar.gz` of the `node_modules` directories for a target platform |
 | `@parkrevil_rules_yarn//yarn:extensions.bzl` | `yarn` | declares which Yarn version to fetch (`yarn.distribution`) and which projects to install (`yarn.install`), in `MODULE.bazel` |
 | `@parkrevil_rules_yarn//yarn:providers.bzl` | `YarnNodeModulesInfo` | reads an installed tree from a rule of its own |
+| `@parkrevil_rules_yarn//yarn:providers.bzl` | `YarnProductionInfo` | reads a workspace's production closure |
+| `@parkrevil_rules_yarn//yarn:providers.bzl` | `YarnHoistedInfo` | reads the whole project's hoisted layout |
 | a distribution repository | `@yarn` | the label passed to `yarn_binary`'s `yarn` attribute |
 | an install repository | `@<name>//:node_modules` | the installed tree as artifacts, carrying `YarnNodeModulesInfo` |
 | an install's pin repository | `@<name>_pin//:pin` | the command that writes the pin file, in a repository of its own that depends on no pinned file |
 | an install repository | `@<name>//:node_modules/<package>`, `@<name>//:node_modules/@<scope>`, `@<name>//:<workspace>/node_modules/<package>` | one direct dependency's or scope's part of the tree — what it reaches through Yarn's links — carrying `YarnNodeModulesInfo` for that part |
+| an install repository | `@<name>//:workspace`, `@<name>//:<workspace>/workspace` | a workspace's own files with what they need; building one needs `sources` |
+| an install repository | `@<name>//:production`, `@<name>//:<workspace>/production` | the production closure of a workspace `production` names, carrying `YarnProductionInfo`; `production.bzl` gives the same data while `BUILD` files load |
+| an install repository | `@<name>//:store/<package>@<version>-<hash>` | one package's files, as the production and hoisted layouts name them |
+| an install repository | `@<name>//:hoisted` | with `hoisted = True`, the hoisted layout, carrying `YarnHoistedInfo` |
+| an install repository | `@<name>//:production_inputs` | with `production_cache = True`, what `yarn_production_archive` takes |
+
+By default a script's project has the `package.json` files and locked
+dependencies of the workspaces its own reaches. `all_workspaces` is `False` by
+default, and a script that checks the whole project needs it: without it, the
+script may pass having checked less. The root, and any workspace whose directory
+holds another's, has every workspace whatever the attribute says. See [What a
+run reaches](../architecture/launcher-execution.md#what-a-run-reaches).
 
 A dependency's or scope's target is named after the link Yarn writes for it,
 as `rules_js` names its `node_modules/<package>` targets. Its
@@ -81,31 +113,42 @@ implementation and rebinds it under a public name. That indirection is the seam 
 move or change shape inside `yarn/private/` without changing the label a
 consumer loads.
 
-`providers.bzl` is different: it defines the provider itself rather than
-rebinding one. A provider's identity is the file that defines it, so a
+`providers.bzl` is different: it defines the providers themselves rather than
+rebinding them. A provider's identity is the file that defines it, so a
 provider defined in a private file could not be named by a consumer's rule at
 all; defining it in the public directory is what makes the installed tree
 usable from outside.
 
 The public files carry the consumer-facing documentation. The extension file
 documents the `MODULE.bazel` snippets for a distribution and an install; the
-rule and both tag classes carry `doc` strings describing attributes,
-repository naming, and the guarantees and non-guarantees of each.
+rules, the providers and both tag classes carry `doc` strings describing
+attributes, repository naming, and the guarantees and non-guarantees of each.
 
 ## The boundary
 
 Three mechanisms keep `yarn/private/` private, and they operate at different
 layers:
 
-- **Load visibility.** Every private `.bzl` file declares
-  `visibility(["//tests/...", "//yarn/..."])`. Bazel enforces this by default;
-  a package outside those patterns that tries to load one fails during loading
-  with a `.bzl` load visibility violation, not at analysis or run time.
-- **Target visibility.** Only the two `bzl_library` targets that back a public
-  file — the extension and the rule — are exposed to `//yarn`. The repository
-  and version libraries declare no visibility at all, so they stay private to
-  `//yarn/private` and are reachable only from inside that package; the launcher
-  template is exported privately as well. Each ruleset package also has an
+- **Load visibility.** The private `.bzl` files that only the ruleset loads
+  declare `visibility` for `//yarn/...`, and those in `yarn/private` itself for
+  `//tests/...` too. Bazel enforces this by default; a package outside those
+  patterns that tries to load one fails during loading with a `.bzl` load
+  visibility violation, not at analysis or run time. `native/native.bzl` is
+  narrower: only its own package may load it. Three files declare none:
+  `run/info.bzl`, `install/offline_production.bzl` and `install/pin_entry.bzl`.
+  Generated repositories load the first two, and hold a copy of the third.
+  They are private by convention only.
+- **Target visibility.** Each `bzl_library` target that backs a public file is
+  exposed to `//yarn`. In `yarn/private` those are the extension and
+  `yarn_binary`; the latter, and the launcher template, are also visible to
+  `//yarn/private/run`, whose test rule writes the same launcher. The
+  repository and version libraries declare no visibility at all, so they stay
+  private to `//yarn/private`. A few private targets are visible to everyone,
+  because rules used in the generated repositories name them:
+  the toolchain type in `yarn/private/native`, and `archive.js`, `build.js`,
+  `copy.js` and `extract.js` in `yarn/private/install`, which each install
+  repository's copy of `node_modules.bzl` names, and the `pin_program`
+  filegroup, which each pin repository's copy of `pin_entry.bzl` names. Each ruleset package also has an
   `all_files` filegroup, which the root's `local_repository_files` collects so
   the nested-Bazel tests' child workspace sees the ruleset's files; it is
   visible to this repository's own packages only (`//:__subpackages__`), so a
@@ -117,7 +160,7 @@ One private file has to be loaded from outside the ruleset: the rule an install
 repository instantiates, `node_modules.bzl`, which declares
 `visibility("private")`. A generated repository is not a package of the
 ruleset, so no load-visibility list could admit it without admitting every
-consumer. Instead each install repository holds a symlink to the file at its
+consumer. Instead each install repository holds a copy of the file at its
 own root and loads it from its own root package — a load from the same
 package, which private visibility allows. A consumer's package loading it is
 still refused.
@@ -125,10 +168,11 @@ still refused.
 ## Dependency description
 
 Each public file has a matching `bzl_library` target declaring its transitive
-`.bzl` dependencies — `defs` depends on the private rule library, `extensions`
-on the private extension library, which in turn depends on the repository and
-version libraries and the two install repository rules; `providers` has no
-dependencies. These targets are publicly visible and exist so downstream
+`.bzl` dependencies — `defs` depends on the private libraries of `yarn_binary`,
+the two script rules and the production archive, `extensions` on the private
+extension library, which in turn depends on the repository and version
+libraries and on those of the four repository rules an install uses;
+`providers` has no dependencies. These targets are publicly visible and exist so downstream
 tooling can describe the Starlark dependency graph.
 
 Each also has a `starlark_doc_extract` target — `defs.doc_extract`,
@@ -139,7 +183,7 @@ other repositories.
 Extraction loads every file the public file loads, so a library missing a
 dependency fails the build. `tests/docs:docs_test` reads the extracted text
 protos and requires a non-empty doc string on every rule, extension, tag
-class, provider, attribute and field, and the public names to be present; an
+class, provider, attribute and field, and a list of names to be present; an
 entry of a kind it does not know fails it rather than going unchecked.
 Each release archives the binary protos for the registry, which links them
 as `docs_url`.
@@ -171,7 +215,10 @@ unpacks its packages with actions on `@rules_nodejs//nodejs:toolchain_type`,
 the exec toolchain, and refuses a host-path toolchain the same way; a package
 built from its tarball is extracted with `tar.bzl`'s bsdtar toolchain, the
 `@tar.bzl//tar/toolchain:type` toolchain type, for which `rules_yarn`
-registers nothing of its own. The install
+registers nothing of its own. A C/C++ toolchain is needed only by an install
+that names packages in `build`. It has to run on an execution platform of the
+target's operating system and CPU, and build for it. `rules_yarn` registers its
+own toolchains that say which platforms those are. The install
 repository itself runs before toolchain resolution exists, so it takes Node.js
 from the four per-platform repositories `rules_nodejs` creates for its default
 toolchain, which `rules_yarn` names itself.

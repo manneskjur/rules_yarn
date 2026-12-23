@@ -16,8 +16,9 @@
 // supply; it must agree with the configuration's own.
 //
 // The driver builds a project root in scratch space, in which every project
-// path is real (design.md, "The scratch project root"): every workspace's
-// package.json; copies, writable, of every file of the workspaces the run's
+// path is real (design.md, "The scratch project root"): the package.json
+// of each workspace the run's workspace reaches, or of every one with
+// `all_workspaces` or for a workspace that holds others; copies, writable, of every file of the workspaces the run's
 // workspace reaches; Yarn's links into the project recreated with their
 // relative targets; each node_modules a real directory, whose only link out
 // is `.store`, to the installed packages. It runs `node <yarn.js>
@@ -123,8 +124,8 @@ function copyExtra(from, to, relative) {
 const STORE = "node_modules/.store/";
 
 // The project root in scratch space. `entries` is the workspace target's
-// listing, `manifests` every workspace's package.json and `extras` the rule's
-// extra inputs, each by its project path; `store` the install's store
+// listing, `manifests` the package.json of each workspace the project is to
+// have and `extras` the rule's extra inputs, each by its project path; `store` the install's store
 // directory, or null when it installed nothing. The store is linked when the
 // listing names installed packages, each of which must be in it.
 function buildProject({project, entries, manifests, lockfile, store, extras, locate, mode, workspaceName}) {

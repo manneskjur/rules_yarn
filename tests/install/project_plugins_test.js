@@ -759,6 +759,9 @@ test("a Yarn ended by a signal is reported with the signal, by the pin target's 
   const c = developerCheckout("http://127.0.0.1:9", "");
   await assert.rejects(asDeveloper(path.join(c.dir, "home"), async () => transportSettings(ended, PLUGIN, c.checkout)), /Yarn could not read the developer's network settings:\nYarn was ended by SIGKILL$/);
   assert.match(recordIn(recordingProject([]), {}, null, ended).errors.join("\n"), /pin target:\nYarn was ended by SIGKILL$/);
+  const yarnrc = path.join(dir, "limits.yml");
+  fs.writeFileSync(yarnrc, "taskPoolConcurrency: ${TASKS:-2}\n");
+  assert.match(recordIn(recordingProject([]), {}, yarnrc, ended).errors.join("\n"), /pin target:\nYarn was ended by SIGKILL\n\.yarnrc\.yml sets taskPoolConcurrency from an environment variable, /);
 });
 
 test("the developer's transport settings are read for the checkout, from a Yarn run elsewhere, loading and downloading none of its plugins and writing nothing to it", async () => {

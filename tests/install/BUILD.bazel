@@ -375,6 +375,7 @@ sh_test(
     ],
     data = [
         "builds_test.js",
+        "//yarn/private/install:build.js",
         "//yarn/private/install:builds.js",
         "@nodejs//:node_bin",
     ],
