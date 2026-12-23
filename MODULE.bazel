@@ -124,8 +124,8 @@ exports_files(["package.json"])
 [
     http_archive(
         name = "typescript_" + version,
-        dev_dependency = True,
         build_file_content = TYPESCRIPT_BUILD,
+        dev_dependency = True,
         integrity = integrity,
         strip_prefix = "package",
         urls = ["https://registry.npmjs.org/typescript/-/typescript-{}.tgz".format(version.replace("_", "."))],
@@ -138,8 +138,8 @@ exports_files(["package.json"])
 [
     http_archive(
         name = "typescript_7_1_2_" + platform.replace("-", "_"),
-        dev_dependency = True,
         build_file_content = TYPESCRIPT_BUILD,
+        dev_dependency = True,
         integrity = integrity,
         strip_prefix = "package",
         urls = ["https://registry.npmjs.org/@typescript/typescript-{0}/-/typescript-{0}-7.1.2.tgz".format(platform)],

@@ -5,7 +5,7 @@ description: How pinned Yarn inputs become per-package Bazel artifacts and cache
 tags: [yarn-install, repository-rule, module-extension, integrity, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T15:16:36.225Z
+    at: 2026-12-23T15:38:49.484Z
 sources:
   - id: openwiki-source-d92bdd4d3d554717b6869e2d
     resource: repo://MODULE.bazel

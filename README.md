@@ -1121,18 +1121,24 @@ yarn_declarations(
   `composite`, `declarationMap` and `preserveSymlinks`, since the install is
   links; every other option but `skipLibCheck` is the tsconfig's.
 - **What is checked.** Under `skipLibCheck` TypeScript takes a type it cannot
-  find for `any` and says nothing. A workspace's own declarations and its
-  dependencies' are checked all the same, so a dependency whose declarations
-  need a module, a global or a `lib` that this workspace does not have fails the
-  build, naming the declaration. So does one that does not hold under this
-  workspace's options, as may be where the two differ in
+  find for `any` and says nothing. So the declarations a workspace writes by hand
+  and those its dependencies give are checked all the same, and a dependency
+  whose declarations need a module, a global or a `lib` that this workspace does
+  not have fails the build, naming the declaration. So does one that does not
+  hold under this workspace's options, as may be where the two differ in
   `exactOptionalPropertyTypes` or `esModuleInterop`: give both the same.
-  A dependency's declarations that name a package without types need a
-  `declare module` for it in this workspace's `globals`, strict or not.
-  `skipLibCheck` still passes over npm packages'
-  declarations, `globals`, `data` and `test_srcs`; checking them to do so adds
-  about 2 s to a compilation that reaches 1,300 of their files, or 0.2 s with
-  TypeScript 7.
+  - The declarations TypeScript writes for a workspace are checked where each
+    dependent compiles against them, not as they are written. Those of a
+    workspace that no other depends on are never checked, so one may name a type
+    that nothing resolves.
+  - A dependency's declarations that name a package without types need a
+    `declare module` for it in this workspace's `globals`, strict or not. For a
+    workspace without `noImplicitAny`, this alone rests on the wording of
+    TypeScript's `--traceResolution`: with a TypeScript that words it otherwise
+    than those tested, such a type may be `any`.
+  - `skipLibCheck` still passes over npm packages' declarations, `globals`,
+    `data` and `test_srcs`. Checking them to do so adds about 2 s to a
+    compilation that reaches 1,300 of their files, or 0.2 s with TypeScript 7.
 - **What is given** is each source's declaration at its path in the workspace,
   and the hand-written declarations and JSON of `srcs`; JSON that dependents
   need not see belongs in `data`. A workspace whose `package.json` names

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:cf3fd8c5e21054a7519d4fcccdd441500b0c5a01e6b36bb28272cecae219e843",
+  "pageVersion": "sha256:9a0997bbf64c0ade5300d43d64aafb95307ca1b371537206121aadda9f57b0c7",
   "claims": [
     {
       "id": "claim_ff16b035c46442ba9d7acbae41cd05f6",
@@ -103,7 +103,7 @@
       ]
     },
     {
-      "id": "claim_14a7da5aa6364b04a92befb4717fcd26",
+      "id": "claim_15c9878b919a455d90c02437059d0cb4",
       "statement": "A dependent of yarn_declarations takes each dependency's declaration directory and projected package.json as inputs, and none of its sources.",
       "evidence": [
         {
@@ -113,7 +113,7 @@
       ]
     },
     {
-      "id": "claim_ee3b886d4e8049d8b30d9c6edf3e9274",
+      "id": "claim_36dc353c30454219ae7d127968b9fe41",
       "statement": "The projected package.json keeps only the fields TypeScript resolves modules by and the names of dependencies, unless the rule was given the file.",
       "evidence": [
         {
@@ -123,7 +123,7 @@
       ]
     },
     {
-      "id": "claim_9898f34faf0d4e1490df5764d4cbb9eb",
+      "id": "claim_db055883b55347f38bc0a40933e5eaba",
       "statement": "A declaration that names a file its dependents would not get fails the build.",
       "evidence": [
         {
@@ -135,6 +135,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-23T15:16:36.225Z"
+    "at": "2026-12-23T15:38:49.484Z"
   }
 }
