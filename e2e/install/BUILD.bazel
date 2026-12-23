@@ -1,10 +1,10 @@
+load("@parkrevil_rules_yarn//yarn:defs.bzl", "yarn_run_test")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load(":provider_root.bzl", "provider_root")
 
 exports_files([
     ".yarnrc.yml",
     "package.json",
-    "packages/app/package.json",
     "packages/lib/package.json",
     "patches/is-number.patch",
     "yarn.lock",
@@ -131,17 +131,32 @@ sh_test(
 
 # The project's own files, which the install copies beside the installed tree
 # to create the links between workspaces and to link: directories. The install
-# repository's name is not stable, so the target has to be public.
+# repository's name is not stable, so the target has to be public. A glob does
+# not cross into packages/app, which is a package of its own, since it runs its
+# scripts; its files come from its own target.
 filegroup(
     name = "sources",
     srcs = [
+        "check.ts",
         "package.json",
         "root.json",
+        "tsconfig.json",
+        "//packages/app:files",
     ] + glob([
         "packages/**",
         "vendor/**",
     ]),
     visibility = ["//visibility:public"],
+)
+
+# A root script type-checking a root file and workspace lib's files, the root
+# file importing lib through the root's workspace dependency: lib's file
+# declares a global that a second copy of it would declare again.
+yarn_run_test(
+    name = "typecheck_test",
+    size = "small",
+    script = "typecheck",
+    workspace = "@npm//:workspace",
 )
 
 # A workspace's own target: its runfiles hold its files, the root's, the

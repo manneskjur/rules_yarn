@@ -30,6 +30,7 @@ _PROGRAMS = [
     Label("//yarn/private/install:layout.js"),
     Label("//yarn/private/install:lockfile.js"),
     Label("//yarn/private/install:sources.js"),
+    Label("//yarn/private/install:state.js"),
     Label("//yarn/private/install:syml.js"),
     Label("//yarn/private/install:yarnrc.js"),
 ]
@@ -264,12 +265,18 @@ yarn_install_error(
 yarn_project(
     name = "project",
     install_name = {install_name},
+    install_state = "install_state.bin",
+    lockfile = "stage/project/yarn.lock",
+    manifests = {manifests},
     node_modules = ":node_modules",
     project = {project},
     project_links = {project_links},
     project_repo = {project_repo},
     reserved = {reserved},
+    scripts = {scripts},
     workspaces = {workspace_dirs},{sources}
+    yarn = "yarn.js",
+    yarnrc = "yarnrc_carried.yml",
     tags = ["manual"],
 )
 
@@ -302,6 +309,11 @@ yarn_project(
         project_repo = repr(root.repo_name),
         project_links = repr({link["path"]: link["target"] for link in layout["projectLinks"]}),
         workspace_dirs = repr(sorted(workspaces)),
+        # What a package-script run takes from the install: every workspace's
+        # package.json as the install staged it, and each workspace's script
+        # names, which the driver read as Yarn does.
+        manifests = repr({"stage/project/" + ("" if w == "." else w + "/") + "package.json": w for w in ["."] + sorted(workspaces)}),
+        scripts = repr(layout["scripts"]),
         # Every name at the repository's root, read from it rather than kept
         # by hand, and the ones this BUILD file adds: a copied source must not
         # take any of them.

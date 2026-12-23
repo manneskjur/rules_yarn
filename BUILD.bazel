@@ -17,6 +17,7 @@ filegroup(
         "//yarn:all_files",
         "//yarn/private:all_files",
         "//yarn/private/install:all_files",
+        "//yarn/private/run:all_files",
     ],
     visibility = ["//:__subpackages__"],
 )

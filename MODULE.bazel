@@ -139,3 +139,7 @@ register_toolchains(
 yarn = use_extension("//yarn:extensions.bzl", "yarn", dev_dependency = True)
 yarn.distribution(version = "4.18.0")
 use_repo(yarn, "yarn")
+
+# Every supported Yarn bundle, for tests/install:state_test.
+yarn_bundles = use_extension("//tests/install:yarn_bundles.bzl", "yarn_bundles", dev_dependency = True)
+use_repo(yarn_bundles, "yarn_bundles")

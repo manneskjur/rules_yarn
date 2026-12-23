@@ -1,0 +1,32 @@
+load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
+
+# The run's driver, an attribute default of the rules defined here.
+exports_files(
+    ["driver.js"],
+    visibility = ["//tests:__subpackages__"],
+)
+
+# What the install repositories' node_modules.bzl loads; see info.bzl.
+bzl_library(
+    name = "info",
+    srcs = ["info.bzl"],
+    visibility = ["//yarn:__subpackages__"],
+)
+
+bzl_library(
+    name = "run",
+    srcs = ["run.bzl"],
+    visibility = ["//yarn:__pkg__"],
+    deps = [
+        ":info",
+        "//yarn/private:yarn_binary",
+        "@bazel_skylib//lib:shell",
+    ],
+)
+
+# Every file of this package, for //:local_repository_files.
+filegroup(
+    name = "all_files",
+    srcs = glob(["*"]),
+    visibility = ["//:__subpackages__"],
+)

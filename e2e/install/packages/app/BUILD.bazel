@@ -1,0 +1,43 @@
+load("@parkrevil_rules_yarn//yarn:defs.bzl", "yarn_run", "yarn_run_test")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
+exports_files(["package.json"])
+
+# This workspace's files, for the root's `sources`.
+filegroup(
+    name = "files",
+    srcs = glob(
+        ["**"],
+        exclude = [
+            "BUILD.bazel",
+            "build_test.sh",
+        ],
+    ),
+    visibility = ["//:__pkg__"],
+)
+
+# The workspace's `test` script, through Yarn, as a test.
+yarn_run_test(
+    name = "test",
+    size = "small",
+    script = "test",
+    workspace = "@npm//:packages/app/workspace",
+)
+
+# The workspace's `build` script, through Yarn, as an action whose output is
+# the directory it writes.
+yarn_run(
+    name = "build",
+    out_dirs = ["dist"],
+    script = "build",
+    workspace = "@npm//:packages/app/workspace",
+)
+
+sh_test(
+    name = "build_test",
+    size = "small",
+    srcs = ["build_test.sh"],
+    args = ["$(rlocationpath :build)"],
+    data = [":build"],
+    deps = ["@rules_shell//shell/runfiles"],
+)

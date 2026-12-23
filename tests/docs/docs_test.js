@@ -98,7 +98,13 @@ test("every entity, attribute and field of the public API has a doc string", () 
 
 test("the public names are documented", () => {
   const defs = names(read("DEFS"));
-  assert.ok(defs.includes("rule_info yarn_binary > attribute yarn"), defs.join("\n"));
+  for (const want of [
+    "rule_info yarn_binary > attribute yarn",
+    "rule_info yarn_run > attribute script",
+    "rule_info yarn_run > attribute workspace",
+    "rule_info yarn_run_test > attribute script",
+    "rule_info yarn_run_test > attribute data",
+  ]) assert.ok(defs.includes(want), `${want} in\n${defs.join("\n")}`);
   const extensions = names(read("EXTENSIONS"));
   for (const want of [
     "module_extension_info yarn",
