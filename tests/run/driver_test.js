@@ -230,12 +230,13 @@ test("the project root holds only what the checkout has, and Yarn reads the run'
   // The run plugin by its absolute path, and no environment files.
   assert.deepEqual(JSON.parse(seen.homeRc), {injectEnvironmentFiles: [], plugins: [{path: PLUGIN}]});
   const narrowed = fakeRun("action", {reachedWorkspacesOnly: true});
-  assert.equal(path.dirname(JSON.parse(narrowed.homeRc).rulesYarnReachedWorkspacesOnly), path.dirname(narrowed.env.HOME));
+  const reached = JSON.parse(narrowed.homeRc).rulesYarnReachedWorkspacesOnly;
+  assert.deepEqual(reached, {project: path.join(path.dirname(narrowed.env.HOME), "project"), refusals: path.join(path.dirname(narrowed.env.HOME), "refused-commands")});
   assert.throws(() => fakeRun("action", {reachedWorkspacesOnly: undefined}), /does not say whether/);
   // A refusal the script's own status hides: the run fails all the same.
   const hiding = path.join(tmp("hiding"), "yarn.js");
   fs.writeFileSync(hiding, `const rc = JSON.parse(require("fs").readFileSync(process.env.HOME + "/.yarnrc.yml", "utf8"));
-require("fs").writeFileSync(rc.rulesYarnReachedWorkspacesOnly, "yarn constraints\\n");`);
+require("fs").writeFileSync(rc.rulesYarnReachedWorkspacesOnly.refusals, "yarn constraints\\n");`);
   assert.throws(() => fakeRun("action", {reachedWorkspacesOnly: true, yarn: hiding}), /the script exited with status 0 though Yarn refused `yarn constraints`/);
   assert.ok(path.isAbsolute(PLUGIN));
   // The carried settings are one directory above the project, in scratch space.

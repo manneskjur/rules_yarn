@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:c4de07dfa9fab67b65d6574da3d9acfe0a42a1bcf12a363336ad0bcd2229215e",
+  "pageVersion": "sha256:f8c9825da626f34995ce04c8fb3b6e92e8c012beae5a0771f982b4d8009146dc",
   "claims": [
     {
       "id": "claim_14acd4982a1f40faa11864fff84f7705",
@@ -11,7 +11,7 @@
           "version": "repo-lines-v1:sha256:a24fc2e9e24c87f21abaff1f8cafe9a5d418dab0b0ba431b511c51e34ee316c1:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3Njg1NDE4Njg1MTFjOTQwOTc0YTEwMmIwYjIyYTJhZmNjNmJkMjg2N2U4ODg2MjI4NjAzOWFiNmIyYTJiNzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRiNTc1NWIyMDhjNTc0ZmVmN2QzMWQ5MzYyNjZkZWZhOTAzNGVhNmYzYzA5ODg2MTg2MGY3NWU1MWVkNjRmZWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ5MjEwZGU0ZGQ4Yjk4OWU5NjU3OGY3MjFkYmZlZDVkMzNhYTYyNTgwZDgyNDU2ZGVkYWVhYTljMTRlYzAwNTcifQ"
         },
         {
-          "resource": "repo://yarn/private/extensions.bzl#L37-L52",
+          "resource": "repo://yarn/private/extensions.bzl#L36-L51",
           "version": "repo-lines-v1:sha256:7378d39f752e36fc9e0e33be6dcf12050b4274ca37dfa062c66cf0fd679b44ec:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA4ODVhMjdhZGU3YWUzMTE2YzIwYjAwMjg2ZmJlYTNlNDYyYjZlYTE2OGEwMDYwNTU1NmZjYjc2NzdhNDY5ZTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlkOGE5ZTljMzI1MjgyMGM2NWE4MTY1MjBiOGRiNDkzMjI4MDg0OWVjOGM3ZDJlYjYyNzJhZmRmZWJlMDU5YzMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgzMjJiMGYwMjNiNDQ0MDFlODQyNDMxY2U1YTM2MTQ1YzY4ZjhjMGRlY2U5NzFlZjI1ODg1MGJiODdhOWM3NmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhhYjQxOGUwY2ViZjFjZDhlYTU5ZjEzMmU0NmIyYWQ0OTMzNzNhZTYwOTRhN2ZjNDYzNjYzOTVhZTJmNmQ4MGEifQ"
         }
       ]
@@ -25,7 +25,7 @@
           "version": "repo-lines-v1:sha256:9e0b6d18c33a4b23aca159eb6e4c116bd26504c198bf43afc57ff29874b4d468:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgwNWU4NjZlYjg5NGNjNTBmYWViNmI1ODkzM2Q4NWMzOTJkMGZlZWM0NzU1OTU5YzNlYWViOGNhMjBjN2E0ZjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJkODI3Y2RkZWE1ODNkMGJhYzA4ZGIwYjE0ZDY3MDk3NWQ0YzE2MTE0YTQzNWM1MzIwMWRmZDk3NDE3NjBiNjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBkZmM0YzcyZjkxMzVjMWJmZTgwYTQ5YzdhNThmYjE1MmYxMDU4MTUwZGI5ZjE2ZTIzODIwMzA1OGQ5M2UxNmYifQ"
         },
         {
-          "resource": "repo://yarn/private/extensions.bzl#L41-L50",
+          "resource": "repo://yarn/private/extensions.bzl#L40-L49",
           "version": "repo-lines-v1:sha256:9cd4ee492adbbf66ced93508b3fba90ae228c875c5a630dfd9a35439412818ba:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVkYWM3NjFhODZlZmU1YzdlMmE0NWRhYWE1OTI4Y2JiNDNiZDZlMzA3NTZiNTNlZTEzNTJjZDczN2E1YzM3OTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhhNTczODMyZDE1M2RlNGFiNjc3ZGMxNjcwYTJmYTNiZGFmY2I0ZGVkOTZhMmFkM2U3MjkzZjg3MzQ0MTI1NTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI4NmIzZWY1NjkyMTgwNmYyYTcwMWExZTYzNGRjZWQ0MjkwYWZjMWFhNWQ0YzIzZTYzOWIxMTM3OWU5YzQ1ZmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYwNGU1NWYxNzgzZGZjY2MwMWVjOTI2NWU3MzlmMDdlYjM0NzI5ODk2N2U4YTkxYmE3MjViZDFlMGM3OGE1OGMifQ"
         }
       ]
@@ -39,7 +39,7 @@
           "version": "repo-lines-v1:sha256:a44e950400b795a28dd8b407352435714e5e395304f236336b8fb21171de35e8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2MDU4ZjgwMjU0YzlhMDYyZDdjOTZhMDNkYmJlZGI5MDNlMmY4M2RhNTA0ZTcyYjIzODlhODkxNzM4ZmJiOWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUwYzExY2EzZWRlZWMxOWYzYzEyNWVkZTZjOWM2ZWIxODBiMjgyYzA0NTJkOGU2NTMzNzNlMjA0NzlkMGMyMzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhiMWYyMmM0MWVlMjJmOGM1OWQ5NWM0MmYyY2RiZDkzZTc3MzZlNGI0Y2Y5ZjA5NjViMTcxMzg3YzBmYzNmYTQifQ"
         },
         {
-          "resource": "repo://yarn/private/extensions.bzl#L53-L66",
+          "resource": "repo://yarn/private/extensions.bzl#L52-L65",
           "version": "repo-lines-v1:sha256:b8d562d5088e84403d6a29928fec83cd67d890da081b25f83b04e92b0fe1a393:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ2MTY2ZWI5NDRjNTQwYmIzZjllYzk3M2FiOWNmNGUzOWU1YTdmZDA4YjJkODVhMDZkMTk2YjFjNmMxOTVmMDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlkOGE5ZTljMzI1MjgyMGM2NWE4MTY1MjBiOGRiNDkzMjI4MDg0OWVjOGM3ZDJlYjYyNzJhZmRmZWJlMDU5YzMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBmMmJmZTk4YjRjMmFiN2Y2MzQ1Yjk0YzMzNjY2NGI2ZGVjNWVlY2JjNWIwM2Q1N2YzMGJkNTgxMTYwZmZmZTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU4NzdkMTQ5MjAyOTNiYmFmY2FjNDgyODAzNjVkMTc4ODMxMTg5MWI0NTYyYTFhMGEwMjhjYmYwZGY1ZmYzNmUifQ"
         }
       ]
@@ -49,7 +49,7 @@
       "statement": "A requested Yarn version that has no recorded digest is rejected during extension evaluation, before any download is attempted.",
       "evidence": [
         {
-          "resource": "repo://yarn/private/extensions.bzl#L67-L76",
+          "resource": "repo://yarn/private/extensions.bzl#L66-L75",
           "version": "repo-lines-v1:sha256:4c10b21d923a0219be53bca5cfe03f185701b4c044e1ba64c288c12616ac2d39:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFhMzMwNGIxMDI5OWRiMjBhZmU5ZjViY2NlZWE0MjExMDc0MWE2NzljZTEzMWM0ZjdlYTBjYzZhYmRhZDI0NjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhhNTczODMyZDE1M2RlNGFiNjc3ZGMxNjcwYTJmYTNiZGFmY2I0ZGVkOTZhMmFkM2U3MjkzZjg3MzQ0MTI1NTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg3YTc4ZmIxOGZjMjU3ZDNkMjIyMDkwODdlMDFkOTBkZGZkY2I3YmJkNTRmMTUyZjEwMjhiZWFjMGI0NmI4MmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlmNTdjMmI2ZDUxODgxMzYxMjUyMDNlNmUyNTAzZGYwYzE1Y2Y5Y2M3NWQyZWFkYWMxMDg3YzhhOTBjNGIxZjYifQ"
         },
         {
@@ -67,7 +67,7 @@
           "version": "repo-lines-v1:sha256:61bf3c386325548182cf5c451228b7dbf8f7d36e1a82db7968ba34bc3a56f615:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWUxNzA0Y2U0MTQ1ZTE4YmYwMjc4ZDUzZWI1MGU2Y2I5ZWNjZjY4ZDQ1YzkzOTNjNzUwMWZjNmY0NjRmYjY1OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDJmZGUzMDEzZjU0YjJmNGY4ZDE1NGYwZWY5Njc2MDFjMGZlNDQxMGFjOTY4NWVlOTU5NmJlMWNlYzk4ZmE0YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWU5ZGU1MjBjYmRhMTA3M2IyNDJjYTA1MTJiMTZkZDVmYzNmMDJlN2YxNDIzZTkwN2ZmN2IxYWEyZDk0OGUxNSJ9"
         },
         {
-          "resource": "repo://yarn/private/extensions.bzl#L51-L52",
+          "resource": "repo://yarn/private/extensions.bzl#L50-L51",
           "version": "repo-lines-v1:sha256:e937c74054f3b9b62820af7e76234656a94bb7ff1665904bd4deb74df343aca5:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTE5ZWQ5ZGQ1YjMzZmYzOTUzYTU5M2U2OGFiZWM2YmRjYTdhMmI0NDNmOGVlNGFiMGExYjZlY2VjNjZhZGE4NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWQ4YTllOWMzMjUyODIwYzY1YTgxNjUyMGI4ZGI0OTMyMjgwODQ5ZWM4YzdkMmViNjI3MmFmZGZlYmUwNTljMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjRlNjE2NDliMzRjNWEzZTRjMjRhNTY1MjRlM2FkZTIwY2FkZjdiZDIwMzkwMjI2YmQwM2JiYmJkOTYyNDViZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGFiNDE4ZTBjZWJmMWNkOGVhNTlmMTMyZTQ2YjJhZDQ5MzM3M2FlNjA5NGE3ZmM0NjM2NjM5NWFlMmY2ZDgwYSJ9"
         }
       ]
@@ -105,15 +105,15 @@
       "statement": "The extension is declared os- and arch-dependent, because it gives each install repository an attribute naming the host, and reports reproducible metadata; the distribution repository returns repo_metadata(reproducible = True).",
       "evidence": [
         {
-          "resource": "repo://yarn/private/extensions.bzl#L290-L305",
+          "resource": "repo://yarn/private/extensions.bzl#L289-L304",
           "version": "repo-lines-v1:sha256:e0ce6dde020f708303d1e7c1abccd6b0f88bd64e334589719b9a65cc0014ca0f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBiZGZkNmJlYTczZTc5MjdjNjU1N2M0MWFiNWIxMmE3YmRkZWQ4YTllYjkxMTU4ZmVjNDNkNmM5ZDY4MTA2NWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3NTEzZThjNzhhMzE3MDk4YjA4ZTE3MmE5NDkzMDIwMWU2M2ExZGE2OTMzMGJhMGY5NDdhOTQ4OTMxYjY4NzciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEzNzMwNjdkMGE1OWFiMjU4ZTVlOThjMmQ2NmUzYTM0MTk1ZTYzM2JiMGYyZTkyZGFiZGMyMDA2MDhkZTI2ZDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVkZjk1MjM2MDM1OTFhOGJjYjg3OThmMWJjZjQ5M2M5NjViMDE4Mzg2ODRmYTUwNzhkNjgxZjdhMGE5NGM4ZDYifQ"
         },
         {
-          "resource": "repo://yarn/private/extensions.bzl#L392-L409",
+          "resource": "repo://yarn/private/extensions.bzl#L381-L398",
           "version": "repo-lines-v1:sha256:5128095195dee842195ef332efca8550fa973632f770c628dfb4dd623df86c88:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU3Y2YxZDYwYTZmYzg4ZjhiZjIxMDMyMDUyNGE4ZDY2NWFlYTg2MjRkZGE1MzYzODAxMDllZGIzZGFjZWI3YjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNhZjk0ODdmZGM0ODQxYzBjNDhhMzFmNTVkMDhiN2E0MTVjMTM4ZmIzOGUzMzJlNzQxMzc0ZWFkOGZmYTY1YjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIxZjFjYTRmNTA3NmFmYjEyMjJhN2IwYWEzZTRmZjZhNTAzNWVjYTQwZjBjZDUxYmUyYjM0NWVjMDVjYjAzZTAifQ"
         },
         {
-          "resource": "repo://yarn/private/extensions.bzl#L516-L532",
+          "resource": "repo://yarn/private/extensions.bzl#L502-L518",
           "version": "repo-lines-v1:sha256:3837daa4deee9b5a66fc7e9a4e9e2770d884239ab1b1b8c0cced459f082bda32:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY0ZDcyN2UxZDE5MjllNDE4Y2M0NGY4Y2I2M2Y5OTE5Yjk5YjBlOTU3NjkyYzQyNWUzZDc5NzVjOTU0ZTUzMjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5YTYwY2YwNGYzZjg0N2MyOTg5N2FiNDAzMGE2Mjc1Y2QwZmMxMzJhY2MyMDgxYWYzOGFkMDMzZWJjZDI5NGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
@@ -127,7 +127,7 @@
       "statement": "The three pipeline files are internal: each declares load visibility limited to //tests/... and //yarn/..., so consumers cannot load them.",
       "evidence": [
         {
-          "resource": "repo://yarn/private/extensions.bzl#L11-L11",
+          "resource": "repo://yarn/private/extensions.bzl#L10-L10",
           "version": "repo-lines-v1:sha256:2b1ac1272dbf10f352b80c0f7255bdc14efe84cfe43ae4513843999fabc7adb2:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmIxYWMxMjcyZGJmMTBmMzUyYjgwYzBmNzI1NWJkYzE0ZWZlODRjZmU0M2FlNDUxMzg0Mzk5OWZhYmM3YWRiMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmIxYWMxMjcyZGJmMTBmMzUyYjgwYzBmNzI1NWJkYzE0ZWZlODRjZmU0M2FlNDUxMzg0Mzk5OWZhYmM3YWRiMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODhhNDY2YmM4ZDBlYzNlMWFkMjA4OTA2ZGJkMjE5YjEwNzdlZjhhOTc0YzVjNTlmMDJjNTgyZTU2ZTUwYThlZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWUwNjk5MmZmMjBlZWU5NjhmNGU2MDdkMzVlOThkZTE5YzYwOTBkNWNiNWZkMzU4Zjc1MDliMGM2ZDI2OTkyOSJ9"
         },
         {
@@ -145,11 +145,11 @@
       "statement": "The extension reports the repositories the root module declared, distributions, installs and their pin repositories alike, through module_ctx.extension_metadata, split into regular and development-only lists, so Bazel can check the root module's use_repo call and bazel mod tidy can write it.",
       "evidence": [
         {
-          "resource": "repo://yarn/private/extensions.bzl#L147-L183",
+          "resource": "repo://yarn/private/extensions.bzl#L146-L182",
           "version": "repo-lines-v1:sha256:e6d0c55c5fad8de1160d90ba6b0d1e701e78fe128a77809baa8008a5d1a61475:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZmYzJjZjE1ZDE4MDA1M2EwMzZlMWQ2NjJjOTk5ODBiZDZhMGNiYThkNTBmM2RmN2Y0Mzk2YmQ3OGIxNDEzMDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk4NDk4OWQ1MmVlM2Y5NTRjY2JlYTE3Y2U4ZTRjZmRmMDYzYWU4NDFiNDFjNzFhYzk5NTc0Nzk2NzUyNDg4MjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQyMWQ5NDQ3M2UwYTJjMGY1ZjFjMDFlZGYxZjcyZDJkZGE2NTZmMjU5ODU0ZDBmMjA2OGI4OGViNzgwNGY0OGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM3Y2FlM2E3MjlkN2E4NDAyMzNkNzFjYzQ3MWU0NjYyZTU1OWYzNzZkMjViZjA5M2M2Yzk2NjczNzYwOTYzODAifQ"
         },
         {
-          "resource": "repo://yarn/private/extensions.bzl#L392-L409",
+          "resource": "repo://yarn/private/extensions.bzl#L381-L398",
           "version": "repo-lines-v1:sha256:5128095195dee842195ef332efca8550fa973632f770c628dfb4dd623df86c88:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU3Y2YxZDYwYTZmYzg4ZjhiZjIxMDMyMDUyNGE4ZDY2NWFlYTg2MjRkZGE1MzYzODAxMDllZGIzZGFjZWI3YjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNhZjk0ODdmZGM0ODQxYzBjNDhhMzFmNTVkMDhiN2E0MTVjMTM4ZmIzOGUzMzJlNzQxMzc0ZWFkOGZmYTY1YjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIxZjFjYTRmNTA3NmFmYjEyMjJhN2IwYWEzZTRmZjZhNTAzNWVjYTQwZjBjZDUxYmUyYjM0NWVjMDVjYjAzZTAifQ"
         }
       ]
@@ -159,7 +159,7 @@
       "statement": "root_repositories splits the report with module_ctx.is_dev_dependency, considers only the root module's distribution and install tags, ignores names the extension did not create, and counts a repository declared both ways as regular.",
       "evidence": [
         {
-          "resource": "repo://yarn/private/extensions.bzl#L147-L183",
+          "resource": "repo://yarn/private/extensions.bzl#L146-L182",
           "version": "repo-lines-v1:sha256:e6d0c55c5fad8de1160d90ba6b0d1e701e78fe128a77809baa8008a5d1a61475:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZmYzJjZjE1ZDE4MDA1M2EwMzZlMWQ2NjJjOTk5ODBiZDZhMGNiYThkNTBmM2RmN2Y0Mzk2YmQ3OGIxNDEzMDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk4NDk4OWQ1MmVlM2Y5NTRjY2JlYTE3Y2U4ZTRjZmRmMDYzYWU4NDFiNDFjNzFhYzk5NTc0Nzk2NzUyNDg4MjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQyMWQ5NDQ3M2UwYTJjMGY1ZjFjMDFlZGYxZjcyZDJkZGE2NTZmMjU5ODU0ZDBmMjA2OGI4OGViNzgwNGY0OGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM3Y2FlM2E3MjlkN2E4NDAyMzNkNzFjYzQ3MWU0NjYyZTU1OWYzNzZkMjViZjA5M2M2Yzk2NjczNzYwOTYzODAifQ"
         }
       ]
@@ -203,28 +203,14 @@
           "version": "repo-lines-v1:sha256:1cb72687d3564488890114d2e2ab5821d9966a25a23497b882a7b382066a80a4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg3M2NlNTU3ZThlYTEyYjUwZTM4YjU2Y2Q1OTYyNWRlOGNjM2ZhNmVmZTY1ZmY0ODFhY2EyNjRjODRiOGYyODciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVmZDIwNDgxMjcxNGM0YmVlMjRlODJiOWM1OGI0ODJjYTA1YmQ1Yzc0MWM5MTVjODExYjE4ZGE5MzE3NTQxNWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE0YTYxYTQ0ZjRiNDkxZmU5OWYzMzJmZWRjNTNiMTVjNDg3ZmM3ZjdhODJjYjVjNzBiNTNlYTAyMjk5MGJkMWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ1ZGJhYTQ1MjFiZmY3MDA4MjJhOWU5NzYzNTBkYjRlM2JhZDQ3ZDg0ZjgxYWFmNjc3ZjIwODAyMDQ2OTQzMjEifQ"
         },
         {
-          "resource": "repo://yarn/private/extensions.bzl#L81-L145",
+          "resource": "repo://yarn/private/extensions.bzl#L80-L144",
           "version": "repo-lines-v1:sha256:59818004c2e84ad751cef80967d8e8851fe4ad94710a140b0e2809b41cceaec7:eyJzZWxlY3RlZExpbmVDb3VudCI6NjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE5ZDUzOWVjMjgxZWU2OGFlYTk5M2I2ZTBiNDQ1ZmYxOGNjNjdmMzYzNzMwZWVjYTVmYTk2YmU1MWFhYWI4OGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJjYzI4NzkxYzMxOTA0MDUzMTY0MWNiMjZhZTFiYjY2ZmZmNzgwYjE3NzAzODhhMDBlZTAwYzhlZWU2MmM1ZjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQwYzVhMjcyZDY5Y2JkOWY2YjI4NTI2YzVhZTg4OGUzMmY2ZGIyMTc3MzZhN2IwMTdiYjA5OGRjZjg0ODYxZGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBmYjhmYjlkYTQwNTE4YjNhZTg2ZDhiOTllMzQ4NWUyYmZmYjIwMTdmMzZhZmFkZmMzZDAzZmY5MzVhZjE1YjkifQ"
-        }
-      ]
-    },
-    {
-      "id": "claim_2bacd75899bb4c4ba9eada82875401d5",
-      "statement": "Each install has a repository named <name>___project, which the extension creates beside the install's and its pin repository.",
-      "evidence": [
-        {
-          "resource": "repo://yarn/private/extensions.bzl#L355-L361",
-          "version": "repo-lines-v1:sha256:24230733a02075143afd0be357446e42f80ecddc4cb8234926d96e760ba86946:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjIwOWMzM2Q4NTk2NTUxNDhmMmI1ZTY0YTIxY2M0ZDRmNGMzNDM1YTA0ODU5NGZkMWMwNjNjNWFkZGZiMGI3OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzBjMWYxODhmMTQyZWQ3YTgyNDY4MGIyMDcxNzJjNTUxOWJjNjE0YTQ4ZmRhN2NmMTY3ZWRiOGRkZjc5OTU2YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDcwMDZiZmQwZmYzNjFlMGFmNmM5ZjdmYzM4OTA2MWU2ZmM5NGNkNDNmM2I2OTIxMTRjMjkwYzI4NmRlZDQ3MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGZkZWFlNWMwOGVlNTNiNjU3NzFjN2Y3OGUwYTQ3OTk5YTg2NTRlMzhmZjA4MTljZGU4MzMzZTZjY2M4MWI1ZiJ9"
-        },
-        {
-          "resource": "repo://yarn/private/install/project_repository.bzl#L12-L14",
-          "version": "repo-lines-v1:sha256:d2a462101c0587cd0c4b29d818e90d5952719f3ca22fc7bf6786bce01b584719:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjZlNmQyZGVkYWE0MTEwNjI2MzU1ZGUxOThmYjQ3YmU0MzY4NmEyNWFjMzBhMzFlM2YxNzI0YWYzNTIxYjdkYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWU5MDVmM2M2ZTkzODcxNjFiMTk2Y2MxNzRjNWMwODM4YTUyMDYxOTNhOGM4ZjhmMGQ5MjkzMjBmNzY0ZWJlNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjk1ZDBmMDFlMmYzYTEwYzkzZjhlMTVhMzk0NDZmMjFkNTU3ZWRmZjVlMjE2MTk4YjE1ZWJiOGExZjI0YzE0MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjIxNGM3NjFiMzJkNGZlYmI4NTFhMzg1NjQ0NjA5ZjVkNGNjZjE1MTgyNDAyMTVjNzc0OWEzNzk1YThlYmY3YSJ9"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-23T19:39:12.640Z"
+    "at": "2026-12-23T16:04:19.307Z"
   }
 }

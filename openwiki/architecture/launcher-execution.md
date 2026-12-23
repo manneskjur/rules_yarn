@@ -6,8 +6,6 @@ tags: [rule, toolchain, runfiles, launcher, bazel-run]
 sources:
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
-  - id: openwiki-source-6584b7cfe049162746e781bb
-    resource: repo://tests/integration/install_projection_test.sh
   - id: openwiki-source-9a6b944b8db33142d18aee3f
     resource: repo://tests/integration/run_inputs_test.sh
   - id: openwiki-source-8a52f3cc97aa21919ea82129
@@ -28,8 +26,6 @@ sources:
     resource: repo://yarn/private/install/pin_entry.bzl
   - id: openwiki-source-65e4c1ca2c8f7cc751e096c7
     resource: repo://yarn/private/install/pin_repository.bzl
-  - id: openwiki-source-6da6376cacb3a4c5f3725a78
-    resource: repo://yarn/private/install/repository.bzl
   - id: openwiki-source-54e97e2384da1dd9104dfb0e
     resource: repo://yarn/private/run/driver.js
   - id: openwiki-source-53f43c678872a0db985db4a0
@@ -40,10 +36,10 @@ sources:
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-c20b05d8b903795173b9a3b2
     resource: repo://yarn/private/yarn_binary.sh.tpl
-generated: { by: "claude-code", at: "2026-12-23T19:39:12.640Z" }
+generated: { by: "claude-code", at: "2026-12-23T20:37:19.287Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T19:39:12.640Z
+    at: 2026-12-23T20:37:19.287Z
 ---
 
 # Launcher and execution model
@@ -180,10 +176,12 @@ workspaces.
 
 Yarn finds nothing wrong with a project of the reached workspaces alone, so a
 check of the whole project would pass having checked a part. The run's plugin
-therefore refuses Yarn's commands that look for workspaces through the whole
-project, such as `yarn constraints`, `yarn dedupe` and `yarn workspaces list`,
+therefore refuses, in the run's own project, Yarn's commands that look for
+workspaces through the whole project, such as `yarn constraints`, `yarn dedupe` and `yarn workspaces list`,
 naming the attribute; the README lists them. The driver then fails the run even
-if the script hides the refusal, as a pipe does.
+if the script hides the refusal, as a pipe does. They are
+refused in a copy of that project too, but not in a project the script makes for
+itself.
 
 **Do not set `reached_workspaces_only` for a script or tool that finds the
 workspaces itself**, by a glob over `package.json` files for example. Nothing
@@ -191,12 +189,6 @@ refuses it, and it can pass having checked less.
 
 In no case does a run have the files or the installed packages of a workspace
 its own does not reach.
-
-A run has each `package.json` whole, as it is in the checkout, though the install
-reads only some of its fields. So editing a script runs it again and installs
-nothing, and a new script can be named by the next build. A name the workspace
-does not have is refused at analysis. See [What installs
-again](dependency-installation.md#what-installs-again).
 
 An extra input that is the `package.json` of a workspace the run does not have
 is refused at analysis, naming `reached_workspaces_only`.
