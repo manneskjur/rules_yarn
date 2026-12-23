@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# What reruns a package script: a run's inputs are the files, manifests and
-# locked dependencies of the workspaces it reaches, so a change to another
-# workspace, or to what only others depend on, runs nothing in it; but a
-# workspace that holds others has every manifest and the whole lockfile. Each case is
+# What a package script's run has of the project, and what reruns it. By default
+# it has every workspace's manifest and the whole lockfile. With
+# `reached_workspaces_only` it has those of the workspaces it reaches, so a
+# change to another, or to what only others depend on, runs nothing in it, and
+# Yarn refuses what looks through the whole project; but a workspace that
+# holds others still has everything. Each case is
 # a scenario of the yarn-execution spec's "Package scripts" requirement or the
 # yarn-dependencies spec's "Actions named by what they make".
 #
@@ -29,7 +31,9 @@ consumer_setup "$@"
 # in workspace `d` through `link:`; `b` on `left` and on workspace `peers`,
 # whose peer `right` it gives; `c` on `bintool` and no workspace; `d` holds workspace `inner`. The root
 # depends on nothing, and patches `left`, which `yarn.lock` records with the
-# package it is a patch of.
+# package it is a patch of. `user` depends on `far`, outside packages/, which
+# only `declares` names in its `workspaces`. Every workspace but `c` has a
+# `license`, which the project's constraints ask of each.
 p="$ws/proj"
 mkdir -p "$p/packages/d/vendor/linked" "$p/patches" || die "creating the project failed"
 cp "$ws/.yarnrc.yml" "$p/.yarnrc.yml" || die "copying .yarnrc.yml failed"
@@ -40,8 +44,9 @@ cat >"$p/package.json" <<'JSON'
   "name": "scenario",
   "private": true,
   "packageManager": "yarn@4.18.0",
+  "license": "MIT",
   "workspaces": ["packages/*", "packages/d/inner"],
-  "scripts": {"list": "yarn workspaces list --json", "lock": "cat yarn.lock"},
+  "scripts": {"list": "node list.cjs", "yarn-list": "yarn workspaces list --json", "lock": "cat yarn.lock"},
   "resolutions": {"left@npm:1.0.0": "patch:left@npm%3A1.0.0#./patches/left.patch"}
 }
 JSON
@@ -53,10 +58,32 @@ diff --git a/index.js b/index.js
 -module.exports = 'left';
 +module.exports = 'left, patched';
 PATCH
+# The directories holding a package.json, as a tool that looks for them finds
+# them, which nothing of Yarn's refuses.
+cat >"$p/list.cjs" <<'JS'
+const {globSync} = require("fs");
+const {dirname} = require("path");
+for (const file of globSync("{,packages/*/,packages/d/inner/,elsewhere/*/}package.json", {cwd: __dirname}).sort()) console.log(`workspace ${dirname(file)}`);
+JS
+cat >"$p/yarn.config.cjs" <<'JS'
+module.exports = {async constraints({Yarn}) {
+  for (const w of Yarn.workspaces()) if (!w.manifest.license) w.error(`${w.ident} has no license`);
+}};
+JS
+# What Yarn has for the whole project, a script each: a run of the reached
+# workspaces alone refuses it, and any other sees every workspace. `foreach`
+# and `colon` run in `declares`, which has no packages: a run has those of the
+# workspaces it reaches alone.
+whole_project="constraints dedupe foreach info yarn-list"
+scripts='"list": "node $PROJECT_CWD/list.cjs && node index.js", "lock": "cat $PROJECT_CWD/yarn.lock", "act": "node index.js > act.txt",
+  "constraints": "yarn constraints", "dedupe": "yarn dedupe --check", "foreach": "yarn workspaces foreach -A --include declares exec pwd", "info": "yarn info -A", "yarn-list": "yarn workspaces list --json", "piped": "yarn workspaces list --json | cat", "colon": "yarn run only:declares"'
 # manifest <workspace> <its dependencies, as JSON members> [more members]
 manifest() {
+  local license='"license": "MIT", ' own=
+  [ "$1" = c ] && license=
+  [ "$1" = declares ] && own=', "only:declares": "echo ran-only-declares"'
   mkdir -p "$p/packages/$1"
-  printf '{"name": "%s", "version": "1.0.0", "dependencies": {%s}, "scripts": {"list": "yarn workspaces list --json && node index.js", "lock": "cat ../../yarn.lock", "act": "node index.js > act.txt"}%s}\n' "$1" "$2" "${3:-}" >"$p/packages/$1/package.json"
+  printf '{"name": "%s", "version": "1.0.0", %s"dependencies": {%s}, "scripts": {%s}%s}\n' "$1" "$license" "$2" "$scripts$own" "${3:-}" >"$p/packages/$1/package.json"
 }
 manifest a '"b": "workspace:*", "linked": "link:../d/vendor/linked"'
 manifest b '"left": "1.0.0", "peers": "workspace:*", "right": "1.0.0"'
@@ -64,6 +91,14 @@ manifest c '"bintool": "1.0.0"'
 manifest d ''
 manifest d/inner ''
 manifest peers '' ', "peerDependencies": {"right": "*"}'
+manifest declares '' ', "workspaces": ["../../elsewhere/*"]'
+manifest user '"far": "workspace:*"'
+mkdir -p "$p/elsewhere/far" || die "creating elsewhere/far failed"
+printf '{"name": "far", "version": "1.0.0", "license": "MIT"}\n' >"$p/elsewhere/far/package.json"
+printf 'module.exports = "far";\n' >"$p/elsewhere/far/index.js"
+printf 'filegroup(name = "files", srcs = glob(["**"], exclude = ["BUILD.bazel"]), visibility = ["//proj:__pkg__"])\n' >"$p/elsewhere/far/BUILD.bazel"
+printf 'console.log("declares");\n' >"$p/packages/declares/index.js"
+printf 'console.log(require("far"));\n' >"$p/packages/user/index.js"
 printf 'console.log(require("b"), require("linked"));\n' >"$p/packages/a/index.js"
 printf 'module.exports = require("left") + " " + require("right");\n' >"$p/packages/b/index.js"
 printf 'console.log("c");\n' >"$p/packages/c/index.js"
@@ -72,38 +107,50 @@ printf 'module.exports = "peers";\n' >"$p/packages/peers/index.js"
 printf 'module.exports = "linked";\n' >"$p/packages/d/vendor/linked/index.js"
 
 # package <workspace>: the workspace's package, whose `act` is an action, and
-# `run_test` a test; `whole_test` has every workspace's manifest.
+# `run_test` a test, of the workspaces it reaches alone; the `whole_` ones have
+# every workspace, as by default.
 package() {
   cat >"$p/packages/$1/BUILD.bazel" <<BUILD
 load("@parkrevil_rules_yarn//yarn:defs.bzl", "yarn_run", "yarn_run_test")
 
-yarn_run(name = "act", outs = ["act.txt"], script = "act", workspace = "@npm//:packages/$1/workspace")
+yarn_run(name = "act", outs = ["act.txt"], reached_workspaces_only = True, script = "act", workspace = "@npm//:packages/$1/workspace")
 
 exports_files(["package.json"])
 
 filegroup(name = "files", srcs = glob(["**"], exclude = ["BUILD.bazel"]), visibility = ["//proj:__pkg__"])
 
-yarn_run_test(name = "run_test", script = "list", workspace = "@npm//:packages/$1/workspace")
+yarn_run_test(name = "run_test", reached_workspaces_only = True, script = "list", workspace = "@npm//:packages/$1/workspace")
 
-yarn_run_test(name = "lock_test", script = "lock", workspace = "@npm//:packages/$1/workspace")
+yarn_run_test(name = "lock_test", reached_workspaces_only = True, script = "lock", workspace = "@npm//:packages/$1/workspace")
 
-yarn_run_test(name = "whole_test", all_workspaces = True, script = "list", tags = ["manual"], workspace = "@npm//:packages/$1/workspace")
+yarn_run_test(name = "colon_test", reached_workspaces_only = True, script = "colon", tags = ["manual"], workspace = "@npm//:packages/$1/workspace")
 
-yarn_run_test(name = "whole_lock_test", all_workspaces = True, script = "lock", tags = ["manual"], workspace = "@npm//:packages/$1/workspace")
+yarn_run_test(name = "whole_colon_test", script = "colon", tags = ["manual"], workspace = "@npm//:packages/$1/workspace")
 
-yarn_run_test(name = "other_manifest_test", data = ["//proj/packages/c:package.json"], script = "list", tags = ["manual"], workspace = "@npm//:packages/$1/workspace")
+yarn_run_test(name = "piped_test", reached_workspaces_only = True, script = "piped", tags = ["manual"], workspace = "@npm//:packages/$1/workspace")
+
+yarn_run_test(name = "whole_test", script = "list", tags = ["manual"], workspace = "@npm//:packages/$1/workspace")
+
+yarn_run_test(name = "whole_lock_test", script = "lock", tags = ["manual"], workspace = "@npm//:packages/$1/workspace")
+
+yarn_run_test(name = "other_manifest_test", data = ["//proj/packages/c:package.json"], reached_workspaces_only = True, script = "list", tags = ["manual"], workspace = "@npm//:packages/$1/workspace")
+
+[[
+    yarn_run_test(name = "whole_{}_test".format(s), script = s, tags = ["manual"], workspace = "@npm//:packages/$1/workspace"),
+    yarn_run_test(name = "reached_{}_test".format(s), reached_workspaces_only = True, script = s, tags = ["manual"], workspace = "@npm//:packages/$1/workspace"),
+] for s in "$whole_project".split(" ")]
 BUILD
 }
 sources() {
   { echo 'load("@parkrevil_rules_yarn//yarn:defs.bzl", "yarn_run_test")'
-    for script in list lock; do echo "yarn_run_test(name = \"${script}_test\", script = \"$script\", workspace = \"@npm//:workspace\")"; done
+    for script in list lock yarn-list; do echo "yarn_run_test(name = \"${script}_test\", script = \"$script\", workspace = \"@npm//:workspace\")"; done
     echo 'exports_files(["package.json", ".yarnrc.yml", "pins.json", "yarn.lock"] + glob(["patches/*"]))'
-    echo 'filegroup(name = "sources", visibility = ["//visibility:public"], srcs = ["package.json"] + ['
+    echo 'filegroup(name = "sources", visibility = ["//visibility:public"], srcs = ["package.json", "list.cjs", "yarn.config.cjs", "//proj/elsewhere/far:files"] + ['
     for w in "$@"; do echo "    \"//proj/packages/$w:files\","; done
     echo '])'; } >"$p/BUILD.bazel"
 }
-for w in a b c d peers; do package "$w"; done
-sources a b c d peers
+for w in a b c d declares peers user; do package "$w"; done
+sources a b c d declares peers user
 edit "$ws/MODULE.bazel" "(s) => s
   .replace('lockfile = \"//:yarn.lock\"', 'lockfile = \"//proj:yarn.lock\"')
   .replace('package_json = \"//:package.json\"', 'package_json = \"//proj:package.json\"')
@@ -140,7 +187,7 @@ test_cached() {
   [ "$bazel_major" = 8 ] || grep -q '^//proj/packages/a:run_test .*(cached) PASSED' "$work/build.log"
 }
 log_of() { cat "$testlogs/proj/packages/$1/test.log"; }  # a/run_test; ../list_test is the root's
-listed() { log_of "$1" | sed -n 's/^{"location":"\([^"]*\)".*/\1/p' | sort | tr '\n' ' '; }
+listed() { log_of "$1" | sed -n -e 's/^workspace //p' -e 's/^{"location":"\([^"]*\)".*/\1/p' | LC_ALL=C sort | tr '\n' ' '; }
 
 echo "# what a run holds"
 
@@ -148,23 +195,51 @@ echo "# what a run holds"
 ran $runs || fail_with "$work/build.log" "the first run failed"
 b test //proj/packages/a:run_test //proj/packages/a:lock_test //proj/packages/a:whole_test //proj/packages/a:whole_lock_test >"$work/build.log" 2>&1 || fail_with "$work/build.log" "the first tests failed"
 [ "$(listed a/run_test)" = ". packages/a packages/b packages/d packages/peers " ] && log_of a/run_test | grep -qx 'left, patched right 1 linked'
-record $? "Workspaces a run reaches: Yarn lists the workspace, the root, those it depends on through others and the one a link: directory is in, and no other; and what they need resolves"
-[ "$(listed a/whole_test)" = ". packages/a packages/b packages/c packages/d packages/d/inner packages/peers " ]
-record $? "All workspaces: with all_workspaces, Yarn lists every workspace"
+record $? "Workspaces a run reaches: with reached_workspaces_only it has the workspace, the root, those it depends on through others and the one a link: directory is in, and no other; and what they need resolves"
+every=". elsewhere/far packages/a packages/b packages/c packages/d packages/d/inner packages/declares packages/peers packages/user "
+[ "$(listed a/whole_test)" = "$every" ]
+record $? "Every workspace by default: the run has the package.json of each"
+b test //proj/packages/user:run_test >"$work/build.log" 2>&1 \
+  && [ "$(listed user/run_test)" = ". elsewhere/far packages/declares packages/user " ] && log_of user/run_test | grep -qx far
+record $? "Workspace another declares: the run has the one whose \`workspaces\` names it, without which Yarn would not have it in the project"
 log_of a/lock_test | grep -q '^"left@npm:1.0.0"' && log_of a/lock_test | grep -q '^"left@patch:' && log_of a/lock_test | grep -q '^"right@npm:1.0.0"' \
   && log_of a/lock_test | grep -q '^"peers@workspace' && ! log_of a/lock_test | grep -q 'bintool\|^"c@workspace'
 record $? "A run's lockfile: it holds what the reached workspaces resolve to, a patch and the package it is of included, and nothing only another workspace depends on"
 diff <(sed -n '/^# This file is generated by/,$p' <(log_of a/whole_lock_test)) "$p/yarn.lock" >>"$work/build.log"
-record $? "All workspaces: with all_workspaces, the run has the project's yarn.lock"
-! b build //proj/packages/a:other_manifest_test >"$work/build.log" 2>&1 && log_has "all_workspaces = True"
-record $? "Another workspace's manifest as an input: refused, naming all_workspaces"
+record $? "Every workspace by default: the run has the project's yarn.lock"
+! b build //proj/packages/a:other_manifest_test >"$work/build.log" 2>&1 && log_has "without \`reached_workspaces_only\` the run has every workspace's"
+record $? "Another workspace's manifest as an input: refused, naming reached_workspaces_only"
 
-b test //proj:list_test //proj:lock_test //proj/packages/d:run_test //proj/packages/d:lock_test >"$work/build.log" 2>&1 \
-  && [ "$(listed ../list_test)" = ". packages/a packages/b packages/c packages/d packages/d/inner packages/peers " ] \
+for s in $whole_project; do
+  case "$s" in foreach) c=/packages/declares ;; info) c=c@workspace:packages/c ;; yarn-list) c='"location":"packages/c"' ;; constraints) c="c has no license" ;; *) c= ;; esac
+  status=0
+  b test "//proj/packages/a:whole_${s}_test" >"$work/build.log" 2>&1 || status=$?
+  # The constraints are not met, by c alone; the others pass.
+  if [ "$s" = constraints ]; then [ "$status" = 3 ]; else [ "$status" = 0 ]; fi && { [ -z "$c" ] || log_of "a/whole_${s}_test" | grep -qF -- "$c"; }
+  status=$?
+  [ "$status" = 0 ] || log_of "a/whole_${s}_test" | tail -20
+  record "$status" "Whole-project command, $s: by default it goes through every workspace"
+  ! b test "//proj/packages/a:reached_${s}_test" >"$work/build.log" 2>&1 \
+    && log_of "a/reached_${s}_test" | grep -qF "looks for workspaces through the whole project, and this run has only those its own reaches" \
+    && log_of "a/reached_${s}_test" | grep -qF "take \`reached_workspaces_only\` off the rule"
+  record $? "Whole-project command, $s: with reached_workspaces_only it is refused, naming the attribute"
+done
+
+! b test //proj/packages/a:piped_test >"$work/build.log" 2>&1 \
+  && log_of a/piped_test | grep -qF "the script exited with status 0 though Yarn refused \`yarn workspaces list\`"
+record $? "Whole-project command whose refusal the script hides in a pipe: the run fails"
+
+b test //proj/packages/a:whole_colon_test >"$work/build.log" 2>&1 && log_of a/whole_colon_test | grep -qx ran-only-declares \
+  && ! b test //proj/packages/a:colon_test >"$work/build.log" 2>&1 && ! log_of a/colon_test | grep -qx ran-only-declares \
+  && log_of a/colon_test | grep -qF "Couldn't find a script named \"only:declares\""
+record $? "Script with a colon in its name, of a workspace the run does not reach: by default Yarn runs it, and with reached_workspaces_only it fails"
+
+b test //proj:list_test //proj:lock_test //proj:yarn-list_test //proj/packages/d:run_test //proj/packages/d:lock_test //proj/packages/d:reached_yarn-list_test >"$work/build.log" 2>&1 \
+  && [ "$(listed ../list_test)" = "$every" ] && [ "$(listed ../yarn-list_test)" = "$every" ] && [ "$(listed d/reached_yarn-list_test)" = "$every" ] \
   && [ "$(listed d/run_test)" = "$(listed ../list_test)" ] \
   && diff <(sed -n '/^# This file is generated by/,$p' <(log_of ../lock_test)) "$p/yarn.lock" >>"$work/build.log" \
   && diff <(sed -n '/^# This file is generated by/,$p' <(log_of d/lock_test)) "$p/yarn.lock" >>"$work/build.log"
-record $? "Workspace that holds others: a script of the root, and of a workspace whose directory holds another's, has every workspace and the project's yarn.lock without asking"
+record $? "Workspace that holds others: a script of the root, and of a workspace whose directory holds another's, has every workspace and the project's yarn.lock, also with reached_workspaces_only"
 
 echo "# what a change reruns"
 
@@ -187,7 +262,7 @@ record $? "Another workspace's dependency: the new version alone is extracted, a
 manifest e '"b": "workspace:*", "@fx/other": "1.0.0"'
 printf 'console.log("e");\n' >"$p/packages/e/index.js"
 package e
-sources a b c d e peers
+sources a b c d declares e peers user
 relock || fail_with "$last_log" "locking a new workspace failed"
 # shellcheck disable=SC2086
 ran $runs //proj/packages/e:act && ! grep -q '//proj/packages/[ac]:' "$work/ran.txt" && grep -qx 'YarnRun //proj/packages/e:act' "$work/ran.txt" \

@@ -1,0 +1,21 @@
+load("@parkrevil_rules_yarn//yarn:defs.bzl", "yarn_run_test")
+
+# This workspace's files, for the root's `sources`.
+filegroup(
+    name = "files",
+    srcs = glob(
+        ["**"],
+        exclude = ["BUILD.bazel"],
+    ),
+    visibility = ["//:__pkg__"],
+)
+
+# A script that goes through every workspace of the project, app included, which
+# lib does not reach. So `reached_workspaces_only` is not set, and the run has
+# them all; with it, Yarn refuses `workspaces list`.
+yarn_run_test(
+    name = "every_workspace_test",
+    size = "small",
+    script = "every-workspace",
+    workspace = "@npm//:packages/lib/workspace",
+)

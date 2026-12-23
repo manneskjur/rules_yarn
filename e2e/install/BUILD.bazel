@@ -132,8 +132,8 @@ sh_test(
 # The project's own files, which the install copies beside the installed tree
 # to create the links between workspaces and to link: directories. The install
 # repository's name is not stable, so the target has to be public. A glob does
-# not cross into packages/app, which is a package of its own, since it runs its
-# scripts; its files come from its own target.
+# not cross into packages/app or packages/lib, which are packages of their own,
+# since they run their scripts; their files come from their own targets.
 filegroup(
     name = "sources",
     srcs = [
@@ -142,10 +142,8 @@ filegroup(
         "root.json",
         "tsconfig.json",
         "//packages/app:files",
-    ] + glob([
-        "packages/**",
-        "vendor/**",
-    ]),
+        "//packages/lib:files",
+    ] + glob(["vendor/**"]),
     visibility = ["//visibility:public"],
 )
 
@@ -160,7 +158,7 @@ yarn_run_test(
 )
 
 # A root script that needs every workspace of the project, not only lib, which
-# the root depends on: a root script's project has them all.
+# the root depends on.
 yarn_run_test(
     name = "every_workspace_test",
     size = "small",

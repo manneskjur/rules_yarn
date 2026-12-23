@@ -2,7 +2,7 @@
 
 ### Requirement: Package scripts
 
-The ruleset SHALL run a workspace's own `package.json` script, as an action whose declared outputs are what the script writes at their project paths, or as a test whose status is the script's exit status, through the Yarn the install selected, as `yarn run <script> <args>` runs it (`scriptUtils.executeWorkspaceScript`), in a project root that holds the `package.json` and copies of the files of every workspace the run's workspace reaches, a `yarn.lock` holding, unless the run has every workspace's `package.json`, exactly the entries of the project's that those workspaces resolve to, as the install's Yarn writes them, and the links Yarn writes into the project, with the installed store as its only link out, and no other file the checkout lacks, and no `yarn.lock` but the root's; a test's script SHALL have, when Bazel sets them, the test-specific variables of the Test Encyclopedia's initial conditions that do not name the runfiles tree or the test's temporary directory: `XML_OUTPUT_FILE`, `TEST_UNDECLARED_OUTPUTS_DIR`, `TEST_UNDECLARED_OUTPUTS_ANNOTATIONS_DIR`, `TEST_WARNINGS_OUTPUT_FILE`, `TEST_INFRASTRUCTURE_FAILURE_FILE`, `TEST_LOGSPLITTER_OUTPUT_FILE`, `TEST_PREMATURE_EXIT_FILE`, `TEST_SHARD_INDEX`, `TEST_TOTAL_SHARDS`, `TEST_SHARD_STATUS_FILE`, `TESTBRIDGE_TEST_ONLY`, `TEST_RUN_NUMBER`, `TEST_RANDOM_SEED`, `TEST_TARGET`, `TEST_SIZE`, `TEST_TIMEOUT` and `BAZEL_TEST`. Its environment SHALL be built from nothing: Yarn's settings fixed by the ruleset, with the network disabled in Yarn and the action tagged `block-network`, home, temporary, cache and global folders inside the action's scratch space, no Yarn configuration but what the run writes and what the install carries, and `CI` set unless the rule says otherwise. The run SHALL carry, check or relocate no install state of Yarn's, and SHALL write none in the project root. A script the workspace does not have, a rule outside the workspace's directory, a declared output that leaves the workspace, overlaps a source, an extra input or another output, or names `node_modules`, `package.json` or `yarn.lock` at any depth, and an environment variable the ruleset fixes SHALL be refused at analysis, naming it. The workspaces a workspace reaches SHALL be itself, the root, every workspace whose directory encloses one it reaches or whose `workspaces` declares one, every workspace it or a package it reaches depends on, and every workspace holding a `link:` directory one of those links. A run without every workspace's `package.json` SHALL NOT run again for a change to another workspace, or to the resolution of a package only other workspaces depend on, unless Yarn installs a package the run reaches in another directory for it, as it may a package with peer dependencies that several workspaces share, or Bazel itself records every package version in a test's runfiles, as Bazel 8 does. A rule SHALL be able to ask for every workspace's `package.json` and the project's whole `yarn.lock` instead, and a run of a workspace whose directory holds another workspace's, the root included, SHALL have them unasked. An extra input at the `package.json` of a workspace the run's project leaves out SHALL be refused at analysis, naming that choice.
+The ruleset SHALL run a workspace's own `package.json` script, as an action whose declared outputs are what the script writes at their project paths, or as a test whose status is the script's exit status, through the Yarn the install selected, as `yarn run <script> <args>` runs it (`scriptUtils.executeWorkspaceScript`), in a project root that holds every workspace's `package.json` and the project's `yarn.lock`, or, where the rule asks for the reached workspaces alone and the run's workspace holds no other, the `package.json` of those and a `yarn.lock` holding exactly the entries of the project's that they resolve to, as the install's Yarn writes them; copies of the files of every workspace the run's workspace reaches, and the links Yarn writes into the project, with the installed store as its only link out, and no other file the checkout lacks, and no `yarn.lock` but the root's; a test's script SHALL have, when Bazel sets them, the test-specific variables of the Test Encyclopedia's initial conditions that do not name the runfiles tree or the test's temporary directory: `XML_OUTPUT_FILE`, `TEST_UNDECLARED_OUTPUTS_DIR`, `TEST_UNDECLARED_OUTPUTS_ANNOTATIONS_DIR`, `TEST_WARNINGS_OUTPUT_FILE`, `TEST_INFRASTRUCTURE_FAILURE_FILE`, `TEST_LOGSPLITTER_OUTPUT_FILE`, `TEST_PREMATURE_EXIT_FILE`, `TEST_SHARD_INDEX`, `TEST_TOTAL_SHARDS`, `TEST_SHARD_STATUS_FILE`, `TESTBRIDGE_TEST_ONLY`, `TEST_RUN_NUMBER`, `TEST_RANDOM_SEED`, `TEST_TARGET`, `TEST_SIZE`, `TEST_TIMEOUT` and `BAZEL_TEST`. Its environment SHALL be built from nothing: Yarn's settings fixed by the ruleset, with the network disabled in Yarn and the action tagged `block-network`, home, temporary, cache and global folders inside the action's scratch space, no Yarn configuration but what the run writes and what the install carries, and `CI` set unless the rule says otherwise. The run SHALL carry, check or relocate no install state of Yarn's, and SHALL write none in the project root. A script the workspace does not have, a rule outside the workspace's directory, a declared output that leaves the workspace, overlaps a source, an extra input or another output, or names `node_modules`, `package.json` or `yarn.lock` at any depth, and an environment variable the ruleset fixes SHALL be refused at analysis, naming it. The workspaces a workspace reaches SHALL be itself, the root, every workspace whose directory encloses one it reaches or whose `workspaces` declares one, every workspace it or a package it reaches depends on, and every workspace holding a `link:` directory one of those links. A run without every workspace's `package.json` SHALL NOT run again for a change to another workspace, or to the resolution of a package only other workspaces depend on, unless Yarn installs a package the run reaches in another directory for it, as it may a package with peer dependencies that several workspaces share, or Bazel itself records every package version in a test's runfiles, as Bazel 8 does. A run SHALL have every workspace's `package.json` and the project's whole `yarn.lock` unless its rule asks for the reached workspaces alone, and a run of a workspace whose directory holds another workspace's, the root included, SHALL have them whatever its rule asks. In a run of the reached workspaces alone, the Yarn a script starts with the run's own home folder SHALL refuse `constraints` and its subcommands, `dedupe`, `explain peer-requirements`, `why`, `version check`, `workspaces foreach` and `workspaces list`, and `info`, `npm audit`, `version` and `version apply` with `--all`, naming the command and the attribute, and the run SHALL then fail, whatever the script's own exit status. An extra input at the `package.json` of a workspace the run's project leaves out SHALL be refused at analysis, naming the attribute.
 
 #### Scenario: Script as an action
 - **WHEN** a workspace's script writes a file and a directory and its rule declares both
@@ -17,23 +17,23 @@ The ruleset SHALL run a workspace's own `package.json` script, as an action whos
 - **THEN** it prints the workspace's name, the script's name and `true`, the binary runs, and the version is the install's Yarn
 
 #### Scenario: Another workspace through Yarn
-- **WHEN** a workspace's script runs `yarn workspace <other> run <script>` for a workspace it does not reach, and `yarn workspaces list`, in a rule that asks for every workspace
+- **WHEN** a workspace's script runs `yarn workspace <other> run <script>` for a workspace it does not reach, and `yarn workspaces list`
 - **THEN** Yarn finds the other workspace's `package.json` and runs its script, which fails if it needs that workspace's files, and the list names every workspace
 
 #### Scenario: Workspace that holds others
-- **WHEN** a script of the root, or of a workspace whose directory holds another's, runs `yarn workspaces list` and prints its `yarn.lock`, in a rule that asks for nothing
+- **WHEN** a script of the root, or of a workspace whose directory holds another's, runs `yarn workspaces list` and prints its `yarn.lock`, in a rule that asks for the reached workspaces alone or in one that does not
 - **THEN** the list names every workspace, and the lockfile is the project's
 
-#### Scenario: Another workspace not asked for
-- **WHEN** the same script runs in a rule that does not ask for every workspace, of a workspace that holds no other
+#### Scenario: Another workspace left out
+- **WHEN** a script of a workspace that holds no other runs `yarn workspace <other> run <script>` for a workspace it does not reach, in a rule that asks for the reached workspaces alone
 - **THEN** Yarn finds no such workspace
 
 #### Scenario: Workspaces a run reaches
-- **WHEN** a workspace that holds no other depends on a second, which depends on a third and on a patched package, and links a directory of a fourth, and its script runs `yarn workspaces list` and prints its `yarn.lock`
+- **WHEN** a workspace that holds no other depends on a second, which depends on a third and on a patched package, and links a directory of a fourth, and its script lists the project's `package.json` files and prints its `yarn.lock`, in a rule that asks for the reached workspaces alone
 - **THEN** the list names those four and the root, and no other; and the lockfile holds the patched package and the one it is a patch of, and no package only another workspace depends on
 
 #### Scenario: Change to another workspace
-- **WHEN** a workspace that a run without every workspace's `package.json` does not reach has its `package.json` edited, or takes another version of a package only it depends on, or is added, and shares with the run's workspaces no package that has peer dependencies
+- **WHEN** a workspace that a run of the reached workspaces alone does not have has its `package.json` edited, or takes another version of a package only it depends on, or is added, and shares with the run's workspaces no package that has peer dependencies
 - **THEN** the run is not executed again, but for a test on Bazel 8, which records every package version
 
 #### Scenario: Change to a reached workspace's dependency
@@ -41,8 +41,24 @@ The ruleset SHALL run a workspace's own `package.json` script, as an action whos
 - **THEN** the run is executed again, with that version
 
 #### Scenario: Another workspace's manifest as an extra input
-- **WHEN** a rule names as an extra input the `package.json` of a workspace it does not reach
-- **THEN** analysis fails, naming the file and the attribute that places every workspace's
+- **WHEN** a rule that asks for the reached workspaces alone names as an extra input the `package.json` of another
+- **THEN** analysis fails, naming the file and the attribute
+
+#### Scenario: Every workspace by default
+- **WHEN** a script of a workspace that holds no other runs `yarn constraints`, in a rule that asks for nothing, and a workspace it does not reach breaks a constraint
+- **THEN** it fails, naming that workspace
+
+#### Scenario: A command that looks through the whole project
+- **WHEN** a script runs `yarn constraints`, `yarn dedupe --check`, `yarn workspaces list`, `yarn workspaces foreach --all` or `yarn info --all` in a run that has the reached workspaces alone
+- **THEN** Yarn refuses the command, naming it and the attribute, and the run fails, also where the script pipes the command into another and exits 0
+
+#### Scenario: A script with a colon in its name
+- **WHEN** a script runs `yarn run <name>` with a name that holds a colon and that only a workspace it does not reach defines, which needs no packages
+- **THEN** Yarn runs that workspace's script by default, and fails in a run of the reached workspaces alone
+
+#### Scenario: Workspace declared by another
+- **WHEN** a workspace depends on one that only a third, which does not hold it, names in its `workspaces`, and its script runs in a rule that asks for the reached workspaces alone
+- **THEN** the project has all three and the root, and the dependency resolves
 
 #### Scenario: Resolution from copied files
 - **WHEN** a workspace's script requires, from one of the workspace's own files, a workspace dependency, a `link:` directory, a package only the root depends on and a root file, and prints each one's real path

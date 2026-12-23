@@ -1,10 +1,12 @@
 ## 1. What a run holds
 
-- [x] 1.1 `run_inputs_test`, failing first on the code as it was, with `all_workspaces` left out of its rules: Yarn listed `c`, the lockfile held `bintool`, and `a`'s test ran again after each change to `c` and after a workspace was added.
+- [x] 1.1 `run_inputs_test`, failing first on the code as it was, before any attribute: Yarn listed `c`, the lockfile held `bintool`, and `a`'s test ran again after each change to `c` and after a workspace was added.
 - [x] 1.2 The workspaces each one reaches and the lockfile of those, from the plugin; `plugin_test` holds each lockfile to Yarn's own `--immutable` check on a project of those workspaces alone.
-- [x] 1.3 `all_workspaces`, and the refusal of a manifest the run does not reach.
+- [x] 1.3 An attribute for every workspace, and the refusal of a manifest the run does not reach.
 
 - [x] 1.4 Every manifest and the whole lockfile for a workspace that holds others, after a consumer found two checks of its whole project that would have passed having checked less (2026-12-24); the warning in the README and the attribute's documentation for the workspaces this does not cover.
+
+- [x] 1.5 Opt-in, after the coordinating review of the pull request (2026-12-24) found that by default `yarn constraints` of a leaf workspace passed where a workspace it does not reach broke a constraint: `reached_workspaces_only` in place of the attribute of 1.3, and the refusal of the commands that look through the whole project. Its independent review found that a script could hide the refusal, as `yarn workspaces list | wc -l` does, and pass: the run now fails, with a case in `run_inputs_test` and `driver_test`. It also found `yarn version --all` missing from the list: fixed. Letting `foreach --recursive` through was tried and withdrawn: the reviewer showed it pass with nothing run, for a colon-named script of a workspace the run lacks. `plugin_test` failed before the refusal; `run_inputs_test` fails without it, and without the walk to a declaring workspace.
 
 ## 2. Names that do not move
 

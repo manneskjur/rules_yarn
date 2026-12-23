@@ -1135,6 +1135,14 @@ module.exports = {
         }
         // A workspace's own descriptor, which `yarn.lock` records for it.
         for (const workspace of workspaces) descriptors.add(byDirectory.get(workspace).anchoredDescriptor.descriptorHash);
+
+        // `Project.generateLockfile` takes the lockfile's entries from
+        // `this.storedResolutions` alone, and each one's content from the
+        // project's other maps (Project.ts:1934, `for (const [descriptorHash,
+        // locatorHash] of this.storedResolutions.entries())`, Yarn 4.18.0). So
+        // it writes those of a project that differs in that map only. Yarn
+        // documents neither; tests/install/plugin_test.js has Yarn take each
+        // lockfile unchanged (`--immutable`), and fails if that changes.
         const reached = Object.create(project, {
           storedResolutions: {value: new Map([...project.storedResolutions].filter(([hash]) => descriptors.has(hash)))},
         });
