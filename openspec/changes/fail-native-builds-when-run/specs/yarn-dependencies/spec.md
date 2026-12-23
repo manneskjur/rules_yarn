@@ -46,7 +46,7 @@ On Linux, installation SHALL build the native module of each package the install
 
 #### Scenario: Linux executor without Python
 - **WHEN** the target platform is Linux and the only Linux execution platform of its CPU has no Python toolchain, and a dependency that does not reach a named package is built, and one that does
-- **THEN** the first builds, and the second fails, naming the package, the target platform and the missing toolchain
+- **THEN** the first builds, and the second fails, naming the package and the target platform and saying that a Python toolchain is needed, also when a platform registered before it has one
 
 #### Scenario: Linux executor among others
 - **WHEN** a macOS execution platform and one of Linux on another CPU are registered before one of the target platform's
