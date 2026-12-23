@@ -1,0 +1,176 @@
+#!/usr/bin/env bash
+# Native modules: what an install that names packages for building does with
+# them, and what it does when it names none. The registry's node-gyp is a
+# stand-in (tests/fixture_registry/fixtures/node_gyp.js) that records what it
+# was given and writes what a gyp build leaves; the real one runs in
+# e2e/install. On Linux the consumer registers the `llvm` C/C++ toolchain; on
+# any other host, naming a package for building is refused.
+#
+# Usage: install_builds_test.sh <rlocation of the Bazel binary> <of Node.js>
+#          <of install_consumer/MODULE.bazel>
+
+# --- begin runfiles.bash initialization v3 ---
+# Copy-pasted from the Bazel Bash runfiles library v3.
+set -uo pipefail; set +e; f=bazel_tools/tools/bash/runfiles/runfiles.bash
+# shellcheck disable=SC1090
+source "${RUNFILES_DIR:-/dev/null}/$f" 2>/dev/null || \
+  source "$(grep -sm1 "^$f " "${RUNFILES_MANIFEST_FILE:-/dev/null}" | cut -f2- -d' ')" 2>/dev/null || \
+  source "$0.runfiles/$f" 2>/dev/null || \
+  source "$(grep -sm1 "^$f " "$0.runfiles_manifest" | cut -f2- -d' ')" 2>/dev/null || \
+  source "$(grep -sm1 "^$f " "$0.exe.runfiles_manifest" | cut -f2- -d' ')" 2>/dev/null || \
+  { echo>&2 "ERROR: cannot find $f"; exit 1; }; f=; set -e
+# --- end runfiles.bash initialization v3 ---
+
+# shellcheck disable=SC1090
+source "$(rlocation _main/tests/integration/consumer.sh)" || { echo >&2 "cannot find consumer.sh"; exit 2; }
+consumer_setup "$@"
+
+linux=false
+[ "$(uname -s)" = Linux ] && linux=true
+
+# Sets yarn.install's `build` in the consumer's MODULE.bazel; no argument
+# removes it.
+builds() {
+  "$node" -e '
+    const fs = require("fs"); const f = process.argv[1]; const v = process.argv[2];
+    let s = fs.readFileSync(f, "utf8").replace(/    build = .*,\n/, "");
+    if (v) s = s.replace("    yarnrc = \"//:.yarnrc.yml\",\n", "    yarnrc = \"//:.yarnrc.yml\",\n    build = " + v + ",\n");
+    fs.writeFileSync(f, s);' "$ws/MODULE.bazel" "${1:-}" || die "setting build to ${1:-nothing} failed"
+  if [ -n "${1:-}" ]; then grep -qF "    build = $1," "$ws/MODULE.bazel" || die "setting build to $1 failed"; fi
+}
+# The store directories of a package, by the name in their package.json.
+stores_of() {
+  local manifest
+  for manifest in "$(built)"/.store/*/package/package.json; do
+    [ "$("$node" -p 'require(process.argv[1]).name' "$manifest")" = "$1" ] && echo "${manifest%/package.json}"
+  done
+}
+
+if $linux; then
+  printf '\nbazel_dep(name = "llvm", version = "0.8.27")\nregister_toolchains("@llvm//toolchain:all")\n' >>"$ws/MODULE.bazel"
+fi
+
+# native 1.0.0, patched, at the root; native 2.0.0 through native-user.
+mkdir -p "$ws/patches"
+printf -- '--- a/main.c\n+++ b/main.c\n@@ -1 +1,2 @@\n int main(void) { return 0; }\n+/* patched */\n' >"$ws/patches/native.patch"
+printf '\nexports_files(["patches/native.patch"])\n' >>"$ws/BUILD.bazel"
+edit "$ws/MODULE.bazel" "(s) => s.replace('    yarnrc = \"//:.yarnrc.yml\",\n', '    yarnrc = \"//:.yarnrc.yml\",\n    patches = [\"//:patches/native.patch\"],\n')"
+project '"native": "patch:native@npm%3A1.0.0#~/patches/native.patch", "native-user": "1.0.0", "left": "1.0.0", "native-broken": "1.0.0", "native-unbound": "1.0.0", "native-aix-user": "1.0.0"'
+# Workspace w depends on native-user too, so that its own target is one that
+# holds a built package.
+edit "$ws/package.json" "(s) => s.replace('\"dependencies\"', '\"workspaces\": [\"packages/w\"],\n  \"dependencies\"')"
+mkdir -p "$ws/packages/w" || die "creating workspace w failed"
+printf '{"name": "w", "version": "1.0.0", "dependencies": {"native-user": "1.0.0"}}\n' >"$ws/packages/w/package.json"
+printf '\nexports_files(["packages/w/package.json"])\n\nfilegroup(\n    name = "sources",\n    srcs = ["package.json"] + glob(["packages/**"]),\n    visibility = ["//visibility:public"],\n)\n' >>"$ws/BUILD.bazel"
+edit "$ws/MODULE.bazel" "(s) => s.replace('    yarnrc = \"//:.yarnrc.yml\",\n', '    yarnrc = \"//:.yarnrc.yml\",\n    workspaces = [\"//:packages/w/package.json\"],\n    sources = \"//:sources\",\n')"
+grep -qF '"workspaces": ["packages/w"]' "$ws/package.json" && grep -qF 'sources = "//:sources",' "$ws/MODULE.bazel" || die "adding workspace w failed"
+lock && pin || fail_with "$last_log" "locking and pinning the project failed"
+
+echo "# nothing named"
+
+build
+built_ok=$?
+grep -q '^yarn_node_modules($' "$output_base/external/$npm_repo/BUILD.bazel" \
+  && ! grep -q '^yarn_node_modules_built(' "$output_base/external/$npm_repo/BUILD.bazel"
+plain_rule=$?
+# What resolving a C/C++ or Python toolchain fetches: rules_cc's
+# auto-configured toolchain (local_config_cc, not local_config_cc_toolchains,
+# which only lists it and is fetched by any toolchain resolution), the
+# repositories of the llvm toolchain registered on Linux (not llvm_version,
+# which loading its registered toolchains reads), and an interpreter
+# of rules_python's (python_3_<minor>_<platform>); and make.
+toolchains=$(ls "$output_base/external" | sed 's/\.marker$//' | sort -u | grep -E '\+local_config_cc$|\+python_3_[0-9]+_|^make\+|^llvm\+\+' | grep -v '^llvm++llvm+llvm_version$' || true)
+[ "$built_ok" = 0 ] || cat "$work/build.log"
+[ "$built_ok" = 0 ] && [ "$plain_rule" = 0 ] && [ -z "$toolchains" ]
+record $? "Nothing named: the install uses yarn_node_modules, and building it fetches no Python, make or C/C++ toolchain${toolchains:+ (fetched: $toolchains)}"
+
+echo "# refusals"
+
+builds '["native-unbound"]'
+! build && log_has "native-unbound@1.0.0 has no binding.gyp"
+record $? "A named package without binding.gyp: fetching fails, naming it"
+
+builds '["left"]'
+! build && log_has "\`build\` names left, but yarn.lock entry left@npm:1.0.0 has no node-gyp dependency"
+record $? "A named package without a locked node-gyp: fetching fails, naming it"
+
+builds '["native-aix"]'
+! build && log_has "\`build\` names native-aix, but Yarn installed no version of it" || { grep -E 'native-aix|ERROR' "$work/build.log" | head -20; false; }
+record $? "A named package Yarn installs no version of: fetching fails, naming it"
+
+if ! $linux; then
+  builds '["native"]'
+  ! build && log_has "names native@1.0.0, native@2.0.0 for building, which is supported only on Linux"
+  record $? "Not Linux: naming a package for building fails, naming the package"
+  builds
+  consumer_finish
+  exit
+fi
+
+echo "# builds"
+
+builds '["native"]'
+build
+built_ok=$?
+stores=$(stores_of native)
+all() { local s; for s in $stores; do "$@" "$s" || return 1; done; }
+# A store directory is there whether or not it was built; the module says it was.
+has_module() { [ -f "$1/build/Release/native.node" ]; }
+[ "$built_ok" = 0 ] && [ "$(echo "$stores" | grep -c .)" = 2 ] && all has_module
+record $? "Every installed version built: both versions of native, one patched, build"
+
+field() { "$node" -p "const r = JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')); $2" "$1/build/Release/record.json" "${@:3}"; }
+
+ran_node_gyp() { [ "$(field "$1" 'r.args[0] + " " + r.args.includes("--release")')" = "rebuild true" ]; }
+no_mark() { [ ! -e "$1/prebuild-install-ran" ]; }
+all ran_node_gyp && all no_mark
+record $? "Install script not run: no prebuild-install mark, and node-gyp ran rebuild --release"
+
+# Each tool runs, and is Bazel's: a path under the consumer's output base,
+# where Bazel's toolchains and the action's inputs are, not the host's. The
+# build resolves paths from its working directory, which has no links in it,
+# so the output base is compared resolved too.
+tools() {
+  [ "$(field "$1" '[r.runs.python, r.runs.make, r.runs.cc, r.runs.cxx, r.nodedir.absolute, r.nodedir.commonGypi, r.npmConfig.length === 0].join(" ")')" = "true true true true true true true" ] \
+    && [ "$(field "$1" "const ob = process.argv[2] + '/'; const first = (v) => (v ?? '').split(' ')[0]; [r.env.NODE_GYP_FORCE_PYTHON, r.env.MAKE, first(r.env.CC), first(r.env.CXX), first(r.env.LINK), r.env.AR, ...(r.env.LDFLAGS ?? '').split(' ')].filter((p) => !p.startsWith(ob)).join(' ')" "$(realpath "$output_base")")" = "" ] \
+    && [ -n "$(field "$1" "r.env.LDFLAGS")" ]
+}
+all tools
+record $? "node-gyp got Bazel's Python, make and C/C++ toolchain and its C++ runtime, all under the output base, a node dir with common.gypi, and no npm_config_* variable"
+
+products() {
+  [ -f "$1/build/Release/native.node" ] && [ -f "$1/build/Release/lib.target/libshared.so" ] \
+    && [ ! -e "$1/build/Release/obj" ] && [ ! -e "$1/build/Release/sqlite3.a" ] && [ ! -e "$1/build/Release/obj.target" ] && [ ! -e "$1/build/Release/.deps" ] \
+    && [ ! -e "$1/build/Makefile" ] && [ ! -e "$1/build/config.gypi" ] && [ ! -e "$1/build/binding.Makefile" ] \
+    && ! ls "$1"/build/*.mk >/dev/null 2>&1 && [ ! -e "$1/build/deps" ]
+}
+all products
+record $? "Only products kept: build/Release keeps the module and the shared library, not object files, static libraries, dependency files or Makefiles, nested ones included"
+
+patched=false
+for s in $stores; do grep -q 'patched' "$s/main.c" && [ -f "$s/build/Release/native.node" ] && patched=true; done
+$patched
+record $? "The patched version is the one built"
+
+loads() { [ "$("$node" -p "require(process.argv[1])" "$(built)/$1" 2>&1)" = "built native@$2" ] || { echo "requiring $1 did not give native@$2"; return 1; }; }
+# Each target, on its own, holds a native store directory and no unbuilt one.
+holds() {
+  local target
+  for target in @npm//:node_modules @npm//:node_modules/native @npm//:node_modules/native-user @npm//:packages/w/workspace; do
+    b cquery --output=files "$target" >"$work/files.log" 2>"$work/build.log" || { cat "$work/build.log"; return 1; }
+    grep -q '/node_modules/.store/native-' "$work/files.log" && ! grep -q '/_rules_yarn/' "$work/files.log" \
+      || { echo "$target:"; cat "$work/files.log"; return 1; }
+  done
+}
+loads native 1.0.0 && loads native-user 2.0.0 \
+  && { b build @npm//:node_modules/native-user >"$work/build.log" 2>&1 || { cat "$work/build.log"; false; }; } \
+  && { b build @npm//:packages/w/workspace >"$work/build.log" 2>&1 || { cat "$work/build.log"; false; }; } \
+  && loads native-user 2.0.0 && holds
+record $? "Every target holds the built package: the root's link, a dependent's link, the dependent's own target and a workspace's target, none of them the unbuilt one"
+
+builds '["native", "native-broken"]'
+! build && log_has "building native-broken@1.0.0: node-gyp failed" && log_has "asks the build to fail"
+record $? "Build failure: the build fails, naming the package and with node-gyp's output"
+
+builds
+consumer_finish

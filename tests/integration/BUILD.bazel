@@ -118,6 +118,7 @@ sh_library(
         ],
     )
     for name in [
+        "install_builds_test",
         "install_downloader_test",
         "install_fetching_test",
         "install_host_test",
@@ -137,6 +138,7 @@ test_suite(
     tags = ["manual"],
     tests = [
         ":bazel_binary_test",
+        ":install_builds_test",
         ":install_downloader_test",
         ":install_fetching_test",
         ":install_host_test",

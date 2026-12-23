@@ -27,6 +27,7 @@ function configFor({packageJson = '{"name": "root"}', pins = "", lock = LOCK, wr
     installName: "npm",
     workspaces: [],
     patches: [],
+    build: [],
     yarnVersion: "4.18.0",
     cacheVersion: "10",
     architectures: {},

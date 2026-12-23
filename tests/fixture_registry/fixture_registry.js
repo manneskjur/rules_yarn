@@ -51,6 +51,21 @@ const PACKAGES = [
   {name: "shape-dotdot", version: "1.0.0", files: {"index.js": "module.exports = 'dotdot';\n"}, extra: [{name: "package/../outside.js", data: "o"}]},
   {name: "shape-fifo", version: "1.0.0", files: {"index.js": "module.exports = 'fifo';\n"}, extra: [{name: "package/pipe", type: "6"}]},
   {name: "shape-case", version: "1.0.0", files: {"index.js": "module.exports = 'case';\n", "README": "upper\n", "readme": "lower\n"}},
+  // Native packages, and the node-gyp Yarn adds to their dependencies: a
+  // stand-in (fixtures/node_gyp.js), so that a build is quick and says what it
+  // was given. prebuild-install, which the build never runs, leaves a mark.
+  {name: "node-gyp", version: "13.0.0", bin: {"node-gyp": "bin/node-gyp.js"}, files: {"index.js": "", "bin/node-gyp.js": fs.readFileSync(path.join(__dirname, "fixtures/node_gyp.js"), "utf8")}},
+  {name: "prebuild-install", version: "7.0.0", bin: {"prebuild-install": "bin.js"}, files: {"index.js": "", "bin.js": "#!/usr/bin/env node\nrequire('fs').writeFileSync('prebuild-install-ran', '');\n"}},
+  ...["1.0.0", "2.0.0"].map((version) => ({name: "native", version, dependencies: {"prebuild-install": "7.0.0"},
+    scripts: {install: version === "1.0.0" ? "prebuild-install || node-gyp rebuild --release" : "node-gyp rebuild"},
+    files: {"index.js": "module.exports = require('fs').readFileSync(require('path').join(__dirname, 'build/Release/native.node'), 'utf8');\n", "binding.gyp": "{\"targets\": [{\"target_name\": \"native\", \"sources\": [\"main.c\"]}]}\n", "main.c": "int main(void) { return 0; }\n"}})),
+  {name: "native-user", version: "1.0.0", dependencies: {"native": "2.0.0"}, files: {"index.js": "module.exports = require('native');\n"}},
+  {name: "native-broken", version: "1.0.0", scripts: {install: "node-gyp rebuild"}, files: {"index.js": "", "binding.gyp": "{}\n", "fail-build": ""}},
+  {name: "native-unbound", version: "1.0.0", scripts: {install: "node-gyp rebuild"}, files: {"index.js": ""}},
+  // A native package for a system no test runs on, reached as an optional
+  // dependency, so that Yarn installs no version of it.
+  {name: "native-aix", version: "1.0.0", os: ["aix"], scripts: {install: "node-gyp rebuild"}, files: {"index.js": "", "binding.gyp": "{}\n"}},
+  {name: "native-aix-user", version: "1.0.0", optionalDependencies: {"native-aix": "1.0.0"}, files: {"index.js": ""}},
 ];
 
 // A ustar archive with every entry under `prefix` (`package/`, as npm packs
@@ -91,7 +106,7 @@ function build(port) {
   const tarballs = new Map();
   for (const p of PACKAGES) {
     const manifest = {name: p.name, version: p.version, main: "index.js"};
-    for (const field of ["bin", "os", "cpu", "dependencies", "optionalDependencies"]) if (p[field]) manifest[field] = p[field];
+    for (const field of ["bin", "os", "cpu", "dependencies", "optionalDependencies", "scripts"]) if (p[field]) manifest[field] = p[field];
     const bytes = tar({"package.json": JSON.stringify(manifest, null, 2) + "\n", ...p.files}, p.links, p.extra, p.prefix);
     const file = `${p.name.split("/").pop()}-${p.version}.tgz`;
     const tarballPath = `/${p.name}/-/${file}`;

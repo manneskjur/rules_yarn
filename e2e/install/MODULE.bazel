@@ -28,6 +28,26 @@ yarn.install(
 )
 use_repo(yarn, "npm", "yarn")
 
+# A project of its own whose native dependency is built by node-gyp, on Linux
+# only, with the C/C++ toolchain registered below.
+yarn.install(
+    name = "npm_native",
+    build = ["better-sqlite3"],
+    lockfile = "//native:yarn.lock",
+    package_json = "//native:package.json",
+    pins = "//native:yarn_pins.json",
+    yarnrc = "//native:.yarnrc.yml",
+)
+use_repo(yarn, "npm_native")
+
+bazel_dep(name = "llvm", version = "0.8.27", dev_dependency = True)
+bazel_dep(name = "platforms", version = "1.1.0", dev_dependency = True)
+
+register_toolchains(
+    "@llvm//toolchain:all",
+    dev_dependency = True,
+)
+
 # Bazel-managed Node.js for the host platform, which the tests run.
 use_repo(node, "nodejs")
 

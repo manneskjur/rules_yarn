@@ -132,6 +132,7 @@ sh_test(
     data = [
         "watched_test.js",
         "//yarn/private/install:archive.js",
+        "//yarn/private/install:builds.js",
         "//yarn/private/install:check.js",
         "//yarn/private/install:conditions.js",
         "//yarn/private/install:driver.js",
@@ -159,6 +160,7 @@ sh_test(
     data = [
         "driver_test.js",
         "//yarn/private/install:archive.js",
+        "//yarn/private/install:builds.js",
         "//yarn/private/install:check.js",
         "//yarn/private/install:conditions.js",
         "//yarn/private/install:driver.js",
@@ -188,6 +190,7 @@ sh_test(
     data = [
         "yarnrc_yarn_test.js",
         "//yarn/private/install:archive.js",
+        "//yarn/private/install:builds.js",
         "//yarn/private/install:check.js",
         "//yarn/private/install:conditions.js",
         "//yarn/private/install:driver.js",
@@ -312,4 +315,20 @@ sh_test(
         "//tests/fixture_registry:harness",
         "@rules_shell//shell/runfiles",
     ],
+)
+
+sh_test(
+    name = "builds_test",
+    size = "small",
+    srcs = ["node_test.sh"],
+    args = [
+        "$(rlocationpath @nodejs//:node_bin)",
+        "$(rlocationpath builds_test.js)",
+    ],
+    data = [
+        "builds_test.js",
+        "//yarn/private/install:builds.js",
+        "@nodejs//:node_bin",
+    ],
+    deps = ["@bazel_tools//tools/bash/runfiles"],
 )

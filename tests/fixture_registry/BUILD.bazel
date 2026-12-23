@@ -8,6 +8,7 @@ sh_library(
     data = [
         "fixture_registry.js",
         "fixtures/marker_plugin.cjs",
+        "fixtures/node_gyp.js",
         "fixtures/tool_cli.js",
     ],
     visibility = ["//tests:__subpackages__"],

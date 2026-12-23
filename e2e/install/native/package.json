@@ -1,0 +1,8 @@
+{
+  "name": "install-e2e-native",
+  "private": true,
+  "packageManager": "yarn@4.18.0",
+  "dependencies": {
+    "better-sqlite3": "12.11.1"
+  }
+}

@@ -196,6 +196,7 @@ def _create_install(module_ctx, name, tag, version):
         tarballs["@{}//:package.tgz".format(repository)] = resolution
     yarn_install_repository(
         name = name,
+        build = tag.build,
         cache_version = YARN_CACHE_VERSIONS[version],
         install_name = name,
         lockfile = tag.lockfile,
@@ -292,6 +293,9 @@ When given, the install repository copies them into its tree at their paths rela
         ),
         "patches": attr.label_list(
             doc = "Every patch file a patch: entry of the lockfile applies, other than Yarn's built-in ones.",
+        ),
+        "build": attr.string_list(
+            doc = """Packages whose native module is built, Linux only: each name's every installed version is built by its locked node-gyp in an action whose Python, make, C/C++ toolchain and Node.js headers come from Bazel. The package's own lifecycle scripts never run. See the README's "Native modules".""",
         ),
         "supported_architectures": attr.string_list_dict(
             doc = """Yarn's `supportedArchitectures`: lists under `os`, `cpu` and `libc`, each value a Node.js platform, architecture or C library name, or `current` for the host's.

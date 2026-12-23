@@ -19,7 +19,16 @@ bazel_dep(name = "rules_nodejs", version = "6.7.5")
 bazel_dep(name = "rules_shell", version = "0.8.0")
 bazel_dep(name = "tar.bzl", version = "0.10.9")
 
-bazel_dep(name = "platforms", version = "1.1.0", dev_dependency = True)
+# What yarn_node_modules_built, used only when an install names packages for
+# building, needs: the C/C++ toolchain API and its toolchain type, rules_python's
+# exec-tools toolchain type (PyExecToolsInfo.exec_runtime, first in 1.9.0),
+# GNU make built from source, and the Linux constraint it checks. The consumer
+# registers the C/C++ toolchain.
+bazel_dep(name = "make", version = "4.4.1.bcr.3")
+bazel_dep(name = "platforms", version = "1.1.0")
+bazel_dep(name = "rules_cc", version = "0.2.17")
+bazel_dep(name = "rules_python", version = "1.9.0")
+
 bazel_dep(name = "rules_testing", version = "0.9.0", dev_dependency = True)
 
 # yarn.install runs Yarn on Node.js in a repository rule, where toolchain

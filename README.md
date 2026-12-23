@@ -142,7 +142,9 @@ What it guarantees:
   the host's configuration, and nothing from your `.yarnrc.yml` but
   `packageExtensions`, `enableTransparentWorkspaces`, `defaultProtocol` and
   `compressionLevel`: no plugin, proxy or network setting reaches it.
-- **No dependency build script runs**, whatever `dependenciesMeta` says.
+- **No dependency build script runs**, whatever `dependenciesMeta` says. A
+  package named in `build` has its native module built by node-gyp in a Bazel
+  action instead; see [Native modules](#native-modules).
 - **Each package is its own artifact**, and each link between packages a
   symlink artifact, in Yarn's isolated `pnpm` layout, so the tree is cached
   package by package and needs no network to use. A package whose pinned
@@ -165,7 +167,68 @@ and Yarn 1 lockfiles. The project's `nodeLinker` is not carried: the packages
 are always laid out with Yarn's isolated `pnpm` linker, whatever the project
 uses locally, so a project that relies on Plug'n'Play's resolution gets a
 `node_modules` tree instead. Running project scripts and builds as Bazel
-actions, and running dependency build scripts, are not part of this release.
+actions is not part of this release.
+
+### Native modules
+
+On Linux, `build` names packages whose native module Bazel builds:
+
+```starlark
+yarn.install(
+    name = "npm",
+    build = ["better-sqlite3"],
+    ...
+)
+
+# The C/C++ toolchain the build uses; see the known limits for others.
+bazel_dep(name = "llvm", version = "0.8.27")
+register_toolchains("@llvm//toolchain:all")
+```
+
+On Bazel 8, the `llvm` toolchain also needs `common
+--experimental_cc_static_library` in your `.bazelrc`, as its own sets.
+
+Every installed version of each named package, patched or not, is built by
+running the package's own locked node-gyp — the one Yarn adds to its
+dependencies — as `node-gyp rebuild --release`, in an action whose Python is
+rules_python's, whose `make` is GNU make built from source, whose compiler,
+linker and archiver come from the registered C/C++ toolchain, and whose
+headers are the Node.js toolchain's. The package's own install scripts never
+run, so `prebuild-install` downloads nothing. The built package then takes
+the unbuilt one's place in every target that holds it, keeping what gyp put
+in `build/Release` but not its object files, static libraries, dependency
+files or Makefiles.
+
+A named package is refused, with the reason, when it is not installed, is a
+workspace or a `link:` directory, has no locked node-gyp or no `binding.gyp`,
+or has a `preinstall` or `postinstall` script, or an `install` script other
+than `node-gyp rebuild` or `prebuild-install || node-gyp rebuild` with no
+node-gyp flag but `--release`: a script that does more would be built without
+that step.
+
+With no package named, the install uses no C/C++ or Python toolchain at all.
+
+Known limits:
+
+- Linux only: on any other host, naming a package for building fails,
+  naming the package. A Linux host asked for another target platform fails
+  earlier, resolving the Node.js toolchain, since its toolchains are for one
+  platform.
+- The module is built for the Node.js toolchain's ABI, and loads only in a
+  Node.js with that ABI.
+- The Makefiles node-gyp writes run the host's shell and coreutils (`sh`,
+  `sed`, `rm`, `mv`, `cp`, `ln`, `mkdir`, `touch`) from `/usr/bin` and `/bin`,
+  so a gyp action that names `python` or `cc` itself, rather than the
+  variables node-gyp sets, would find the host's there too.
+- Tested with the `llvm` toolchain, whose `lld` links the toolchain's static
+  C++ runtime wherever it appears on the command line. gyp puts the
+  runtime, which the build passes in `LDFLAGS`, before the module's objects,
+  so with a toolchain that supplies a static C++ runtime and a linker that
+  resolves archives in order (GNU `ld`, `gold`), we expect the runtime to be
+  left unlinked and the module to fail to load; no such toolchain has been
+  run. A toolchain that supplies no static C++ runtime passes none.
+- Two named packages that depend on each other, directly or through other
+  packages, form a cycle of actions, which Bazel refuses.
 
 ## Public API
 
@@ -209,6 +272,7 @@ Repository naming and version selection follow Bazel's
 | `sources` | none | A target holding the project's own files, typically a `filegroup` globbing the project. It must be `//visibility:public`, since the install repository's name is not stable. Needed for the workspace targets. |
 | `patches` | `[]` | Every patch file a `patch:` entry applies, other than Yarn's built-in ones. |
 | `supported_architectures` | host | Yarn's `supportedArchitectures`: lists under `os`, `cpu` and `libc`. |
+| `build` | `[]` | Packages whose native module node-gyp builds, on Linux; see [Native modules](#native-modules). |
 | `distribution` | `yarn` | The `yarn.distribution` repository whose Yarn lays the packages out. |
 
 The repository provides `:node_modules`, carrying `YarnNodeModulesInfo` from
@@ -296,6 +360,14 @@ Checked on 2026-09-20 on Linux x86_64:
 | `rules_nodejs` | 6.7.5 |
 | `rules_shell` | 0.8.0 |
 | `bazel_skylib` | 1.9.2 |
+| `rules_cc` | 0.2.17 |
+| `rules_python` | 1.9.0 |
+| `make` | 4.4.1.bcr.3 |
+| `llvm` (the C/C++ toolchain `e2e/install` registers) | 0.8.27 |
+
+The rows for `rules_cc`, `rules_python`, `make` and `llvm`, which only
+[native modules](#native-modules) use, were checked on 2026-12-09 on Linux
+arm64 and, under emulation, x86_64, with Bazel 9.2.0 and 8.3.0.
 
 `parkrevil_rules_yarn` declares `bazel_compatibility = [">=8.3.0"]`, the
 release where the repository API it uses arrives. Bazel refuses an older
