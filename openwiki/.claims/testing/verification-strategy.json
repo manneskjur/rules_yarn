@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:fb9bfec02ac20b2924db2177a724cbfcdc7b494eeb16b3971fbb048013dd19b1",
+  "pageVersion": "sha256:c2cb3b9153f838238f63acce6e4d6c157ade8b798914dfe90f6379ff83624c29",
   "claims": [
     {
       "id": "claim_80120293013247f8b2a4c96dba175e61",
@@ -246,11 +246,11 @@
     },
     {
       "id": "claim_146a6c5d46d64969b33febd88d573cfc",
-      "statement": "e2e/install checks its installed tree from runfiles, again in a network-blocking sandbox, and through an action reading the provider's root, and checks three direct dependencies' own targets, two workspaces' targets, two script tests, a copied production closure and, on Linux, a native module.",
+      "statement": "e2e/install checks its installed tree from runfiles, again in a network-blocking sandbox, and through an action reading the provider's root, and checks three direct dependencies' own targets, two workspaces' targets, three script tests, a copied production closure and, on Linux, a native module.",
       "evidence": [
         {
-          "resource": "repo://e2e/install/BUILD.bazel#L15-L243",
-          "version": "repo-lines-v1:sha256:3ed6a0bf4aca04147634b1eeae5b003672444d7ffa72b1715168562b3419eb6b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjI5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjNWQwYjM1YjZjMzAyOTgwZmYyYWFlZDllNGRiODJkM2M2NzM1NTU1NDc3Njk5Yzc5ODE4NzgxMGU0NTA1ODc5IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI3Y2Q1YTAyYTkxMDg2NzZiNTVkZTU5NTliNmEwMDhmMzc0MWNjOTExMjZhMDU0MGIxN2MyODNmMTA4ZjEwNTNmIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJhMmQ5ZDgwM2U1MDJlMDE5YTM1NzZjY2MzZDMzNjU1MDM0NTgzZGExNDQzOWQwNmQ4NzdmYjA2YmIwMjAyMWE5IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIyNTU4MmFjMWQ5ZWI3MjFmZmYyZTAyMDY1ZmUzYjliMTBmNmJjZmM0NmNjOWRiZjVjYzdlZGMyM2FiZjgyYzY5In0"
+          "resource": "repo://e2e/install/BUILD.bazel#L15-L241",
+          "version": "repo-lines-v1:sha256:310b4ac18a4e95e1ba4e15091cac6822b9eef1cc00e716e23e72c055201a898b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjI3LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjNWQwYjM1YjZjMzAyOTgwZmYyYWFlZDllNGRiODJkM2M2NzM1NTU1NDc3Njk5Yzc5ODE4NzgxMGU0NTA1ODc5IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI3Y2Q1YTAyYTkxMDg2NzZiNTVkZTU5NTliNmEwMDhmMzc0MWNjOTExMjZhMDU0MGIxN2MyODNmMTA4ZjEwNTNmIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJhMmQ5ZDgwM2U1MDJlMDE5YTM1NzZjY2MzZDMzNjU1MDM0NTgzZGExNDQzOWQwNmQ4NzdmYjA2YmIwMjAyMWE5IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIyNTU4MmFjMWQ5ZWI3MjFmZmYyZTAyMDY1ZmUzYjliMTBmNmJjZmM0NmNjOWRiZjVjYzdlZGMyM2FiZjgyYzY5In0"
         }
       ]
     },
@@ -595,6 +595,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-23T17:56:08.563Z"
+    "at": "2026-12-23T19:30:39.975Z"
   }
 }

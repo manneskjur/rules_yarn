@@ -110,10 +110,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-23T17:56:08.563Z" }
+generated: { by: "claude-code", at: "2026-12-23T19:30:39.975Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T17:56:08.563Z
+    at: 2026-12-23T19:30:39.975Z
 ---
 
 # Verification strategy
@@ -383,7 +383,7 @@ they wrote, so when a chain of them stops, the failing step's log is printed.
 | `production_archive_test` | one target built for three platforms; no source among its inputs; the same bytes in a second output base; the refusals |
 | `hoisted_test` | the hoisted layout compared with Yarn's own install; the same listing from two fetches; the refusals |
 | `run_scripts_test` | scripts run as actions and as tests: their environment, what they resolve, the test protocol, and the refusals |
-| `run_inputs_test` | which workspaces and lockfile entries a run's project holds, with and without `all_workspaces` and for a workspace that holds others; which actions a change to another workspace, to a dependency or to the set of workspaces executes again |
+| `run_inputs_test` | which workspaces and lockfile entries a run's project holds, with and without `reached_workspaces_only` and for a workspace that holds others; that Yarn's whole-project commands see every workspace by default and are refused with it; which actions a change to another workspace, to a dependency or to the set of workspaces executes again |
 
 On a filesystem that folds case Yarn itself cannot lay out the case-differing
 package, so it is left out there. The cycle case names the host's sandbox —
