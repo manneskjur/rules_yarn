@@ -40,6 +40,10 @@ sources:
     resource: repo://yarn/private/install/repository.bzl
   - id: openwiki-source-2490af0f0965c82943422ce4
     resource: repo://yarn/private/install/stage.bzl
+  - id: openwiki-source-4a8aac35345f6fe313b4b1d6
+    resource: repo://yarn/private/native/BUILD.bazel
+  - id: openwiki-source-e14eca2d12c6968d1f0b91c9
+    resource: repo://yarn/private/native/native.bzl
   - id: openwiki-source-77af9b38275467de97821b41
     resource: repo://yarn/private/repositories.bzl
   - id: openwiki-source-d7475435fc09cef72cba8dd5
@@ -50,10 +54,10 @@ sources:
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-23T16:04:19.307Z" }
+generated: { by: "claude-code", at: "2026-12-23T16:41:50.557Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T16:32:18.244Z
+    at: 2026-12-23T16:41:50.557Z
 ---
 
 # Public API surface
@@ -120,7 +124,8 @@ layers:
   declare `visibility` for `//yarn/...`, and those in `yarn/private` itself for
   `//tests/...` too. Bazel enforces this by default; a package outside those
   patterns that tries to load one fails during loading with a `.bzl` load
-  visibility violation, not at analysis or run time. Three files declare none:
+  visibility violation, not at analysis or run time. `native/native.bzl` is
+  narrower: only its own package may load it. Three files declare none:
   `run/info.bzl`, `install/offline_production.bzl` and `install/pin_entry.bzl`.
   Generated repositories load the first two, and hold a copy of the third.
   They are private by convention only.
@@ -129,7 +134,12 @@ layers:
   `yarn_binary`; the latter, and the launcher template, are also visible to
   `//yarn/private/run`, whose test rule writes the same launcher. The
   repository and version libraries declare no visibility at all, so they stay
-  private to `//yarn/private`. Each ruleset package also has an
+  private to `//yarn/private`. A few private targets are visible to everyone,
+  because rules used in the generated repositories name them:
+  the toolchain type in `yarn/private/native`, and `archive.js`, `build.js`,
+  `copy.js` and `extract.js` in `yarn/private/install`, which each install
+  repository's copy of `node_modules.bzl` names, and the `pin_program`
+  filegroup, which each pin repository's copy of `pin_entry.bzl` names. Each ruleset package also has an
   `all_files` filegroup, which the root's `local_repository_files` collects so
   the nested-Bazel tests' child workspace sees the ruleset's files; it is
   visible to this repository's own packages only (`//:__subpackages__`), so a
@@ -197,7 +207,9 @@ the exec toolchain, and refuses a host-path toolchain the same way; a package
 built from its tarball is extracted with `tar.bzl`'s bsdtar toolchain, the
 `@tar.bzl//tar/toolchain:type` toolchain type, for which `rules_yarn`
 registers nothing of its own. A C/C++ toolchain is needed only by an install
-that names packages in `build`. The install
+that names packages in `build`. It has to run on an execution platform of the
+target's operating system and CPU, and build for it. `rules_yarn` registers its
+own toolchains that say which platforms those are. The install
 repository itself runs before toolchain resolution exists, so it takes Node.js
 from the four per-platform repositories `rules_nodejs` creates for its default
 toolchain, which `rules_yarn` names itself.
