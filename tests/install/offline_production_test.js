@@ -131,7 +131,7 @@ test("no package's scripts run, whatever dependenciesMeta says", () => {
 test("a package the cache does not have is not fetched, and fails the archive", () => {
   const before = requests();
   const without = fs.readdirSync(cache).filter((f) => f.endsWith(".zip") && !f.startsWith("right-")).map((f) => path.join(cache, f));
-  assert.throws(() => archive({cache: without}), /right@npm:1\.0\.0/);
+  assert.throws(() => archive({cache: without}), /YN0056.*right@npm:1\.0\.0.*Cache entry required but missing/s);
   assert.equal(requests(), before, "the archive reached the registry");
 });
 

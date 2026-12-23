@@ -84,7 +84,20 @@ load(":defs.bzl", "for_platform")
     ("linux_x64", "linux", "x86_64"),
     ("linux_arm64", "linux", "aarch64"),
     ("darwin_arm64", "osx", "aarch64"),
+    ("linux_riscv32", "linux", "riscv32"),
+    # Named as Node.js names them, checked by what analysis says of each.
+    ("aix_ppc64", "aix", "ppc64le"),
+    ("android_arm", "android", "armv7"),
+    ("freebsd_x64", "freebsd", "x86_64"),
+    ("linux_i386", "linux", "i386"),
+    ("linux_arm", "linux", "aarch32"),
+    ("linux_armv6", "linux", "armv6"),
+    ("linux_loong64", "linux", "loongarch64"),
     ("linux_riscv64", "linux", "riscv64"),
+    ("linux_s390x", "linux", "s390x"),
+    ("linux_x86_32", "linux", "x86_32"),
+    ("openbsd_x64", "openbsd", "x86_64"),
+    ("win32_arm64", "windows", "aarch64"),
 ]]
 
 [yarn_production_archive(
@@ -104,7 +117,10 @@ load(":defs.bzl", "for_platform")
     ("musl", "musl"),
 ]]
 
-[for_platform(name = "app_" + platform, archive = ":app", platform = ":" + platform, tags = ["manual"]) for platform in ["linux_x64", "linux_arm64", "darwin_arm64", "linux_riscv64"]]
+[for_platform(name = "app_" + platform, archive = ":app", platform = ":" + platform, tags = ["manual"]) for platform in [
+    "linux_x64", "linux_arm64", "darwin_arm64", "linux_riscv32", "aix_ppc64", "android_arm", "freebsd_x64", "linux_i386", "linux_arm",
+    "linux_armv6", "linux_loong64", "linux_riscv64", "linux_s390x", "linux_x86_32", "openbsd_x64", "win32_arm64",
+]]
 
 [for_platform(name = name, archive = archive, platform = platform, tags = ["manual"]) for name, archive, platform in [
     ("bad_unnamed", ":unnamed", ":linux_x64"),
@@ -189,7 +205,15 @@ refused bad_glibc '`libc` is "glibc", and the target platform is darwin; only Li
 record $? "A libc for macOS: analysis fails saying only Linux has one"
 refused bad_musl 'the archive is for linux-x64-musl, and @@' && log_has 'add it to the install'"'"'s `supported_architectures`'
 record $? "A platform the install has no packages for: analysis fails naming it and what to change"
-refused app_linux_riscv64 'the target platform has no CPU that Yarn has a name for'
+! b build --nobuild --keep_going //archives:app_{aix_ppc64,android_arm,freebsd_x64,linux_arm,linux_loong64,linux_riscv64,linux_s390x,linux_x86_32,openbsd_x64,win32_arm64} >"$work/build.log" 2>&1
+status=$?
+for name in aix-ppc64 android-arm freebsd-x64 linux-ia32-glibc linux-arm-glibc linux-loong64-glibc linux-riscv64-glibc linux-s390x-glibc openbsd-x64 win32-arm64; do
+  log_has "the archive is for $name, and @@" || { echo "nothing for $name"; status=1; }
+done
+refused app_linux_armv6 'the archive is for linux-arm-glibc, and @@' || status=1
+refused app_linux_i386 'the archive is for linux-ia32-glibc, and @@' || status=1
+record "$status" "The other systems and CPUs the rule maps: each by the name Node.js gives it"
+refused app_linux_riscv32 'the target platform has no CPU that Yarn has a name for'
 record $? "A CPU the rule knows no name of: analysis fails naming those it does"
 
 consumer_finish

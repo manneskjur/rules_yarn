@@ -14,10 +14,10 @@ sources:
     resource: repo://yarn/private/repositories.bzl
   - id: openwiki-source-847ceba95f7fcfa239c5f25b
     resource: repo://yarn/private/versions.bzl
-generated: { by: "claude-code", at: "2026-10-04T12:22:38.266Z" }
+generated: { by: "claude-code", at: "2026-12-23T16:04:19.307Z" }
 verified:
-  - by: openwiki/0.5.1
-    at: 2026-10-04T18:04:16.838Z
+  - by: openwiki/0.11.0
+    at: 2026-12-23T16:04:19.307Z
 ---
 
 # Yarn distribution pipeline
@@ -33,7 +33,7 @@ selection, download, exposure.
 | --- | --- | --- |
 | Which version, under which repository name | `yarn/private/extensions.bzl` | a name → version map |
 | Fetching and verifying the bundle | `yarn/private/repositories.bzl` | `yarn.js` plus a generated `BUILD.bazel` |
-| Which versions may be requested at all | `yarn/private/versions.bzl` | URL template, digest table, and each version's cache version |
+| Which versions may be requested at all | `yarn/private/versions.bzl` | URL template and digest table |
 
 The three files are private: each declares `visibility(["//tests/...", "//yarn/..."])`,
 so only the ruleset's own packages and its tests can load them.
@@ -93,11 +93,10 @@ addressed as `@yarn`, which is the label a consumer passes to `yarn_binary`. No
 rule or provider is generated — the distribution is just a file that something
 else knows how to run.
 
-Because the bundle is platform-independent JavaScript, the extension declares
-`os_dependent = False` and `arch_dependent = False`, and its metadata is marked
-reproducible. Nothing about the host changes which repositories it defines;
-an install repository does depend on the host, which is why that repository,
-unlike this one, is not marked reproducible.
+The bundle is platform-independent JavaScript, so a distribution repository is
+the same on every host. The extension as a whole is not: it gives each install
+repository an attribute naming the host, so it declares `os_dependent = True`
+and `arch_dependent = True`. Its metadata is marked reproducible.
 
 ## The same extension creates installs
 
@@ -106,15 +105,14 @@ project's locked dependencies; [Installing a project's
 dependencies](dependency-installation.md) covers it. Its part here is small.
 `select_installs` accepts install tags only from the root module, requires
 their names to be distinct and different from every distribution's, and
-requires the distribution each names to exist. Each selected install then
-names the Yarn it runs by repository, and takes from `versions.bzl` the cache
-version recorded beside that Yarn's digest — the number Yarn's lockfile cache
-key starts with — so a lockfile written for another Yarn is refused.
+requires the distribution each names to exist. An install creates a second
+repository for its pin target, `<name>_pin`, so that name must be free too.
+Each selected install names the Yarn it runs by repository.
 
 ## What the extension tells Bazel about itself
 
 Alongside reproducibility, the extension reports which repositories the root
-module asked it to create — distributions and installs alike. Bazel checks
+module asked it to create — distributions, installs and their pin repositories alike. Bazel checks
 that report against the root module's
 `use_repo` line, and `bazel mod tidy` writes the line from it — so a consumer
 who forgets `use_repo(yarn, "yarn")` can have it filled in rather than having
@@ -150,12 +148,13 @@ module and tag structs. For selection: default naming, duplicate identical
 declarations, root beating a dependency, closest-dependency-wins when the root
 is silent, ignored declarations escaping validation, root-only custom names,
 and the three failure messages verbatim. For installs: a root install
-selected, and the four refusals — an install in a dependency, a repeated
-name, a name a distribution has, an unknown distribution. For the report: a regular
+selected, and the five refusals — an install in a dependency, a repeated
+name, a name a distribution has, an unknown distribution, and a pin repository
+name already taken. For the report: a regular
 declaration, a development-only one, the same repository declared both ways, a
 declaration by a dependency rather than the root, a declaration for a
 repository the extension did not create, and the same repository declared
-twice, and an install reported like a distribution.
+twice, and an install and its pin repository reported like a distribution.
 
 `tests/repositories/repositories_tests.bzl` drives the repository
 implementation against a mock context, asserting the call order (`download` then
