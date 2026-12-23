@@ -82,9 +82,13 @@ test("a file in the Yarn 1 format is refused", () => {
 });
 
 test("a limit on Yarn's work is the install's alone, and is left out where an environment variable sets it", () => {
-  const {alone, layered, shaping} = yarnrc.carriedFiles('taskPoolConcurrency: "${TASKS:-4}"\npnpmInstallConcurrency: 2\ndefaultProtocol: npm\n', yaml);
+  const {alone, layered, shaping, notices} = yarnrc.carriedFiles('taskPoolConcurrency: "${TASKS:-4}"\npnpmInstallConcurrency: 2\ndefaultProtocol: npm\n', yaml);
   const read = (text) => parseSyml(text, yaml, "the test's");
   assert.deepEqual([alone, layered, shaping].map(read), [{pnpmInstallConcurrency: "2", defaultProtocol: "npm"}, {pnpmInstallConcurrency: "2", defaultProtocol: "npm"}, {defaultProtocol: "npm"}]);
+  assert.equal(notices.length, 1);
+  assert.match(notices[0], /sets taskPoolConcurrency from an environment variable, which the install does not have, so Yarn runs with its default/);
+  assert.equal(yarnrc.carriedFiles('onConflict: reset\nvalue:\n  pnpmInstallConcurrency: "${N:-2}"\n', yaml).notices.length, 1);
+  assert.deepEqual(yarnrc.carriedFiles("taskPoolConcurrency: 2\n", yaml).notices, []);
   assert.deepEqual(read(yarnrc.carriedFiles("onConflict: reset\nvalue:\n  taskPoolConcurrency: 2\n  compressionLevel: 0\n", yaml).shaping), {onConflict: "reset", value: {compressionLevel: "0"}});
 });
 

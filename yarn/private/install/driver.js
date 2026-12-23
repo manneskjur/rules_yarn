@@ -19,8 +19,9 @@
 //   node driver.js plan <config.json>
 //     Reads and checks the project, and writes <out>/plan.json:
 //     {"errors": [...]} or {"errors": [], "tarballs": [<resolution>, ...],
-//     "paths": {<resolution>: [<path>, ...]}}, the npm: entries to fetch for
-//     the declared architectures and the paths Yarn requests each at. Yarn
+//     "paths": {<resolution>: [<path>, ...]}, "notices": [...]}, the npm:
+//     entries to fetch for the declared architectures, the paths Yarn requests
+//     each at, and what to tell of the settings (yarnrc.js). Yarn
 //     itself reads the project, through rules_yarn's plugin (plugin.cjs,
 //     `rules-yarn-plan`), offline.
 //
@@ -317,7 +318,7 @@ function plan(config) {
   }
   const errors = [...loaded.errors, ...planned.errors];
   if (errors.length > 0) return {errors};
-  return {errors: [], tarballs: planned.tarballs, paths: planned.paths};
+  return {errors: [], notices: loaded.carried?.notices ?? [], tarballs: planned.tarballs, paths: planned.paths};
 }
 
 // The project's workspaces, which Yarn discovers in its checkout

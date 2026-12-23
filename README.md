@@ -161,7 +161,7 @@ What it guarantees:
   [Project plugins](#project-plugins)): no proxy or network setting reaches
   it, and a project that lists a plugin fails to fetch until you do.
   The two concurrency settings hold for the install alone; one that is set from
-  an environment variable is left at Yarn's default. A
+  an environment variable is left at Yarn's default, which the fetch says. A
   plugin you enable is trusted code: the install gates only the network
   requests it makes through Yarn's own `httpUtils`.
 - **What is checked is what Yarn reads.** The lockfile, each resolution and

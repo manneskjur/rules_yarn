@@ -120,7 +120,9 @@ function write(document, yaml) {
 //   (`resolveValueAt` takes a type change as a reset) — so it is left out;
 // - `shaping`: `layered` without the limits, for the actions that run Yarn on
 //   what was installed: a limit is of the host that installs, and a change to
-//   one would run every such action again.
+//   one would run every such action again;
+//
+// and `notices`, what to tell of each limit left out.
 //
 // The driver has Yarn read the first two and requires Yarn to accept the first and to
 // report the same carried settings from each.
@@ -135,7 +137,11 @@ function carriedFiles(text, yaml) {
   }
   const layered = isConflictMarker(kept) && Object.hasOwn(kept, "value") && !isObject(kept.value) ? {} : kept;
   const shaping = carriedDocument(layered, (key) => SHAPING.includes(key));
-  return {alone: write(kept, yaml), layered: write(layered, yaml), shaping: write(shaping, yaml)};
+  const all = carriedDocument(document);
+  const given = isConflictMarker(all) && Object.hasOwn(all, "value") ? all.value : all;
+  const notices = LIMITS.filter((key) => isObject(given) && Object.hasOwn(given, key) && dependsOnEnvironment(given[key]))
+    .map((key) => `.yarnrc.yml sets ${key} from an environment variable, which the install does not have, so Yarn runs with its default for ${key}; to limit it, write the value there`);
+  return {alone: write(kept, yaml), layered: write(layered, yaml), shaping: write(shaping, yaml), notices};
 }
 
 module.exports = {carriedFiles, carriedDocument, CARRIED};

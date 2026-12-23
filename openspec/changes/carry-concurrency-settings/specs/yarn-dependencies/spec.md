@@ -10,7 +10,7 @@ Installation SHALL run Yarn with the `pnpmInstallConcurrency` and `taskPoolConcu
 
 #### Scenario: A limit from the environment
 - **WHEN** the project's `.yarnrc.yml` sets a limit from an environment variable
-- **THEN** the install succeeds with Yarn's default for it
+- **THEN** the install succeeds with Yarn's default for it, and prints which limit it left out and why
 
 #### Scenario: A changed limit
 - **WHEN** a limit in `.yarnrc.yml` changes
