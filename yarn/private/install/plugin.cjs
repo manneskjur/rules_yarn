@@ -20,7 +20,7 @@
 //   over a configuration of Yarn's defaults rooted there, which expands each
 //   manifest's `workspaces`, nested workspaces' included), with each
 //   workspace's patterns, from which the repository rule decides what to
-//   watch.
+//   watch, and its scripts' names.
 // - `yarn rules-yarn-plan --input <file> --output <file>`: before any
 //   install, reads the project as Yarn reads it (`Project.find`, which parses
 //   the lockfile and nothing else: no cache, no install state, no network),
@@ -82,7 +82,7 @@
 //   `rulesYarnLayoutPath`, writes there what the install laid out — every
 //   installed package's locator and location as the linker that installed it
 //   reports them (`Linker.findPackageLocation`), its executables as Yarn
-//   reads them (`Package.bin`), each workspace's scripts, and the dependency
+//   reads them (`Package.bin`), the project's workspaces, and the dependency
 //   links the pnpm linker wrote, read from disk, which is the tree Node.js
 //   resolves through, each held to the link Yarn's model of the project
 //   gives it unless the configuration sets `rulesYarnVerifyLinks` to false,
@@ -1025,18 +1025,12 @@ module.exports = {
       }
       if (wrong.length > 0) throw new Error(`the installed tree is not the one Yarn laid out:\n${wrong.join("\n")}`);
 
-      // Each workspace's script names as Yarn read its manifest.
-      const scripts = Object.fromEntries(
-        project.workspaces
-          .map((workspace) => [relative(npath.fromPortablePath(workspace.cwd)), [...workspace.manifest.scripts.keys()].sort()])
-          .sort(byText),
-      );
       return {
         architecture: nodeUtils.getArchitecture(),
         architectures: configuration.getSupportedArchitectures(),
         packages,
         links,
-        scripts,
+        workspaces: project.workspaces.map((workspace) => relative(npath.fromPortablePath(workspace.cwd))).sort(),
         declared: declaredArchitectures(configuration).map((a) => a.name),
         conditional: conditionalFiles(project, cache),
       };

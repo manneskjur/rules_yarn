@@ -1,6 +1,6 @@
 """Repository rule for an install's pin target, `@<name>_pin//:pin`."""
 
-load(":stage.bzl", "project_stage", "workspace_path")
+load(":stage.bzl", "DISCOVERY_PROGRAMS", "discover_workspaces", "project_stage", "workspace_path", host_node = "node")
 
 visibility(["//yarn/..."])
 
@@ -34,20 +34,19 @@ def _yarn_pin_repository_impl(repository_ctx):
     # missing pin.
     driver = repository_ctx.path(Label("//yarn/private/install:driver.js"))
     plugin = repository_ctx.path(Label("//yarn/private/install:plugin.cjs"))
-    for program in [driver, plugin]:
-        repository_ctx.watch(program)
+    for program in DISCOVERY_PROGRAMS:
+        repository_ctx.watch(repository_ctx.path(program))
     yarn = repository_ctx.path(attr.yarn)
     repository_ctx.watch(yarn)
     source = repository_ctx.path(root).dirname
-    staged = project_stage(
+    repository_ctx.watch(repository_ctx.path(root))
+    refusals, workspaces, _ = discover_workspaces(
         repository_ctx,
-        root = root,
-        lockfile = attr.lockfile,
-        patches = attr.patches,
-        plugin_inputs = attr.plugin_inputs,
-        driver = driver,
-        plugin = plugin,
-        yarn = yarn,
+        host_node(repository_ctx),
+        driver,
+        plugin,
+        yarn,
+        source,
         paths = [
             [str(repository_ctx.path(".")), "<pin repository>"],
             [str(source), "<project>"],
@@ -57,6 +56,15 @@ def _yarn_pin_repository_impl(repository_ctx):
             [str(yarn), "<Yarn bundle>"],
         ],
     )
+    staged = project_stage(
+        repository_ctx,
+        root = root,
+        lockfile = attr.lockfile,
+        patches = attr.patches,
+        plugin_inputs = attr.plugin_inputs,
+        workspaces = workspaces,
+        manifests = source,
+    )
     repository_ctx.file("pin_config.json", json.encode({
         "architectures": attr.supported_architectures,
         # The trust gate, which the pin target holds to as the install does:
@@ -65,10 +73,11 @@ def _yarn_pin_repository_impl(repository_ctx):
         "installName": attr.install_name,
         "localPlugins": attr.local_plugins,
         "lockfile": workspace_path(attr.lockfile),
+        "manifestFields": attr.manifest_fields,
         "pins": workspace_path(attr.pins),
         "project": root.package,
-        "refusals": staged.refusals + staged.input_refusals,
-        "stage": [[file.workspace, file.project] for file in staged.files],
+        "refusals": refusals + staged.refusals + staged.input_refusals,
+        "stage": [[file.workspace, file.project, file.manifest] for file in staged.files],
         "yarnrc": workspace_path(attr.yarnrc) if attr.yarnrc else None,
     }))
     repository_ctx.file("BUILD.bazel", """\
@@ -99,6 +108,7 @@ yarn_pin_repository = repository_rule(
         "install_name": attr.string(mandatory = True),
         "local_plugins": attr.bool(mandatory = True),
         "lockfile": attr.label(mandatory = True),
+        "manifest_fields": attr.string_list(),
         "package_json": attr.label(mandatory = True),
         "patches": attr.label_list(),
         "pins": attr.label(mandatory = True),

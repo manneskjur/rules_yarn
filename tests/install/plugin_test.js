@@ -87,7 +87,7 @@ test("the hook reports what the install laid out: each package where Yarn put it
   assert.ok(Object.keys(reported).length >= 3, JSON.stringify(reported));
   for (const l of layout.links) assert.equal(l.path, `${l.owner === "." ? "" : `${l.owner}/`}node_modules/${l.name}`);
   // A script that is not a string is not one Yarn can run.
-  assert.deepEqual(layout.scripts, {".": ["build", "z-last"], "packages/a": ["test"], "packages/b": []});
+  assert.deepEqual(layout.workspaces, [".", "packages/a", "packages/b"]);
   assert.deepEqual(Object.keys(layout.architecture).sort(), ["cpu", "libc", "os"]);
   assert.equal(layout.architecture.os, process.platform);
 });

@@ -317,7 +317,7 @@ function workspaces(api, project) {
       errors.push(`Yarn takes ${relative}, outside the project, as a workspace; the install builds only the project's own files`);
       continue;
     }
-    out.push({path: relative, patterns: workspace.manifest.workspaceDefinitions.map((d) => d.pattern)});
+    out.push({path: relative, patterns: workspace.manifest.workspaceDefinitions.map((d) => d.pattern), scripts: [...workspace.manifest.scripts.keys()].sort(byString)});
   }
   if (errors.length > 0) return {errors: errors.sort(byString)};
   return {errors: [], workspaces: out.sort((a, b) => byString(a.path, b.path))};

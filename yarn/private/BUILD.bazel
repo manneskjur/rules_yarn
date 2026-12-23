@@ -15,6 +15,7 @@ bzl_library(
         ":versions",
         "//yarn/private/install:pin_repository",
         "//yarn/private/install:pinned_file",
+        "//yarn/private/install:project_repository",
         "//yarn/private/install:repository",
         "//yarn/private/install:tarball",
     ],

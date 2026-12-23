@@ -9,6 +9,7 @@ OfflineProductionInputsInfo = provider(
         "architectures": "The platforms the install has packages for, each `<os>-<cpu>`, with `-<libc>` where the install names one.",
         "cache": "Files of Yarn's cache.",
         "conditional": "Mapping from the name of a cache file only some platforms use to theirs, as in `architectures`.",
+        "manifest_fields": "Fields of package.json kept besides those an install reads.",
         "manifests": "The project-relative path of each workspace's `package.json`.",
         "plugins": "Project-relative paths to the project's Yarn plugins.",
         "project": "Mapping from project-relative path to input file.",
@@ -22,6 +23,7 @@ def _inputs_impl(ctx):
         architectures = ctx.attr.architectures,
         cache = ctx.files.cache,
         conditional = ctx.attr.conditional,
+        manifest_fields = ctx.attr.manifest_fields,
         manifests = ctx.attr.manifests,
         plugins = ctx.attr.plugins,
         project = {relative: target.files.to_list()[0] for target, relative in ctx.attr.project.items()},
@@ -35,6 +37,7 @@ offline_production_inputs = rule(
         "architectures": attr.string_list(),
         "cache": attr.label_list(allow_files = True),
         "conditional": attr.string_list_dict(),
+        "manifest_fields": attr.string_list(),
         "manifests": attr.string_list(),
         "plugins": attr.string_list(),
         "project": attr.label_keyed_string_dict(allow_files = True),
@@ -94,6 +97,25 @@ def _archive_impl(ctx):
     node = toolchains[_NODE].nodeinfo.node
     if not node:
         fail("yarn_production_archive requires a file-backed Node.js toolchain")
+
+    # An override may be a whole package.json; what the project's own was
+    # projected to, it is too, in an action of its own, so that an edit of any
+    # other field makes no archive again.
+    for index, (path, whole) in enumerate(manifests.items()):
+        projected = ctx.actions.declare_file("_rules_yarn_archive/{}/{}.json".format(ctx.label.name, index))
+        args = ctx.actions.args()
+        args.add_all([ctx.file._project, whole, projected])
+        args.add_all(inputs.manifest_fields)
+        ctx.actions.run(
+            executable = node,
+            arguments = [args],
+            inputs = [ctx.file._project, whole],
+            outputs = [projected],
+            mnemonic = "YarnProjectManifest",
+            execution_requirements = {"supports-path-mapping": "1"},
+            exec_group = "archive",
+        )
+        manifests[path] = projected
     tar_toolchain = toolchains[_TAR]
     tar = tar_toolchain.tarinfo
     archive = ctx.actions.declare_file(ctx.label.name + ".tar.gz")
@@ -147,7 +169,7 @@ yarn_production_archive = rule(
     attrs = {
         "install": attr.label(mandatory = True, providers = [OfflineProductionInputsInfo], doc = "The `:production_inputs` target of an install with `production_cache = True`. Its `supported_architectures` must include the target platform."),
         "libc": attr.string(values = ["", "glibc", "musl"], doc = "The libc of a Linux target, which must be named, since no constraint of `@platforms` says it. The operating system and CPU are the target platform's."),
-        "manifests": attr.label_keyed_string_dict(allow_files = True, doc = "Manifests to use in place of the project's, each a target giving one file, to the project-relative path of the `package.json` it replaces. One may only leave dependencies out; any other difference fails the build."),
+        "manifests": attr.label_keyed_string_dict(allow_files = True, doc = "Manifests to use in place of the project's, each a target giving one file, to the project-relative path of the `package.json` it replaces. Only the fields an install reads count, and there one may only leave dependencies out; any other difference fails the build."),
         "production": attr.bool(default = True, doc = "Whether development dependencies are left out."),
         "workspaces": attr.string_list(doc = "Workspaces to archive the dependencies of, by package name. Empty, all of them."),
         "yarn": attr.label(mandatory = True, allow_single_file = True, doc = "The pinned Yarn release bundle, `@<distribution>//:yarn`."),
@@ -160,6 +182,7 @@ yarn_production_archive = rule(
             Label("@platforms//os:linux"): "linux",
             Label("@platforms//os:osx"): "darwin",
         }),
+        "_project": attr.label(default = Label(":project.js"), allow_single_file = True),
         "_plugin": attr.label(default = Label(":plugin.cjs"), allow_single_file = True),
         "_modules": attr.label_list(default = [Label(":check.js"), Label(":scripts.js")], allow_files = True),
     },
