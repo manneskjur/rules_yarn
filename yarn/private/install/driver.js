@@ -61,6 +61,7 @@ const {deriveLayout} = require("./layout.js");
 const {buildErrors} = require("./builds.js");
 const {OUTPUT_VERSION, redacted, redactMessage} = require("./plugin.cjs");
 const {archiveRefusals, byBytes, deriveHoisted, deriveProduction, hoistedListing, hoistedRefusals, productionRefusals} = require("./production.js");
+const {withoutInstallScripts} = require("./scripts.js");
 const {CARRIED, carriedFiles} = require("./yarnrc.js");
 
 const crypto = require("node:crypto");
@@ -779,6 +780,7 @@ async function install(config) {
     for (const [index, entry] of (config.production || []).entries()) {
       const dir = path.join(work, `production-${index}`);
       copyProject(config.project, dir);
+      for (const workspace of [".", ...config.workspaces]) withoutInstallScripts(path.join(dir, workspace, "package.json"));
       fs.writeFileSync(path.join(dir, rcName), JSON.stringify(settings(dir, null), null, 1));
       const before = refused.length;
       const focus = await run(dir, {...env, YARN_NODE_LINKER: "node-modules"}, ["workspaces", "focus", loaded.focusNames[entry], "--production"]);

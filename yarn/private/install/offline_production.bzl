@@ -128,7 +128,7 @@ def _archive_impl(ctx):
         executable = node,
         arguments = [ctx.file._driver.path, args],
         inputs = depset(
-            cache + inputs.project.values() + manifests.values() + inputs.requests.values() + ctx.files._plugin_files + [inputs.settings, ctx.file.yarn, ctx.file._driver, ctx.file._plugin],
+            cache + inputs.project.values() + manifests.values() + inputs.requests.values() + ctx.files._modules + [inputs.settings, ctx.file.yarn, ctx.file._driver, ctx.file._plugin],
             transitive = [tar_toolchain.default.files],
         ),
         tools = [tar.binary],
@@ -181,7 +181,7 @@ yarn_production_archive = rule(
             Label("@platforms//os:windows"): "win32",
         }),
         "_plugin": attr.label(default = Label(":plugin.cjs"), allow_single_file = True),
-        "_plugin_files": attr.label_list(default = [Label(":check.js")], allow_files = True),
+        "_modules": attr.label_list(default = [Label(":check.js"), Label(":scripts.js")], allow_files = True),
     },
     exec_groups = {"archive": exec_group(toolchains = [_NODE, _TAR])},
 )

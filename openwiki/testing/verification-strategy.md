@@ -60,6 +60,8 @@ sources:
     resource: repo://tests/install/production_test.js
   - id: openwiki-source-eaed2efce41053a555a6b9ea
     resource: repo://tests/install/project_plugins_test.js
+  - id: openwiki-source-de9ac9bca103f5df1400a559
+    resource: repo://tests/install/watched_test.js
   - id: openwiki-source-53b66d1561a1f14e64157673
     resource: repo://tests/install/workspaces_test.js
   - id: openwiki-source-6f81bc5575accb64cf886747
@@ -108,10 +110,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-23T16:04:19.307Z" }
+generated: { by: "claude-code", at: "2026-12-23T16:08:39.131Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T16:04:19.307Z
+    at: 2026-12-23T16:08:39.131Z
 ---
 
 # Verification strategy
@@ -224,7 +226,7 @@ Yarn, or the host's bsdtar from `tar.bzl`.
 | `yarnrc_yarn_test` | the pinned Yarn's own effective configuration: the same carried values from the project's file and from the file the driver writes |
 | `driver_test` | errors reported instead of thrown, the settings the install fixes, the host an install is for and when it may be reused, and paths kept out of messages |
 | `extract_test` | extracting with the host's bsdtar, normalising, the manifest and its comparison, case and Unicode-normalisation collisions, and the build action's check failing on a manifest that is not the tarball's |
-| `watched_test` | the repository rule watching every module the driver loads |
+| `watched_test` | the repository rule watching every module the driver loads; the pin target and the archive action given every module their programs load |
 
 The lockfile and project checks run inside Yarn, so `check_test` runs the
 pinned Yarn. The driver, plugin, workspace, project plugin and offline archive
@@ -374,7 +376,7 @@ they wrote, so when a chain of them stops, the failing step's log is printed.
 | `install_plugins_test` | project plugins off by default; local and external ones enabled; requests answered from pinned files; stale and missing pins |
 | `install_builds_test` | the refusals of `build`; on Linux, native modules built with Bazel's Python, make and C/C++ toolchain |
 | `install_reproducible_test` | byte-identical install repositories in two output bases and at two project paths, naming no path; a successful install reused from the contents cache, a failed one not kept |
-| `production_test`, `production_refusals_test` | a closure compared with Yarn's own run; `production.bzl` agreeing with the provider; each refusal |
+| `production_test`, `production_refusals_test` | a closure compared with Yarn's own run; no install script run, a workspace's own or a package's; `production.bzl` agreeing with the provider; each refusal |
 | `production_archive_test` | one target built for three platforms; no source among its inputs; the same bytes in a second output base; the refusals |
 | `hoisted_test` | the hoisted layout compared with Yarn's own install; the same listing from two fetches; the refusals |
 | `run_scripts_test` | scripts run as actions and as tests: their environment, what they resolve, the test protocol, and the refusals |
