@@ -318,8 +318,11 @@ host's, which then makes the closure the host's); when a package named in
 `.yarnrc.yml` sets `nmHoistingLimits`, `nmSelfReferences` or `nmMode`, or a
 manifest sets `installConfig`; when a workspace in the closure declares
 `bin`; when the focus asks the registry for anything the install did not
-fetch; and when a package's files in Yarn's tree differ from the install's
-artifact of it other than by a `.bin` target's execute bit.
+fetch; when a package's files in Yarn's tree differ from the install's
+artifact of it other than by a `.bin` target's execute bit; and when Yarn's
+tree holds a file in a `node_modules`, scope or `.bin` directory other than
+its records in the root's `node_modules` (`.yarn-state.yml`,
+`.package-map.json`).
 
 Known limits:
 
@@ -339,6 +342,164 @@ Known limits:
 - A package named in `build` cannot be in a closure: its built files would
   be checked against no Yarn run.
 - A package at several locations is one artifact placed at each.
+
+### Hoisted layout
+
+`hoisted = True` gives `:hoisted`: the whole project's layout as `yarn
+install` writes it with Yarn's `node-modules` linker, dev dependencies
+included, for actions that need a hoisted `node_modules` (a bundler that
+loads packages its manifests do not declare, or that would bundle the pnpm
+layout's per-peer-set copies twice). It is data over the install's own
+package artifacts, one directory artifact per package, which the consumer
+places at Yarn's paths; nothing copies a package, and no one action's
+outputs hold the whole project, which on a large project would exceed a
+remote executor's limit on the files one action may write.
+
+```starlark
+yarn.install(
+    name = "npm",
+    hoisted = True,
+    supported_architectures = {"os": ["linux"], "cpu": ["x64"], "libc": ["glibc"]},
+    ...
+)
+```
+
+Yarn itself lays the project out: after the install, the selected Yarn runs
+`yarn install --immutable --mode=skip-build` on a fresh copy of the
+project's manifests, lockfile and patches, with the install's settings,
+cache and loopback registry, lifecycle scripts disabled and the
+`node-modules` linker, whatever the project uses locally. Each package
+location Yarn writes is then matched to the install's own artifact of that
+package, byte for byte: the store target `:store/<name>@<version>-<hash>`
+that production closures use too, so a lockfile change leaves every other
+package's artifact as it was, and only the changed packages are extracted
+again.
+
+`:hoisted` carries `YarnHoistedInfo` from
+`@parkrevil_rules_yarn//yarn:providers.bzl`:
+
+- `packages`: a dict from each location Yarn installs a package at, by its
+  path under the project root (`node_modules/foo`, `node_modules/@s/bar`,
+  `packages/backend/node_modules/baz`, `node_modules/a/node_modules/b`), to
+  the package's directory artifact, a `File`. Several locations of one
+  package share one artifact.
+- `bins`: each `.bin` entry Yarn writes that leads into a package location,
+  by its path under the project root, to its relative target as Yarn wrote
+  it. These are the only links Yarn writes among package locations.
+- `links`: each link Yarn writes into a workspace or a `link:` directory
+  (the root's links to its workspaces, a workspace's `link:` dependency, a
+  `.bin` entry leading into one), by its path under the project root, to its
+  relative target as Yarn wrote it.
+- `directories`: the workspaces and `link:` directories `links` lead into,
+  whose files the consumer places.
+- `files`: a depset of the package artifacts, each once, for an action's
+  inputs; `DefaultInfo` holds the same.
+- `executables`: the files Yarn's tree has executable, by path under the
+  project root. `made_executable`: those of them the install's package
+  directory does not have executable, the `.bin` targets Yarn makes
+  executable. A package artifact keeps its extraction's modes where the
+  executor that produced it reports them, so a `.bin` target is executable
+  in it only where Bazel made it so (every file of an artifact Bazel
+  produced locally is 555); a consumer that runs one runs it through `node`
+  or applies the bit in its own copy.
+- `listing`: a file, also in the `listing` output group, written when the
+  repository is fetched (below).
+- `architectures`, `yarn_version` and `node_version`, as in
+  `YarnNodeModulesInfo`.
+
+To stage it, an action takes `files` as inputs and, where it runs, creates
+under its copy of the project:
+
+1. each location of `packages`, each before the locations nested in it (as
+   byte order of path gives), as a symbolic link to its artifact; a location that others lie inside (`node_modules/a` with
+   `node_modules/a/node_modules/b`) as a directory holding one link per
+   entry of its artifact, so that the nested ones can be placed in it
+   (fetching refuses a package that ships files in its own root
+   `node_modules`, so nothing there is the package's);
+2. each of `bins` and `links` as a symbolic link with the target given;
+3. every workspace and `link:` directory it uses, from its own sources.
+   `directories` lists only those some link leads into; a workspace no link
+   leads into, such as the root or one nothing depends on, is the
+   consumer's to stage all the same.
+
+Node.js must then resolve through the links rather than to the artifacts'
+real paths, where a package's dependencies are not: run it with
+`--preserve-symlinks --preserve-symlinks-main`. Under
+`--preserve-symlinks-main` the main module keeps the path it is given, so a
+`.bin` entry whose program requires a file beside it is run as
+`node --preserve-symlinks --preserve-symlinks-main <the entry's target>`, the
+entry's path joined with its target, not by the entry's own path.
+
+The listing is how two hosts' layouts are compared: run
+`bazel build @npm//:hoisted --output_groups=listing` on each and compare the
+files. Each line is the JSON text of an array of strings, as JavaScript's
+`JSON.stringify` writes it (no whitespace; `"`, `\` and every character
+below U+0020 escaped, as `\"`, `\\`, `\b`, `\t`, `\n`, `\f`, `\r` or
+`\u00xx` in lower-case hex; every other character as itself), then a
+newline, the whole file UTF-8. So no path or link target can end a line or
+be read as another field. The lines, kinds in this order, and within a kind
+in the order of the UTF-8 bytes of the path:
+
+- `["p", <path>, <store target>, <digest>]` per location of `packages`;
+- `["b", <path>, <target>]` per bin, `["l", <path>, <target>]` per link,
+  `["d", <path>]` per directory;
+- `["x", <path>]` per file of `executables`, `["m", <path>]` per file of
+  `made_executable`.
+
+A location's digest is the lower-case hex SHA-256 of the UTF-8 bytes of one
+line per entry of the package directory, by the same encoding, in the order
+of a depth-first walk: each directory's names sorted by their UTF-8 bytes,
+and a directory's line followed at once by the lines of what it holds.
+An entry's line is `["d", <path>]` for a directory, `["f", <sha256>,
+<path>]` for a file, with the lower-case hex SHA-256 of its bytes, and
+`["l", <path>, <target>]` for a symbolic link, not followed, with its
+target as stored; `<path>` is relative to the package directory, its names
+joined by `/`. Modes are not in it, since an artifact's modes depend on
+where it was extracted; the `x` and `m` lines give the execute bits, Yarn's
+and, with `m`, the package directory's (every file not on an `m` line has
+the same bit in both). The store target is named by the package's
+devirtualized locator, so the listing names nothing of the host.
+
+The listing describes the store directories the install compared with
+Yarn's tree when it fetched the repository, not the artifacts Bazel
+extracts from the same archives in actions. Equal listings on two hosts
+mean the two fetches gave the same layout of the same package contents; they
+do not by themselves show that the artifacts extracted on a remote executor
+hold the same bytes. That the artifacts match the listing is tested on one
+host only (the integration test computes each artifact's digest).
+
+Without `hoisted`, the install is unchanged: no other Yarn run, no other
+target and no listing.
+
+Fetching fails, naming the cause, before any Yarn run, when `build` is
+given: the layout is the install's unbuilt package artifacts, and a build's
+files would be checked against no Yarn run; when `supported_architectures`
+does not name exactly one `os`, one `cpu` and one `libc`, none of them
+`current`: the layout is for one platform, and must not depend on the host
+that fetches it; when `.yarnrc.yml` sets `nmHoistingLimits`,
+`nmSelfReferences` or `nmMode`, or a manifest sets `installConfig`; and when
+a workspace declares `bin`, which Yarn links only when the bin's file exists,
+and it does not in the copy of the manifests Yarn runs on. After Yarn's run,
+it fails when Yarn asks the registry for anything the install did not
+fetch; when a package's files in Yarn's tree differ from the install's
+artifact other than by a `.bin` target's execute bit, as for a package
+shipping files in its own root `node_modules`, which the linker empties;
+when Yarn's tree holds a file in a `node_modules`, scope or `.bin` directory
+other than its two records; and when Yarn writes a link into a package
+location that is not a `.bin` entry.
+
+Known limits:
+
+- The layout is for one named platform, and `libc` must be named, so a
+  layout for macOS, where no libc applies, cannot be given.
+- A project that sets any `node-modules` linker setting, whose workspaces
+  declare `bin`, or that names packages in `build`, cannot have a hoisted
+  layout.
+- Yarn's records (`node_modules/.yarn-state.yml`,
+  `node_modules/.package-map.json`) are not in the layout.
+- Node.js resolves the staged layout only with `--preserve-symlinks`, and a
+  `.bin` entry's program only when run by its target.
+- Changing `hoisted` runs the whole install again, without downloading.
 
 ## Running package scripts
 
@@ -533,6 +694,7 @@ Repository naming and version selection follow Bazel's
 | `supported_architectures` | host | Yarn's `supportedArchitectures`: lists under `os`, `cpu` and `libc`. |
 | `build` | `[]` | Packages whose native module node-gyp builds, on Linux; see [Native modules](#native-modules). |
 | `production` | `[]` | Workspace directories (`.` for the root) to give a production closure, which requires `supported_architectures` to name `os`, `cpu` and `libc`; see [Production closures](#production-closures). |
+| `hoisted` | `False` | Whether to give `:hoisted`, the whole project's hoisted layout as data over the install's package artifacts, which requires `supported_architectures` to name exactly one `os`, `cpu` and `libc` and refuses `build`; see [Hoisted layout](#hoisted-layout). |
 | `distribution` | `yarn` | The `yarn.distribution` repository whose Yarn lays the packages out. |
 
 The repository provides `:node_modules`, carrying `YarnNodeModulesInfo` from
@@ -576,8 +738,8 @@ the one the install read, which its install state was checked against) or
 one below it (Yarn would take its directory as the project root); and
 naming the link for a `link:` directory holding no file among
 `sources`. A source that is a directory fails its copy action, naming it. When the install fails,
-only `:node_modules` and each production target, which report why, `:pin`
-and `production.bzl` exist.
+only `:node_modules`, each production target and `:hoisted`, which report
+why, `:pin` and `production.bzl` exist.
 
 ### `yarn_run` (rule)
 

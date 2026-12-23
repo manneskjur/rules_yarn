@@ -11,7 +11,9 @@
 //     against them, and writes <out>/layout.json and one archive per installed
 //     package under <out>/archives, or <out>/errors.json. Then, for each
 //     workspace named in `production`, runs Yarn's own production focus of
-//     it and writes <out>/production.json (production.js).
+//     it and writes <out>/production.json (production.js); and when
+//     `hoisted` is true, runs Yarn's install of the whole project with the
+//     node-modules linker and writes <out>/hoisted.json, the layout as data.
 //
 // The configuration is written by the repository rule; design.md, "Yarn
 // computes the layout, offline, from the ruleset's configuration", is the
@@ -29,7 +31,7 @@ const extract = require("./extract.js");
 const {deriveLayout, withWrittenLinks} = require("./layout.js");
 const {buildErrors} = require("./builds.js");
 const {parseLockfile} = require("./lockfile.js");
-const {byBytes, deriveProduction, productionRefusals} = require("./production.js");
+const {byBytes, deriveHoisted, deriveProduction, hoistedListing, hoistedRefusals, productionRefusals} = require("./production.js");
 const {candidates} = require("./sources.js");
 const {installedLocators, keepState} = require("./state.js");
 const {CARRIED, carriedFiles} = require("./yarnrc.js");
@@ -229,10 +231,13 @@ function load(config) {
     errors.unshift(`the pin file is empty; run \`bazel run @${config.installName}//:pin\``);
   }
   // The workspaces named in `production`, by the name Yarn knows each by.
-  // Refused here, before any Yarn run, are what a production focus cannot
-  // honour (production.js).
+  // Refused here, before any Yarn run, are what a production focus or the
+  // hoisted layout cannot honour (production.js). An install given neither
+  // reads no workspace manifest here.
+  if (typeof config.hoisted !== "boolean") errors.push("the driver configuration gives `hoisted` as neither true nor false");
+  const hoisted = config.hoisted === true;
   const manifests = {".": packageJson};
-  for (const workspace of (config.production || []).length > 0 ? config.workspaces : []) {
+  for (const workspace of (config.production || []).length > 0 || hoisted ? config.workspaces : []) {
     try {
       manifests[workspace] = readJson(path.join(project, workspace, "package.json"), `${workspace}/package.json`);
     } catch (e) {
@@ -253,6 +258,18 @@ function load(config) {
     return {errors: [`\`production\` could not be checked: ${e.message}`]};
   }
   errors.push(...production.errors);
+  try {
+    errors.push(...hoistedRefusals({
+      hoisted,
+      build: config.build,
+      architectures: config.architectures,
+      yarnrc: config.yarnrc ? fs.readFileSync(config.yarnrc, "utf8") : null,
+      manifests,
+      yaml,
+    }));
+  } catch (e) {
+    return {errors: [`\`hoisted\` could not be checked: ${e.message}`]};
+  }
   const host = {os: process.platform, cpu: process.arch, libc: getLibc()};
   const architectures = architectureSet(config.architectures || {}, host);
   return {errors, lock, pins, carried, architectures, host, focusNames: production.names, yaml};
@@ -478,6 +495,27 @@ async function install(config) {
         return {errors: [`\`production\` entry ${entry}: Yarn could not focus ${loaded.focusNames[entry]} for production:\n${focus.output}`]};
       }
     }
+
+    // The hoisted layout: Yarn's install of the whole project, dev
+    // dependencies included, with the node-modules linker, on a fresh copy of
+    // the project as staged, with the install's settings, cache and loopback
+    // registry, as for production. The install above already held the
+    // project to its lockfile, so anything the registry refused here is this
+    // run resolving what the install did not.
+    if (config.hoisted) {
+      const dir = path.join(work, "hoisted");
+      copyProject(config.project, dir);
+      fs.writeFileSync(path.join(dir, rcName), JSON.stringify(installSettings(loopback, config.architectures), null, 1));
+      const before = refused.length;
+      const hoisted = await run(dir, {...env, YARN_NODE_LINKER: "node-modules"}, ["install", "--immutable", "--mode=skip-build"]);
+      const asked = refused.slice(before);
+      if (asked.length > 0) {
+        return {errors: [`\`hoisted\`: Yarn's install with the node-modules linker asked the registry for what the install did not fetch (${asked.join(", ")}), which the install's loopback registry refused.`, hoisted.output]};
+      }
+      if (hoisted.code !== 0) {
+        return {errors: [`\`hoisted\`: Yarn could not lay the project out with the node-modules linker:\n${hoisted.output}`]};
+      }
+    }
   } finally {
     server.close();
   }
@@ -578,6 +616,13 @@ async function install(config) {
     return {errors: [`\`production\` could not be derived: ${e.message}`]};
   }
   if (production.errors.length > 0) return {errors: production.errors};
+  let hoisted;
+  try {
+    hoisted = hoistedLayout(config, loaded, project, work, layout);
+  } catch (e) {
+    return {errors: [`\`hoisted\` could not be derived: ${e.message}`]};
+  }
+  if (hoisted.errors.length > 0) return {errors: hoisted.errors};
   const scripts = {};
   for (const workspace of [".", ...config.workspaces]) scripts[workspace] = scriptNames(readManifest(workspace));
   fs.rmSync(work, {recursive: true, force: true});
@@ -597,6 +642,7 @@ async function install(config) {
       scripts,
     },
     production: production.production,
+    hoisted: hoisted.hoisted,
   };
 }
 
@@ -626,6 +672,44 @@ function productionLayouts(config, loaded, project, work, layout) {
     Object.assign(stores, derived.stores);
   }
   return {errors, production: {entries, stores: Object.fromEntries(Object.entries(stores).sort(([a], [b]) => byBytes(a, b)))}};
+}
+
+// hoisted.json, for `hoisted`: each package location of the whole project's
+// hoisted layout with its store target, the `.bin` entries among the package
+// locations, the links into workspace and `link:` directories with the
+// directories they lead to, the files Yarn's tree has executable and those
+// of them the install's directories do not, by path under the project root,
+// the install's store directory for each store target, and the layout's
+// listing (production.js, hoistedListing). Null when `hoisted` is false.
+function hoistedLayout(config, loaded, project, work, layout) {
+  if (!config.hoisted) return {errors: [], hoisted: null};
+  const locators = installedLocators(zlib.gunzipSync(fs.readFileSync(path.join(project, ".yarn", "install-state.gz"))), [fs.realpathSync(project), path.resolve(project)], config.yarnVersion);
+  const workspaces = [".", ...config.workspaces];
+  const linkDirectories = [...new Set(layout.projectLinks.map((l) => l.directory))].filter((d) => !workspaces.includes(d)).sort(byBytes);
+  const derived = deriveHoisted({
+    root: path.join(work, "hoisted"),
+    installRoot: project,
+    installLocators: locators,
+    workspaces,
+    linkDirectories,
+    build: config.build,
+    yaml: loaded.yaml,
+  });
+  if (derived.errors.length > 0) return {errors: derived.errors.map((e) => `\`hoisted\`: ${e}`), hoisted: null};
+  const under = (field) => derived.packages.flatMap((p) => p[field].map((f) => `${p.path}/${f}`)).sort(byBytes);
+  return {
+    errors: [],
+    hoisted: {
+      packages: Object.fromEntries(derived.packages.map((p) => [p.path, p.target])),
+      bins: derived.bins,
+      links: derived.links,
+      directories: derived.directories,
+      executables: under("executables"),
+      madeExecutable: under("madeExecutable"),
+      stores: derived.stores,
+      listing: hoistedListing(derived),
+    },
+  };
 }
 
 // An error message without the install's paths, which Yarn's output and some
@@ -679,6 +763,7 @@ async function main() {
         architectures: config.architectures,
       }));
       writeJson(path.join(config.out, "production.json"), result.production);
+      if (config.hoisted) writeJson(path.join(config.out, "hoisted.json"), result.hoisted);
       writeJson(path.join(config.out, "layout.json"), result.layout);
     }
   } else {
