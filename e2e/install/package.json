@@ -17,6 +17,7 @@
     }
   },
   "scripts": {
+    "every-workspace": "yarn workspaces list --json | grep packages/app",
     "typecheck": "tsc -p tsconfig.json --listFiles"
   },
   "resolutions": {

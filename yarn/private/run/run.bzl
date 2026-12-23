@@ -126,6 +126,23 @@ def _listing_entry(file):
     kind = "link" if file.is_symlink else "directory" if file.is_directory else "file"
     return json.encode([kind, file.short_path, file.path])
 
+def _whole(ctx, info):
+    """Whether the run's project has every workspace's manifest and the whole lockfile.
+
+    Without being asked, for a workspace whose directory holds another's, as
+    the root's does: its scripts are where a project keeps the checks of all
+    its workspaces, and one given fewer could pass having checked less.
+    """
+    prefix = "" if info.workspace == "." else info.workspace + "/"
+    return ctx.attr.all_workspaces or bool([w for w in info.workspaces if w != info.workspace and w.startswith(prefix)])
+
+def _manifests(ctx, info):
+    """The `package.json` files the run's project has, by project path."""
+    return info.all_manifests if _whole(ctx, info) else info.manifests
+
+def _lockfile(ctx, info):
+    return info.all_lockfile if _whole(ctx, info) else info.lockfile
+
 def _overlaps(a, b):
     return a == b or a.startswith(b + "/") or b.startswith(a + "/")
 
@@ -209,9 +226,14 @@ def _check(ctx, info, extra_files, outputs):
                 "; to leave CI unset, say `ci = False`" if name == "CI" else "",
             ))
 
-    # What the project root holds from the install: copied files, every
-    # workspace's package.json and the lockfile.
-    taken = info.sources + info.manifests.keys() + [_LOCKFILE]
+    # What the project root holds from the install: copied files, the
+    # workspaces' package.json files and the lockfile.
+    manifests = _manifests(ctx, info)
+    taken = info.sources + manifests.keys() + [_LOCKFILE]
+
+    # The package.json of a workspace the run does not reach is not there, and
+    # would make it a workspace of a project whose lockfile leaves it out.
+    unreached = [path for path in info.all_manifests if path not in manifests]
 
     extras = []
     for file in extra_files:
@@ -223,6 +245,9 @@ def _check(ctx, info, extra_files, outputs):
             if _overlaps(relative, other):
                 errors.append("{} is at {}, where the workspace's target already places {}".format(file.short_path, relative, other))
                 break
+        for other in unreached:
+            if _overlaps(relative, other):
+                errors.append("{} is at {}, the package.json of a workspace {} does not reach; `all_workspaces = True` places every workspace's".format(file.short_path, other, workspace_name))
         for other, other_file in extras:
             if _overlaps(relative, other):
                 errors.append("{} and {} overlap in the project, at {} and {}".format(file.short_path, other_file.short_path, relative, other))
@@ -282,8 +307,8 @@ def _config(ctx, info, mode, extras, listing, outputs, locate):
         "env": ctx.attr.env,
         "extras": [[relative, locate(file)] for relative, file in extras],
         "listing": locate(listing),
-        "lockfile": locate(info.lockfile),
-        "manifests": [[relative, locate(file)] for relative, file in sorted(info.manifests.items())],
+        "lockfile": locate(_lockfile(ctx, info)),
+        "manifests": [[relative, locate(file)] for relative, file in sorted(_manifests(ctx, info).items())],
         "mode": mode,
         "outputs": outputs,
         "plugin": locate(ctx.file._plugin),
@@ -300,8 +325,8 @@ def _config(ctx, info, mode, extras, listing, outputs, locate):
 
 def _inputs(ctx, info, extras, config, listing):
     return depset(
-        [ctx.file._driver, ctx.file._plugin, config, listing, info.yarn, info.lockfile, info.yarnrc] +
-        info.manifests.values() + [file for _, file in extras],
+        [ctx.file._driver, ctx.file._plugin, config, listing, info.yarn, _lockfile(ctx, info), info.yarnrc] +
+        _manifests(ctx, info).values() + [file for _, file in extras],
         transitive = [info.files],
     )
 
@@ -373,6 +398,9 @@ def _yarn_run_test_impl(ctx):
     ]
 
 _COMMON_ATTRS = {
+    "all_workspaces": attr.bool(
+        doc = "Whether the run's project has every workspace's `package.json` and the whole `yarn.lock`. Set it for a script that checks or lists the project's workspaces, reads the whole lockfile, or runs a workspace its own does not depend on: without it, such a script may not fail but pass, having checked less. By default the project has the manifests and the locked dependencies of the workspaces its own reaches, so that a change to another does not run the script again. A workspace whose directory holds another workspace's, as the root's does, always has every one, whatever this says.",
+    ),
     "ci": attr.bool(
         default = True,
         doc = "Whether `CI` is `true` in the script's environment, as it is by default; `False` leaves it unset.",

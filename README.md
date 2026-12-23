@@ -1021,14 +1021,30 @@ What a run does:
   <args>`, which resolves the project from the lockfile and calls Yarn's
   own `scriptUtils.executeWorkspaceScript`, as `yarn run` does.
 - **In a project root of its own,** in the action's scratch space, or under
-  `TEST_TMPDIR` for a test, whose every project path is real: every
-  workspace's `package.json` and the lockfile, so Yarn's workspace set is the
-  checkout's; writable copies of the files of every workspace the run's
-  workspace reaches (its own, those it links, the root and those enclosing
-  it); Yarn's links between them, as Yarn wrote them; and each
+  `TEST_TMPDIR` for a test, whose every project path is real: the
+  `package.json` and writable copies of the files of every workspace the
+  run's workspace reaches (its own, the root, those enclosing it or
+  declaring it in their `workspaces`, and those it links or depends on
+  through others); a lockfile of those workspaces
+  alone; Yarn's links between them, as Yarn wrote them; and each
   `node_modules` a real directory, whose only link out of the project is
   `node_modules/.store`, to the installed packages. `srcs` (`data` for a
   test) adds inputs at their paths in the project.
+- **Again only when something it reaches changes.** Its `yarn.lock` holds the
+  entries of the project's that its workspaces resolve to, written by Yarn's
+  own code, so editing another workspace's `package.json`, or changing the
+  version of a package only another depends on, runs nothing here again, but
+  for the two cases below, of shared peers and of Bazel 8.3.0. Yarn
+  then knows no workspace the run does not reach. The scripts of a workspace
+  whose directory holds another's, as the root's does, are where a project
+  keeps the checks of all its workspaces, so their runs always have every
+  workspace's `package.json` and the whole `yarn.lock`, and any change to one
+  runs them again. For any other workspace's script that checks or lists the
+  project's workspaces, reads the whole lockfile, or runs a workspace its own
+  does not depend on, **set `all_workspaces = True`. Leaving it out may not
+  fail: the script can pass, having checked less.** That includes the script
+  of a workspace whose `workspaces` declares others outside its directory. The
+  attribute brings manifests and the lockfile, not other workspaces' files.
 - **Over the installed tree, with no install state.** Yarn asks a linker
   where each installed package is. The run's plugin, which the home
   folder's `.yarnrc.yml` lists, registers a linker of `rules_yarn`'s own,
@@ -1087,7 +1103,8 @@ binary, another workspace's script); a rule outside the workspace's package;
 a declared output that leaves the workspace or enters a workspace nested in
 it, that names `node_modules`, `package.json` or `yarn.lock`, or that
 overlaps a copied source, an extra input or another output; an extra input
-outside the project, under `node_modules` or `.yarn`, named `yarn.lock`, on
+outside the project, under `node_modules` or `.yarn`, named `yarn.lock`, that
+is the `package.json` of a workspace the run does not reach, on
 a copied source or on another extra input (a `yarn.lock` inside an extra
 directory fails the run, naming it: Yarn takes the nearest directory holding
 a `yarn.lock` as the project root); and an `env` variable the run, Yarn or
@@ -1115,10 +1132,22 @@ What it does not isolate, and known limits:
 - A script needing workspaces its own does not reach (a root `tsc` whose
   `include` names every package, `yarn workspaces foreach`) runs over the
   root's target, whose reach you widen by depending on those workspaces from
-  the root. `yarn workspace <other> run` finds any workspace, but the other
-  workspace's files are there only if the run's workspace reaches it.
-- Every workspace's `package.json` is an input of every run, so editing one
-  runs them all again. Each run resolves the lockfile again inside Yarn.
+  the root. `yarn workspace <other> run` finds any workspace from the
+  root or another workspace that holds others, and otherwise one the run does not reach only with `all_workspaces =
+  True`; neither brings that workspace's files.
+- The root's `package.json`, and every other file of `sources` that belongs to
+  the root, is an input of every run, so editing one runs them all again, as
+  does a change to `.yarnrc.yml` that the install carries. Each run resolves
+  its lockfile again inside Yarn.
+- Yarn installs a package with peer dependencies once for all the workspaces
+  that give it the same peers, in a directory named after one of them. A
+  change to the dependencies of any workspace that uses the package, or
+  adding one that does, can change which, and that runs the others' scripts
+  again though nothing they load changed.
+- On Bazel 8.3.0, every `yarn_run_test` runs again when any package's version
+  changes: Bazel lists the install's packages in each test's runfiles. Bazel 9
+  does not (`--incompatible_compact_repo_mapping_manifest`, its default), and
+  `yarn_run` actions have no runfiles.
 - Only the `pnpm` linker's layout is run, so a phantom dependency that a
   hoisted `node-modules` checkout resolves does not resolve here. The
   project's Yarn `plugins` are not loaded.
@@ -1237,6 +1266,7 @@ why, `:pin` and `production.bzl` exist.
 | `srcs` | `[]` | Further inputs, placed at their paths in the project. |
 | `env` | `{}` | Variables added to the script's environment, except those the run, Yarn or Bazel's test protocol sets. |
 | `ci` | `True` | Whether `CI` is `true`; `False` leaves it unset. |
+| `all_workspaces` | `False` | Whether the run's project has every workspace's `package.json` and the whole `yarn.lock`, rather than those of the workspaces its own reaches. Set it for a script that checks the whole project, which can otherwise pass having checked less. The root, and any workspace whose directory holds another's, always has them. |
 
 ### `yarn_run_test` (rule)
 

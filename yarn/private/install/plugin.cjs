@@ -898,6 +898,7 @@ module.exports = {
     // `Project.accessibleLocators` and has no location.
     async function layoutOf(project, cache) {
       const configuration = project.configuration;
+      const lockfiles = configuration.get("rulesYarnRunLockfiles");
       const verifyLinks = configuration.get("rulesYarnVerifyLinks");
       if (typeof verifyLinks !== "boolean") throw new Error(`rulesYarnVerifyLinks is ${JSON.stringify(verifyLinks)}, neither true nor false`);
       const linker = configuration.get("nodeLinker");
@@ -1038,11 +1039,107 @@ module.exports = {
         packages,
         links,
         scripts,
+        ...(lockfiles === null ? {} : {reached: writeRuns(project, npath.fromPortablePath(lockfiles), accessible, (pkg) => relative(locationOf(pkg)))}),
         ...(configuration.get("rulesYarnArchives") ? {
           declared: declaredArchitectures(configuration).map((a) => a.name),
           conditional: conditionalFiles(project, cache),
         } : {}),
       };
+    }
+
+    // Writes the lockfile of each workspace's runs under `directory`, at
+    // `<workspace>/yarn.lock`, and gives the workspaces each reaches.
+    function writeRuns(project, directory, accessible, directoryOf) {
+      // A package is installed as each of its peer instances, all at one
+      // directory when it is one of the project's.
+      const directories = new Map();
+      for (const [, pkg] of accessible) {
+        if (pkg.linkType === LinkType.SOFT) directories.set(structUtils.ensureDevirtualizedLocator(pkg).locatorHash, directoryOf(pkg));
+      }
+      const reached = {};
+      for (const run of runsOf(project, (pkg) => directories.get(pkg.locatorHash))) {
+        reached[run.directory] = run.workspaces;
+        const file = path.join(directory, run.directory, "yarn.lock");
+        fs.mkdirSync(path.dirname(file), {recursive: true});
+        fs.writeFileSync(file, run.lockfile);
+      }
+      return reached;
+    }
+
+    // What a run of each workspace's scripts reads of the project, by the
+    // workspace's directory: `workspaces`, the workspaces it reaches, itself
+    // included, and `lockfile`, the lockfile of a project of those alone.
+    //
+    // A workspace reaches the root and each workspace whose directory holds
+    // its own, since Node.js walks up through them, the workspace whose
+    // `workspaces` declares it, wherever that is, without which Yarn would not
+    // have it in the project, and each workspace that
+    // it or its packages depend on, or whose directory holds a directory one
+    // links to (`link:`); and what those reach. `directoryOf` gives the
+    // directory such a package is, or undefined when Yarn installed it nowhere.
+    //
+    // The lockfile is Yarn's own (`Project.generateLockfile`) of the
+    // resolutions reached: each descriptor a reached package declares, and
+    // the one a `resolutions` entry puts in its place. So a change to another
+    // workspace, or to what only others depend on, leaves its bytes as they
+    // are, and Yarn resolves the reached workspaces from it as from the whole.
+    function* runsOf(project, directoryOf) {
+      const resolver = project.configuration.makeResolver();
+      const root = npath.fromPortablePath(project.cwd);
+      const relative = (p) => path.relative(root, p).split(path.sep).join("/") || ".";
+      const byDirectory = new Map(project.workspaces.map((w) => [relative(npath.fromPortablePath(w.cwd)), w]));
+      // The directory of each workspace to those of the ones declaring it.
+      const declaring = new Map([...byDirectory.keys()].map((directory) => [directory, []]));
+      for (const [directory, workspace] of byDirectory) {
+        for (const cwd of workspace.workspacesCwds) declaring.get(relative(npath.fromPortablePath(cwd))).push(directory);
+      }
+      // The workspaces whose directories hold `directory`, or are it, nearest first.
+      const holding = (directory) => {
+        const found = [];
+        for (let at = directory; at !== "."; at = path.posix.dirname(at)) if (byDirectory.has(at)) found.push(at);
+        return [...found, "."];
+      };
+      for (const directory of [...byDirectory.keys()].sort()) {
+        const workspaces = new Set();
+        const descriptors = new Set();
+        const locators = new Set();
+        const pending = [];
+        const enter = (at) => {
+          for (const workspace of holding(at)) {
+            if (workspaces.has(workspace)) continue;
+            workspaces.add(workspace);
+            pending.push(byDirectory.get(workspace).anchoredLocator.locatorHash);
+            declaring.get(workspace).forEach(enter);
+          }
+        };
+        enter(directory);
+        while (pending.length > 0) {
+          const locator = pending.pop();
+          if (locators.has(locator)) continue;
+          locators.add(locator);
+          const pkg = project.storedPackages.get(locator);
+          if (pkg === undefined) throw new Error(`Yarn resolved no package for a locator ${directory} reaches (${locator})`);
+          const workspace = project.tryWorkspaceByLocator(pkg);
+          if (workspace !== null) enter(relative(npath.fromPortablePath(workspace.cwd)));
+          else if (pkg.linkType === LinkType.SOFT && directoryOf(pkg) !== undefined) enter(directoryOf(pkg));
+          const declared = [...pkg.dependencies.values()].map(structUtils.ensureDevirtualizedDescriptor);
+          while (declared.length > 0) {
+            const descriptor = declared.pop();
+            const resolution = project.storedResolutions.get(descriptor.descriptorHash);
+            if (resolution === undefined) throw new Error(`Yarn resolved no package for ${structUtils.stringifyDescriptor(descriptor)}, a dependency of ${structUtils.stringifyLocator(pkg)}`);
+            descriptors.add(descriptor.descriptorHash);
+            pending.push(resolution);
+            // What Yarn resolves to resolve this one: the package a patch is of.
+            declared.push(...Object.values(resolver.getResolutionDependencies(descriptor, {project, resolver})));
+          }
+        }
+        // A workspace's own descriptor, which `yarn.lock` records for it.
+        for (const workspace of workspaces) descriptors.add(byDirectory.get(workspace).anchoredDescriptor.descriptorHash);
+        const reached = Object.create(project, {
+          storedResolutions: {value: new Map([...project.storedResolutions].filter(([hash]) => descriptors.has(hash)))},
+        });
+        yield {directory, workspaces: [...workspaces].sort(), lockfile: reached.generateLockfile()};
+      }
     }
 
     // The declared architectures of each package only some have, by its file in
@@ -1108,6 +1205,11 @@ module.exports = {
           description: "Whether rules_yarn's afterAllInstalled hook also reports the declared architectures and those each conditional package's cache file is for, which yarn_production_archive reads",
           type: SettingsType.BOOLEAN,
           default: false,
+        },
+        rulesYarnRunLockfiles: {
+          description: "Where rules_yarn's afterAllInstalled hook writes the lockfile of each workspace's package-script runs, at `<workspace>/yarn.lock`, reporting the workspaces each reaches; unset, neither is made",
+          type: SettingsType.ABSOLUTE_PATH,
+          default: null,
         },
         rulesYarnVerifyLinks: {
           description: "Whether rules_yarn's afterAllInstalled hook holds every dependency link on disk to the link Yarn's model of the project gives it, refusing a tree that differs",

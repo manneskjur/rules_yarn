@@ -148,6 +148,7 @@ sh_library(
             "install_targets_test",
             "production_archive_test",
             "production_test",
+            "run_inputs_test",
             "run_scripts_test",
         ] else []),
         deps = [
@@ -172,6 +173,7 @@ sh_library(
         "production_archive_test",
         "production_refusals_test",
         "production_test",
+        "run_inputs_test",
         "run_scripts_test",
     ]
 ]
@@ -181,8 +183,9 @@ sh_library(
 # neither the host's system nor its CPU, install_discovery_test, since what
 # fetches again rests on Bazel's watching of files and directory listings,
 # install_builds_test, since where node-gyp runs rests on toolchain resolution,
-# and production_archive_test, since what configurations share rests on path
-# mapping, which is experimental.
+# production_archive_test, since what configurations share rests on path
+# mapping, which is experimental, and run_inputs_test, since what runs again
+# rests on Bazel's action cache.
 [
     sh_test(
         name = name + "_bazel_8_test",
@@ -205,7 +208,10 @@ sh_library(
             "exclusive",
             "manual",
             "requires-network",
-        ] + (["no-sandbox"] if name == "production_archive" else []),
+        ] + (["no-sandbox"] if name in [
+            "production_archive",
+            "run_inputs",
+        ] else []),
         deps = [
             ":consumer",
             "@rules_shell//shell/runfiles",
@@ -216,6 +222,7 @@ sh_library(
         "install_discovery",
         "install_reproducible",
         "production_archive",
+        "run_inputs",
     ]
 ]
 
@@ -248,6 +255,8 @@ test_suite(
         ":production_archive_test",
         ":production_refusals_test",
         ":production_test",
+        ":run_inputs_bazel_8_test",
+        ":run_inputs_test",
         ":run_scripts_test",
     ],
 )

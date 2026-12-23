@@ -138,6 +138,8 @@ test("the install's settings list the plugin and the layout path only when given
   assert.deepEqual(given.plugins, [{path: "/p.cjs"}]);
   assert.equal(given.rulesYarnLayoutPath, "/l.json");
   assert.equal(given.rulesYarnVerifyLinks, true);
+  assert.equal("rulesYarnRunLockfiles" in given, false);
+  assert.equal(installSettings({projectPlugins: [], requests: null, loopback: null, architectures: {}, plugin: "/p.cjs", layout: "/l.json", verifyLinks: true, runLockfiles: "/runs"}).rulesYarnRunLockfiles, "/runs");
   const none = installSettings({projectPlugins: [], requests: null, loopback: null, architectures: {}, plugin: null, layout: null, verifyLinks: null});
   assert.equal("plugins" in none, false);
   assert.equal("rulesYarnLayoutPath" in none, false);
