@@ -573,9 +573,9 @@ test("the plan refuses a setting of a project plugin that .yarnrc.yml sets, whic
 // what it wrote to stderr.
 // With `catching`, an error thrown is returned as `error`; `config` adds to
 // the pin configuration.
-function pinWith(listed, gate, seams = {}, catching = false, config = {}) {
+function pinWith(listed, gate, seams = {}, catching = false, config = {}, manifest = "{}") {
   const workspace = scratch("pin-ws-");
-  fs.writeFileSync(path.join(workspace, "package.json"), "{}");
+  fs.writeFileSync(path.join(workspace, "package.json"), manifest, {mode: 0o444});
   fs.writeFileSync(path.join(workspace, "yarn.lock"), "");
   for (const entry of listed) if (entry.kind === "local") fs.writeFileSync(entry.source, entry.bytes);
   const calls = [];
@@ -710,15 +710,18 @@ test("a URL holding the value of one of the developer's secret settings is refus
 test("the pin target stages exactly the list the pin repository wrote with the install's own code", () => {
   const dir = scratch("stage-");
   let staged = null;
+  let manifests = null;
   const pinned = pinWith([localEntry(dir, "local")], {localPlugins: true, externalPlugins: false}, {
     downloads: served(DATA),
     record: (config) => {
       staged = tree(config.project);
+      manifests = ["app", "lib"].map((w) => fs.readFileSync(path.join(config.project, "packages", w, "package.json"), "utf8"));
       return {errors: [], requests: {"https://data.example/a": {sha256: sha256("a")}}, failed: []};
     },
-  }, false, {stage: [["package.json", "package.json"], ["yarn.lock", "yarn.lock"], ["package.json", "packages/app/package.json"]]});
+  }, false, {stage: [["package.json", "package.json"], ["yarn.lock", "yarn.lock"], ["package.json", "packages/app/package.json"], ["package.json", "packages/lib/package.json", true]], manifestFields: ["backend"]}, '{"name": "x", "scripts": {}, "backend": 1}');
   assert.deepEqual(pinned.result.requests, {"https://data.example/a": {sha256: sha256("a")}});
-  assert.deepEqual(Object.keys(staged).sort(), ["local.cjs", "package.json", "packages/app/package.json", "yarn.lock"]);
+  assert.deepEqual(Object.keys(staged).sort(), ["local.cjs", "package.json", "packages/app/package.json", "packages/lib/package.json", "yarn.lock"]);
+  assert.deepEqual(manifests.map((text) => JSON.parse(text)), [{name: "x", scripts: {}, backend: 1}, {name: "x", backend: 1}]);
 });
 
 test("a tarball URL the registry gives that may carry a credential is refused, naming the package", () => {

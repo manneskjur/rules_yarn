@@ -15,6 +15,7 @@ OfflineProductionInputsInfo = provider(
         "project": "Mapping from project-relative path to input file.",
         "requests": "Mapping from request URL to its pinned response file.",
         "settings": "The settings the install carries from `.yarnrc.yml`.",
+        "whole_manifests": "Those of `manifests` that `project` gives whole, for the plugins that read them.",
     },
 )
 
@@ -29,6 +30,7 @@ def _inputs_impl(ctx):
         project = {relative: target.files.to_list()[0] for target, relative in ctx.attr.project.items()},
         requests = {url: target.files.to_list()[0] for target, url in ctx.attr.requests.items()},
         settings = ctx.file.settings,
+        whole_manifests = ctx.attr.whole_manifests,
     )]
 
 offline_production_inputs = rule(
@@ -43,6 +45,7 @@ offline_production_inputs = rule(
         "project": attr.label_keyed_string_dict(allow_files = True),
         "requests": attr.label_keyed_string_dict(allow_files = True),
         "settings": attr.label(allow_single_file = True, mandatory = True),
+        "whole_manifests": attr.string_list(),
     },
 )
 
@@ -100,8 +103,11 @@ def _archive_impl(ctx):
 
     # An override may be a whole package.json; what the project's own was
     # projected to, it is too, in an action of its own, so that an edit of any
-    # other field makes no archive again.
+    # other field makes no archive again. Where the project's own is whole, for
+    # the plugins that read it, so is the override.
     for index, (path, whole) in enumerate(manifests.items()):
+        if path in inputs.whole_manifests:
+            continue
         projected = ctx.actions.declare_file("_rules_yarn_archive/{}/{}.json".format(ctx.label.name, index))
         args = ctx.actions.args()
         args.add_all([ctx.file._project, whole, projected])

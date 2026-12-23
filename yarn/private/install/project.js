@@ -21,7 +21,10 @@ const FIELDS = [
 // The projection of a package.json's text. The fields are in one order,
 // whatever the file's; what each holds keeps its own, which Yarn may see.
 function projected(text, further = []) {
-  const manifest = JSON.parse(text.replace(/^\uFEFF/, ""));
+  // An empty file is an empty manifest to Yarn (`Manifest.loadFile`). What is
+  // not an object has no fields, and the install refuses it, as it is.
+  const manifest = JSON.parse(text.replace(/^\uFEFF/, "") || "{}");
+  if (manifest === null || typeof manifest !== "object" || Array.isArray(manifest)) return `${JSON.stringify(manifest)}\n`;
   const fields = [...new Set([...FIELDS, ...further])].sort();
   return `${JSON.stringify(Object.fromEntries(fields.filter((f) => Object.hasOwn(manifest, f)).map((f) => [f, manifest[f]])), null, 2)}\n`;
 }

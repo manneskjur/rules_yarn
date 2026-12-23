@@ -233,6 +233,7 @@ def _yarn_install_repository_impl(repository_ctx):
     for file in staged.files:
         _copy_path(repository_ctx, file.source, project + "/" + file.project)
     patches = staged.patches
+    whole_manifests = [file.project for file in staged.files if not file.manifest]
     yarnrc = None
     if attr.yarnrc:
         _copy(repository_ctx, attr.yarnrc, "stage/yarnrc.yml")
@@ -540,6 +541,7 @@ offline_production_inputs(
     conditional = {conditional},
     manifest_fields = {manifest_fields},
     manifests = {offline_manifests},
+    whole_manifests = {whole_manifests},
     plugins = {plugins},
     project = {project},
     requests = {requests},
@@ -551,6 +553,7 @@ offline_production_inputs(
             conditional = repr(offline["conditional"]),
             manifest_fields = repr(attr.manifest_fields),
             offline_manifests = repr(offline["manifests"]),
+            whole_manifests = repr([path for path in offline["manifests"] if path in whole_manifests]),
             plugins = repr(project_plugins),
             project = repr(offline["files"]),
             requests = repr({str(label): url for label, url in attr.request_files.items() if url in requests} | {str(status).rsplit(":", 1)[0] + ":file": url for status, url in attr.optional_request_files.items() if url in requests}),

@@ -57,7 +57,11 @@ genrule(
         manifests = manifests,
         yarn = "@yarn",
     )
-    for name, manifests in {"archive": {}, "archive_override": {":override": "packages/app/package.json"}}.items()
+    for name, manifests in {
+        "archive": {},
+        "archive_app": {":override": "packages/app/package.json"},
+        "archive_lib": {"//packages/lib:package.json": "packages/lib/package.json"},
+    }.items()
 ]
 BUILD
 cat >"$ws/packages/app/BUILD.bazel" <<'BUILD'
@@ -75,7 +79,7 @@ edit "$ws/MODULE.bazel" "(s) => s.replace('yarnrc = ', 'production_cache = True,
 architectures '{"os": ["linux", "darwin"], "cpu": ["x64", "arm64"], "libc": ["glibc"]}'
 lock && pin || fail_with "$last_log" "locking and pinning the project failed"
 
-targets=(//:archive //:archive_override //packages/app:hello)
+targets=(//:archive //:archive_app //:archive_lib //packages/app:hello)
 all() { b build -s "${targets[@]}" >"$work/build.log" 2>&1; }
 # How many archives the last build made, and scripts it ran.
 ran() { echo "$(grep -c 'mnemonic: YarnProductionArchive\]' "$work/build.log") $(grep -c 'mnemonic: YarnRun\]' "$work/build.log")"; }
@@ -86,8 +90,8 @@ installed=
 
 echo "# what an edit of a package.json reruns"
 
-all && installs && [ "$(ran)" = "2 1" ] && [ "$(cat "$bazel_bin/packages/app/out.txt")" = one ]
-record $? "An install, two archives, one with a rule's package.json in place of a workspace's, and a run"
+all && installs && [ "$(ran)" = "3 1" ] && [ "$(cat "$bazel_bin/packages/app/out.txt")" = one ]
+record $? "An install, three archives, two with a given package.json in place of a workspace's, and a run"
 
 edit "$app" "(s) => s.replace(\"'one'\", \"'two'\")"
 all && ! installs && [ "$(ran)" = "0 1" ] && [ "$(cat "$bazel_bin/packages/app/out.txt")" = two ]
@@ -105,8 +109,8 @@ all && ! installs && [ "$(ran | cut -d' ' -f1)" = 0 ]
 record $? "sideEffects, exports, description and layout of another workspace, and the root's scripts: no install and no archive"
 
 edit "$lib" "(s) => s.replace('1.0.0', '1.0.1')"
-all && installs && [ "$(ran | cut -d' ' -f1)" = 2 ]
-record $? "A version: the install and both archives"
+all && installs && [ "$(ran | cut -d' ' -f1)" = 3 ]
+record $? "A version: the install and every archive"
 edit "$app" "(s) => s.replace('\"dependencies\"', '\"dependenciesMeta\": {\"right\": {\"built\": false}}, \"dependencies\"')"
 ! build && log_has 'yarn.install(name = "npm") cannot install the project' && log_has 'dependenciesMeta'
 record $? "dependenciesMeta, which yarn.lock records and does not have: the install refuses it"
@@ -126,8 +130,8 @@ edit "$ws/MODULE.bazel" "(s) => s.replace('yarnrc = ', 'manifest_fields = [\"bac
 all && installs
 record $? "manifest_fields: installs"
 edit "$lib" "(s) => s.replace('{', '{\"backend\": 1, ')"
-all && installs && [ "$(ran | cut -d' ' -f1)" = 2 ]
-record $? "An edit of a field it names: the install and both archives"
+all && installs && [ "$(ran | cut -d' ' -f1)" = 3 ]
+record $? "An edit of a field it names: the install and every archive"
 edit "$lib" "(s) => s.replace('false', 'true')"
 all && ! installs && [ "$(ran | cut -d' ' -f1)" = 0 ]
 record $? "An edit of another: neither"
@@ -135,8 +139,32 @@ edit "$ws/MODULE.bazel" "(s) => s.replace('yarnrc = ', 'plugin_inputs = [\"//pac
 all && installs
 edit "$lib" "(s) => s.replace('true', 'false')"
 all && installs
-record $? "A package.json among plugin_inputs: staged whole, so any edit of it installs again"
-pin
-record $? "The pin target, which stages the project as the install does"
+record $? "A package.json among plugin_inputs: staged whole, so any edit of it installs again, and an archive given it whole is made"
+
+# A plugin that stops Yarn where lib has no `backend`, each time Yarn resolves:
+# in the install, in the pin target's copy of the project and in the archives.
+mkdir -p "$ws/.yarn/plugins" || die "creating the plugin's directory failed"
+cat >"$ws/.yarn/plugins/backend.cjs" <<'JS'
+module.exports = {name: "backend", factory: () => ({hooks: {reduceDependency(dependency, project) {
+  const lib = project.workspaces.find((w) => w.manifest.name.name === "lib");
+  if (lib.manifest.raw.backend === undefined) throw new Error("lib names no backend");
+  return dependency;
+}}})};
+JS
+yarnrc 'plugins:
+  - path: .yarn/plugins/backend.cjs
+'
+reads() { edit "$ws/MODULE.bazel" "(s) => s.replace(/    (manifest_fields|plugin_inputs|local_plugins) = .*\\n/g, '').replace('    yarnrc = ', '    local_plugins = True,\\n    $1    yarnrc = ')"; }
+reads 'manifest_fields = ["backend"],\n'
+pin && all
+record $? "A plugin that reads a field manifest_fields names: the pin target, the install and every archive, one given lib's package.json, have it"
+reads 'plugin_inputs = ["//packages/lib:package.json"],\n'
+pin && all
+record $? "A plugin that reads a package.json plugin_inputs names: the same"
+reads ''
+! pin && grep -qF 'lib names no backend' "$last_log"
+record $? "Neither: the plugin does not find the field in the pin target"
+! build && log_has 'lib names no backend'
+record $? "... or in the install"
 
 consumer_finish

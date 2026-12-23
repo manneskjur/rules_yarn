@@ -33,8 +33,20 @@ Installation, the pin target and the offline production archives SHALL read, of 
 - **THEN** the next build installs again
 
 #### Scenario: A manifest given to an archive
-- **WHEN** a manifest given through `manifests` differs from the project's in a field an install does not read
+- **WHEN** a manifest given through `manifests` for a workspace whose `package.json` `plugin_inputs` does not name differs from the project's in a field an install does not read
 - **THEN** the archive is built, and an edit of that field does not build it again
+
+#### Scenario: A manifest given in place of one the plugins read whole
+- **WHEN** `plugin_inputs` names a workspace's `package.json`, and an archive is given a manifest for that workspace that differs from it at most by leaving dependencies out
+- **THEN** the archive is built from the manifest as given, whole, and a plugin finds in it every field it has
+
+#### Scenario: Another difference from one the plugins read whole
+- **WHEN** that manifest differs in any other way, such as in a script
+- **THEN** building the archive fails, naming the file and the field
+
+#### Scenario: A plugin reads a field
+- **WHEN** a project's plugin reads a field of a workspace's `package.json` while Yarn resolves
+- **THEN** the install, the pin target and each archive give it the field where `manifest_fields` names it or `plugin_inputs` names the file, and otherwise it finds the field missing
 
 ## MODIFIED Requirements
 

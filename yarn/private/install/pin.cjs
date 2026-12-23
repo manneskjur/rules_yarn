@@ -392,8 +392,14 @@ function tarballCredentials(packages, secrets) {
 // reads (project.js).
 function stageProject(config, workspace, staged) {
   for (const [from, to, manifest] of config.stage) {
-    stage(path.join(workspace, from), path.join(staged, to));
-    if (manifest) fs.writeFileSync(path.join(staged, to), projected(fs.readFileSync(path.join(workspace, from), "utf8"), config.manifestFields));
+    const [source, target] = [path.join(workspace, from), path.join(staged, to)];
+    if (!manifest) {
+      stage(source, target);
+      continue;
+    }
+    // Written, not copied: a copy has the checkout's mode, perhaps read-only.
+    fs.mkdirSync(path.dirname(target), {recursive: true});
+    fs.writeFileSync(target, projected(fs.readFileSync(source, "utf8"), config.manifestFields));
   }
 }
 
