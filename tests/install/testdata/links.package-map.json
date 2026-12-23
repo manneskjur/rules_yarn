@@ -1,0 +1,25 @@
+{
+  "packages": {
+    ".": {
+      "url": "..",
+      "dependencies": {
+        "rootplain": "../vendor/plain"
+      }
+    },
+    "../packages/app": {
+      "url": "../packages/app",
+      "dependencies": {}
+    },
+    "../packages/backend": {
+      "url": "../packages/backend",
+      "dependencies": {
+        "app": "../packages/app",
+        "plain": "../vendor/plain"
+      }
+    },
+    "../vendor/plain": {
+      "url": "../vendor/plain",
+      "dependencies": {}
+    }
+  }
+}

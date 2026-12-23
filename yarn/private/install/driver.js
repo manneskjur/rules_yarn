@@ -24,7 +24,7 @@ const archive = require("./archive.js");
 const {cacheKeyErrors, checkInstall, npmTarballPaths} = require("./check.js");
 const {architectureSet, selectTarballs} = require("./conditions.js");
 const extract = require("./extract.js");
-const {deriveLayout} = require("./layout.js");
+const {deriveLayout, withWrittenLinks} = require("./layout.js");
 const {parseLockfile} = require("./lockfile.js");
 const {candidates} = require("./sources.js");
 const {CARRIED, carriedFiles} = require("./yarnrc.js");
@@ -38,7 +38,7 @@ const crypto = require("node:crypto");
 function rcFilename() {
   return `.rules-yarn-${crypto.randomBytes(16).toString("hex")}.yml`;
 }
-const LAYOUT_VERSION = 3;
+const LAYOUT_VERSION = 4;
 
 // nodeUtils.getLibc in Yarn 4.18.0: Linux only; the ldd header first, then
 // the shared objects the process report lists.
@@ -66,6 +66,40 @@ function readJson(file, what) {
   } catch (e) {
     throw new Error(`${what} cannot be read as JSON: ${e.message}`);
   }
+}
+
+// The links Yarn wrote into the `node_modules` of each of `dirs` (`.` for the
+// root, else a workspace's directory), keyed and targeted as
+// `.package-map.json` keys and targets them: relative to the root's
+// `node_modules`. The pnpm linker writes a link for every dependency, so an
+// entry that is not one is refused; names starting with `.` are Yarn's own
+// files.
+function writtenLinks(project, dirs) {
+  const root = path.join(project, "node_modules");
+  const relative = (p) => path.relative(root, p).split(path.sep).join("/");
+  const written = {};
+  for (const dir of dirs) {
+    const modules = path.join(project, dir, "node_modules");
+    const dependencies = {};
+    const read = (name, link) => {
+      if (!fs.lstatSync(link).isSymbolicLink()) {
+        throw new Error(`${path.relative(project, link)} is not a link, though Yarn's pnpm linker writes a link for every dependency of a workspace`);
+      }
+      dependencies[name] = relative(path.resolve(path.dirname(link), fs.readlinkSync(link)));
+    };
+    const names = fs.existsSync(modules) ? fs.readdirSync(modules).filter((n) => !n.startsWith(".")).sort() : [];
+    for (const name of names) {
+      if (!name.startsWith("@")) {
+        read(name, path.join(modules, name));
+        continue;
+      }
+      for (const scoped of fs.readdirSync(path.join(modules, name)).sort()) {
+        read(`${name}/${scoped}`, path.join(modules, name, scoped));
+      }
+    }
+    written[dir === "." ? "." : relative(path.join(project, dir))] = dependencies;
+  }
+  return written;
 }
 
 // Everything plan and install both need: the parsed project and its checks.
@@ -313,7 +347,10 @@ async function install(config) {
     server.close();
   }
 
-  const packageMap = readJson(path.join(project, "node_modules", ".package-map.json"), ".package-map.json");
+  const packageMap = withWrittenLinks(
+    readJson(path.join(project, "node_modules", ".package-map.json"), ".package-map.json"),
+    writtenLinks(project, [".", ...config.workspaces]),
+  );
   const readManifest = (dir) => {
     try {
       return JSON.parse(fs.readFileSync(path.join(project, dir, "package.json"), "utf8"));
@@ -372,7 +409,7 @@ async function install(config) {
       packages,
       links: layout.links,
       bins: layout.bins,
-      workspaceLinks: layout.workspaceLinks,
+      projectLinks: layout.projectLinks,
       dependencies: layout.dependencies,
       scopes: layout.scopes,
       architectures: loaded.architectures,

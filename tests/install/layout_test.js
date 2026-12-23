@@ -8,7 +8,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const {deriveLayout} = require("../../yarn/private/install/layout.js");
+const {deriveLayout, withWrittenLinks} = require("../../yarn/private/install/layout.js");
 
 const data = (name) => path.join(__dirname, "testdata", name);
 const packageMap = (name) => JSON.parse(fs.readFileSync(data(`${name}.package-map.json`), "utf8"));
@@ -21,13 +21,13 @@ const noManifest = () => ({});
 test("every link Yarn writes for a project with patched and platform packages", () => {
   const layout = deriveLayout(packageMap("esbuild_typescript"), noManifest);
   assert.deepEqual(sortLinks(layout.links), sortLinks(golden("esbuild_typescript")));
-  assert.deepEqual(layout.workspaceLinks, []);
+  assert.deepEqual(layout.projectLinks, []);
 });
 
 test("every link Yarn writes for workspaces with a peer dependency, workspace links held apart", () => {
   const layout = deriveLayout(packageMap("workspaces_peers"), noManifest);
   const all = golden("workspaces_peers");
-  assert.deepEqual(sortLinks(layout.workspaceLinks), [{path: "packages/a/node_modules/b", target: "../../b", workspace: "packages/b"}]);
+  assert.deepEqual(sortLinks(layout.projectLinks), [{path: "packages/a/node_modules/b", target: "../../b", directory: "packages/b"}]);
   assert.deepEqual(sortLinks(layout.links), sortLinks(all.filter((l) => l.path !== "packages/a/node_modules/b")));
 });
 
@@ -204,4 +204,44 @@ test("a dependency name that is not `name` or `@scope/name` is refused", () => {
     const map = {packages: {".": {dependencies: {[name]: ".store/a-npm-1.0.0-0000000000/package"}}, ".store/a-npm-1.0.0-0000000000/package": {dependencies: {}}}};
     assert.throws(() => deriveLayout(map, noManifest), /is not a package name/, name);
   }
+});
+
+test("links to a workspace and to a link: directory are project links, as Yarn writes them", () => {
+  const layout = deriveLayout(packageMap("links"), noManifest);
+  assert.deepEqual(sortLinks(layout.projectLinks), [
+    {path: "node_modules/rootplain", target: "../vendor/plain", directory: "vendor/plain"},
+    {path: "packages/backend/node_modules/app", target: "../../app", directory: "packages/app"},
+    {path: "packages/backend/node_modules/plain", target: "../../../vendor/plain", directory: "vendor/plain"},
+  ]);
+  assert.deepEqual(sortLinks(layout.projectLinks).map(({path: p, target}) => ({path: p, target})), sortLinks(golden("links")));
+  assert.deepEqual(layout.links, []);
+  assert.equal(layout.workspaceLinks, undefined);
+});
+
+test("a workspace that a link: dependency also names keeps the links Yarn wrote for it", () => {
+  // Yarn 4.18.0 writes the link package's empty entry over the workspace's own.
+  const map = {packages: {
+    ".": {dependencies: {}},
+    "../packages/app": {dependencies: {}},
+    "../packages/backend": {dependencies: {app: "../packages/app"}},
+    ".store/left-npm-1.0.0-abc/package": {dependencies: {}},
+  }};
+  const written = {
+    ".": {},
+    "../packages/app": {left: ".store/left-npm-1.0.0-abc/package"},
+    "../packages/backend": {app: "../packages/app"},
+  };
+  const repaired = withWrittenLinks(map, written);
+  assert.deepEqual(repaired.packages["../packages/app"].dependencies, {left: ".store/left-npm-1.0.0-abc/package"});
+  assert.deepEqual(repaired.packages[".store/left-npm-1.0.0-abc/package"], map.packages[".store/left-npm-1.0.0-abc/package"]);
+  const layout = deriveLayout(repaired, noManifest);
+  assert.ok(layout.links.some((l) => l.path === "packages/app/node_modules/left"));
+});
+
+test("an entry that disagrees with the links Yarn wrote is refused, not replaced", () => {
+  const map = {packages: {"../packages/app": {dependencies: {left: ".store/left-npm-1.0.0-abc/package"}}}};
+  assert.throws(
+    () => withWrittenLinks(map, {"../packages/app": {left: ".store/left-npm-2.0.0-def/package"}}),
+    /other dependencies than the links Yarn wrote/,
+  );
 });

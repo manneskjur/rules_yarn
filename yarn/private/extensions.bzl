@@ -202,6 +202,7 @@ def _create_install(module_ctx, name, tag, version):
         package_json = tag.package_json,
         patches = tag.patches,
         pins = tag.pins,
+        sources = str(tag.sources) if tag.sources else "",
         supported_architectures = tag.supported_architectures,
         tarballs = tarballs,
         workspaces = tag.workspaces,
@@ -283,6 +284,11 @@ and each package becomes its own Bazel artifact.
         ),
         "workspaces": attr.label_list(
             doc = "The package.json of every workspace other than the root.",
+        ),
+        "sources": attr.label(
+            doc = """A target whose files are the project's own files, typically a `filegroup` globbing the project.
+
+When given, the install repository copies them into its tree at their paths relative to the directory of `package_json`, creates the links Yarn writes from the root or a workspace to another workspace or to a `link:` directory, and gives the root and each workspace a target, `:workspace` and `:<workspace>/workspace`, holding what it reaches. The install repository's name is not stable, so the target must be visible to every package (`//visibility:public`). A file outside the project, in another repository, or under a `node_modules` or `.yarn` directory is refused. Without it nothing is copied, those links are not created, and building a workspace's target fails naming this attribute.""",
         ),
         "patches": attr.label_list(
             doc = "Every patch file a patch: entry of the lockfile applies, other than Yarn's built-in ones.",

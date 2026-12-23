@@ -19,6 +19,7 @@ yarn.install(
     package_json = "//:package.json",
     patches = ["//:patches/is-number.patch"],
     pins = "//:yarn_pins.json",
+    sources = "//:sources",
     workspaces = [
         "//:packages/app/package.json",
         "//:packages/lib/package.json",
