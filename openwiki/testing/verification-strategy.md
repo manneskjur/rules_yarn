@@ -60,6 +60,8 @@ sources:
     resource: repo://tests/install/production_test.js
   - id: openwiki-source-eaed2efce41053a555a6b9ea
     resource: repo://tests/install/project_plugins_test.js
+  - id: openwiki-source-9ea1fb1e42e83add0e03a255
+    resource: repo://tests/install/project_test.js
   - id: openwiki-source-de9ac9bca103f5df1400a559
     resource: repo://tests/install/watched_test.js
   - id: openwiki-source-53b66d1561a1f14e64157673
@@ -110,10 +112,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-23T19:32:26.848Z" }
+generated: { by: "claude-code", at: "2026-12-23T19:39:12.640Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T19:32:26.848Z
+    at: 2026-12-23T19:39:12.640Z
 ---
 
 # Verification strategy
@@ -216,6 +218,7 @@ Yarn, or the host's bsdtar from `tar.bzl`.
 | `check_test` | the lockfile, project and pin checks, one refusal at a time; which tarballs a host fetches, a patch's source included; and the tarball paths Yarn requests |
 | `plugin_test` | what rules_yarn's Yarn plugin reports of an install — packages, links, platforms, builds — and the link check, on and off; the workspaces each workspace reaches, and the lockfile written for its runs, which Yarn takes unchanged |
 | `workspaces_test` | the workspaces Yarn finds in a checkout, read without its configuration, and the refusals |
+| `project_test` | the fields an install keeps of a `package.json`, and the same bytes after an edit of any other |
 | `project_plugins_test` | which project plugins are loaded or refused, requests answered only from pinned files, and what the pin target records and redacts |
 | `builds_test` | which packages node-gyp may build, and each refusal; a build run on another platform than the one it is for refused before node-gyp runs |
 | `production_test` | a production closure derived from Yarn's records and matched to the install's packages, and each refusal |
@@ -316,8 +319,8 @@ from inside a module that has already fetched. The tests in
 `tests/integration/` each run a Bazel of their own, inside the test, on a
 fresh copy of a consumer, the child workspace `install_consumer/`. That
 Bazel is the 9.2.0 binary `MODULE.bazel` pins by digest, not one found on the
-host (see Version pinning). Five tests — `install_builds`,
-`install_discovery`, `install_reproducible`, `production_archive` and
+host (see Version pinning). Six tests — `install_builds`,
+`install_discovery`, `install_projection`, `install_reproducible`, `production_archive` and
 `run_inputs` — run again under Bazel 8.3.0,
 because what they show rests on Bazel behavior that differs between versions,
 is experimental, or, for `install_builds`, is not documented. The layout follows `rules_bazel_integration_test`'s
@@ -331,14 +334,14 @@ pattern without that module as a dependency:
 - the tests are `exclusive`, `manual` and `requires-network`, and the
   `integration_tests` suite that lists them is `manual` too, so neither the
   root's `//...` nor the release workflow runs them. CI runs the suite;
-- six of them — `hoisted_test`, `install_targets_test`,
+- seven of them — `hoisted_test`, `install_projection_test`, `install_targets_test`,
   `production_archive_test`, `production_test`, `run_inputs_test` and
   `run_scripts_test` — are
   also `no-sandbox`, because their cases run actions in the nested Bazel's own
   sandbox, and on macOS a sandbox does not nest: inside the outer
   `darwin-sandbox`, the nested Bazel registered no `darwin-sandbox` strategy at
-  all (CI run 44596357423). `production_archive_bazel_8_test` and
-  `run_inputs_bazel_8_test`, the same tests under Bazel 8.3.0, are `no-sandbox`
+  all (CI run 44596357423). `install_projection_bazel_8_test`,
+  `production_archive_bazel_8_test` and `run_inputs_bazel_8_test`, the same tests under Bazel 8.3.0, are `no-sandbox`
   too. The others keep the outer sandbox.
 
 Each test copies the runfiles tree's `_main` into a `mktemp` directory under
@@ -375,6 +378,7 @@ they wrote, so when a chain of them stops, the failing step's log is printed.
 | `install_host_test` | a poisoned `node`, `yarn` and `corepack` first on the `PATH` repository rules see; the host home, its Yarn global folder included, unchanged in content and metadata; a plugin outside the project refused and not loaded, and a project proxy seeing nothing |
 | `install_downloader_test` | a cold fetch from the repository cache with the registry blocked; credentials from a credential helper and from `.netrc` |
 | `install_discovery_test` | the workspaces found; which edits fetch again and which do not, across the forms of `workspaces` patterns; symbolic links and patterns outside the project refused |
+| `install_projection_test` | what an edit of a `package.json` runs again: a script its own run alone, a field that decides the install the install and every archive; `manifest_fields`, and a `package.json` in `plugin_inputs`; a plugin reading a field in the install, the pin target and the archives |
 | `install_workspaces_test` | a workspace's target: what it holds, workspaces that depend on each other, an edit copying only that workspace again; refused sources |
 | `install_plugins_test` | project plugins off by default; local and external ones enabled; requests answered from pinned files; stale and missing pins |
 | `install_builds_test` | the refusals of `build`; where a build cannot run, each target that holds a named package failing with the reason and the others building, a Linux executor with no Python toolchain included, also after a macOS one that has it; node-gyp's action on a Linux execution platform registered after others; on Linux, native modules built with Bazel's Python, make and C/C++ toolchain |
