@@ -129,12 +129,13 @@ def _listing_entry(file):
 def _whole(ctx, info):
     """Whether the run's project has every workspace's manifest and the whole lockfile.
 
-    Without being asked, for a workspace whose directory holds another's, as
-    the root's does: its scripts are where a project keeps the checks of all
-    its workspaces, and one given fewer could pass having checked less.
+    By default, since a script that checks the whole project and is given a
+    part of it can pass having checked less. Always for a workspace whose
+    directory holds another's, as the root's does: its scripts are where a
+    project keeps such checks.
     """
     prefix = "" if info.workspace == "." else info.workspace + "/"
-    return ctx.attr.all_workspaces or bool([w for w in info.workspaces if w != info.workspace and w.startswith(prefix)])
+    return not ctx.attr.reached_workspaces_only or bool([w for w in info.workspaces if w != info.workspace and w.startswith(prefix)])
 
 def _manifests(ctx, info):
     """The `package.json` files the run's project has, by project path."""
@@ -247,7 +248,7 @@ def _check(ctx, info, extra_files, outputs):
                 break
         for other in unreached:
             if _overlaps(relative, other):
-                errors.append("{} is at {}, the package.json of a workspace {} does not reach; `all_workspaces = True` places every workspace's".format(file.short_path, other, workspace_name))
+                errors.append("{} is at {}, the package.json of a workspace {} does not reach; without `reached_workspaces_only` the run has every workspace's".format(file.short_path, other, workspace_name))
         for other, other_file in extras:
             if _overlaps(relative, other):
                 errors.append("{} and {} overlap in the project, at {} and {}".format(file.short_path, other_file.short_path, relative, other))
@@ -313,6 +314,7 @@ def _config(ctx, info, mode, extras, listing, outputs, locate):
         "outputs": outputs,
         "plugin": locate(ctx.file._plugin),
         "prefix": info.prefix,
+        "reachedWorkspacesOnly": not _whole(ctx, info),
         "script": ctx.attr.script,
         "store": (info.store if mode == "action" else info.store_rlocation),
         # The protocol variables a test's driver passes on, when Bazel sets them.
@@ -398,15 +400,15 @@ def _yarn_run_test_impl(ctx):
     ]
 
 _COMMON_ATTRS = {
-    "all_workspaces": attr.bool(
-        doc = "Whether the run's project has every workspace's `package.json` and the whole `yarn.lock`. Set it for a script that checks or lists the project's workspaces, reads the whole lockfile, or runs a workspace its own does not depend on: without it, such a script may not fail but pass, having checked less. By default the project has the manifests and the locked dependencies of the workspaces its own reaches, so that a change to another does not run the script again. A workspace whose directory holds another workspace's, as the root's does, always has every one, whatever this says.",
-    ),
     "ci": attr.bool(
         default = True,
         doc = "Whether `CI` is `true` in the script's environment, as it is by default; `False` leaves it unset.",
     ),
     "env": attr.string_dict(
         doc = "Variables added to the script's environment, which otherwise holds only what the run sets. Names the run, Yarn or Bazel's test protocol sets are refused: `BERRY_BIN_FOLDER`, `CI`, `HOME`, `INIT_CWD`, `LANG`, `NODE_OPTIONS`, `PROJECT_CWD`, `PWD`, `SHLVL`, `TMPDIR`, `TZ`, `BAZEL_TEST`, `JAVA_RUNFILES`, `XML_OUTPUT_FILE`, `TESTBRIDGE_TEST_ONLY`, every `TEST_*` variable of the Test Encyclopedia, `TEST_BINARY` and `TEST_UNUSED_RUNFILES_LOG_FILE`, and every name starting `COREPACK_`, `XDG_` or `npm_`, as written; `PATH` and every name starting `YARN_`, in any case.",
+    ),
+    "reached_workspaces_only": attr.bool(
+        doc = "Whether the run's project has only the `package.json` files and the locked dependencies of the workspaces its own reaches, so that a change to another does not run the script again. By default it has every workspace's `package.json` and the whole `yarn.lock`. With it, Yarn's commands that look for workspaces through the whole project, such as `yarn constraints` and `yarn workspaces list`, are refused, and the run fails. Nothing refuses a script or tool that finds the workspaces itself, by a glob over `package.json` files for example: it can pass having checked less, so do not set this for one. A workspace whose directory holds another workspace's, as the root's does, always has every one, whatever this says.",
     ),
     "script": attr.string(
         mandatory = True,

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:e532da769aab33cd6fc1da272e0ec7005e39243eb5536da45509b72e9690157c",
+  "pageVersion": "sha256:54270a550d2059dc021ef160c9cd748d9b55cac28f2279f35ac71ba1e38474a9",
   "claims": [
     {
       "id": "claim_982785d0fd074cf9afca2ef0e4673dd2",
@@ -411,22 +411,22 @@
       ]
     },
     {
-      "id": "claim_53051a263a114adaa212db58df61455a",
-      "statement": "yarn_run and yarn_run_test take all_workspaces, False by default, which gives a run every workspace's package.json and the whole yarn.lock.",
+      "id": "claim_cb74a17331b441a5aeac67320e9263c8",
+      "statement": "yarn_run and yarn_run_test take reached_workspaces_only, False by default, which gives a run only the package.json files and locked dependencies of the workspaces its own reaches, unless the directory of the run's workspace holds another workspace's.",
       "evidence": [
         {
-          "resource": "repo://yarn/private/run/run.bzl#L129-L144",
-          "version": "repo-lines-v1:sha256:17f1884d5b82fb6144777dcc0e7949f2fa28976e97b4411a4dfcd0bd8171728b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJjOTljYzhmYmRmMWYwM2NhOWQ1ZjZjZDRiNGZlNWI3YmI3NWEwYjFhZWQxZDU1NDMwZmRhNmM4YzE2NTNlYzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJiNzgwMGM2MjU1N2ExMjIzY2Q5OGE1MzljNjcxN2E1YmEzZGFhODVhMTEyNmUwMGU5ZGI1MjM5ZTBmZDAzN2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFmN2I3NGExNWI3NDM2ZjEyZTA0MDllYmVmZmEyN2RjMWU1ZGM4ZjU2ZDJhZTAzMzk1NmRiNjY4ZDNmMjVmNTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImEyYzc0MGE4ODg0ODhlZDA3NzJlYTEzZjUzMzFiN2M1YmE2OWY1MWVlMzUzMzUzZTBjNTE3ZWMzYTQ1NzFjZTgifQ"
+          "resource": "repo://yarn/private/run/run.bzl#L129-L145",
+          "version": "repo-lines-v1:sha256:4b24c82f063e733ae41ddb3c9c336cdd4107f719783a1320b7fd46ad776c1bec:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJjOTljYzhmYmRmMWYwM2NhOWQ1ZjZjZDRiNGZlNWI3YmI3NWEwYjFhZWQxZDU1NDMwZmRhNmM4YzE2NTNlYzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJiNzgwMGM2MjU1N2ExMjIzY2Q5OGE1MzljNjcxN2E1YmEzZGFhODVhMTEyNmUwMGU5ZGI1MjM5ZTBmZDAzN2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFmN2I3NGExNWI3NDM2ZjEyZTA0MDllYmVmZmEyN2RjMWU1ZGM4ZjU2ZDJhZTAzMzk1NmRiNjY4ZDNmMjVmNTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImEyYzc0MGE4ODg0ODhlZDA3NzJlYTEzZjUzMzFiN2M1YmE2OWY1MWVlMzUzMzUzZTBjNTE3ZWMzYTQ1NzFjZTgifQ"
         },
         {
-          "resource": "repo://yarn/private/run/run.bzl#L401-L403",
-          "version": "repo-lines-v1:sha256:2411f5709dd7411496185b31bc53edc2794d177f851ad01efef55c54f0a47f1c:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODFjMGE2ZDdlNjRkYjdiNWRkZmQ2YTFhOTViMmM0OWFlNTVmYjNmMDdlYzBlZmFiMTBhYjRkZmZlZGI3YTlhNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzAyYzQxNGI1NGNmODZkZmI0ZjkwZGZlN2Q3YmRiZmE2NjZiN2RkZGQzMmYxMjg2ZjIzMGE1YjUzMjQxODE4YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzcxMWZhYTI4ZDYwZmFmYmYyYWIxYWQ4ZTFhNDcxMDEzZTRkYWY3YmZhODJmNDQ0MTZmMzQ4NGE4NzBjZDQyZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTlhZmJiMDdkNDVmN2JmODg5ZGMyYmM4YTgzYTE2YTg5MzkyODIyZmRkNWE1NWY5YTQ1Y2RlNzJmNjEzZjRlNCJ9"
+          "resource": "repo://yarn/private/run/run.bzl#L410-L412",
+          "version": "repo-lines-v1:sha256:d427455a9cce250765804393b17f991ca82b2505d7725139f72f2f09eb4f1bea:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTdjYTk2M2ZjYjIzMDhmYTMzZTZhOTVlOTFiMmMxYWI3NzAyOGEyNjE2YTg1NTM1N2NkN2M3MTBlODUyNmM2OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzAyYzQxNGI1NGNmODZkZmI0ZjkwZGZlN2Q3YmRiZmE2NjZiN2RkZGQzMmYxMjg2ZjIzMGE1YjUzMjQxODE4YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjYxMTZlNmUxZDU5NzEzODM5OTY1MzcyZTEyODFjZTdlODc3ZDRkZDZkYjZkN2Y5MzE2NGJhZmQ1YTNkOTAyMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmU4MmZlMDcwMzYyZTkyMjcxNmExY2YwZGFmNjA3MTRjNDFkZTRjMzQ4MDEyZTM1OWUyMjU0MjViNjUxYmNkZiJ9"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-23T17:56:08.563Z"
+    "at": "2026-12-23T19:32:26.848Z"
   }
 }

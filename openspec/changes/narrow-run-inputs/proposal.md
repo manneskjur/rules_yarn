@@ -6,10 +6,10 @@ The install's own actions had a smaller fault of the same kind. The file an extr
 
 ## What Changes
 
-- **BREAKING** for a script that lists the project's workspaces or runs one its own does not depend on: a run's project has the `package.json` of the workspaces its own reaches, and a lockfile of those alone. A workspace reaches itself, the root, the workspaces enclosing one it reaches, those it or its packages depend on, and those holding a `link:` directory it links, as a run's files already followed; and now also the workspace whose `workspaces` declares one it reaches, without which Yarn would not have it in the project.
-- `yarn_run` and `yarn_run_test` gain `all_workspaces`, `False` by default, with which a run has every workspace's `package.json` and the whole `yarn.lock`, as before.
-- A workspace whose directory holds another's, the root included, always has every manifest and the whole lockfile. Its scripts are where a project keeps the checks of all its workspaces (`yarn dedupe --check`, a check of every manifest), and one given less would not fail but pass, having checked less. A script of another workspace that checks the whole project can still do that, so the attribute's documentation and the README say to set `all_workspaces` for it.
-- A run's extra input that is the `package.json` of a workspace it does not reach is refused, naming `all_workspaces`.
+- `yarn_run` and `yarn_run_test` gain `reached_workspaces_only`, `False` by default. With it, a run's project has the `package.json` of the workspaces its own reaches, and a lockfile of those alone. A workspace reaches itself, the root, the workspaces enclosing one it reaches, those it or its packages depend on, and those holding a `link:` directory it links, as a run's files already followed; and now also the workspace whose `workspaces` declares one it reaches, without which Yarn would not have it in the project. By default a run has every workspace's `package.json` and the whole `yarn.lock`, as before.
+- With it, the run's plugin refuses Yarn's commands that look for workspaces through the whole project (`constraints`, `dedupe`, `workspaces list` and `foreach`, `info --all` and the like), naming the attribute. The run then fails even if the script hides the refusal, as a pipe does.
+- A workspace whose directory holds another's, the root included, always has every manifest and the whole lockfile, whatever the attribute says. Its scripts are where a project keeps the checks of all its workspaces.
+- A run's extra input that is the `package.json` of a workspace it does not have is refused, naming the attribute.
 - An extraction's inputs are named after the package, and a copy's after the workspace.
 
 ## How
@@ -22,7 +22,12 @@ Rejected:
 - **An action that splits the lockfile.** Its outputs would be the same files, and it would need Yarn and the project again, which the install has already resolved.
 - **Leaving the root's `package.json` out, or passing only some of its fields.** Yarn reads its `workspaces` and `resolutions`, and a script may read any field.
 
-- **Narrowing every workspace unless told not to.** A consumer found two checks of its own that would have gone green having checked a part.
+- **Narrowing a run unless told not to.** A script that checks the whole project, given a part of it, passes having checked less: `yarn constraints` of a leaf workspace exited 0 where a workspace it does not reach broke a constraint, and nothing in the project shows Yarn that one is missing. So a consumer asks for it, a rule at a time, or in a macro of its own.
+- **An attribute of the install.** A script that needs every workspace would then need a second one, on its rule, to undo it.
+
+## Known limit: tools that find the workspaces themselves
+
+With the attribute, a script or tool that finds the workspaces by a glob over `package.json` files, from the root's `workspaces`, from `yarn.lock` or through `@yarnpkg/core` passes over those the run does not have. The run cannot tell such a tool from any other. Nor does it refuse a command of a Yarn that a tool starts with another `HOME`, where the run's settings are not. `yarn run a:b`, which looks for a script with a colon in its name in every workspace, looks in those the run has: it fails if none has it, but runs it if one does where in the whole project several do, which Yarn refuses as ambiguous. The README and the attribute's documentation say not to set it for one.
 
 ## Impact
 
@@ -30,7 +35,7 @@ Rejected:
 
 The lockfiles are written only for an install with `sources`, without which no script can run. There is one for every workspace, and a package's entry is in that of each workspace that reaches it. On a project of 79 workspaces with a lockfile of 1.4 MB, they came to 55.5 MB and were written in 1.5 seconds on an Apple silicon Mac. That counts those of the root and of workspaces that hold others, whose runs take the whole lockfile instead. Yarn resolved each of the 79 from its own lockfile and wrote the same bytes back.
 
-What still runs every script again, beside the scripts of the root and of workspaces that hold others, which run again for any manifest or lockfile change: a change to the root's `package.json` or to any other file of `sources` that belongs to the root, to a package the root depends on, to a setting the install carries from `.yarnrc.yml` other than the limits `pnpmInstallConcurrency` and `taskPoolConcurrency`, to Yarn, to Node.js, or to the ruleset's own run programs.
+What still runs a script with the attribute again, beside the scripts of workspaces that hold others, which run again for any manifest or lockfile change: a change to the root's `package.json` or to any other file of `sources` that belongs to the root, to a package the root depends on, to a setting the install carries from `.yarnrc.yml` other than the limits `pnpmInstallConcurrency` and `taskPoolConcurrency`, to Yarn, to Node.js, or to the ruleset's own run programs.
 
 ## Known limit: tests on Bazel 8.3.0
 
