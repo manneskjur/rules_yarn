@@ -30,7 +30,7 @@ Rejected:
 
 The lockfiles are written only for an install with `sources`, without which no script can run. There is one for every workspace, and a package's entry is in that of each workspace that reaches it. On a project of 79 workspaces with a lockfile of 1.4 MB, they came to 55.5 MB and were written in 1.5 seconds on an Apple silicon Mac. That counts those of the root and of workspaces that hold others, whose runs take the whole lockfile instead. Yarn resolved each of the 79 from its own lockfile and wrote the same bytes back.
 
-What still runs every script again, beside the scripts of the root and of workspaces that hold others, which run again for any manifest or lockfile change: a change to the root's `package.json` or to any other file of `sources` that belongs to the root, to a package the root depends on, to the settings the install carries from `.yarnrc.yml`, to Yarn, to Node.js, or to the ruleset's own run programs.
+What still runs every script again, beside the scripts of the root and of workspaces that hold others, which run again for any manifest or lockfile change: a change to the root's `package.json` or to any other file of `sources` that belongs to the root, to a package the root depends on, to a setting the install carries from `.yarnrc.yml` other than the limits `pnpmInstallConcurrency` and `taskPoolConcurrency`, to Yarn, to Node.js, or to the ruleset's own run programs.
 
 ## Known limit: tests on Bazel 8.3.0
 

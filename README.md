@@ -1141,8 +1141,7 @@ What it does not isolate, and known limits:
   True`; neither brings that workspace's files.
 - The root's `package.json`, and every other file of `sources` that belongs to
   the root, is an input of every run, so editing one runs them all again, as
-  does a change to `.yarnrc.yml` that the install carries. Each run resolves
-  its lockfile again inside Yarn.
+  does a change to a setting the install carries from `.yarnrc.yml`, other than the limits `pnpmInstallConcurrency` and `taskPoolConcurrency`. Each run resolves its lockfile again inside Yarn.
 - Yarn installs a package with peer dependencies once for all the workspaces
   that give it the same peers, in a directory named after one of them. A
   change to the dependencies of any workspace that uses the package, or
