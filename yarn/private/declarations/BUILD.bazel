@@ -1,0 +1,28 @@
+load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
+
+# The programs yarn_declarations runs, attribute defaults of the rule.
+exports_files(
+    [
+        "declarations.js",
+        "manifest.js",
+    ],
+    visibility = ["//tests:__subpackages__"],
+)
+
+bzl_library(
+    name = "declarations",
+    srcs = ["declarations.bzl"],
+    visibility = ["//yarn:__pkg__"],
+    deps = [
+        "//yarn:providers",
+        "//yarn/private/run",
+        "//yarn/private/run:info",
+    ],
+)
+
+# Every file of this package, for //:local_repository_files.
+filegroup(
+    name = "all_files",
+    srcs = glob(["*"]),
+    visibility = ["//:__subpackages__"],
+)

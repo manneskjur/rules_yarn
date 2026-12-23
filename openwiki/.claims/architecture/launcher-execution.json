@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:bf992fa8010ad0cee7cf02602c7be4246d36dfc9ba0253f2c530400aaf121bad",
+  "pageVersion": "sha256:274234d928a6f51c65be5094c232fe13fcc317d76caa60fe5a418f9a58eb4cd1",
   "claims": [
     {
       "id": "claim_ff16b035c46442ba9d7acbae41cd05f6",
@@ -83,11 +83,11 @@
       "statement": "yarn_run and yarn_run_test take, through `placed`, a map from a target to a project-relative path at which the script finds the one file or directory the target gives; analysis refuses a path that leaves the project, is under node_modules or .yarn, names yarn.lock or overlaps another file of the run.",
       "evidence": [
         {
-          "resource": "repo://yarn/private/run/run.bzl#L162-L172",
-          "version": "repo-lines-v1:sha256:d8064d2520336e05583b29162316ba6b25e84f52bcc3772aff13039eb5c38575:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIwMjIyODY1NjdhMDg2ODU3ZGI4NjMzNDQ2YmE3ZDEwOWMyZjVhOGVlNzQyZTVjYmQzYmUwZGZhNjZkYzA0NDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA0NjhkY2NkM2ZiNGFmYzc3OTJkNjAwNjJhMjUzMjQ2YjRiNDM3YTRjZGE0MDdmZTdiMmNmZjIxNTcxOGRiN2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYwZjZjYjQ3ODFmNDdjNWZmNmZkNTQ3ZWIyZTg4ZDcwZTBhYTBhZGUzYzA0Njk0ODM0NmE3ZTIzYTkzZmI0NzIifQ"
+          "resource": "repo://yarn/private/run/run.bzl#L171-L181",
+          "version": "repo-lines-v1:sha256:d8064d2520336e05583b29162316ba6b25e84f52bcc3772aff13039eb5c38575:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIwMjIyODY1NjdhMDg2ODU3ZGI4NjMzNDQ2YmE3ZDEwOWMyZjVhOGVlNzQyZTVjYmQzYmUwZGZhNjZkYzA0NDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBlOTRiNDRkYmQxMGIwYTVhOWY4NTczZWI4NjUyOWY3NDhiMGNhZWYyZjI2M2FjNGFhMjQ2Yzk0MTYzNzRhYjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUyN2U2OTUxNTlkNDlkZDU1Yjc2YTJiNjdiMTkwNmQ0NDVmOTI3NDI5OWI5ZmUyZTNiYmVjYmE5OGI3ZmIzYTkifQ"
         },
         {
-          "resource": "repo://yarn/private/run/run.bzl#L194-L213",
+          "resource": "repo://yarn/private/run/run.bzl#L211-L230",
           "version": "repo-lines-v1:sha256:99ea3f5743befe71c77c2d49ecf56a7ec2e8487e1cad216f135137231a3b338c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0MWIyZDBkMDA0ZjM4NjhmODFmNzgxODZiZmM4YTYyNWU1MjkxOTVlYjYwMzQ4MjkzNzdkZDlkMzA3ZTBjN2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYwNDI0MDhmMzk2ZjMyZmVhZjg3ZjQ0NzhiMzBhMmFmY2Q1NDVmNjg4NjE3NDczMTNlZTg5YzhlOWZlYTI0YjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkzNWNkNzJmNTc3ZjM2OWZkNDc2YzZhYWUzZDU4YmIwNWE4YmQ0ZTBlNzIyNTQwMWM1NWI1MGNjZDBkYjU1ZDIifQ"
         }
       ]
@@ -101,10 +101,40 @@
           "version": "repo-lines-v1:sha256:5a8d3e112fcfd36c7680d961b0a9f755127282980964997dfc19604f40cf7dd0:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ4YWE1NzMzMjFmZWI3MTY1OTljOTkzNWNiMWJhYjQ2ZWIwYzJlYTM4NGE4YjUwZDVhNTc5MTk5MTdiODJlMTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM0MWIyYWMzMTQ3ZGRkYWJhZjZhYjQ0NTRmZTU4OGFlOWQ0NDUzMWJhM2I4MWZmMzlhNWNiYThmMGYzNTE2MzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc3OTI2ZjA2NDY3NjE4M2MzZWMyMTY2ZTRhNjEzYTIxNjExYzUxNjdmZmNhY2I2ZTVjYmZjMWU2ZjgzODI4NjMifQ"
         }
       ]
+    },
+    {
+      "id": "claim_c49238b017704977986a28572ff94817",
+      "statement": "A dependent of yarn_declarations takes each dependency's declaration directory and projected package.json as inputs, and none of its sources.",
+      "evidence": [
+        {
+          "resource": "repo://yarn/private/declarations/declarations.bzl#L143-L160",
+          "version": "repo-lines-v1:sha256:d27d485b24b06a761387be2bad6b9eddd7f76bad5cdf5bcb19cf2279e9f31b77:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI5ODU5ZWJlZjE0MDljNTFjMzcyODY1OTZlNDAyZmVmYjYwYjhlNTEwM2I4NjVlY2E2YWI5NjlhNTM0MDRjOTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVjNjE4MTBmZDFmYmM2OTFhNzRkNzJhNjFkODA5ZWI2YjAzZWY5MDZmNjgzNWRkOTUxMDAwYmI5YmRhY2FiYmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjliMzBhNzUyNzI5N2RjYjE0NTA5N2FjMjEyM2ZhZjEwNjM0MzJmOGY4NjcyODYzNzVmMDgyNjk5YzAzMTZjMzAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_761d025f62a34b29b7f25cd9213915e7",
+      "statement": "The projected package.json keeps only the fields TypeScript resolves modules by and the names of dependencies, unless the rule was given the file.",
+      "evidence": [
+        {
+          "resource": "repo://yarn/private/declarations/manifest.js#L59-L68",
+          "version": "repo-lines-v1:sha256:22b692d2b3cbef9d9d533573e21befa360d2e020d4efb4693f62932777171e13:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlmMzliNmE4NTk5NWFiMTM2ZWI3ZDU4ZDA5MDdkN2IxNjdkOGQwMTdiNzkzNDVmOTFjOTNiODI0M2FlYTcwZjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcxODg3MGE4MDQwOWY4YzRjOTk0ODA3YWY4MjU5Y2MwNGJkMGM1Y2EyZTlmMWMzYjEzZGVmMTBiMTYyNzg2ZDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ3ZGI4YzQ0ZmNjZjUwZDJlMzVjMDZjZmNlMWQzZWVkNjc4NjhjMjZjZjcwZGU3ODg2MDdmYTkxZDhmODQzNjYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_9155ea17048940499ec2fc0d5ecc0e09",
+      "statement": "A declaration that names a file its dependents would not get fails the build.",
+      "evidence": [
+        {
+          "resource": "repo://yarn/private/declarations/declarations.js#L493-L598",
+          "version": "repo-lines-v1:sha256:32a2eed35bb87412f1f9548f93fcc90a4b713bf87b421ff1bed91e851e71c2bf:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA2LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJkZTQ0NmVhZjMxMDNlYTkwODFkMTRmN2RjOWQyYzRmMjhhNmI3MGViZWNjNzBjNmJjN2Y5NmU3YTdhNWVhMzAyIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJhNGQyMjg5MjQ2YmE5NTJhYTAxZDdlZjkxY2U2ZDM3MjU4NDM0YzFjMTdlNTE2ODJjOTA1YjJlNGExZmRmM2RkIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI2NTU3MGU5MzhhNzFiY2I2OGYxODZhOTViMTViODZhNmY4YzRjNjFmNTIwYjYyYTYxZjJiODIxYWQ2YThmYWE1In0"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-23T11:04:36.878Z"
+    "at": "2026-12-23T13:28:20.629Z"
   }
 }

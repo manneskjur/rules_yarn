@@ -1,0 +1,26 @@
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
+[
+    sh_test(
+        name = name,
+        size = "small",
+        srcs = ["//tests/install:node_test.sh"],
+        args = [
+            "$(rlocationpath @nodejs//:node_bin)",
+            "$(rlocationpath {}.js)".format(name),
+        ],
+        data = [
+            name + ".js",
+            "//yarn/private/declarations:declarations.js",
+            "//yarn/private/declarations:manifest.js",
+            "//yarn/private/run:driver.js",
+            "//yarn/private/run:plugin.cjs",
+            "@nodejs//:node_bin",
+        ],
+        deps = ["@bazel_tools//tools/bash/runfiles"],
+    )
+    for name in [
+        "declarations_test",
+        "manifest_test",
+    ]
+]

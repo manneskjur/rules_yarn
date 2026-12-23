@@ -1,11 +1,11 @@
 """Unit tests of the run rules' path functions."""
 
 load("@bazel_skylib//lib:unittest.bzl", "asserts", "unittest")
-load("//yarn/private/run:run.bzl", "owner")
+load("//yarn/private/run:run.bzl", "owner", "owners")
 
 def _owner_impl(ctx):
     env = unittest.begin(ctx)
-    workspaces = [".", "packages/a", "packages/A", "packages/b", "packages/b/nested"]
+    workspaces = owners([".", "packages/a", "packages/A", "packages/b", "packages/b/nested"])
     for path, expected in {
         "README.md": ".",
         "packages/B/x.txt": "packages/b",

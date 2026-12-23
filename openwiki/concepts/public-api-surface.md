@@ -5,7 +5,7 @@ description: What consumers of rules_yarn may depend on — the yarn_binary rule
 tags: [public-api, starlark, visibility, bzl-library, consumer-contract]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-21T10:56:35.641Z
+    at: 2026-12-23T13:28:20.629Z
 sources:
   - id: openwiki-source-e27756e3a61ff66626b48e05
     resource: repo://e2e/smoke/MODULE.bazel
@@ -27,7 +27,7 @@ sources:
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "codex", at: "2026-12-21T10:32:11.631Z" }
+generated: { by: "claude-code", at: "2026-12-23T13:28:20.629Z" }
 ---
 
 # Public API surface
@@ -45,6 +45,7 @@ loads its files under the module's name.
 | --- | --- | --- |
 | `@parkrevil_rules_yarn//yarn:defs.bzl` | `yarn_binary` | declares a runnable Yarn target in a `BUILD.bazel` file |
 | `@parkrevil_rules_yarn//yarn:defs.bzl` | `yarn_run`, `yarn_run_test` | runs a workspace package script as a build action or test |
+| `@parkrevil_rules_yarn//yarn:defs.bzl` | `yarn_declarations` | type-checks a workspace and gives its TypeScript declarations to the workspaces that depend on it |
 | `@parkrevil_rules_yarn//yarn:defs.bzl` | `yarn_production_archive` | prepares an offline Yarn closure as a deterministic dependency archive |
 | `@parkrevil_rules_yarn//yarn:extensions.bzl` | `yarn` | declares which Yarn version to fetch (`yarn.distribution`) and which projects to install (`yarn.install`), in `MODULE.bazel` |
 | `@parkrevil_rules_yarn//yarn:providers.bzl` | `YarnNodeModulesInfo` | reads an installed tree from a rule of its own |

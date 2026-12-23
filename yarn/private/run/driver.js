@@ -175,12 +175,13 @@ const STORE = "node_modules/.store/";
 // listing, `manifests` every workspace's package.json and `extras` the rule's
 // extra inputs, each by its project path; `store` the install's store
 // directory, or null when it installed nothing. The store is linked when the
-// listing names installed packages, each of which must be in it.
+// listing names installed packages, each of which must be in it. `lockfile` is
+// null for a tool that is not Yarn (../declarations/declarations.js).
 function buildProject({project, entries, manifests, lockfile, store, extras, locate, mode, workspaceName}) {
   fs.mkdirSync(project, {recursive: true});
   const manifestPaths = new Map(manifests.map(([relative, file]) => [relative, locate(file)]));
   for (const [relative, file] of manifestPaths) copyWritable(file, path.join(project, relative));
-  copyWritable(lockfile, path.join(project, "yarn.lock"));
+  if (lockfile !== null) copyWritable(lockfile, path.join(project, LOCKFILE));
   fs.mkdirSync(path.join(project, "node_modules"), {recursive: true});
   let reachesStore = false;
   for (const entry of entries) {
@@ -479,4 +480,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = {buildProject, checkOutputs, copyOutputs, homeSettings, readConfig, readListing, rlocation, run, runEnvironment, RunError};
+module.exports = {buildProject, checkOutputs, copyExtra, copyOutputs, copyWritable, homeSettings, readConfig, readListing, removeTree, rlocation, run, runEnvironment, RunError};

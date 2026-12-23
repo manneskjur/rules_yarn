@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:ba05452e1569b082fde36674072ed02e3159bcf991643218398e96ab819dde00",
+  "pageVersion": "sha256:ef40e9d4e767dc31e42401262efe89de6bdf709066cec2b41ce2ac28bd09e182",
   "claims": [
     {
       "id": "claim_1d0ab9af655c484f9776c3946e287216",
@@ -49,7 +49,7 @@
       "statement": "A consumer needs Bazel 8.3.0 or newer, which the ruleset declares so that an older Bazel is turned away while the module graph resolves rather than failing inside the ruleset.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1276-L1279",
+          "resource": "repo://README.md#L1355-L1358",
           "version": "repo-lines-v1:sha256:78328f97d53b620f8b9812ebcb7282e6a1a55befe087d39e22ae05563d0dc0cd:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzYyZGZjYWM1ZWU0OTUwZmJjN2RhYzM3ODlkZjcyNjc4OTg5ODJhMzQzMTY2OWM2NDI4MzczOWIxNGFkMTMxOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTY4M2IyNGRhNDU3MDRkNzI5NzFjZGMyY2VjOTM5M2M2ZTM1YTE5OTE5OWFmODcxOWYxZjI0MThjMmEzY2VlMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmJiYTE0YWUxMjViMmQ3M2UyODUzZDU5ZDA0MzZmODZlYzY0N2RmMjk1NDc0MDcyZmJkMTFlNTdkNTYwNDI0MSJ9"
         },
         {
@@ -88,11 +88,11 @@
     },
     {
       "id": "claim_b71461892fe248a0befee3982f750a4e",
-      "statement": "The ruleset exposes workspace package scripts and offline Yarn closures as Bazel actions.",
+      "statement": "The ruleset exposes workspace package scripts, workspaces' TypeScript declarations and offline Yarn closures as Bazel actions.",
       "evidence": [
         {
-          "resource": "repo://yarn/defs.bzl#L3-L4",
-          "version": "repo-lines-v1:sha256:2dc06ecf0ec8cfe70608f5a78a055f4c7bce11f6263a4a2474a756f116691650:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWY3MTAxMmNjYjQ4NDFkYjlmZGIwMjQ1Yzc1NTgxZGU3MjcyNGNkYzM1MDJhY2Y1NTNiYzI0ZmUzOTY0ZmZmZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTRlNjY0N2FhOWY5ZjZhNzZlNjNkNjk3MGU1YTQ2ZWQ3Y2Y5MzYxNWIzYjYzZGYzZmFkM2NmNThiYmRiYTE3NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjIsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjNjZjIyY2QwNzU2ZmYwYjU5YjIwYjY4MzM4ZTExOTkwYmI0ZDlhNzU4NTY3OGE3ZDlhMWFkMzExOTUwN2JlMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODZlNDNmZWQzNjNmZDY4ZjY4NTI1ZTQzMzljOTg4ZTdlOThmYzk0NDQwMjg1ODg5MmMzZjAxMTgxNjk5OGU0YSJ9"
+          "resource": "repo://yarn/defs.bzl#L3-L12",
+          "version": "repo-lines-v1:sha256:175d868ca717d9d2c762ac70b415c99491221e4364f821e59f0d817ec2aa99d4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVmNzEwMTJjY2I0ODQxZGI5ZmRiMDI0NWM3NTU4MWRlNzI3MjRjZGMzNTAyYWNmNTUzYmMyNGZlMzk2NGZmZmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFmOWU0YTAyN2ExYWRhMWRhMWEyMThmOTM2ZTVmNWYzNTIwN2I5YzllZDcwMDY2ZGFmMjc0NmVjYWE0MDYwNDQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjoyLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYzY2YyMmNkMDc1NmZmMGI1OWIyMGI2ODMzOGUxMTk5MGJiNGQ5YTc1ODU2NzhhN2Q5YTFhZDMxMTk1MDdiZTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
     },
@@ -109,6 +109,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-23T11:04:36.878Z"
+    "at": "2026-12-23T13:28:20.629Z"
   }
 }

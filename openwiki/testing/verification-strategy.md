@@ -5,7 +5,7 @@ description: The test layers that hold the ruleset's guarantees — Starlark uni
 tags: [testing, rules-testing, analysis-test, sh-test, e2e]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T08:54:40.747Z
+    at: 2026-12-23T13:28:20.629Z
 sources:
   - id: openwiki-source-a4bd6b79c62e34a3dbb09576
     resource: repo://.bazelignore

@@ -1073,6 +1073,67 @@ What it does not isolate, and known limits:
   `TMPDIR`; an output that embeds one of these (a source map's absolute
   path, a build tool's cache key) differs on every run too.
 
+## Compiling TypeScript declarations
+
+`yarn_declarations` type-checks one workspace with the TypeScript it resolves
+and gives its declarations as a directory. Workspaces it depends on take part
+through their own declarations, so an edit that leaves a workspace's
+declarations as they were — a function's body, a test — recompiles no
+dependent:
+
+```starlark
+# packages/app/BUILD.bazel
+load("@parkrevil_rules_yarn//yarn:defs.bzl", "yarn_declarations")
+
+TESTS = glob(["src/**/*.test.ts"])
+
+yarn_declarations(
+    name = "declarations",
+    srcs = glob(["src/**"], exclude = TESTS),
+    data = ["//:tsconfig.base.json"],  # what tsconfig.json extends
+    test_srcs = TESTS,
+    tsconfig = "//:tsconfig.json",
+    visibility = ["//visibility:public"],
+    workspace = "@npm//:packages/app/workspace",
+    deps = ["//packages/lib:declarations"],
+)
+```
+
+- **Resolution.** Imports resolve by package name through the links Yarn wrote.
+  A dependency's `package.json` may name TypeScript sources in `main`, `types`,
+  `typesVersions`, `exports` and `imports`; a dependent sees each such entry as
+  the declaration of that source. An import of a workspace missing from `deps`
+  fails. Dependencies' sources are not inputs; a `paths` entry that
+  names one finds its declaration. Of a `package.json`, only what TypeScript
+  resolves by is an input, unless the file is in `srcs` or `data`: list it when
+  a source imports it, and then every edit of it compiles again.
+- **What is compiled** is `srcs`, `test_srcs` and `globals`, whatever the
+  tsconfig includes or excludes. Tests may be outside `root_dir`, and need not
+  be what a declaration can describe; a second compilation, which emits
+  nothing, then checks them. The rule sets where and
+  what TypeScript emits and turns off `incremental`, `composite` and
+  `declarationMap`; every other option is the tsconfig's.
+- **What is given** is each source's declaration at its path in the workspace,
+  and the hand-written declarations and JSON of `srcs`; JSON that dependents
+  need not see belongs in `data`. A workspace whose `package.json` names
+  `dist/index.d.ts` sets `root_dir = "src"` and `out_dir = "dist"`: what is
+  under `src` is then given under `dist`, and the paths declarations and
+  `package.json` name it by are changed to match. The output is the same on
+  every machine: a declaration that would hold a path of the build, or refer
+  to a file a dependent does not get, fails it, as does a `node_modules`
+  directory above the one the build runs in.
+- **Globals.** A global that one workspace's hand-written declaration declares
+  is not seen by its dependents, as with a published package. Each that needs
+  it names the file in `globals`.
+- **Tests that import a dependent.** When a workspace's tests use a workspace
+  that depends on it, `deps` would be a cycle. Give the tests a target of their
+  own, with the same `srcs`, the tests as `test_srcs`, and that workspace in
+  `deps`; it takes `root_dir` and `out_dir` from the first target.
+
+To put the declarations where another tool expects them, give the target to
+`placed` of `yarn_run`: `{"//packages/app:declarations":
+"dist-types/packages/app"}`.
+
 ## Public API
 
 Each release attaches the API reference Bazel's `starlark_doc_extract`
@@ -1187,6 +1248,24 @@ The attributes of `yarn_run` but `outs`, `out_dirs` and `srcs`, with `data`
 for further inputs. Its `args` are the ones every test has: Bazel expands
 `$(location)` and Make variables in them and splits them as a shell would,
 and adds `--test_arg`s after them. The test's status is the script's.
+
+### `yarn_declarations` (rule)
+
+| Attribute | Default | Description |
+| --- | --- | --- |
+| `workspace` | required | The workspace's target, `@<install>//:<workspace>/workspace`, or `@<install>//:workspace` for the root. |
+| `tsconfig` | required | The TypeScript configuration, whose `compilerOptions` apply. |
+| `srcs` | `[]` | The workspace's sources, with the hand-written declarations and JSON among them, all given to dependents. |
+| `test_srcs` | `[]` | Sources type-checked with them, whose declarations are left out. |
+| `globals` | `[]` | Declaration files from anywhere in the project that declare globals or modules for this compilation. |
+| `data` | `[]` | Files `tsconfig` extends, and others a source reaches, at their paths in the project. |
+| `deps` | `[]` | The `yarn_declarations` of each workspace this one imports. |
+| `root_dir` | `""` | The directory of the workspace that `out_dir` stands for, as `rootDir`. |
+| `out_dir` | `""` | Where in the workspace the declarations belong. |
+| `javascript` | `False` | Whether to emit JavaScript too, in the `javascript` output group. |
+
+It provides `YarnDeclarationsInfo`, and its default output is the directory of
+declarations.
 
 ### `yarn_binary` (rule)
 

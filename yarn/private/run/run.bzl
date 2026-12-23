@@ -137,26 +137,35 @@ def _overlaps(a, b):
 def _folded(path):
     return path.lower()
 
+def owners(workspaces):
+    """What `owner` looks workspaces up in, made once for many paths.
+
+    Args:
+      workspaces: every workspace's project path.
+
+    Returns:
+      A dict from each path, and from it as `_folded` gives it, to itself. Two
+      workspaces may differ in case alone, where the disk allows it, so a
+      path as it is written comes before another's folded one.
+    """
+    return {_folded(w): w for w in workspaces} | {w: w for w in workspaces}
+
 def owner(relative, workspaces):
     """Finds the workspace a project path is in.
 
     Args:
       relative: the project path.
-      workspaces: every workspace's project path.
+      workspaces: what `owners` gives.
 
     Returns:
       The deepest workspace directory holding the path, or the root's, ".".
     """
-    by_name = {_folded(workspace): workspace for workspace in workspaces}
     segments = relative.split("/")
     for n in range(len(segments) - 1, 0, -1):
         directory = "/".join(segments[:n])
-
-        # Two workspaces may differ in case alone, where the disk allows it.
-        if directory in workspaces:
-            return directory
-        if _folded(directory) in by_name:
-            return by_name[_folded(directory)]
+        found = workspaces.get(directory) or workspaces.get(_folded(directory))
+        if found:
+            return found
     return "."
 
 def _refused_path(relative):
@@ -170,8 +179,16 @@ def _refused_path(relative):
         return "is a yarn.lock, or under a directory of that name: the project's only yarn.lock is the root's, from the install, and Yarn would take another's directory as the project root"
     return None
 
-def _extra_path(file, info):
-    """An extra input's project path, or an error message."""
+def extra_path(file, info):
+    """Finds an extra input's path in the project.
+
+    Args:
+      file: the input.
+      info: the workspace's `YarnRunWorkspaceInfo`.
+
+    Returns:
+      The path relative to the project and `None`, or `None` and what is wrong.
+    """
 
     # Label.repo_name, not the deprecated Label.workspace_name (Bazel 8.3.0,
     # src/main/java/com/google/devtools/build/lib/cmdline/Label.java).
@@ -265,7 +282,7 @@ def _check(ctx, info, extra_files, outputs, in_runfiles):
 
     located = []
     for file in extra_files:
-        relative, error = _extra_path(file, info)
+        relative, error = extra_path(file, info)
         if error:
             errors.append(error)
         else:
@@ -308,6 +325,7 @@ def _check(ctx, info, extra_files, outputs, in_runfiles):
         sources.append((relative, folded, source, checked_out))
         extras.append([relative, file])
 
+    lookup = owners(info.workspaces) if outputs else {}
     declared = []
     for path, attribute in outputs:
         segments = path.split("/")
@@ -322,7 +340,7 @@ def _check(ctx, info, extra_files, outputs, in_runfiles):
             errors.append("`{}` names {}, which names node_modules, package.json or yarn.lock".format(attribute, path))
             continue
         relative = ws_prefix + path
-        holder = owner(relative, info.workspaces)
+        holder = owner(relative, lookup)
         if holder != ws:
             errors.append("`{}` names {}, which is in workspace {}, not in {}".format(attribute, path, holder, workspace_name))
             continue
@@ -343,14 +361,24 @@ def _check(ctx, info, extra_files, outputs, in_runfiles):
         fail("{} cannot run a script of {}:\n  - {}".format(ctx.label, workspace_name, "\n  - ".join(errors)))
     return extras
 
-def _listing(ctx, info):
-    listing = ctx.actions.declare_file("_rules_yarn_run/{}/listing.jsonl".format(ctx.label.name))
+def write_listing(ctx, name, files):
+    """Declares a file listing part of an install's tree, as driver.js reads it.
+
+    Args:
+      ctx: the rule's context.
+      name: the listing's path in the rule's package.
+      files: a depset of the files listed.
+
+    Returns:
+      The listing, a `File`.
+    """
+    listing = ctx.actions.declare_file(name)
     args = ctx.actions.args()
     args.set_param_file_format("multiline")
 
     # The workspace's target is not flattened here: each entry is written
     # when the file is (Args.add_all with map_each, Bazel 9.2.0).
-    args.add_all(info.files, map_each = _listing_entry, expand_directories = False, allow_closure = False)
+    args.add_all(files, map_each = _listing_entry, expand_directories = False, allow_closure = False)
     ctx.actions.write(listing, args)
     return listing
 
@@ -414,7 +442,7 @@ def _yarn_run_impl(ctx):
     if not nodeinfo.node:
         fail("yarn_run requires a file-backed Node.js toolchain, but the resolved one only provides the host path \"{}\"".format(nodeinfo.node_path))
 
-    listing = _listing(ctx, info)
+    listing = write_listing(ctx, "_rules_yarn_run/{}/listing.jsonl".format(ctx.label.name), info.files)
     config = ctx.actions.declare_file("_rules_yarn_run/{}/config.json".format(ctx.label.name))
     ctx.actions.write(config, _config(ctx, info, "action", extras, listing, outputs, lambda file: file.path))
     ctx.actions.run(
@@ -438,7 +466,7 @@ def _yarn_run_impl(ctx):
 def _yarn_run_test_impl(ctx):
     info = ctx.attr.workspace[YarnRunWorkspaceInfo]
     extras = _check(ctx, info, ctx.files.data, [], in_runfiles = True)
-    listing = _listing(ctx, info)
+    listing = write_listing(ctx, "_rules_yarn_run/{}/listing.jsonl".format(ctx.label.name), info.files)
     config = ctx.actions.declare_file("_rules_yarn_run/{}/config.json".format(ctx.label.name))
     ctx.actions.write(config, _config(ctx, info, "test", extras, listing, [], lambda file: to_rlocation_path(ctx, file)))
 

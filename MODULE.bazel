@@ -87,6 +87,18 @@ filegroup(
 # ModuleFileGlobals.java (repo_rule_proxy).
 http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
 
+# The TypeScript //tests/integration:declarations_test compiles with, served by
+# its registry. https://registry.npmjs.org/typescript/5.6.3 publishes the
+# integrity. http_file's integrity is documented in Bazel 8.3.0's
+# tools/build_defs/repo/http.bzl.
+http_file(
+    name = "typescript_tarball",
+    dev_dependency = True,
+    downloaded_file_path = "typescript.tgz",
+    integrity = "sha512-hjcS1mhfuyi4WW8IWtjP7brDrG2cuDZukyrYrSauoXGNgx0S7zceP07adYkJycEr56BOUTNPzbInooiN3fn1qw==",
+    urls = ["https://registry.npmjs.org/typescript/-/typescript-5.6.3.tgz"],
+)
+
 # Debian's GNU Make packages need glibc 2.27, below the Node.js toolchain's floor.
 # https://packages.debian.org/bookworm/amd64/make/download
 http_file(

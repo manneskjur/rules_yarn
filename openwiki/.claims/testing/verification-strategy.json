@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:ae4230205becf1e6a0ded50d2f22922bda80d1a336e38ec9d2a06bfd29d1ecc4",
+  "pageVersion": "sha256:90fcac41672e3524d823f091c99f1e7e40f0d759623acfb2ad116c795cadd306",
   "claims": [
     {
       "id": "claim_80120293013247f8b2a4c96dba175e61",
@@ -293,7 +293,7 @@
       "statement": "Nested-Bazel tests are explicitly collected in the manual integration_tests suite.",
       "evidence": [
         {
-          "resource": "repo://tests/integration/BUILD.bazel#L219-L220",
+          "resource": "repo://tests/integration/BUILD.bazel#L251-L252",
           "version": "repo-lines-v1:sha256:628e3f815cdb432eccb974b99ad2be48f631fc78f51428f1aee5c9950d0ce69c:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYThiODI0ODliYjA4MjI5NWFlNTExZGJmMzNiZDEyMGM0YmNiYWE1YTU0ZDYxZWIzZmVjZjUzOGU1MDRiMzZmMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2MwYzU4NjliNWNiNjUzNTE0ZGM5YWFjNjlhMzE1M2IwM2I3NDIyZTY3OTBmMjdlMTkxNTQwOTNhOTQzMjdmNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2E3ZmM3YzgzMzM3NjgzYjQzNDY3MDE5OWVhN2NjMDNhNDhmMjEzNTI5NWY1YjMzM2NkNzAyYTc3YWZkOWI3MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDNlZTNiNjg3ODU3NTgyNzhmY2NlNDFiNDEwYzczYjliYzM3NjQ4MjEzNDU2NTlmYmY1ZDc5Yzg5NDY0MDU3NSJ9"
         }
       ]
@@ -311,6 +311,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-23T08:54:40.747Z"
+    "at": "2026-12-23T13:28:20.629Z"
   }
 }
