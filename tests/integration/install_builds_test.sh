@@ -62,7 +62,7 @@ edit "$ws/package.json" "(s) => s.replace('\"dependencies\"', '\"workspaces\": [
 mkdir -p "$ws/packages/w" || die "creating workspace w failed"
 printf '{"name": "w", "version": "1.0.0", "dependencies": {"native-user": "1.0.0"}}\n' >"$ws/packages/w/package.json"
 printf '\nexports_files(["packages/w/package.json"])\n\nfilegroup(\n    name = "sources",\n    srcs = ["package.json"] + glob(["packages/**"]),\n    visibility = ["//visibility:public"],\n)\n' >>"$ws/BUILD.bazel"
-edit "$ws/MODULE.bazel" "(s) => s.replace('    yarnrc = \"//:.yarnrc.yml\",\n', '    yarnrc = \"//:.yarnrc.yml\",\n    workspaces = [\"//:packages/w/package.json\"],\n    sources = \"//:sources\",\n')"
+edit "$ws/MODULE.bazel" "(s) => s.replace('    yarnrc = \"//:.yarnrc.yml\",\n', '    yarnrc = \"//:.yarnrc.yml\",\n    sources = \"//:sources\",\n')"
 grep -qF '"workspaces": ["packages/w"]' "$ws/package.json" && grep -qF 'sources = "//:sources",' "$ws/MODULE.bazel" || die "adding workspace w failed"
 lock && pin || fail_with "$last_log" "locking and pinning the project failed"
 

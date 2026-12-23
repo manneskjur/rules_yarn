@@ -357,8 +357,8 @@ edit "$ws/MODULE.bazel" "(s) => s
   .replace('lockfile = \"//:yarn.lock\"', 'lockfile = \"//proj:yarn.lock\"')
   .replace('package_json = \"//:package.json\"', 'package_json = \"//proj:package.json\"')
   .replace('pins = \"//:pins.json\"', 'pins = \"//proj:pins.json\"')
-  .replace('yarnrc = \"//:.yarnrc.yml\",', 'yarnrc = \"//proj:.yarnrc.yml\",\n    sources = \"//proj:sources\",\n    workspaces = [\"//proj/packages/a:package.json\", \"//proj/packages/b:package.json\", \"//proj/packages/c:package.json\"],')"
-grep -qF '//proj/packages/c:package.json' "$ws/MODULE.bazel" || die "pointing the install at proj/ failed"
+  .replace('yarnrc = \"//:.yarnrc.yml\",', 'yarnrc = \"//proj:.yarnrc.yml\",\n    sources = \"//proj:sources\",')"
+grep -qF 'sources = "//proj:sources",' "$ws/MODULE.bazel" || die "pointing the install at proj/ failed"
 
 last_log="$work/lock.log"
 b run //:yarn -- --cwd "$p" install --mode=update-lockfile >"$last_log" 2>&1 && pin \

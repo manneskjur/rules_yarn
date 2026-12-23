@@ -58,7 +58,7 @@ edit "$ws/MODULE.bazel" "(s) => s
   .replace('lockfile = \"//:yarn.lock\"', 'lockfile = \"//proj:yarn.lock\"')
   .replace('package_json = \"//:package.json\"', 'package_json = \"//proj:package.json\"')
   .replace('pins = \"//:pins.json\"', 'pins = \"//proj:pins.json\"')
-  .replace('yarnrc = \"//:.yarnrc.yml\",', 'yarnrc = \"//proj:.yarnrc.yml\",\n    workspaces = [\"//proj:packages/app/package.json\", \"//proj:packages/backend/package.json\"],\n    hoisted = True,')"
+  .replace('yarnrc = \"//:.yarnrc.yml\",', 'yarnrc = \"//proj:.yarnrc.yml\",\n    hoisted = True,')"
 grep -qF 'hoisted = True,' "$ws/MODULE.bazel" || die "pointing the install at proj/ failed"
 # One named Linux platform, whatever the host: the consumer's case, a macOS
 # host fetching for Linux executors, and Linux itself.

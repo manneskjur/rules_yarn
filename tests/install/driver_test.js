@@ -51,7 +51,7 @@ for (const [what, options, message] of [
   ["a package.json that is not JSON", {packageJson: "{"}, /package\.json cannot be read as JSON/],
   ["a cache key that is not a string", {lock: LOCK.replace("cacheKey: 10c0", "cacheKey:\n    toString: bad")}, /`__metadata\.cacheKey` is missing or not a string/],
   ["a packageManager that is not a string", {packageJson: '{"name": "root", "packageManager": {"toString": "bad"}}'}, /`packageManager` is not a string/],
-  ["a lockfile that is not YAML", {lock: '__metadata:\n  version: "10\n'}, /yarn\.lock cannot be read by Yarn/],
+  ["a lockfile that is not YAML", {lock: '__metadata:\n  version: "10\n'}, /Yarn cannot read the project: /],
   ["conditions that cannot be parsed", {
     packageJson: '{"name": "root", "optionalDependencies": {"p": "npm:1.0.0"}}',
     lock: LOCK.replace("  languageName: unknown", '  dependencies:\n    p: "npm:1.0.0"\n  dependenciesMeta:\n    p:\n      optional: true\n  languageName: unknown') + '\n"p@npm:1.0.0":\n  version: 1.0.0\n  resolution: "p@npm:1.0.0"\n  conditions: garbage\n  languageName: node\n  linkType: hard\n',

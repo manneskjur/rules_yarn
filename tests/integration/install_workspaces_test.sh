@@ -95,8 +95,8 @@ edit "$ws/MODULE.bazel" "(s) => s
   .replace('lockfile = \"//:yarn.lock\"', 'lockfile = \"//proj:yarn.lock\"')
   .replace('package_json = \"//:package.json\"', 'package_json = \"//proj:package.json\"')
   .replace('pins = \"//:pins.json\"', 'pins = \"//proj:pins.json\"')
-  .replace('yarnrc = \"//:.yarnrc.yml\",', 'yarnrc = \"//proj:.yarnrc.yml\",\n    workspaces = [\"//proj:packages/a/package.json\", \"//proj:packages/b/package.json\", \"//proj:packages/c/package.json\", \"//proj:packages/c/inner/package.json\", \"//proj:packages/d/package.json\", \"//proj:packages/e/package.json\"],')"
-grep -qF '//proj:packages/c/package.json' "$ws/MODULE.bazel" || die "pointing the install at proj/ failed"
+  .replace('yarnrc = \"//:.yarnrc.yml\",', 'yarnrc = \"//proj:.yarnrc.yml\",')"
+grep -qF 'yarnrc = "//proj:.yarnrc.yml",' "$ws/MODULE.bazel" || die "pointing the install at proj/ failed"
 
 last_log="$work/lock.log"
 b run //:yarn -- --cwd "$p" install --mode=update-lockfile >"$last_log" 2>&1 && pin \
@@ -224,5 +224,14 @@ edit "$ws/MODULE.bazel" "(s) => s.replaceAll('//proj:', '@proj//:') + 'bazel_dep
 b build @npm//:packages/a/workspace >"$work/build.log" 2>&1 \
   && [ "$("$node" -p 'const a = require(process.argv[1]); a.name + a.other()' "$(in_tree packages/a/index.js)")" = "ab" ]
 record $? "Project in another repository: its sources are copied and its workspaces linked"
+
+# A discovery error names the project's files by a placeholder, not by the
+# repository's path under the output base or the checkout's.
+cp "$p/packages/a/package.json" "$work/a.saved"
+printf '{"name": "a",\n' >"$p/packages/a/package.json"
+! b build @npm//:packages/a/workspace >"$work/build.log" 2>&1 && grep -F "when parsing" "$work/build.log" >"$work/message.txt" \
+  && grep -qF "when parsing <project>/packages/a/package.json" "$work/message.txt" && ! grep -qE "[ ('\"]/[A-Za-z]" "$work/message.txt"
+record $? "Project in another repository: a discovery error names no path of the host"
+cp "$work/a.saved" "$p/packages/a/package.json"
 
 consumer_finish
