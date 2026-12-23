@@ -737,8 +737,8 @@ it, from the pin file.
 
 `manifests` gives a manifest to use in place of a workspace's, to leave
 dependencies out of the archive. Any other difference from the project's own
-manifest, in a field [an install reads](#what-installs-again), fails the build.
-So does one in any field, where `plugin_inputs` names the workspace's
+manifest, in a field [an install reads](#what-installs-again) or one
+`manifest_fields` names, fails the build. So does one in any field, where `plugin_inputs` names the workspace's
 `package.json`: the project's plugins may read it.
 
 An archive or a [production closure](#production-closures)? Both are what
@@ -1330,7 +1330,7 @@ and adds `--test_arg`s after them. The test's status is the script's.
 | `workspaces` | `[]` | Workspaces to archive the dependencies of, by package name. Empty, all of them. |
 | `libc` | none | `glibc` or `musl`, required for a Linux target platform and refused for any other. |
 | `production` | `True` | Whether development dependencies are left out. |
-| `manifests` | `{}` | Manifests to use in place of the project's: a map from a target giving one file to the path of the `package.json` it replaces. In the fields an install reads, one may only leave dependencies out; in every field, for a workspace whose `package.json` is in `plugin_inputs`. |
+| `manifests` | `{}` | Manifests to use in place of the project's: a map from a target giving one file to the path of the `package.json` it replaces. In the fields an install reads and those in its `manifest_fields`, one may only leave dependencies out; in every field, for a workspace whose `package.json` is in `plugin_inputs`. |
 
 It gives one file, `<name>.tar.gz`.
 
