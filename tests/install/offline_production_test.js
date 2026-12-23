@@ -58,7 +58,7 @@ after(() => registry?.kill());
 let count = 0;
 // Archives with `changes` to the options the rule gives; what the archive holds.
 function archive(changes = {}) {
-  const output = path.join(root, `${count++}.tar.gz`);
+  const output = changes.output ?? path.join(root, `${count++}.tar.gz`);
   const options = {
     output, yarn: YARN_JS, tar: BSDTAR, plugin: PLUGIN, ...PLATFORM,
     settings: write(path.join(root, "settings.yml"), `npmRegistryServer: "${origin}"\nunsafeHttpWhitelist: ["127.0.0.1"]\n`),
@@ -70,7 +70,6 @@ function archive(changes = {}) {
   // As Bazel gives an action its inputs.
   for (const file of Object.values(options.project)) fs.chmodSync(file, 0o444);
   prepare(options);
-  assert.equal(fs.existsSync(`${output}.work`), false, "scratch is left beside the output");
   const lines = cp.execFileSync(BSDTAR, ["-tvf", output], {encoding: "utf8"}).trim().split("\n");
   return {output, listing: lines.join("\n"), files: lines.filter((l) => l.startsWith("-")).map((l) => l.replace(/^.* \.\//, ""))};
 }
@@ -95,6 +94,48 @@ test("an archive holds the focused workspace's dependencies as Yarn lays them ou
   assert.deepEqual([...new Set(files.map((f) => f.split("/")[1]))].sort(), ["by-libc", "by-libc-glibc", "prebuilt", "prebuilt-linux-arm64", "right"]);
   assert.match(archive({libc: "musl"}).listing, /node_modules\/by-libc-musl\//);
   assert.doesNotMatch(listing, /\.yarn-state|\.package-map/);
+});
+
+test("the dependencies are laid out in temporary space, never beside the output, and none of it is left, also when Yarn fails", () => {
+  const temporary = fs.mkdtempSync(path.join(root, "temporary-"));
+  const outputs = fs.mkdtempSync(path.join(root, "outputs-"));
+  const seen = path.join(root, "seen.json");
+  // The tar given, run once everything is laid out.
+  const tar = path.join(root, "tar.sh");
+  fs.writeFileSync(tar, `#!/bin/sh\n{ pwd -P; ls -A '${outputs}'; } >'${seen}'\nexec '${BSDTAR}' "$@"\n`, {mode: 0o755});
+  const before = process.env.TMPDIR;
+  process.env.TMPDIR = temporary;
+  try {
+    archive({output: path.join(outputs, "dependencies.tar.gz"), tar});
+    assert.deepEqual(fs.readdirSync(temporary), []);
+    const yarn = write(path.join(root, "failed.cjs"), 'require("node:fs").writeFileSync("laid-out", ""); process.exit(1);');
+    assert.throws(() => archive({yarn}), /Yarn could not lay out the dependencies/);
+  } finally {
+    if (before === undefined) delete process.env.TMPDIR;
+    else process.env.TMPDIR = before;
+  }
+  const [project, ...beside] = fs.readFileSync(seen, "utf8").trim().split("\n");
+  assert.ok(project.startsWith(`${temporary}/`), project);
+  assert.deepEqual(beside, []);
+  assert.deepEqual(fs.readdirSync(outputs), ["dependencies.tar.gz"]);
+  assert.deepEqual(fs.readdirSync(temporary), []);
+});
+
+test("two files, or two links, that share an inode, as a remote worker's file system may give two alike, are archived each as itself", () => {
+  const yarn = write(path.join(root, "linked.cjs"), `
+const fs = require("node:fs");
+fs.mkdirSync("node_modules/a", {recursive: true});
+fs.writeFileSync("node_modules/a/one", "same");
+fs.linkSync("node_modules/a/one", "node_modules/a/two");
+fs.symlinkSync("one", "node_modules/a/three");
+// Of the link itself, which fs.linkSync follows on macOS.
+require("node:child_process").execFileSync("/bin/ln", ["-P", "node_modules/a/three", "node_modules/a/four"]);
+if (fs.lstatSync("node_modules/a/three").ino !== fs.lstatSync("node_modules/a/four").ino) throw new Error("the links have an inode each");
+`);
+  const {listing, files} = archive({yarn});
+  assert.deepEqual(files, ["node_modules/a/one", "node_modules/a/two"], listing);
+  assert.match(listing, /^l.* \.\/node_modules\/a\/three -> one$/m);
+  assert.match(listing, /^l.* \.\/node_modules\/a\/four -> one$/m);
 });
 
 test("a Yarn ended by a signal is reported with the signal", () => {

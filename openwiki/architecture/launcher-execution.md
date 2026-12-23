@@ -6,10 +6,16 @@ tags: [rule, toolchain, runfiles, launcher, bazel-run]
 sources:
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
+  - id: openwiki-source-3d6f6e8fea0b39e970d5b634
+    resource: repo://tests/declarations/declarations_test.js
+  - id: openwiki-source-25f63b030c3f0e2fac6bb9a3
+    resource: repo://tests/integration/declarations_test.sh
   - id: openwiki-source-6584b7cfe049162746e781bb
     resource: repo://tests/integration/install_projection_test.sh
   - id: openwiki-source-9a6b944b8db33142d18aee3f
     resource: repo://tests/integration/run_inputs_test.sh
+  - id: openwiki-source-6bc84226c884c8e0b732d8ea
+    resource: repo://tests/integration/run_scripts_test.sh
   - id: openwiki-source-8a52f3cc97aa21919ea82129
     resource: repo://tests/launcher/launcher_test.sh
   - id: openwiki-source-fcdc68f3e44110f07c155369
@@ -22,6 +28,12 @@ sources:
     resource: repo://tests/run/plugin_test.js
   - id: openwiki-source-eb3dcfac0b874f311a6353ac
     resource: repo://tests/yarn_binary/yarn_binary_tests.bzl
+  - id: openwiki-source-7d7229657c986494ef010b00
+    resource: repo://yarn/private/declarations/declarations.bzl
+  - id: openwiki-source-9e17469963fc6c925c87da06
+    resource: repo://yarn/private/declarations/declarations.js
+  - id: openwiki-source-fb86be238b014b1623c55de4
+    resource: repo://yarn/private/declarations/manifest.js
   - id: openwiki-source-9e1e67b90ea3e259fedb1f39
     resource: repo://yarn/private/install/node_modules.bzl
   - id: openwiki-source-f25531ccc0e0de3ac109650a
@@ -40,10 +52,10 @@ sources:
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-c20b05d8b903795173b9a3b2
     resource: repo://yarn/private/yarn_binary.sh.tpl
-generated: { by: "claude-code", at: "2026-12-23T21:20:50.114Z" }
+generated: { by: "claude-code", at: "2026-12-23T21:29:07.771Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T21:20:50.114Z
+    at: 2026-12-23T21:29:07.771Z
 ---
 
 # Launcher and execution model
@@ -150,7 +162,28 @@ that mean something in the project root.
 For `yarn_run`, each declared output is copied out after the script succeeds.
 A missing output, or a symbolic link in one, fails the action. The rule has to
 be in the workspace's own package, so that a declared output's path is its
-path in the project.
+path in the project. An output whose path is there before the script runs is
+refused.
+
+Further inputs come in two ways. `srcs` (`data` for a test) puts an input at its
+own path in the project. `placed` puts a target's one file or directory at a
+path the rule names; the target may be of any package or repository, and the
+path need not exist in the checkout. Analysis refuses a path in `placed` that
+leaves the project, is under `node_modules` or `.yarn`, names `yarn.lock`, or
+overlaps another file of the run, an output, or the `package.json` of a workspace
+the run leaves out. It takes names that differ only
+in the case of ASCII letters for one name, except between checked-out files at
+their own paths. The driver asks the file system too. It refuses:
+
+- a path that is already in the project, under whatever spelling;
+- a path inside a `node_modules`, or inside a directory that is itself an
+  extra input;
+- a path that leads out of the project through a link.
+
+The actions name every file as an argument Bazel can map, so under
+`--experimental_output_paths=strip` and a sandboxed or remote strategy the
+result of one configuration is found in the cache for another. The flag is
+experimental, neither rule needs it, and it changes nothing for a test.
 
 ### What a run reaches
 
@@ -201,8 +234,9 @@ by the next build. A name the workspace
 does not have is refused at analysis. See [What installs
 again](dependency-installation.md#what-installs-again).
 
-An extra input that is the `package.json` of a workspace the run does not have
-is refused at analysis, naming `reached_workspaces_only`.
+An extra input at the path of the `package.json` of a workspace the run does not
+have is refused at analysis, naming `reached_workspaces_only`, whether it is there
+in the checkout or `placed` puts it there.
 
 The root's `package.json` and every other file of `sources` that belongs to the
 root are inputs of every run, with or without the attribute, so editing one runs every
@@ -228,6 +262,39 @@ Three things are not isolated:
 - The network is blocked only where Bazel's execution strategy can block it.
 - The scratch directory's path differs on every run, so an output that records
   it differs too.
+
+## Compiling declarations
+
+`yarn_declarations` type-checks one workspace and gives its TypeScript
+declarations as a directory. It runs no script and no Yarn. Its driver,
+`yarn/private/declarations/declarations.js`, builds the same kind of scratch
+project and runs the `tsc` of the TypeScript the workspace declares, or else the
+root's, over a configuration that extends the consumer's.
+
+A workspace it depends on is there as its declarations and a `package.json`
+whose entry points name them, not as its sources. So an edit that leaves a
+workspace's declarations as they were compiles no dependent again. Of a
+`package.json` only the fields TypeScript resolves modules by and the names of
+dependencies are kept, unless `srcs` or `data` holds the file.
+
+An import by name has to be declared twice over. The `package.json` of the
+workspace, or of one whose directory holds it, as the root's does, has to name
+the package, since only then does Yarn link it where TypeScript looks, unless
+the tsconfig's `paths` maps the name to the workspace's source. `deps` has to name the `yarn_declarations` of an imported
+workspace. An import that does resolve to a workspace `deps` leaves out, as
+through the root's link, is refused, naming both.
+
+TypeScript writes to a directory apart. Each output then goes to its place under
+`out_dir`, with the relative imports and references in it named from there. A
+declaration that would hold a path of the run, or name a file other than
+JavaScript that a dependent does not get, fails the build.
+
+Under `skipLibCheck` TypeScript takes a type it cannot find for `any` and says
+nothing. The driver therefore has TypeScript check declarations whatever the
+tsconfig says, and drops only the errors in files that are no workspace's own
+source or declaration, such as an npm package's. The declarations TypeScript
+writes are checked where a dependent compiles against them, so those of a
+workspace nothing depends on are never checked.
 
 ## Consequences
 
@@ -277,4 +344,7 @@ environment and the copying of outputs, `tests/run/plugin_test.js` compares the
 plugin with what the pinned Yarn does on its own, and
 `tests/integration/run_scripts_test.sh` runs both rules in a consumer.
 `tests/integration/run_inputs_test.sh` checks what a run's project holds and
-which changes run a script again.
+which changes run a script again. For
+declarations, `tests/declarations/` runs the driver with each TypeScript version
+it is tested with, and `tests/integration/declarations_test.sh` runs the rule in
+a consumer.

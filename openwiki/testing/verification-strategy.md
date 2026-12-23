@@ -16,6 +16,10 @@ sources:
     resource: repo://BUILD.bazel
   - id: openwiki-source-6baa3bd517a8e6434ec03836
     resource: repo://e2e/install/BUILD.bazel
+  - id: openwiki-source-bdd807df48d34cb61bbd3120
+    resource: repo://e2e/install/packages/app/BUILD.bazel
+  - id: openwiki-source-15239656e72a98e2bd60826d
+    resource: repo://e2e/install/packages/lib/BUILD.bazel
   - id: openwiki-source-9166404a3cbd4408b80101ce
     resource: repo://e2e/smoke/BUILD.bazel
   - id: openwiki-source-bf3f205da02e00511cb718fc
@@ -34,6 +38,8 @@ sources:
     resource: repo://tests/bcr/BUILD.bazel
   - id: openwiki-source-9396675ac7636781156cad60
     resource: repo://tests/bcr/MODULE.bazel
+  - id: openwiki-source-1f6f483145083e8eca432804
+    resource: repo://tests/declarations/BUILD.bazel
   - id: openwiki-source-a8aba4c9b8a07e5ed3cadfbc
     resource: repo://tests/docs/docs_test.js
   - id: openwiki-source-42fff598a74b8a8cf6e6de47
@@ -74,6 +80,8 @@ sources:
     resource: repo://tests/integration/BUILD.bazel
   - id: openwiki-source-93582a2f2259eee3ad262a36
     resource: repo://tests/integration/consumer.sh
+  - id: openwiki-source-25f63b030c3f0e2fac6bb9a3
+    resource: repo://tests/integration/declarations_test.sh
   - id: openwiki-source-d38c9b970d1bda57d9bd1209
     resource: repo://tests/integration/fixtures/cycle_probe.js
   - id: openwiki-source-bfe00a88896432bdfb87d372
@@ -112,10 +120,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-23T21:20:50.114Z" }
+generated: { by: "claude-code", at: "2026-12-23T21:29:07.771Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T21:20:50.114Z
+    at: 2026-12-23T21:29:07.771Z
 ---
 
 # Verification strategy
@@ -248,7 +256,15 @@ alone, which is the check the driver makes at every install.
 `tests/run/` does the same for package scripts. `driver_test` covers the scratch
 project, the environment and the outputs. `plugin_test` runs scripts through the
 pinned Yarn, with and without the ruleset's plugin, and requires the same
-environment, binaries, arguments, output and status.
+environment, binaries, arguments, output and status. `run_test`, in Starlark,
+checks which workspace a path is in, where names differ in case too.
+
+`tests/declarations/` covers `yarn_declarations`. `manifest_test` checks what a
+dependent is given of a `package.json`. `declarations_test` checks the driver's
+parts: the configuration, the names in a declaration, and the refusals, an
+import of a workspace that only a dependency brings among them. A
+`compile_<version>_test` for each of TypeScript 4.9.5, 5.6.3, 5.9.3, 6.0.3 and
+7.1.2 compiles with that release, in each module mode it has.
 
 `tests/install:yarn_behavior_test` measures Yarn rather than the ruleset: the
 seven things Yarn does on its own that the install's design rests on — the
@@ -296,9 +312,12 @@ place of the workspace's.
 
 Other tests there check that the targets of two workspaces hold exactly the
 packages and directories they reach, type-check the project with a root script
-through `yarn_run_test`, check that a root script sees every workspace, load a workspace's production dependencies from a copy
+through `yarn_run_test`, check that a script of the root and one of
+`packages/lib` see every workspace, run a root script that finds another
+workspace's build output where `placed` put it, load a workspace's production dependencies from a copy
 of its closure, and, on Linux, load a native module Bazel built.
-`yarn_production_archive` is built there too.
+`yarn_production_archive` is built there too, and one workspace's declarations
+from another's.
 
 `tests/bcr` is what the Bazel Central Registry's presubmit runs. It keeps no
 lockfile, because that presubmit resolves it under several Bazel versions. It
@@ -334,7 +353,7 @@ pattern without that module as a dependency:
 - the tests are `exclusive`, `manual` and `requires-network`, and the
   `integration_tests` suite that lists them is `manual` too, so neither the
   root's `//...` nor the release workflow runs them. CI runs the suite;
-- seven of them — `hoisted_test`, `install_projection_test`, `install_targets_test`,
+- eight of them — `declarations_test`, `hoisted_test`, `install_projection_test`, `install_targets_test`,
   `production_archive_test`, `production_test`, `run_inputs_test` and
   `run_scripts_test` — are
   also `no-sandbox`, because their cases run actions in the nested Bazel's own
@@ -355,7 +374,9 @@ directory holds one, or a file under the install's former configuration name. Th
 
 `tests/fixture_registry/fixture_registry.js` serves fixture packages it builds
 in memory — a scoped one, platform packages, one whose tarball holds a link —
-so no case depends on a public registry. The host is hostile: the nested
+so no case depends on a public registry. For `declarations_test` it also serves
+TypeScript 5.6.3's published tarball, which Bazel fetches by the integrity in
+`MODULE.bazel`. The host is hostile: the nested
 Bazel's home, the directory above its output root and the output root itself
 each hold a `.yarnrc.yml` pointing the registry at a closed port, and a file
 under the install's former configuration name that loads a marker plugin.
@@ -386,8 +407,9 @@ they wrote, so when a chain of them stops, the failing step's log is printed.
 | `production_test`, `production_refusals_test` | a closure compared with Yarn's own run; no install script run, a workspace's own or a package's; `production.bzl` agreeing with the provider; each refusal |
 | `production_archive_test` | one target built for three platforms; no source among its inputs; the same bytes in a second output base; the refusals |
 | `hoisted_test` | the hoisted layout compared with Yarn's own install; the same listing from two fetches; the refusals |
-| `run_scripts_test` | scripts run as actions and as tests: their environment, what they resolve, the test protocol, and the refusals |
-| `run_inputs_test` | which workspaces and lockfile entries a run's project holds, with and without `reached_workspaces_only` and for a workspace that holds others; that Yarn's whole-project commands see every workspace by default and are refused with it; which actions a change to another workspace, to a dependency or to the set of workspaces executes again |
+| `run_scripts_test` | scripts run as actions and as tests: their environment, what they resolve, inputs at the paths `placed` names, the test protocol, results taken from the cache in another compilation mode, and the refusals |
+| `run_inputs_test` | which workspaces and lockfile entries a run's project holds, with and without `reached_workspaces_only` and for a workspace that holds others; that Yarn's whole-project commands see every workspace by default and are refused with it; which actions a change to another workspace, to a dependency or to the set of workspaces executes again; the refusal of an input at the `package.json` of a workspace the run leaves out |
+| `declarations_test` | a chain of workspaces compiled each from its dependencies' declarations; which edits compile a dependent again; the same bytes in another output base and compilation mode; imports that must not resolve — a workspace `deps` leaves out, an npm package only another workspace names, and a workspace the importer's `package.json` does not name, in `deps` or not — and one the root names, which does; the refusals |
 
 On a filesystem that folds case Yarn itself cannot lay out the case-differing
 package, so it is left out there. The cycle case names the host's sandbox —
@@ -436,11 +458,12 @@ macOS:
 
 The two contract tables are the layer for code that has no Bazel target. Both
 hooks are shell scripts the harness runs, not things the build produces, so
-each has a plain test script naming every decision it is supposed to make —
-forty cases for the guard, fifty-six rows for the staleness gate, in both
-cases mostly refusals, because for a guard the dangerous mistake is clearing
-something it never checked. The staleness gate's table also injects failures
-into the commands the gate depends on, so a command that does its work and
+each has a plain test script naming every decision it is supposed to make, in
+both cases mostly refusals, because for a guard the dangerous mistake is
+clearing something it never checked. The guard's table runs it too against a
+`PATH` whose `realpath` lacks GNU's `-m`, as macOS's does, and in a repository
+reached through a symlink, so what only a Mac would show fails on every host.
+The staleness gate's table also injects failures into the commands the gate depends on, so a command that does its work and
 then fails is shown to be a refusal rather than a pass; the failing command
 is a checked-in wrapper, `tools/hooks/fixtures/failing_tool.sh`, told the
 real tool and one of four named moments to fail at.

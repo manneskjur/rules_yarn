@@ -65,19 +65,18 @@ function installTree() {
 
 function build(tree, overrides = {}) {
   const project = path.join(tmp("scratch"), "project");
-  driver.buildProject({
+  const directories = driver.buildProject({
     project,
     entries: driver.readListing(tree.listing, tree.prefix),
     manifests: tree.manifests,
     lockfile: tree.lockfile,
-    store: path.join(tree.root, "node_modules/.store"),
     extras: [],
     locate: (p) => p,
     mode: "action",
     workspaceName: "_main",
     ...overrides,
   });
-  return project;
+  return overrides.directories ? directories : project;
 }
 
 test("the project root holds every workspace's package.json, writable copies, Yarn's links as they are, and the store as its one link out", () => {
@@ -160,35 +159,47 @@ test("a yarn.lock among the workspace target's files is refused: the lockfile is
   assert.throws(() => build(tree), /yarn\.lock is among the workspace target's files/);
 });
 
-test("installed packages the listing names must be in the store, which must be given and exist", () => {
+test("the store is where the listing's installed packages are, which must be there, and in one", () => {
   const tree = installTree();
-  assert.throws(() => build(tree, {store: null}), /reaches installed packages, but the install gave no node_modules\/\.store/);
-  assert.throws(() => build(tree, {store: path.join(tree.root, "no-store")}), /node_modules\/\.store\/dep-npm-1\.0\.0-abc\/package is not in the store at .*no-store/);
+  const listed = (...entry) => ({...tree, listing: tree.listing + JSON.stringify(["store", ...entry]) + "\n"});
+  const x = tree.prefix + "node_modules/.store/x/package";
+  assert.throws(() => build(listed(x, path.join(tree.root, "node_modules/.store/x/package"))), /node_modules\/\.store\/x\/package is not in the store: there is no .*x\/package/);
+  assert.throws(() => build(listed(x, path.join(tree.root, "manifests"))), /node_modules\/\.store\/x\/package is at .*manifests, which is not its place in a store/);
+  write(path.join(tree.root, "other/x/package/index.js"), "");
+  assert.throws(() => build(listed(x, path.join(tree.root, "other/x/package"))), /is in the store at .*other, and others are in .*node_modules\/\.store/);
   tree.listing += JSON.stringify(["file", tree.prefix + "node_modules/.store/x/package/index.js", path.join(tree.root, "x")]) + "\n";
   assert.throws(() => build(tree), /node_modules\/\.store\/x\/package\/index\.js is a file in the store/);
 
   // A workspace that reaches no installed package has no store to link.
   const bare = installTree();
   bare.listing = bare.listing.split("\n").filter((line) => !line.includes('"store"') && !line.includes("node_modules/dep")).join("\n");
-  const project = build(bare, {store: null});
+  const project = build(bare);
   assert.ok(!fs.existsSync(path.join(project, "node_modules/.store")));
 });
 
 test("the mode is chosen by the variable the rule sets, never by arguments a test can be given", () => {
   const dir = tmp("config");
-  const action = path.join(dir, "action.json");
-  fs.writeFileSync(action, JSON.stringify({mode: "action"}));
+  const parameters = (name, ...lines) => {
+    fs.writeFileSync(path.join(dir, name), lines.map((line) => `${line}\n`).join(""));
+    return [`@${path.join(dir, name)}`, "--listing=l"];
+  };
+  const action = parameters("action", '{"mode": "action"}');
+  const isAction = {RULES_YARN_RUN_ACTION: "1"};
   fs.mkdirSync(path.join(dir, "runfiles/_main"), {recursive: true});
   fs.writeFileSync(path.join(dir, "runfiles/_main/test.json"), JSON.stringify({mode: "test"}));
   const testEnv = {RULES_YARN_RUN_CONFIG: "_main/test.json", RUNFILES_DIR: path.join(dir, "runfiles")};
 
-  assert.deepEqual(driver.readConfig([], {RULES_YARN_RUN_ACTION: action}), {config: {mode: "action"}, extraArgs: []});
-  // A test given `--action <file>` as its arguments stays a test, and passes them on to the script.
-  assert.deepEqual(driver.readConfig(["--action", action], testEnv), {config: {mode: "test"}, extraArgs: ["--action", action]});
-  assert.throws(() => driver.readConfig([], {...testEnv, RULES_YARN_RUN_ACTION: action}), /both RULES_YARN_RUN_ACTION and RULES_YARN_RUN_CONFIG are set/);
-  assert.throws(() => driver.readConfig(["--action", action], {}), /neither RULES_YARN_RUN_ACTION nor RULES_YARN_RUN_CONFIG is set/);
-  assert.throws(() => driver.readConfig(["x"], {RULES_YARN_RUN_ACTION: action}), /yarn_run's action takes no arguments/);
-  assert.throws(() => driver.readConfig([], {RULES_YARN_RUN_ACTION: path.join(dir, "runfiles/_main/test.json")}), /is for a test, not for yarn_run's action/);
+  assert.deepEqual(driver.readConfig(action, isAction), {config: {mode: "action", listing: "l", extras: [], outputs: []}, extraArgs: []});
+  const files = parameters("files", '{"mode": "action"}', "--file", "yarn", "y.js", "--placed", "extras", "a", "in/a", "--placed", "outs", "o", "out/o", "--placed", "outDirs", "d", "out/d", "--placed", "extras", "b", "in/b");
+  assert.deepEqual(driver.readConfig(files, isAction).config, {mode: "action", listing: "l", yarn: "y.js", extras: [["a", "in/a"], ["b", "in/b"]], outputs: [["o", "out/o", "file"], ["d", "out/d", "directory"]]});
+  // A test given an action's arguments as its own stays a test, and passes them on to the script.
+  assert.deepEqual(driver.readConfig(action, testEnv), {config: {mode: "test"}, extraArgs: action});
+  assert.throws(() => driver.readConfig(action, {...testEnv, ...isAction}), /both RULES_YARN_RUN_ACTION and RULES_YARN_RUN_CONFIG are set/);
+  assert.throws(() => driver.readConfig(action, {}), /neither RULES_YARN_RUN_ACTION nor RULES_YARN_RUN_CONFIG is set/);
+  for (const argv of [[], ["x"], [...action, "x"]]) assert.throws(() => driver.readConfig(argv, isAction), /an action's arguments are @<file> --listing=<file>, not/);
+  assert.throws(() => driver.readConfig(parameters("test", '{"mode": "test"}'), isAction), /are for a test, not for yarn_run's action/);
+  assert.throws(() => driver.readConfig(parameters("odd", '{"mode": "action"}', "x"), isAction), /holds "x" where a flag belongs/);
+  fs.writeFileSync(path.join(dir, "action.json"), '{"mode": "action"}');
   assert.throws(() => driver.readConfig([], {...testEnv, RULES_YARN_RUN_CONFIG: "../action.json"}), /is for an action, not for a test/);
 });
 
@@ -217,7 +228,7 @@ fs.writeFileSync(${JSON.stringify(seen)}, JSON.stringify({
   fs.writeFileSync(listing, mode === "action" ? tree.listing : "");
   const config = {
     mode, workspace: "packages/a", script: "s", args: ["x", "y z"], env: {}, ci: true, yarn, lockfile: tree.lockfile,
-    plugin: PLUGIN, yarnrc, manifests: tree.manifests, listing, prefix: tree.prefix, store: mode === "action" ? path.join(tree.root, "node_modules/.store") : null,
+    plugin: PLUGIN, yarnrc, manifests: tree.manifests, listing, prefix: tree.prefix,
     extras: [], outputs: [], workspaceName: "_main", reachedWorkspacesOnly: false, testProtocol: mode === "test" ? PASSED : [], ...extra,
   };
   assert.equal(driver.run(config, extraArgs), 0);
@@ -312,4 +323,95 @@ test("Yarn runs the plugin's command in the workspace's directory, naming the wo
 
 test("a run whose plugin is not there is refused before Yarn starts", () => {
   assert.throws(() => fakeRun("action", {plugin: path.join(tmp("none"), "plugin.cjs")}), /rules_yarn's run plugin is not at .*plugin\.cjs/);
+});
+
+test("an extra input whose path the file system already has is refused, however it is spelled", () => {
+  const tree = installTree();
+  const extra = path.join(tmp("extra"), "x");
+  write(extra, "x");
+  assert.throws(() => build(tree, {extras: [["packages/a/index.js", extra]]}), /packages\/a\/index\.js is already in the project/);
+  // Only where the file system takes both spellings for one file.
+  const insensitive = fs.existsSync(path.join(tree.root, "PACKAGE.json"));
+  const spelled = () => build(tree, {extras: [["packages/a/INDEX.js", extra]]});
+  if (insensitive) assert.throws(spelled, /packages\/a\/INDEX\.js is already in the project/);
+  else spelled();
+});
+
+test("two outputs that are one path to the file system are refused, naming both", () => {
+  const project = tmp("project");
+  write(path.join(project, "k.txt"), "x");
+  const outputs = ["k.txt", "\u212a.txt"].map((name, n) => [name, path.join(tmp("out"), String(n)), "file"]);
+  const expected = fs.existsSync(path.join(project, "\u212a.txt")) ? /k\.txt and \u212a\.txt are one path to this file system/ : /the script did not write \u212a\.txt/;
+  assert.throws(() => driver.copyOutputs(project, outputs, (p) => p), expected);
+  // One inside the other is copied out twice.
+  write(path.join(project, "k/x"), "x");
+  assert.throws(() => driver.copyOutputs(project, [["k", path.join(tmp("out"), "k"), "directory"], ["\u212a/x", path.join(tmp("out"), "x"), "file"]], (p) => p), fs.existsSync(path.join(project, "\u212a")) ? /k and \u212a\/x are one path to this file system, or one inside the other/ : /the script did not write \u212a\/x/);
+  // A path through a link the script made is a path of its own.
+  fs.symlinkSync("k", path.join(project, "latest"));
+  driver.copyOutputs(project, ["k/x", "latest/x"].map((name, n) => [name, path.join(tmp("out"), String(n)), "file"]), (p) => p);
+  // Unless both name the one link.
+  fs.symlinkSync("k", path.join(project, "link"));
+  assert.throws(() => driver.copyOutputs(project, ["link/x", "lin\u212a/x"].map((name, n) => [name, path.join(tmp("out"), String(n)), "file"]), (p) => p), fs.existsSync(path.join(project, "lin\u212a")) ? /link\/x and lin\u212a\/x are one path/ : /the script did not write lin\u212a\/x/);
+  // Two links to one file are two outputs.
+  fs.linkSync(path.join(project, "k.txt"), path.join(project, "l.txt"));
+  driver.copyOutputs(project, ["k.txt", "l.txt"].map((name) => [name, path.join(tmp("out"), name), "file"]), (p) => p);
+});
+test("an extra input inside a directory another one placed is refused in either order, however it is spelled", () => {
+  const extra = tmp("extra");
+  write(path.join(extra, "site/index.html"), "x");
+  const site = path.join(extra, "site");
+  const file = path.join(site, "index.html");
+  assert.throws(() => build(installTree(), {extras: [["embedded/site", site], ["embedded/site/sub/extra.html", file]]}), /embedded\/site\/sub\/extra\.html is inside embedded\/site, a directory that is an input itself/);
+  assert.throws(() => build(installTree(), {extras: [["embedded/site/extra.html", file], ["embedded/site", site]]}), /embedded\/site is already in the project/);
+  // The Kelvin sign, which no analysis takes for a k; some file systems do.
+  const tree = installTree();
+  write(path.join(tree.root, "k"), "");
+  const insensitive = fs.existsSync(path.join(tree.root, "\u212a"));
+  const spelled = () => build(installTree(), {extras: [["embedded/kit", site], ["embedded/\u212ait/extra.html", file]]});
+  if (insensitive) assert.throws(spelled, /is inside embedded\/kit, a directory that is an input itself/);
+  else spelled();
+  // Nor may an output be inside one, or an input or output be in node_modules,
+  // there yet or not, which the long s spells on some file systems.
+  const written = (relative, extras) => {
+    const scratch = path.join(tmp("scratch"), "project");
+    const directories = build(installTree(), {project: scratch, extras, directories: true});
+    driver.checkOutputs(scratch, [[relative]], directories);
+  };
+  const outputInside = () => written("embedded/\u212ait/new.txt", [["embedded/kit", site]]);
+  if (insensitive) assert.throws(outputInside, /new\.txt is inside embedded\/kit, a directory that is an input itself/);
+  else outputInside();
+  for (const relative of ["node_module\u017f/new.txt", "packages/a/node_module\u017f/new.txt", "packages/b/node_module\u017f/new.txt", "packages/b/node_module\u017f"]) {
+    for (const each of [() => written(relative, []), () => written("x", [[relative, file]])]) assert.throws(each, /node_module\u017f(\/new\.txt)? is, or is under, a node_modules directory/);
+  }
+  // Beside it is no conflict.
+  build(installTree(), {extras: [["embedded/site", site], ["embedded/other/extra.html", file]]});
+});
+test("an extra input whose path leads out of the project through a link is refused, and nothing is written there", () => {
+  const tree = installTree();
+  const extra = path.join(tmp("extra"), "x");
+  write(extra, "x");
+  assert.throws(() => build(tree, {extras: [["node_modules/.store/new/x", extra]]}), /node_modules\/\.store\/new\/x leads out of the project/);
+  assert.ok(!fs.existsSync(path.join(tree.root, "node_modules/.store/new")));
+});
+
+test("an extra input that is a link to nothing is refused, naming it", () => {
+  const link = path.join(tmp("extra"), "link");
+  fs.symlinkSync("nowhere", link);
+  assert.throws(() => build(installTree(), {extras: [["packages/a/x", link]]}), /extra input for packages\/a\/x cannot be read: .*ENOENT/);
+});
+
+test("an extra input below a path that is a file is refused, naming it", () => {
+  const extra = path.join(tmp("extra"), "x");
+  write(extra, "x");
+  assert.throws(() => build(installTree(), {extras: [["packages/a/index.js/x", extra]]}), /packages\/a\/index\.js\/x is below packages\/a\/index\.js, which is a file/);
+});
+
+test("a yarn.lock inside an extra input is refused in any case", () => {
+  const extra = tmp("extra");
+  write(path.join(extra, "Yarn.lock"), "");
+  assert.throws(() => build(installTree(), {extras: [["packages/a/gen", extra]]}), /packages\/a\/gen\/Yarn\.lock is a yarn\.lock inside an extra input/);
+});
+
+test("an output that is there before the script runs is refused, however it is spelled", () => {
+  assert.throws(() => fakeRun("action", {outputs: [["packages/a/index.js", "/nowhere", "file"]]}), /packages\/a\/index\.js is already in the project/);
 });

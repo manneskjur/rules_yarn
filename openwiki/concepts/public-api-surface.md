@@ -24,6 +24,8 @@ sources:
     resource: repo://yarn/extensions.bzl
   - id: openwiki-source-389aae0621c075486ee3c083
     resource: repo://yarn/private/BUILD.bazel
+  - id: openwiki-source-84f28670506832edf86737fb
+    resource: repo://yarn/private/declarations/BUILD.bazel
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
   - id: openwiki-source-5e468f7d2c202d45c6c999ba
@@ -56,15 +58,15 @@ sources:
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-23T21:20:50.114Z" }
+generated: { by: "claude-code", at: "2026-12-23T21:29:07.771Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T21:20:50.114Z
+    at: 2026-12-23T21:29:07.771Z
 ---
 
 # Public API surface
 
-The ruleset exposes four rules, one module extension, three providers, and the
+The ruleset exposes five rules, one module extension, four providers, and the
 repositories the extension creates. Everything else is an implementation
 detail, and Bazel's visibility rules enforce most of that boundary.
 
@@ -78,12 +80,14 @@ loads its files under the module's name.
 | Entry point | Symbol | What a consumer does with it |
 | --- | --- | --- |
 | `@parkrevil_rules_yarn//yarn:defs.bzl` | `yarn_binary` | declares a runnable Yarn target in a `BUILD.bazel` file |
-| `@parkrevil_rules_yarn//yarn:defs.bzl` | `yarn_run`, `yarn_run_test` | runs a workspace's `package.json` script as a build action or a test; `reached_workspaces_only = True` leaves the workspaces its own does not reach out of the run |
+| `@parkrevil_rules_yarn//yarn:defs.bzl` | `yarn_run`, `yarn_run_test` | runs a workspace's `package.json` script as a build action or a test; `placed` gives it a file or directory at a chosen path; `reached_workspaces_only = True` leaves the workspaces its own does not reach out of the run |
+| `@parkrevil_rules_yarn//yarn:defs.bzl` | `yarn_declarations` | type-checks a workspace and gives its TypeScript declarations to the workspaces that depend on it |
 | `@parkrevil_rules_yarn//yarn:defs.bzl` | `yarn_production_archive` | builds one `.tar.gz` of the `node_modules` directories for a target platform |
 | `@parkrevil_rules_yarn//yarn:extensions.bzl` | `yarn` | declares which Yarn version to fetch (`yarn.distribution`) and which projects to install (`yarn.install`), in `MODULE.bazel` |
 | `@parkrevil_rules_yarn//yarn:providers.bzl` | `YarnNodeModulesInfo` | reads an installed tree from a rule of its own |
 | `@parkrevil_rules_yarn//yarn:providers.bzl` | `YarnProductionInfo` | reads a workspace's production closure |
 | `@parkrevil_rules_yarn//yarn:providers.bzl` | `YarnHoistedInfo` | reads the whole project's hoisted layout |
+| `@parkrevil_rules_yarn//yarn:providers.bzl` | `YarnDeclarationsInfo` | reads a workspace's TypeScript declarations |
 | a distribution repository | `@yarn` | the label passed to `yarn_binary`'s `yarn` attribute |
 | an install repository | `@<name>//:node_modules` | the installed tree as artifacts, carrying `YarnNodeModulesInfo` |
 | an install's pin repository | `@<name>_pin//:pin` | the command that writes the pin file, in a repository of its own that depends on no pinned file |
@@ -138,8 +142,8 @@ Three mechanisms keep `yarn/private/` private, and they operate at different
 layers:
 
 - **Load visibility.** The private `.bzl` files that only the ruleset loads
-  declare `visibility` for `//yarn/...`, and those in `yarn/private` itself for
-  `//tests/...` too. Bazel enforces this by default; a package outside those
+  declare `visibility` for `//yarn/...`, and those in `yarn/private` itself and
+  `run/run.bzl` for `//tests/...` too. Bazel enforces this by default; a package outside those
   patterns that tries to load one fails during loading with a `.bzl` load
   visibility violation, not at analysis or run time. `native/native.bzl` is
   narrower: only its own package may load it. Three files declare none:
@@ -178,7 +182,7 @@ still refused.
 
 Each public file has a matching `bzl_library` target declaring its transitive
 `.bzl` dependencies — `defs` depends on the private libraries of `yarn_binary`,
-the two script rules and the production archive, `extensions` on the private
+the two script rules, the declarations rule and the production archive, `extensions` on the private
 extension library, which in turn depends on the repository and version
 libraries and on those of the four repository rules an install uses;
 `providers` has no dependencies. These targets are publicly visible and exist so downstream

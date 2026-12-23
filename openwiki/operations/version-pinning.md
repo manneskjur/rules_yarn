@@ -42,10 +42,10 @@ sources:
     resource: repo://yarn/private/run/plugin.cjs
   - id: openwiki-source-847ceba95f7fcfa239c5f25b
     resource: repo://yarn/private/versions.bzl
-generated: { by: "claude-code", at: "2026-12-23T20:40:17.587Z" }
+generated: { by: "claude-code", at: "2026-12-23T21:29:07.771Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T20:40:17.587Z
+    at: 2026-12-23T21:29:07.771Z
 ---
 
 # Version pinning and lockfiles
@@ -58,7 +58,7 @@ are few enough to list.
 
 | File | Pins |
 | --- | --- |
-| `MODULE.bazel` | Bazel module dependencies and their versions; js-yaml 4.3.0, by URL and the npm registry's integrity, which `yarn.install` reads YAML with; the Node.js version used for development and the Yarn version used by the ruleset's own tests; the Bazel 9.2.0 and 8.3.0 binaries the nested-Bazel tests run, one per platform by SHA-256 |
+| `MODULE.bazel` | Bazel module dependencies and their versions; js-yaml 4.3.0, by URL and the npm registry's integrity, which `yarn.install` reads YAML with; the Node.js version used for development and the Yarn version used by the ruleset's own tests; the Bazel 9.2.0 and 8.3.0 binaries the nested-Bazel tests run, one per platform by SHA-256; the TypeScript releases the declarations tests compile with, by the npm registry's integrity |
 | `MODULE.bazel.lock` | the resolved graph and the registry file hashes behind it |
 | `.bazelversion` | the Bazel release |
 | `yarn/private/versions.bzl` | every Yarn version the ruleset can fetch, with its integrity digest |
@@ -164,10 +164,16 @@ the tests are `manual`, so a root `//...` does not fetch either binary.
 ## Development-only pins
 
 The Node.js toolchain registration, the test-only Yarn distribution, the
-testing framework and the Bazel binaries above are all
+testing framework, the Bazel binaries above and the TypeScript releases below are all
 declared as development dependencies of the root module: they are needed to build and test the ruleset,
 not to consume it. A consumer supplies its own Node.js toolchain and declares its
 own Yarn version.
+
+`yarn_declarations` is tested with TypeScript 4.9.5, 5.6.3, 5.9.3, 6.0.3 and
+7.1.2, each an `http_archive`. TypeScript 7's compiler is a program for each
+platform, so four more archives hold it. 5.6.3's tarball is also fetched as a
+file, which the nested-Bazel test serves from its registry. A consumer's
+declarations are compiled with the TypeScript of its own lockfile.
 
 Some declarations are not development-only, because `yarn.install` needs them
 in a consumer's build. Every install needs three: the four per-platform Node.js repositories of

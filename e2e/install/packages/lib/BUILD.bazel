@@ -1,4 +1,4 @@
-load("@parkrevil_rules_yarn//yarn:defs.bzl", "yarn_run_test")
+load("@parkrevil_rules_yarn//yarn:defs.bzl", "yarn_declarations", "yarn_run_test")
 
 # This workspace's files, for the root's `sources`.
 filegroup(
@@ -8,6 +8,15 @@ filegroup(
         exclude = ["BUILD.bazel"],
     ),
     visibility = ["//:__pkg__"],
+)
+
+# This workspace's TypeScript declarations, for the workspaces that import it.
+yarn_declarations(
+    name = "declarations",
+    srcs = ["x.ts"],
+    tsconfig = "//:tsconfig.json",
+    visibility = ["//:__pkg__"],
+    workspace = "@npm//:packages/lib/workspace",
 )
 
 # A script that goes through every workspace of the project, app included, which

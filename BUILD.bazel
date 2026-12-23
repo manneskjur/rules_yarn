@@ -16,6 +16,7 @@ filegroup(
         "MODULE.bazel",
         "//yarn:all_files",
         "//yarn/private:all_files",
+        "//yarn/private/declarations:all_files",
         "//yarn/private/install:all_files",
         "//yarn/private/native:all_files",
         "//yarn/private/run:all_files",

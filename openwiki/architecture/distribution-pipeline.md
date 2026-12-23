@@ -16,10 +16,10 @@ sources:
     resource: repo://yarn/private/repositories.bzl
   - id: openwiki-source-847ceba95f7fcfa239c5f25b
     resource: repo://yarn/private/versions.bzl
-generated: { by: "claude-code", at: "2026-12-23T20:40:17.587Z" }
+generated: { by: "claude-code", at: "2026-12-23T21:29:07.771Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T21:20:50.114Z
+    at: 2026-12-23T21:29:07.771Z
 ---
 
 # Yarn distribution pipeline

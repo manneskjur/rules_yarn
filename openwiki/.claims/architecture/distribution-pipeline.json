@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:329a3883599c73875900da36705ae7f0af5bbaa9f99686d3e05b16dddf57b3cb",
+  "pageVersion": "sha256:521842af8d5585f68ca65c8db2b4c4ab6af3587d6934ba6c7ce03faa019def4e",
   "claims": [
     {
       "id": "claim_14acd4982a1f40faa11864fff84f7705",
@@ -209,7 +209,7 @@
       ]
     },
     {
-      "id": "claim_0da991c713d141f197904d13716ab54d",
+      "id": "claim_76f8d0c19fa243109692b2373ff8c663",
       "statement": "Each install has a repository named <name>___project, which the extension creates beside the install's and its pin repository.",
       "evidence": [
         {
@@ -225,6 +225,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-23T21:20:50.114Z"
+    "at": "2026-12-23T21:29:07.771Z"
   }
 }

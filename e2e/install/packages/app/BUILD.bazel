@@ -30,6 +30,7 @@ yarn_run(
     name = "build",
     out_dirs = ["dist"],
     script = "build",
+    visibility = ["//:__pkg__"],
     workspace = "@npm//:packages/app/workspace",
 )
 
