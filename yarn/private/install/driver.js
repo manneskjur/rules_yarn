@@ -345,7 +345,7 @@ function workspaces(config) {
     encoding: "utf8",
     maxBuffer: 1 << 30,
   });
-  const yarnOutput = outputOf(result);
+  const yarnOutput = outputOf(result, null);
   try {
     if (result.status !== 0) throw new Error(`Yarn could not read the project's workspaces:\n${yarnOutput}`);
     const discovered = pluginOutput(output, "list of workspaces", yarnOutput);
@@ -385,7 +385,7 @@ function plugins(config) {
     encoding: "utf8",
     maxBuffer: 1 << 30,
   });
-  const yarnOutput = outputOf(result);
+  const yarnOutput = outputOf(result, null);
   try {
     if (result.status !== 0) throw new Error(`Yarn could not read the project's plugins:\n${yarnOutput}`);
     const read = pluginOutput(output, "list of plugins", yarnOutput);
@@ -655,7 +655,10 @@ function installSettings({loopback, architectures, plugin, layout, verifyLinks, 
 // What a run of Yarn printed, and what ended it when Yarn did not: a system
 // out of memory kills Yarn with a signal, and Yarn then says nothing. A limit
 // left out of the carried settings (yarnrc.js) may be why, so it is told again.
-function outputOf({stdout, stderr, error, signal}, carried = null) {
+// `carried` is those settings, or null where none are carried; every caller
+// says which, so that none leaves the notice out by forgetting it.
+function outputOf({stdout, stderr, error, signal}, carried) {
+  if (carried === undefined) throw new Error("outputOf needs `carried`, the carried settings or null");
   const printed = `${stdout ?? ""}${stderr ?? ""}${error ? error.message : ""}`;
   if (!signal) return printed;
   return `${printed}${printed === "" || printed.endsWith("\n") ? "" : "\n"}${[`Yarn was ended by ${signal}`, ...(carried?.notices ?? [])].join("\n")}`;

@@ -139,8 +139,8 @@ function scratchYarn(yarn, plugin, what, args, setup) {
 
 // What rules_yarn's plugin wrote to `output` for `what`, its errors thrown.
 function pluginOutput(output, what, result) {
-  if (result.status !== 0) throw new Error(`Yarn could not ${what}:\n${driver.outputOf(result)}`);
-  if (!fs.existsSync(output)) throw new Error(`rules_yarn's Yarn plugin did not ${what}, so Yarn did not run it:\n${driver.outputOf(result)}`);
+  if (result.status !== 0) throw new Error(`Yarn could not ${what}:\n${driver.outputOf(result, null)}`);
+  if (!fs.existsSync(output)) throw new Error(`rules_yarn's Yarn plugin did not ${what}, so Yarn did not run it:\n${driver.outputOf(result, null)}`);
   const read = JSON.parse(fs.readFileSync(output, "utf8"));
   if (read.version !== OUTPUT_VERSION) throw new Error(`what rules_yarn's Yarn plugin wrote to ${what} is not of version ${OUTPUT_VERSION}`);
   if (read.errors.length > 0) throw new Error(read.errors.join("\n"));

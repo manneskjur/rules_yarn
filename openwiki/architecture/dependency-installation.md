@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts â
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T16:41:50.557Z
+    at: 2026-12-23T17:43:20.770Z
 sources:
   - id: openwiki-source-6baa3bd517a8e6434ec03836
     resource: repo://e2e/install/BUILD.bazel
@@ -51,6 +51,8 @@ sources:
     resource: repo://tests/install/yarnrc_test.js
   - id: openwiki-source-ca84f08526069556e5f272aa
     resource: repo://tests/install/yarnrc_yarn_test.js
+  - id: openwiki-source-dbc74d28193fcb310b3e1626
+    resource: repo://tests/integration/BUILD.bazel
   - id: openwiki-source-378087b1724aef33a09daa50
     resource: repo://tests/integration/hoisted_test.sh
   - id: openwiki-source-a8c6f39f704289cd0efe3214
@@ -121,7 +123,7 @@ sources:
     resource: repo://yarn/private/native/native.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-23T16:41:50.557Z" }
+generated: { by: "claude-code", at: "2026-12-23T17:43:20.770Z" }
 ---
 
 # Installing a project's dependencies
@@ -691,7 +693,9 @@ on x86_64 or aarch64. Neither the Node.js nor the C/C++ toolchain type says
 that the two platforms are the same. A toolchain type in `yarn/private/native/`
 does, and the ruleset's `MODULE.bazel` registers its two toolchains, so a
 consumer registers none. Bazel passes over other execution platforms registered
-before a suitable one. `build.js` checks the system and CPU again before it
+before a suitable one. That rests on how Bazel ranks execution platforms: by how
+many of the action's optional toolchains each has. Bazel's documentation does
+not promise it, so a test checks it on 9.2.0 and on 8.3.0. `build.js` checks the system and CPU again before it
 runs node-gyp, because an execution strategy could still run the action
 elsewhere.
 
@@ -699,7 +703,12 @@ A package that cannot be built fails in an action of its own,
 `YarnRefuseNativeBuild`, and not in analysis. That is so when the target
 platform is not Linux, when no execution platform of its CPU is registered, and
 when that platform has no C/C++ or Python toolchain. The message names the
-package, the target platform and what is missing. One target has every package
+package and the target platform. For a Linux target it also says which toolchains
+are missing or needed. When Bazel takes a platform that is not the target's own,
+the message asks for a Linux platform of that CPU with C/C++ and Python
+toolchains. That covers a Linux platform without Python registered after a macOS
+one that has it. When Bazel takes the target's own platform, the message names
+the toolchain that is missing. One target has every package
 of the install, so a failed analysis would stop work that needs no native
 module. This way each target that holds such a package fails when it is built,
 and the others build. Bazel does not skip the failing ones: a consumer marks its
