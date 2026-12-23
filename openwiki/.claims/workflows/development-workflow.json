@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:fe7f04076dff520298d5d7fd8435dd48aac93f1732c6c774f74dc8ddfbbf4d88",
+  "pageVersion": "sha256:d1ef3ebaad9f3f7582246b2a452642a4c8b23eec4a3717493e326ca71ad6b67f",
   "claims": [
     {
       "id": "claim_c38b93dc025f46fc826511043240f374",
@@ -49,54 +49,62 @@
       "statement": "The generated-file guard denies writes to OpenWiki's bookkeeping files and to anything under openspec/specs/, while leaving OpenWiki page bodies writable because the agent authors them during a run.",
       "evidence": [
         {
-          "resource": "repo://tools/hooks/protect_generated.sh",
-          "version": "repo-file-v1:sha256:a2d933b0d8602602e8edd2b1423b0c3924bc0218ba4ee633014549159fefe265"
+          "resource": "repo://tools/hooks/protect_generated.sh#L65-L81",
+          "version": "repo-lines-v1:sha256:25db066c2973a0f68a3cb1c09934071eb7edb30080ae2a17040382ff67b9f3f4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzMWViNGU1OTNmOGY1ZjdjMmQ5M2E5N2FiMWFhMjc0YTYwOTBiNzc3NWY3ODg2NzhiOTc3M2FlZjc2NzdmYmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNlYjg5MTBjNzQ1N2U4MTliZmNmNTAyNWYwMzRjNTYxODczNzBlNDA1OWZlMWM1NmMzNTRiOGRjYjRlMDdjMmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZlYTc3MTNiODAyOTkxMWM5ODRkOTIyNGQwOTYxZjc1NTM1ZDU3MjljODZlOGFmNjllNTYzY2RhY2ViMTc5Y2UifQ"
         }
       ]
     },
     {
       "id": "claim_17feb54436874bd6a8bed14f1bf0359d",
-      "statement": "The generated-file guard fails closed: a payload it cannot parse, a tool it depends on that is absent, and a path it cannot resolve each produce a refusal rather than a pass, and the one refusal it must phrase without jq is hand-written JSON.",
+      "statement": "The generated-file guard fails closed: a payload it cannot parse, a tool it depends on that is absent, and a path it cannot resolve each produce a refusal rather than a pass, and the refusals it phrases before it has jq or a readable payload are hand-written JSON.",
       "evidence": [
         {
-          "resource": "repo://tools/hooks/protect_generated.sh#L18-L29",
-          "version": "repo-lines-v1:sha256:6b8fa5cca3ab351e6b78471aeb447e3957139a51b17142fa56b78f74075c23cc:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM0MWMyZjMxNGE5MDNkYzQ2MDQwNmViMjBkOTYzYzY0NWYwMTczMGNlNWE2ZjE4MjljYjBkYWIwYzk1Yjg2NjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxMTdmYTAwNmJhOTIwODUwMGIyOTMwY2U2OWNiZGU0MzZjNjQ3YWZhOTE3Y2I3Mzk2YTliYzkxMTFhNDZkZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI4NWVhZjM5NGMxOWU3MzQxYjU3MDVkMzhhYjAxZjJjMzZkYmU3ZjM3ZTgwMzhjYmU2YzQ0OThjODIwMjU2NmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNjMmIyMDM3YWEwZTBiMDU0ZmMwNTM3N2RiYTQ4NWM2MTc3OTAzYzhkNTU1N2I0NjE0ZGVkNTE3NzQzYzg1NmQifQ"
+          "resource": "repo://tools/hooks/protect_generated.sh#L18-L27",
+          "version": "repo-lines-v1:sha256:d8e7bc86356a04305c4ae6330561a7a28b73d784d673b878f3161106e3f016cc:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM0MWMyZjMxNGE5MDNkYzQ2MDQwNmViMjBkOTYzYzY0NWYwMTczMGNlNWE2ZjE4MjljYjBkYWIwYzk1Yjg2NjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE0MTBjNmQ0MjM0NjJlOTRiMmFkMTViNGJlZmRkZjY2Y2VkMWQ5ZTc2OWEwZTVjNTBjY2I1MjIyODRkZjM5MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI4NWVhZjM5NGMxOWU3MzQxYjU3MDVkMzhhYjAxZjJjMzZkYmU3ZjM3ZTgwMzhjYmU2YzQ0OThjODIwMjU2NmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZlM2YxNjU0MTRiYTY5NjMwMWFmMmY1YjcyMzA4NzZiMzU0ZDNmZjc2MWVhN2E5NDQyZDIyMjg5ZGI1ZDA2NWYifQ"
         },
         {
-          "resource": "repo://tools/hooks/protect_generated.sh#L42-L48",
-          "version": "repo-lines-v1:sha256:fbe7f8633dc34e139e51587fe45d277022a0baeaef6f7fe6b55b8b2345632dc8:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjk1NDQ5YTdkZWFhZjVkZDdjODMwZjA0YTVlYTg3ZTYzM2QyZWEwMmJiYTczYmJkY2MwYTE1ZWM4MWNlOTkwNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjJhZDZhOWQ3OWJhMzU3OTE3N2ZjM2RmZjZlMWZjNjA1NzllODEyYmZjZjBhODRkOGM4N2RkMjZiNDhlMTQ5NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmI1NTViNDBhZjJkODVjYjE1MDIxODdjYWVjY2M2MDE1NTRhYmVmMjZjNmM2ZGU4MGMxYmRkNzJiY2U5NGQ3MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDI3MDUxZmQ0YzFjMWMyOWNhYjZjNGQ1MDQzY2Y4OTg0OTc0ZWY0N2RjMjlmZWIzNDM4NTIzNzJhMGY1NDZmNSJ9"
+          "resource": "repo://tools/hooks/protect_generated.sh#L53-L59",
+          "version": "repo-lines-v1:sha256:fbe7f8633dc34e139e51587fe45d277022a0baeaef6f7fe6b55b8b2345632dc8:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjk1NDQ5YTdkZWFhZjVkZDdjODMwZjA0YTVlYTg3ZTYzM2QyZWEwMmJiYTczYmJkY2MwYTE1ZWM4MWNlOTkwNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjJhZDZhOWQ3OWJhMzU3OTE3N2ZjM2RmZjZlMWZjNjA1NzllODEyYmZjZjBhODRkOGM4N2RkMjZiNDhlMTQ5NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmI1NTViNDBhZjJkODVjYjE1MDIxODdjYWVjY2M2MDE1NTRhYmVmMjZjNmM2ZGU4MGMxYmRkNzJiY2U5NGQ3MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTA3ZjY3MzM0YTVlZmZhYjhkYWJhOWRhNWNhMTQ1NzcwNjE3YjNlMjg2MzQ0YjFkOGZiMjA2NWU1MmY3ZjRiNyJ9"
         },
         {
-          "resource": "repo://tools/hooks/protect_generated.sh#L79-L84",
-          "version": "repo-lines-v1:sha256:1c81203338715151f141f8c2c751a56aaed1282b44a5ac5e95df1a045502b5b0:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDQ1YmZhZWY1ODY2OGRjMjhmOGQ3YjM5YzhlYjFmNzRhZDMwMGM2ODU1YjI4MzAxMDUwNjZiZTBjYmU1ZDkwOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDExN2ZhMDA2YmE5MjA4NTAwYjI5MzBjZTY5Y2JkZTQzNmM2NDdhZmE5MTdjYjczOTZhOWJjOTExMWE0NmRkMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjdjYTVkZmVlY2ZmMzQ3NGEzYjE0YjI1OTQzMTA0MzMxMmYxZTQ5NmFjOWU1OTMyODAxN2UwZmY1YmU3Yjg4NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjIsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjg5MWRiZGZjMDQwMmNkNGJhNjBmYWIxYmUzMjQ1ZGZlYzU1OWM1ZDdhZmM3ZTIxYjg3ZTc5NWE3M2QwNWU1ZiJ9"
+          "resource": "repo://tools/hooks/protect_generated.sh#L94-L96",
+          "version": "repo-lines-v1:sha256:f7b284e882c5de4a0ad011e7140dcbb7686df7def0a89d2dcf8cf3d4e96243bf:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWQ5MDA5NWUyNWIxMTI3NWQwYmU3NDBkMTFjMWNhZmEzNTkyZGZmNDNiZDk5ZjliZmVjYzU2MDE5OGVhM2U4MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWRjOGEyMDEyNmJjMjNjY2QwNTdiN2MyNTcwNzI2NGRlZGMyZTUzMjg1OGJmOTM2MDE1OWU0NjZmYTZlMzc1MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2QxYzUxNzMwMWQxMTUzNDQ2ODJmNGI2NDAwMzYxMzUwNzAwNTA0ZGI1NGZiNzkwZTY2NDAzMzljNGMzMDQ2NCJ9"
         }
       ]
     },
     {
       "id": "claim_b7bf83c879764942be119f4cf66b018d",
-      "statement": "The guard resolves every path twice, following symlinks and not following them, and recognises OpenWiki bookkeeping by shape — a dot-named entry at any depth — rather than by a list, so a bookkeeping file added later is covered without the guard being edited.",
+      "statement": "The guard resolves every path twice, following symlinks and not following them, finds the repository among the spelled path's ancestors by directory identity, and recognises generated paths in any case and OpenWiki bookkeeping by shape — a dot-named entry at any depth — rather than by a list, so a bookkeeping file added later is covered without the guard being edited.",
       "evidence": [
         {
-          "resource": "repo://tools/hooks/protect_generated.sh#L50-L67",
-          "version": "repo-lines-v1:sha256:8ccee11d97a16ee07c398f367f25f164095fd3f39fe8ddd5e6a329ed0b57b186:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhZWIyZGM5M2E4MjkzMTg5YzAwMmM4ZGMzM2RjZWYzNzIxYWE4YTA2NzhhMTNhMDBlMGMyYTY1MTAyMDYxZTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFmYTljZjM5ZmNiNjMyOGRiZjgwZjc4YzU4NDFiMzhjZjU4OTIyNDA5NzQ2MzgyMjkyNDc0NTM2MjRlZjg3YzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZlYTc3MTNiODAyOTkxMWM5ODRkOTIyNGQwOTYxZjc1NTM1ZDU3MjljODZlOGFmNjllNTYzY2RhY2ViMTc5Y2UifQ"
+          "resource": "repo://tools/hooks/protect_generated.sh#L61-L81",
+          "version": "repo-lines-v1:sha256:627d9056bddf920a197e193130fdea1ab5422307b77db748a8c0f1a9e9c57d90:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2YmYzYWRkMTkwYTUzOWQwOTdjN2I2NTczNTljMjMxYTVjZmY4NzUyNWVjMTBhNzIzYTNmM2E3MTFhOWQwODQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFmYTljZjM5ZmNiNjMyOGRiZjgwZjc4YzU4NDFiMzhjZjU4OTIyNDA5NzQ2MzgyMjkyNDc0NTM2MjRlZjg3YzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZlYTc3MTNiODAyOTkxMWM5ODRkOTIyNGQwOTYxZjc1NTM1ZDU3MjljODZlOGFmNjllNTYzY2RhY2ViMTc5Y2UifQ"
         },
         {
-          "resource": "repo://tools/hooks/protect_generated.sh#L74-L84",
-          "version": "repo-lines-v1:sha256:0d573645d132d667b07329d8c48c7f6ce35c88372b7c389e78e0dc76ad0a583c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc0NDBkNWI1MzdkNTZmOGYwN2Q4YzZmZWQxODYxZTVlMDdlYjI1ZTczZTdlYmIxZmVkMTY5MmUwYjVkY2Y0YTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxMTdmYTAwNmJhOTIwODUwMGIyOTMwY2U2OWNiZGU0MzZjNjQ3YWZhOTE3Y2I3Mzk2YTliYzkxMTFhNDZkZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjczMzJkYWVhNTM4OWNlNjQ2YWIyZGNlODI0Y2NiZDA5YTJmMWM2MWFiNzQwNDAzY2E4MTA4MzA5NTlkNWY3NGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY4OTFkYmRmYzA0MDJjZDRiYTYwZmFiMWJlMzI0NWRmZWM1NTljNWQ3YWZjN2UyMWI4N2U3OTVhNzNkMDVlNWYifQ"
+          "resource": "repo://tools/hooks/protect_generated.sh#L98-L118",
+          "version": "repo-lines-v1:sha256:7ef0bebe132ec725c0255083d71f0c07a7f4d1e282c3a6dbe7e4c7b7113cc75c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc0NDBkNWI1MzdkNTZmOGYwN2Q4YzZmZWQxODYxZTVlMDdlYjI1ZTczZTdlYmIxZmVkMTY5MmUwYjVkY2Y0YTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxMTdmYTAwNmJhOTIwODUwMGIyOTMwY2U2OWNiZGU0MzZjNjQ3YWZhOTE3Y2I3Mzk2YTliYzkxMTFhNDZkZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEyZjNhNmJhZmMzYzhlMGYwMmQ2NWJmNDRmOTIwN2U2NTYwNTFhYTJhZjhkYjcxNzAyYzc5ODVkNzJiNzZmYzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY4OTFkYmRmYzA0MDJjZDRiYTYwZmFiMWJlMzI0NWRmZWM1NTljNWQ3YWZjN2UyMWI4N2U3OTVhNzNkMDVlNWYifQ"
         }
       ]
     },
     {
       "id": "claim_bfa2462e198341c9b80244b108ea4cfe",
-      "statement": "tools/hooks/protect_generated_test.sh states the guard's contract as a table of cases covering generated paths, neighbouring paths that must stay editable, alternative spellings, symlinks built in a throwaway repository, and payloads with no usable path; it is a plain script with no Bazel target and CI runs it.",
+      "statement": "tools/hooks/protect_generated_test.sh states the guard's contract as a table of cases covering generated paths, neighbouring paths that must stay editable, alternative spellings, symlinks built in a throwaway repository, payloads with no usable path and a host whose realpath lacks -m; it is a plain script with no Bazel target and CI runs it.",
       "evidence": [
         {
           "resource": "repo://.github/workflows/ci.yml#L184-L187",
           "version": "repo-lines-v1:sha256:dc8e2c608068e91569b576b177065f4e50c2d95535c8d91d5d3dc011522f9b1a:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGRkNTg0YjM3NjAwYjg2MTE3NTFlZTg1NTZjOTA4ZmRiYWIyYTM0NjljZWU0YmFiMmNkMjM2YTRmYTZmMDRkOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTY3MDY5NGEyZGUwZjVkYWI5OTU2NDIyM2M5MjgyZjViNzg0Zjg5MmM1YWZhMGU2NjdjNWVkM2Q2Y2IxNzA4OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGRjOWEyZDk2ZjY4ZjAzMTY3MGQwNGI5MDUzMjgzMWYxOTgzOTRlM2U3NGYyNjI1MjAxOGVmMWJiY2NkNDM2NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWQzNjMyMzEyNjQyYTg5ZGU3ODg0YzBkNTkyM2I2OGEwOGZlOTJiYjgzZjZlNjZiMmE2MDljNGQwYjk4YTc4NCJ9"
         },
         {
-          "resource": "repo://tools/hooks/protect_generated_test.sh",
-          "version": "repo-file-v1:sha256:5ed7c849d03bad6268181ba501dc6b02a9578752c7b4aab4b67603898a838883"
+          "resource": "repo://tools/hooks/protect_generated_test.sh#L103-L127",
+          "version": "repo-lines-v1:sha256:d49adc49f37ce0ffe0952a8a6de0ef324c241c7349c0811b96ecf0feabf55e92:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI2Y2FlYTIzNjM4MDA1MGZlZGY1ZGEyNTc4YWM1ZTFlMDk3MmJhYzA4ZjVmM2MwMjFjYzRkNmFhZWJkNzFiZjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEyN2QwZTA1ZTAxMzFkNjcwNjQ5ZTg0OTlhOTM4YzA4NTZlNjcxMmM3N2I3OGEzM2I0MDlmNGY4MDQxNDc5NTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI4MDlhODE4NjE2M2FiYTg0Y2NiNGVhZDdkZjNjNWYxYTM2ZDkzZmM2NDFmYWQ3ZDFjM2VkMzFlOTEwOGNiY2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMzNWI1NTYyNjU2NjhhYjc4ODU2OTZjMjE3MWFhZGY1NDg1ODI4NGJmNmFjOTlhYTdjMzE4MjYyYjVmOTFmMjYifQ"
+        },
+        {
+          "resource": "repo://tools/hooks/protect_generated_test.sh#L129-L212",
+          "version": "repo-lines-v1:sha256:07799c0b4600346c31a639ae47c848ae4da5b44b63220b5e0c9ae819e2c0253d:eyJzZWxlY3RlZExpbmVDb3VudCI6ODQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4MzM2MmVlOTY2YmI1YzkzYjdhMThlNTk2N2E2MjBhY2RiYWRkMmM3ZjQ0OTA3MTQ2MWZjNjEyOGYxYzJiYjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMzZDg3YzE2MGIxNTdmOGNjZGViOTIxYTNiNmY4ZTYyMjU0NjhhNGY2ZjE3ZjNmMWFjZTIxYTg4NDgzYmFmYzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQyMjA1NzI3OTM3ZGUyNGFlMDJiMThhMzcwZjA5MmFiMjRlZDFjMjhhOTg4MWU5NzQ5NjU5ZDAxMGQzMzM2MTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJhN2IzNzBjM2Q0MDkyOTc1MDBjN2Y4OTQ3MTVhZGNjNmZkNDdmYzg2OGE2YTk3ZjZmZmZkNGM0Zjg0NTI1NGUifQ"
+        },
+        {
+          "resource": "repo://tools/hooks/protect_generated_test.sh#L80-L101",
+          "version": "repo-lines-v1:sha256:7d0d3a01c5315fecc2b74e8e0b77646e7d548c93ce12a2f85187ccbbb068463a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzM2ZiNDcwNjk4NDkzNTUyYWI2ZDI0ZmM2NGRkMjIzNDZiMmIyOGFiMjMyNTkwMjBiZDM0ZWFkZWY2M2Q5ZjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY1NTlhZTQxNGM4ZjIwOThhZDM1MjQxYWI3MTk5MmZmMDBjMjRjNjlmNWY5N2Y5MTZlZGUzMjQ5NWRkNzQ5M2IiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIwMDQ5OWYyZmRiMGE4NGJjOTMyMTZjNzAzOGRjODU1ZjhmZTJhYjc1ODAzZTAxNmI1OTcyM2U5MmZlYzg4M2QifQ"
         }
       ]
     },
@@ -245,10 +253,20 @@
           "version": "repo-lines-v1:sha256:c7635adef51f9a79b0956c7bf8980a38aa80b96f47fdc59b7ba8efe8172d9aa5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUyOWMzN2JmODQzODQ3ZTk5ZDVlZjE2NzlhNTQ1YjI0ODUwNDkzYTdmZDllNTFjZDU2MDFhZDViNTM1MmE2YjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJhZmUyZTBjNjRmN2ViOTVjN2Q5YTdmNDVhNDVlNmZjNWI0NWZkZDBiNDQ5ODk1M2Y4MmNhNzdlNGExYmQ5ODUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM4NjcxNGRkN2FjOTJiNWM4YTZlODE5ZWZiZmZhYmZkYWYyM2FjNzFkM2UxMjA5M2MzNTVlN2JlOGMzYzRjNDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA0NzQzOGVkMTBmZmU0NWIzYTQyMzM1Zjk4MTMwNjg5OWU0YzRiZWY0OWEzNTFmZmY2OWI2MjgyNTM2MGQ1NjAifQ"
         }
       ]
+    },
+    {
+      "id": "claim_3176b679fe1b4cc898b3afc8d0df2d51",
+      "statement": "The guard resolves paths with GNU realpath's -m, taking whichever of realpath and grealpath accepts the option when run, and refuses, naming Homebrew's coreutils, when neither does.",
+      "evidence": [
+        {
+          "resource": "repo://tools/hooks/protect_generated.sh#L29-L40",
+          "version": "repo-lines-v1:sha256:383b48781373c7216a94a58689a51b4e1a37e7f255b16e3bf65a74af68f4a652:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiM2Y4YjQyY2FiNmMzYzQ0ZDcyNzE3MTE2ZjkzZGJlYzk3ZjBjZDkwMzQ0NTcwNDE0Nzg5MzAxMzExZjc4NTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdhMzZjOTM3YmQ5NDkwZDA2OTM4YjFkNzg0NjRmMzY3MTUzNmRjYmVhZjI5MjgzYWYyMWNjY2VkMTBmMmZlOTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY5ZGUyYzYxNzFmMmFlM2UzZGMwOTdlYTc5YzkzM2NlZTQyOTE3OWRlODU5NThkYTRmNWVhZTJlOTUzMGU4NDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNjMmIyMDM3YWEwZTBiMDU0ZmMwNTM3N2RiYTQ4NWM2MTc3OTAzYzhkNTU1N2I0NjE0ZGVkNTE3NzQzYzg1NmQifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-21T10:32:11.631Z"
+    "at": "2026-12-23T08:33:35.510Z"
   }
 }

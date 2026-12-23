@@ -5,7 +5,7 @@ description: The test layers that hold the ruleset's guarantees — Starlark uni
 tags: [testing, rules-testing, analysis-test, sh-test, e2e]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-21T12:13:52.400Z
+    at: 2026-12-23T08:33:35.510Z
 sources:
   - id: openwiki-source-a4bd6b79c62e34a3dbb09576
     resource: repo://.bazelignore
@@ -69,7 +69,7 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "codex", at: "2026-12-21T10:32:11.631Z" }
+generated: { by: "claude-code", at: "2026-12-23T08:33:35.510Z" }
 ---
 
 # Verification strategy
@@ -351,11 +351,12 @@ macOS:
 
 The two contract tables are the layer for code that has no Bazel target. Both
 hooks are shell scripts the harness runs, not things the build produces, so
-each has a plain test script naming every decision it is supposed to make —
-forty cases for the guard, fifty-six rows for the staleness gate, in both
-cases mostly refusals, because for a guard the dangerous mistake is clearing
-something it never checked. The staleness gate's table also injects failures
-into the commands the gate depends on, so a command that does its work and
+each has a plain test script naming every decision it is supposed to make, in
+both cases mostly refusals, because for a guard the dangerous mistake is
+clearing something it never checked. The guard's table runs it too against a
+`PATH` whose `realpath` lacks GNU's `-m`, as macOS's does, and in a repository
+reached through a symlink, so what only a Mac would show fails on every host.
+The staleness gate's table also injects failures into the commands the gate depends on, so a command that does its work and
 then fails is shown to be a refusal rather than a pass; the failing command
 is a checked-in wrapper, `tools/hooks/fixtures/failing_tool.sh`, told the
 real tool and one of four named moments to fail at.
