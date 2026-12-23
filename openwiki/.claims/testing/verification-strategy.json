@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:5dafbca839f9ea2939c7cb2856546732a0a5d8072a2e2577a165b9a5e39300f6",
+  "pageVersion": "sha256:645232df4aef61722c82cb147a63ff61b8564a023ce2b638253e82b75729de2a",
   "claims": [
     {
       "id": "claim_80120293013247f8b2a4c96dba175e61",
@@ -225,8 +225,8 @@
       "statement": "Each install driver program has a Node test under tests/install run by node_test.sh on the Bazel-managed Node.js, given js-yaml, the pinned Yarn or the host's bsdtar as NAME=path arguments where it needs them.",
       "evidence": [
         {
-          "resource": "repo://tests/install/BUILD.bazel#L27-L417",
-          "version": "repo-lines-v1:sha256:06b2d6b50f18809634500ec857b890cc0b5acf02755550ab58a35ca64d91cac6:eyJzZWxlY3RlZExpbmVDb3VudCI6MzkxLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjZWY5ZTBlMjNmYjYxZjMyNjdhNzVhMzY2NTJhZWFhNDZiMTE1YmM3Nzc5NDZhOGQ2MDI1YTMwZmNmNWViZDRlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJjNWU5NTQwYWE1OGU5NGFlZDFmY2Q1ZWFiZDgzZTQ5ZDZiMWZjODlhNTlhNmE0Y2E5MWYzZTdhMjI0M2IzZGJkIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIzODdkZjMyNmQ2YWI0Njg4NDhiYTcwOTEwNTUwNmUwZjI2YmRhOGU4YzI0MjRhZDBjZWRlMjkxOTgwMjI2M2NmIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIyZDcwOTE0ZmVhZmU3ZDRmMzYxNjYyOWFmMzMwNmRkNDg1OTY5NzMzZjNlNDc0NTU1NDNlYmE3YWJhZWMwNmZjIn0"
+          "resource": "repo://tests/install/BUILD.bazel#L27-L428",
+          "version": "repo-lines-v1:sha256:33c1e50203490a374b8df8033cf1f9f18b3094d6f85a75a948d4dd9fc6de0f4c:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjZWY5ZTBlMjNmYjYxZjMyNjdhNzVhMzY2NTJhZWFhNDZiMTE1YmM3Nzc5NDZhOGQ2MDI1YTMwZmNmNWViZDRlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJjNWU5NTQwYWE1OGU5NGFlZDFmY2Q1ZWFiZDgzZTQ5ZDZiMWZjODlhNTlhNmE0Y2E5MWYzZTdhMjI0M2IzZGJkIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIzODdkZjMyNmQ2YWI0Njg4NDhiYTcwOTEwNTUwNmUwZjI2YmRhOGU4YzI0MjRhZDBjZWRlMjkxOTgwMjI2M2NmIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIyZDcwOTE0ZmVhZmU3ZDRmMzYxNjYyOWFmMzMwNmRkNDg1OTY5NzMzZjNlNDc0NTU1NDNlYmE3YWJhZWMwNmZjIn0"
         },
         {
           "resource": "repo://tests/install/node_test.sh#L1-L33",
@@ -453,7 +453,7 @@
       "statement": "tests/install:yarn_behavior_test measures seven things Yarn does on its own that the install's design rests on, running the pinned Yarn through a yarn_binary launcher against the fixture registry in a hostile-host scratch directory, with no Bazel of its own, and is not manual.",
       "evidence": [
         {
-          "resource": "repo://tests/install/BUILD.bazel#L320-L338",
+          "resource": "repo://tests/install/BUILD.bazel#L329-L347",
           "version": "repo-lines-v1:sha256:9e2f5aac200548a69a024d7754db7817ec16d51da0ae520c00241f47bb3f92b1:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkYzkyNDUwZWIyNDIwZjNmNWY4YTZjMmQzN2ZiMDRkMjc1ZjkwYjRmZjZhNzI5ODkwMmVlMGM3Yjc0ZWIxN2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRkMzM3OTlhZDFhN2FkNWVhMjJhMTI1ODgwZTdjOGIzNDAwODgyNDYyYTY4ZWE5MWI3ZDE4YjUzYjI3MWJlYWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAwNzJhMTU0MzcwYmY0ZTI5OWZmMjdiZTdmNTg1MDJhZmU4ZjAzMTU0MmUwMDlkZmM3NTgxYzUzM2Y2OGU5NDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ4NWFjMTFjMTRhMDVjZTE3OTc5YjE4MjIyMGZjYTRjZjA5MDg0YmFiNjliZDRmYzBhZTExZDBlYThkNDNlMzIifQ"
         },
         {
@@ -585,10 +585,20 @@
           "version": "repo-lines-v1:sha256:e036479f4adb971d02c67ffa8f2b92742e412756908b8a7be3ed8fdf7a5e1705:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYwM2ZiYjJlMGU0MzBiYjQ2YThiNGFiYzJhMDQ4YTY1NWM2MmU4OGQ5OTYxNTYzMDdkMjJjZGFmZGQ2OTMxMWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkZDI0NDU4MmI2ZmIwM2QyM2I4NDE1YWJlY2QzNDZiMGM5ZjQ2NmI2Zjc1MmIwNjgxODljZTdlOWEyZGMzNTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJhMDFhODkxZjMzNDY3Mzc0YWJlYjgzZGM1ODg1ZWJiYzIzYWZkM2NhZDI4Yzc1N2M2N2RiODEzMmE4YTM0ZjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY4MjcxMzYwMGI4NTRkMWRjYThmMDQ2Yjc4N2MwN2RkY2RiZTY1YWM0MWIyZTljMmExNWQ3NGFhYmFhYmRhNWEifQ"
         }
       ]
+    },
+    {
+      "id": "claim_21dc4d12ab334826999758b446783ff8",
+      "statement": "watched_test checks that the pin target and the archive action are given every module their programs load.",
+      "evidence": [
+        {
+          "resource": "repo://tests/install/watched_test.js#L30-L44",
+          "version": "repo-lines-v1:sha256:7c495399b9daa8a2e6bee89bca38ec7642ce08858e9a489e504bff42483d11d5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMDg5MTlhNDJkNGI5NjM3M2FkYmZhY2NlMzI1ZTIxNDVjM2FiNDM4NDU0MTJmMWQ4M2YwYWZiMGJhMTk5NGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQxMTVhMWQ2Y2UyMWY5OGQxMjBlZDMzYWZiNjkyZDAwZTY1MTRiOTQwNzNmNzE0N2FmN2NiNGRlYTIyODZkOWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-23T16:04:19.307Z"
+    "at": "2026-12-23T16:08:39.131Z"
   }
 }

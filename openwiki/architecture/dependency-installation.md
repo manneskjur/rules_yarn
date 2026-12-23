@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts â
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T16:04:19.307Z
+    at: 2026-12-23T16:08:39.131Z
 sources:
   - id: openwiki-source-6baa3bd517a8e6434ec03836
     resource: repo://e2e/install/BUILD.bazel
@@ -99,6 +99,8 @@ sources:
     resource: repo://yarn/private/install/production.js
   - id: openwiki-source-6da6376cacb3a4c5f3725a78
     resource: repo://yarn/private/install/repository.bzl
+  - id: openwiki-source-2e245e3b3302b17bbd848ae8
+    resource: repo://yarn/private/install/scripts.js
   - id: openwiki-source-2490af0f0965c82943422ce4
     resource: repo://yarn/private/install/stage.bzl
   - id: openwiki-source-4ea75ec50617436e212f308e
@@ -109,7 +111,7 @@ sources:
     resource: repo://yarn/private/install/yarnrc.js
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-23T16:04:19.307Z" }
+generated: { by: "claude-code", at: "2026-12-23T16:08:39.131Z" }
 ---
 
 # Installing a project's dependencies
@@ -562,6 +564,12 @@ registry and the `node-modules` linker. `:<workspace>/production` then carries
 `YarnProductionInfo`: every location Yarn installed a package at, the links it
 wrote, the directories those lead to, and which files are executable.
 
+The focus runs no install script. Yarn's `enableScripts: false` does not stop a
+workspace's own `preinstall`, `install` and `postinstall`, nor a package's that
+the root's `dependenciesMeta` marks `built: true`, and `workspaces focus` has no
+`--mode=skip-build`. So `scripts.js` takes both out of the copy's manifests
+before Yarn runs; the project's own files are not changed.
+
 Nothing is copied. Each location is matched to the install's own artifact of
 that package, and the files must be the same, byte for byte, apart from the
 execute bit Yarn gives `.bin` targets. A package has one target however many
@@ -600,9 +608,10 @@ to name `os`, `cpu` and `libc`, and refuses a `node-modules` linker setting in
 The operating system and CPU come from the target platform; `libc` must be
 named for Linux, because no `@platforms` constraint says it, and is refused
 elsewhere. The action takes the cache files for that platform and those Yarn
-reads whatever the platform. It asks to be kept from the network, runs no
-package's scripts, and holds every resolution to `yarn.lock` and each cached
-package to its checksum there. `yarn.lock` has no checksum for a package that
+reads whatever the platform. It asks to be kept from the network. It runs no
+install script, a workspace's own included: it edits the manifests of its copy
+as a closure's focus does. It holds every resolution to `yarn.lock` and each
+cached package to its checksum there. `yarn.lock` has no checksum for a package that
 only some platforms use; what holds those is the integrity Bazel checks each
 tarball against when it downloads it. Entries are written without times or owners, so equal
 inputs give equal bytes. `manifests` replaces a workspace's `package.json`
@@ -676,7 +685,9 @@ not at the conventional path; packages containing symbolic links; Yarn 1
 lockfiles; a carried setting that depends on the environment; a project plugin
 no attribute enables.
 No dependency build script runs, whatever `dependenciesMeta`
-says, because `skip-build` returns before the build step; only `build` has a
+says: `skip-build` returns before the build step, and a production focus, which
+has no such mode, runs with scripts off on manifests without `built: true`.
+Only `build` has a
 native module built.
 
 Limits of the approach: for a 717-entry project, the install repository keeps
