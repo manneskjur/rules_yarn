@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:8132e4cb60d84a62140f2ee47477b63558deaab155c722f42ba5e7fc2f7de225",
+  "pageVersion": "sha256:a16901bd4d1ab81809b4846321e54363561ce7b819182a410800351a7f1a72bd",
   "claims": [
     {
       "id": "claim_dc8ca9a0db904b2abc728ee78830c9be",
@@ -275,7 +275,7 @@
       ]
     },
     {
-      "id": "claim_aab05c04260543dca98596eaeb682c8c",
+      "id": "claim_a114ae3c2c1f4644b6691209dce99d4e",
       "statement": "With reached_workspaces_only = True, a run's project has the package.json of the workspaces its own reaches, and a lockfile holding only what those resolve to.",
       "evidence": [
         {
@@ -293,7 +293,7 @@
       ]
     },
     {
-      "id": "claim_79e2b319b6a2448abf72d0b3af249946",
+      "id": "claim_077b3e4cb2be41c9a34cce96ade296b3",
       "statement": "By default a run has every workspace's package.json and the project's whole yarn.lock, and a run of a workspace whose directory holds another's, the root included, has them whatever its rule asks.",
       "evidence": [
         {
@@ -315,8 +315,8 @@
       ]
     },
     {
-      "id": "claim_c4d869997cc04212baecbbad50590f5b",
-      "statement": "In a run of the reached workspaces alone, Yarn refuses each of its commands that looks for workspaces through the whole project, naming the attribute, and the run fails even if the script exits 0.",
+      "id": "claim_194d3224b0204aa8ac8d95cc45fd3b3a",
+      "statement": "In a run of the reached workspaces alone, Yarn refuses the commands the README lists, which look for workspaces through the whole project, naming the attribute, and the run fails even if the script exits 0.",
       "evidence": [
         {
           "resource": "repo://tests/integration/run_inputs_test.sh#L213-L230",
@@ -337,7 +337,7 @@
       ]
     },
     {
-      "id": "claim_d64b03b61c8848f399190a6ec303b84a",
+      "id": "claim_af295bde76a24c8a9440a9336816fc4a",
       "statement": "Nothing refuses a script or tool that finds the workspaces itself; with reached_workspaces_only it can pass having checked less.",
       "evidence": [
         {
@@ -351,7 +351,7 @@
       ]
     },
     {
-      "id": "claim_7c1468f8e75f4a7388512de628b0677f",
+      "id": "claim_9ff0c661de3e4ba59d5a3231dd3e2ade",
       "statement": "A change to a workspace a run does not reach, or to a package only such workspaces depend on, does not execute a run of the reached workspaces alone again, but where Yarn renames a package's store directory or, for a test, on Bazel 8.3.0; a new version in a reached workspace does.",
       "evidence": [
         {
@@ -369,7 +369,7 @@
       ]
     },
     {
-      "id": "claim_6dfa21cbe6cf4dc68735391d1672e258",
+      "id": "claim_b948a1ad1db142eeb7044474a4cf5b88",
       "statement": "The root's package.json and every other file of sources that belongs to the root is an input of every run, as are the .yarnrc.yml settings the install carries other than pnpmInstallConcurrency and taskPoolConcurrency.",
       "evidence": [
         {
@@ -379,7 +379,7 @@
       ]
     },
     {
-      "id": "claim_2740df68609d4e1db9cb5f5e71927294",
+      "id": "claim_72993770ba9b4eb098c6b74dfb3ac838",
       "statement": "Two known limits run scripts again needlessly: a package with peer dependencies that workspaces share can move to a directory named after another of them, and Bazel 8.3.0 runs every yarn_run_test again when any package's version changes.",
       "evidence": [
         {
@@ -399,6 +399,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-23T19:30:39.975Z"
+    "at": "2026-12-23T19:32:26.848Z"
   }
 }

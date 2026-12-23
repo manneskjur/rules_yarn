@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:8b3aaa9f9faea47e5abca9ac326e2481e3d118d0f7aa25dc5f1fe13997bc85d8",
+  "pageVersion": "sha256:e81497b18d77d34990558d8443bb17a81daa5612dd68bbe18e966d00e952f2bc",
   "claims": [
     {
       "id": "claim_54350d03825b4543a2e34ff911ba1463",
@@ -1277,7 +1277,7 @@
       ]
     },
     {
-      "id": "claim_3d1100df401f482ea7767cb04786eb51",
+      "id": "claim_52e274de9b394581ad3f853009c712e0",
       "statement": "The plugin works out the workspaces each workspace reaches: itself, the root, those enclosing or declaring a reached one, those it or its packages depend on, and those holding a directory reached through link:.",
       "evidence": [
         {
@@ -1291,7 +1291,7 @@
       ]
     },
     {
-      "id": "claim_2f62c11692f5455183ca4958f90912c3",
+      "id": "claim_0cc7e9b5ff8849cc9a0acb10497b39eb",
       "statement": "With sources, the plugin writes a lockfile for each workspace's runs under _rules_yarn/lockfiles, with Yarn's own Project.generateLockfile given only the resolutions reached, and Yarn takes each unchanged for a project of those workspaces alone.",
       "evidence": [
         {
@@ -1317,7 +1317,7 @@
       ]
     },
     {
-      "id": "claim_4685499ec490437ab82c2d799bff0751",
+      "id": "claim_6e1b2d1a20eb45f8baf3bb44ea40d513",
       "statement": "What an extraction or unpacking reads is named after the package's store directory and what a copy reads after its workspace, so another package's new version or a new workspace runs only its own actions, unless Yarn gives a package another directory.",
       "evidence": [
         {
@@ -1337,6 +1337,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-23T19:30:39.975Z"
+    "at": "2026-12-23T19:32:26.848Z"
   }
 }

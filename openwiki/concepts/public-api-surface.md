@@ -56,10 +56,10 @@ sources:
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-23T19:30:39.975Z" }
+generated: { by: "claude-code", at: "2026-12-23T19:32:26.848Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T19:30:39.975Z
+    at: 2026-12-23T19:32:26.848Z
 ---
 
 # Public API surface
@@ -98,7 +98,9 @@ By default a script's project has every workspace's `package.json` and the whole
 `yarn.lock`. `reached_workspaces_only = True` leaves it those of the workspaces its
 own reaches, so that a change to another does not run it again. It is not for a
 script that checks the whole project: Yarn's own commands for that are refused,
-but a tool that finds the workspaces itself can pass having checked less. See
+but a tool that finds the workspaces itself can pass having checked less. The root,
+and any workspace whose directory holds another's, has every workspace whatever the
+attribute says. See
 [What a run reaches](../architecture/launcher-execution.md#what-a-run-reaches).
 
 A dependency's or scope's target is named after the link Yarn writes for it,

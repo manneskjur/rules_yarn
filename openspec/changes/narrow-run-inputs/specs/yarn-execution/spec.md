@@ -53,7 +53,7 @@ The ruleset SHALL run a workspace's own `package.json` script, as an action whos
 - **THEN** Yarn refuses the command, naming it and the attribute, and the run fails, also where the script pipes the command into another and exits 0
 
 #### Scenario: A script with a colon in its name
-- **WHEN** a script runs `yarn run <name>` with a name that holds a colon and that only a workspace it does not reach defines, which needs no packages
+- **WHEN** a script runs `yarn run <name>` with a name that holds a colon and that only one workspace defines, one that needs no packages and that the script's own does not reach
 - **THEN** Yarn runs that workspace's script by default, and fails in a run of the reached workspaces alone
 
 #### Scenario: Workspace declared by another

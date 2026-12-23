@@ -36,10 +36,10 @@ sources:
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-c20b05d8b903795173b9a3b2
     resource: repo://yarn/private/yarn_binary.sh.tpl
-generated: { by: "claude-code", at: "2026-12-23T19:30:39.975Z" }
+generated: { by: "claude-code", at: "2026-12-23T19:32:26.848Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T19:30:39.975Z
+    at: 2026-12-23T19:32:26.848Z
 ---
 
 # Launcher and execution model
