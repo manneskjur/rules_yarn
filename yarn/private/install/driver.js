@@ -304,7 +304,7 @@ function plan(config) {
     encoding: "utf8",
     maxBuffer: 1 << 30,
   });
-  const yarnOutput = outputOf(result);
+  const yarnOutput = outputOf(result, loaded.carried);
   let planned;
   try {
     const refused = requests && requests.refused();
@@ -509,7 +509,7 @@ function record(config) {
         args.push("--input", path.join(dir, "input.json"));
       }
       const result = cp.spawnSync(process.execPath, args, {cwd: project, env: yarnEnvironment(dir, rcName), encoding: "utf8", maxBuffer: 1 << 30});
-      const yarnOutput = outputOf(result);
+      const yarnOutput = outputOf(result, carried);
       if (result.status !== 0) throw new Error(`Yarn could not resolve the project from its lockfile for the pin target:\n${yarnOutput}`);
       return pluginOutput(output, `${command} output`, yarnOutput);
     };
@@ -642,11 +642,12 @@ function installSettings({loopback, architectures, plugin, layout, verifyLinks, 
 }
 
 // What a run of Yarn printed, and what ended it when Yarn did not: a system
-// out of memory kills Yarn with a signal, and Yarn then says nothing.
-function outputOf({stdout, stderr, error, signal}) {
+// out of memory kills Yarn with a signal, and Yarn then says nothing. A limit
+// left out of the carried settings (yarnrc.js) may be why, so it is told again.
+function outputOf({stdout, stderr, error, signal}, carried = null) {
   const printed = `${stdout ?? ""}${stderr ?? ""}${error ? error.message : ""}`;
   if (!signal) return printed;
-  return `${printed}${printed === "" || printed.endsWith("\n") ? "" : "\n"}Yarn was ended by ${signal}`;
+  return `${printed}${printed === "" || printed.endsWith("\n") ? "" : "\n"}${[`Yarn was ended by ${signal}`, ...(carried?.notices ?? [])].join("\n")}`;
 }
 
 // The whole environment Yarn runs in, under `work`.
@@ -717,7 +718,7 @@ async function install(config) {
       child.stdout.on("data", (d) => { stdout += d; output += d; });
       child.stderr.on("data", (d) => (output += d));
       child.on("error", (e) => resolve({code: -1, stdout, output: `${output}\n${e.message}`}));
-      child.on("close", (code, signal) => resolve({code, stdout, output: outputOf({stdout: output, signal})}));
+      child.on("close", (code, signal) => resolve({code, stdout, output: outputOf({stdout: output, signal}, loaded.carried)}));
     });
     const env = yarnEnvironment(work, rcName);
     const yarn = (args) => run(project, env, args);
