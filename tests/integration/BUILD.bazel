@@ -213,6 +213,38 @@ sh_library(
     ]
 ]
 
+# yarn_declarations, with the published TypeScript. no-sandbox as above.
+sh_test(
+    name = "declarations_test",
+    timeout = "long",
+    srcs = ["declarations_test.sh"],
+    args = [
+        "$(rlocationpath :bazel)",
+        "$(rlocationpath @nodejs//:node_bin)",
+        "$(rlocationpath install_consumer/MODULE.bazel)",
+        "$(rlocationpath @typescript_tarball//file)",
+    ],
+    data = [
+        ":bazel",
+        "//:local_repository_files",
+        "@nodejs//:node_bin",
+        "@typescript_tarball//file",
+    ] + glob(["fixtures/*"]) + glob(
+        ["install_consumer/**"],
+        exclude = ["install_consumer/bazel-*/**"],
+    ),
+    tags = [
+        "exclusive",
+        "manual",
+        "no-sandbox",
+        "requires-network",
+    ],
+    deps = [
+        ":consumer",
+        "@rules_shell//shell/runfiles",
+    ],
+)
+
 # Every test here. The suite is `manual` itself, because `manual` keeps out of
 # `//...` only the tests no suite lists by name. A suite's tags also select
 # among the tests it lists, so it carries no tag that a test here lacks.
@@ -222,6 +254,7 @@ test_suite(
     tests = [
         ":bazel_8_binary_test",
         ":bazel_binary_test",
+        ":declarations_test",
         ":hoisted_test",
         ":install_builds_test",
         ":install_discovery_bazel_8_test",

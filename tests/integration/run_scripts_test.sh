@@ -493,6 +493,13 @@ record $? "Inputs at a chosen path, in a test: a source directory and a file in 
 b build //proj/packages/a:placed_modes >"$work/build.log" 2>&1 && [ "$(out packages/a/modes.txt)" = "$(printf 'fastbuild\nopt')" ]
 record $? "Inputs at a chosen path, in an action: one file built in two configurations gives each at its own"
 
+[ "$(mapped YarnRun //proj/packages/a:placed //proj/packages/a:build)" = "ran ran ran" ] \
+  && [ "$(mapped YarnRun -c opt //proj/packages/a:placed //proj/packages/a:build)" = "cached cached cached" ] \
+  && [ "$(cat "$(b info -c opt bazel-bin 2>/dev/null)/proj/packages/a/out/sub/x.txt")" = "in a directory" ]
+record $? "Another compilation mode, under --experimental_output_paths=strip: a script's outputs, files and directories, come from the cache"
+[ "$(mapped YarnRun //proj/packages/a:placed_modes)" = ran ] && [ "$(out packages/a/modes.txt)" = "$(printf 'fastbuild\nopt')" ]
+record $? "The same with one file built in two configurations, whose paths would be one: each is still its own"
+
 b build //proj/packages/a:other >"$work/build.log" 2>&1 \
   && other=$(out packages/a/other.txt) \
   && grep -qx 'hello from c' <<<"$other" \

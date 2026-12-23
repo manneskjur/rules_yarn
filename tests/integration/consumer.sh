@@ -55,6 +55,18 @@ refused_alike() {
   done
 }
 built() { echo "$bazel_bin/external/$npm_repo/node_modules"; }
+# Builds as Bazel does where it gives an action one command line whatever the
+# configuration, against a disk cache alone, and says of each action of one
+# kind whether it ran or was in the cache.
+mapped() { # <mnemonic> <build arguments>
+  local mnemonic=$1
+  shift
+  b build --experimental_output_paths=strip --disk_cache="$work/disk" --spawn_strategy=sandboxed --execution_log_json_file="$work/spawns.json" "$@" >"$work/build.log" 2>&1 || return 1
+  "$node" -e '
+    const spawns = require("fs").readFileSync(process.argv[1], "utf8").split(/^}/m).filter((s) => s.trim()).map((s) => JSON.parse(`${s}}`));
+    console.log(spawns.filter((s) => s.mnemonic === process.argv[2]).map((s) => (s.cacheHit ? "cached" : "ran")).sort().join(" "));
+  ' "$work/spawns.json" "$mnemonic"
+}
 layout_time() { "$node" -p 'require("fs").statSync(process.argv[1]).mtimeMs' "$output_base/external/$npm_repo/layout.json" 2>/dev/null; }
 store() { ls -d "$(built)"/.store/"$1"*/package 2>/dev/null | head -1; }
 # Yarn's immutable check compares the lockfile's text, so no edit to it leaves

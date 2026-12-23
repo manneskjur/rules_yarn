@@ -5,7 +5,7 @@ description: How the yarn_binary rule resolves toolchains, expands a shell launc
 tags: [rule, toolchain, runfiles, launcher, bazel-run]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T11:04:36.878Z
+    at: 2026-12-23T15:38:49.484Z
 sources:
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
@@ -15,6 +15,12 @@ sources:
     resource: repo://tests/launcher/testdata/yarn_path_project/.yarnrc.yml
   - id: openwiki-source-d066155d67929b81ea0f151f
     resource: repo://tests/launcher/yarn_cli_test.sh
+  - id: openwiki-source-7d7229657c986494ef010b00
+    resource: repo://yarn/private/declarations/declarations.bzl
+  - id: openwiki-source-9e17469963fc6c925c87da06
+    resource: repo://yarn/private/declarations/declarations.js
+  - id: openwiki-source-fb86be238b014b1623c55de4
+    resource: repo://yarn/private/declarations/manifest.js
   - id: openwiki-source-54e97e2384da1dd9104dfb0e
     resource: repo://yarn/private/run/driver.js
   - id: openwiki-source-16100a98bebfcff7ed1223f3
@@ -23,7 +29,7 @@ sources:
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-c20b05d8b903795173b9a3b2
     resource: repo://yarn/private/yarn_binary.sh.tpl
-generated: { by: "claude-code", at: "2026-12-23T11:04:36.878Z" }
+generated: { by: "claude-code", at: "2026-12-23T15:38:49.484Z" }
 ---
 
 # Launcher and execution model
@@ -101,6 +107,10 @@ streams are the target's.
 ## Running package scripts
 
 `yarn_run` and `yarn_run_test` use the launcher to run package scripts with the workspace artifact layout and the declared inputs. `srcs` and `data` put an input at its own path in the project; `placed` puts a target's one file or directory at a path the rule names, from any package or repository. A path another input has, or one under `node_modules`, is refused at analysis, with names that differ only in the case of ASCII letters taken for one, and the driver refuses one the file system takes for a path already there, one inside a directory that is another input or a `node_modules`, or one that leads out of the project. Use `yarn_binary` for interactive commands that need a writable checkout.
+
+## Compiling declarations
+
+`yarn_declarations` runs no script and no Yarn. Its driver builds the same kind of scratch project, runs the `tsc` of the TypeScript the workspace resolves over a configuration that extends the consumer's, and copies out the declarations of `srcs`. A workspace it depends on is there as its declarations and a `package.json` whose entry points name them, never as sources, so an edit that leaves the declarations as they were compiles no dependent again. TypeScript writes to a directory apart; each output then goes to its place under `out_dir`, with the relative imports and references in it named from there.
 
 ## Consequences
 

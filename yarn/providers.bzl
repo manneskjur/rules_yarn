@@ -5,7 +5,8 @@ use it: what `yarn.install` laid out, as Bazel artifacts, and what it was laid
 out for. `YarnProductionInfo` is a workspace's production closure, which an
 image places at Yarn's paths. `YarnHoistedInfo` is the whole project's
 hoisted layout, which an action stages at Yarn's paths in place of an
-install of its own.
+install of its own. `YarnDeclarationsInfo` is a workspace's TypeScript
+declarations, by which its dependents are compiled.
 """
 
 YarnNodeModulesInfo = provider(
@@ -47,5 +48,16 @@ YarnHoistedInfo = provider(
         "architectures": "dict with the `os`, `cpu` and `libc` lists the packages were installed for, as `YarnNodeModulesInfo` has it.",
         "yarn_version": "The Yarn version that laid the tree out.",
         "node_version": "The Node.js version that ran it, as `process.version` reports it.",
+    },
+)
+
+YarnDeclarationsInfo = provider(
+    doc = "A workspace's TypeScript declarations, from `yarn_declarations`.",
+    fields = {
+        "declarations": "The directory artifact holding the declarations, each at its path in the workspace, and the JSON files of its sources.",
+        "javascript": "The directory artifact holding the emitted JavaScript, or `None` when none was asked for.",
+        "manifest": "What TypeScript reads of the workspace's `package.json`, as a file: each entry point that names a TypeScript source names its declaration instead.",
+        "transitive": "depset of structs, this workspace's and those of every workspace its declarations may name: `declarations` and `manifest` as above, `workspace`, `root_dir` and `out_dir`, the `label` of its target, and `project`, the canonical repository and package of the Yarn project.",
+        "workspace": "The workspace's directory relative to the project, `.` for the root.",
     },
 )

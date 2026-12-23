@@ -6,7 +6,10 @@
 //
 // Builds every fixture package below into a gzipped tarball in memory, serves
 // the registry's metadata and tarball endpoints on 127.0.0.1 at a port the
-// system assigns, and writes <state-dir>/port. Every request is appended to
+// system assigns, and writes <state-dir>/port. <state-dir>/packages.json, when
+// it is there as the registry starts, lists published packages to serve beside
+// them, [{name, version, bin, file}], `file` the tarball's name in <state-dir>.
+// Every request is appended to
 // <state-dir>/requests. Two control files change its behaviour while it runs:
 // <state-dir>/require-auth makes tarball requests need
 // `Authorization: Bearer <the file's content>`, and <state-dir>/proxy makes it
@@ -155,14 +158,16 @@ function tar(files, links, extra = [], prefix = "package/") {
   return zlib.gzipSync(Buffer.concat(blocks), {level: 9, mtime: 0});
 }
 
-function build(port) {
+function build(port, state) {
   const base = `http://127.0.0.1:${port}`;
   const packuments = new Map();
   const tarballs = new Map();
-  for (const p of PACKAGES) {
+  const published = path.join(state, "packages.json");
+  const given = fs.existsSync(published) ? JSON.parse(fs.readFileSync(published, "utf8")) : [];
+  for (const p of [...PACKAGES, ...given]) {
     const manifest = {name: p.name, version: p.version, main: "index.js"};
     for (const field of ["bin", "os", "cpu", "dependencies", "optionalDependencies", "peerDependencies", "peerDependenciesMeta", "scripts"]) if (p[field]) manifest[field] = p[field];
-    const bytes = tar({"package.json": JSON.stringify(manifest, null, 2) + "\n", ...p.files}, p.links, p.extra, p.prefix);
+    const bytes = p.file ? fs.readFileSync(path.join(state, p.file)) : tar({"package.json": JSON.stringify(manifest, null, 2) + "\n", ...p.files}, p.links, p.extra, p.prefix);
     const file = `${p.name.split("/").pop()}-${p.version}.tgz`;
     const tarballPath = `/${p.name}/-/${file}`;
     tarballs.set(tarballPath, bytes);
@@ -259,7 +264,7 @@ function main() {
   });
   server.listen(0, "127.0.0.1", () => {
     const {port} = server.address();
-    data = build(port);
+    data = build(port, state);
     fs.writeFileSync(path.join(state, "port"), String(port));
   });
 }

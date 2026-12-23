@@ -2,8 +2,10 @@
 // Runs a workspace's package.json script through the Yarn the install selected,
 // for yarn_run (an action) and yarn_run_test (a test).
 //
-//   RULES_YARN_RUN_ACTION=<config.json> node driver.js
-//     yarn_run's action: paths in the configuration are execution paths.
+//   RULES_YARN_RUN_ACTION=1 node driver.js @<arguments> --listing=<listing>
+//     yarn_run's action: every path is an execution path, and an argument of its
+//     own in a parameter file (readArguments), never in text the rule made, so
+//     that Bazel can give each configuration's action the same command line.
 //
 //   RULES_YARN_RUN_CONFIG=<runfiles path> node driver.js <args>...
 //     yarn_run_test's executable, started by the yarn_binary launcher: every
@@ -47,27 +49,44 @@ function locator(mode) {
 }
 
 function readConfig(argv, env) {
-  const action = env.RULES_YARN_RUN_ACTION;
+  const action = env.RULES_YARN_RUN_ACTION !== undefined;
   const test = env.RULES_YARN_RUN_CONFIG;
   if (action && test) throw new RunError("both RULES_YARN_RUN_ACTION and RULES_YARN_RUN_CONFIG are set; the driver runs either yarn_run's action or yarn_run_test, which each set one");
   if (!action && !test) throw new RunError("neither RULES_YARN_RUN_ACTION nor RULES_YARN_RUN_CONFIG is set; the driver runs only as yarn_run's action or yarn_run_test's executable");
-  let file;
-  let extraArgs;
   if (action) {
-    if (argv.length > 0) throw new RunError(`yarn_run's action takes no arguments, but was given ${JSON.stringify(argv)}`);
-    file = action;
-    extraArgs = [];
-  } else {
-    const runfiles = env.RUNFILES_DIR;
-    if (!runfiles) throw new RunError("RUNFILES_DIR is not set; yarn_run_test runs under `bazel test`, which sets it");
-    file = path.join(runfiles, test);
-    // The test's own arguments (its `args`, then `--test_arg`s) follow the rule's.
-    extraArgs = argv;
+    const {outs = [], outDirs = [], ...config} = readArguments(argv);
+    if (config.mode !== "action") throw new RunError("the arguments are for a test, not for yarn_run's action");
+    return {config: {extras: [], ...config, outputs: [...outs.map((out) => [...out, "file"]), ...outDirs.map((out) => [...out, "directory"])]}, extraArgs: []};
   }
+  const runfiles = env.RUNFILES_DIR;
+  if (!runfiles) throw new RunError("RUNFILES_DIR is not set; yarn_run_test runs under `bazel test`, which sets it");
+  const file = path.join(runfiles, test);
   const config = JSON.parse(fs.readFileSync(file, "utf8"));
-  if (action && config.mode !== "action") throw new RunError(`${file} is for a test, not for yarn_run's action`);
-  if (test && config.mode !== "test") throw new RunError(`${file} is for an action, not for a test`);
-  return {config, extraArgs};
+  if (config.mode !== "test") throw new RunError(`${file} is for an action, not for a test`);
+  // The test's own arguments (its `args`, then `--test_arg`s) follow the rule's.
+  return {config, extraArgs: argv};
+}
+
+// The configuration in the arguments run.bzl's `driver_arguments` gives an
+// action: a file whose first line is JSON, in which nothing is a path of the
+// execution root, followed by `--file <key> <path>` and `--placed <key>
+// <project path> <path>`, a line each; and the listing's own file.
+function readArguments(argv) {
+  const [parameters, listing] = [/^@(.+)$/.exec(argv[0]), /^--listing=(.+)$/.exec(argv[1])];
+  if (argv.length !== 2 || parameters === null || listing === null) throw new RunError(`an action's arguments are @<file> --listing=<file>, not ${JSON.stringify(argv)}`);
+  const [json, ...lines] = fs.readFileSync(parameters[1], "utf8").split("\n").slice(0, -1);
+  const config = {...JSON.parse(json), listing: listing[1]};
+  while (lines.length > 0) {
+    const flag = lines.shift();
+    if (flag === "--file") {
+      const [key, file] = lines.splice(0, 2);
+      config[key] = file;
+    } else if (flag === "--placed") {
+      const [key, relative, file] = lines.splice(0, 3);
+      (config[key] ??= []).push([relative, file]);
+    } else throw new RunError(`${parameters[1]} holds ${JSON.stringify(flag)} where a flag belongs`);
+  }
+  return config;
 }
 
 // The entries of the workspace target's listing that are part of the project
@@ -171,18 +190,29 @@ function copyExtra(from, to, relative) {
 
 const STORE = "node_modules/.store/";
 
+// The store an installed package at `at` is in: what is left of its path
+// without its own place there.
+function storeOf({relative}, at) {
+  const within = `/${relative.slice(STORE.length)}`;
+  if (!at.endsWith(within)) throw new RunError(`${relative} is at ${at}, which is not its place in a store`);
+  if (fs.lstatSync(at, {throwIfNoEntry: false}) === undefined) throw new RunError(`${relative} is not in the store: there is no ${at}`);
+  return at.slice(0, -within.length);
+}
+
 // The project root in scratch space. `entries` is the workspace target's
 // listing, `manifests` every workspace's package.json and `extras` the rule's
-// extra inputs, each by its project path; `store` the install's store
-// directory, or null when it installed nothing. The store is linked when the
-// listing names installed packages, each of which must be in it.
-function buildProject({project, entries, manifests, lockfile, store, extras, locate, mode, workspaceName}) {
+// extra inputs, each by its project path. The store, the install's directory of
+// installed packages, is linked when the listing names one, and is where the
+// listing's are; each must be in it. `lockfile` is null for a tool that is not
+// Yarn (../declarations/declarations.js).
+function buildProject({project, entries, manifests, lockfile, extras, locate, mode, workspaceName}) {
+  const placeOf = (entry) => (mode === "action" ? locate(entry.execPath) : locate(rlocation(entry.shortPath, workspaceName)));
   fs.mkdirSync(project, {recursive: true});
   const manifestPaths = new Map(manifests.map(([relative, file]) => [relative, locate(file)]));
   for (const [relative, file] of manifestPaths) copyWritable(file, path.join(project, relative));
-  copyWritable(lockfile, path.join(project, "yarn.lock"));
+  if (lockfile !== null) copyWritable(lockfile, path.join(project, LOCKFILE));
   fs.mkdirSync(path.join(project, "node_modules"), {recursive: true});
-  let reachesStore = false;
+  let store = null;
   for (const entry of entries) {
     // The install refuses a yarn.lock among `sources`: at the root one
     // would replace the lockfile the install laid the tree out from, which
@@ -195,17 +225,12 @@ function buildProject({project, entries, manifests, lockfile, store, extras, loc
       if (entry.kind !== "store" || !entry.relative.startsWith(STORE)) {
         throw new RunError(`${entry.relative} is a ${entry.kind} in the store, or a store entry outside it`);
       }
-      if (store === null) throw new RunError(`the workspace reaches installed packages, but the install gave no node_modules/.store (${entry.relative})`);
-      const inStore = path.join(store, entry.relative.slice(STORE.length));
-      try {
-        fs.lstatSync(inStore);
-      } catch {
-        throw new RunError(`${entry.relative} is not in the store at ${store}`);
-      }
-      reachesStore = true;
+      const holds = storeOf(entry, placeOf(entry));
+      if (store !== null && holds !== store) throw new RunError(`${entry.relative} is in the store at ${holds}, and others are in ${store}`);
+      store = holds;
       continue;
     }
-    const at = mode === "action" ? locate(entry.execPath) : locate(rlocation(entry.shortPath, workspaceName));
+    const at = placeOf(entry);
     const to = path.join(project, entry.relative);
     if (entry.kind === "link") {
       fs.mkdirSync(path.dirname(to), {recursive: true});
@@ -224,7 +249,7 @@ function buildProject({project, entries, manifests, lockfile, store, extras, loc
       throw new RunError(`${entry.relative} is a ${entry.kind}, which a workspace's target does not hold outside node_modules/.store`);
     }
   }
-  if (reachesStore) fs.symlinkSync(store, path.join(project, "node_modules", ".store"));
+  if (store !== null) fs.symlinkSync(store, path.join(project, "node_modules", ".store"));
   const directories = new Map();
   for (const [relative, file] of extras) {
     if (namesLockfile(relative)) throw new RunError(`${relative} is a yarn.lock, or under a directory of that name, among the extra inputs`);
@@ -418,7 +443,6 @@ function run(config, extraArgs) {
       entries,
       manifests: config.manifests,
       lockfile,
-      store: config.store === null ? null : locate(config.store),
       extras: config.extras.map(([relative, file]) => [relative, locate(file)]),
       locate,
       mode,
@@ -479,4 +503,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = {buildProject, checkOutputs, copyOutputs, homeSettings, readConfig, readListing, rlocation, run, runEnvironment, RunError};
+module.exports = {buildProject, checkOutputs, copyExtra, copyOutputs, copyWritable, homeSettings, readArguments, readConfig, readListing, removeTree, rlocation, run, runEnvironment, RunError, storeOf};
