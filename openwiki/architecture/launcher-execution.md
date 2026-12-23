@@ -3,23 +3,25 @@ type: architecture
 title: Launcher and execution model
 description: How the yarn_binary rule resolves toolchains, expands a shell launcher, finds Node.js and the Yarn entry point through runfiles, and controls the working directory and environment Yarn runs under.
 tags: [rule, toolchain, runfiles, launcher, bazel-run]
-verified:
-  - by: openwiki/0.11.0
-    at: 2026-12-21T10:32:11.631Z
 sources:
-  - id: openwiki-source-23775c3de52f3ab95a13cb8b
-    resource: repo://README.md
   - id: openwiki-source-8a52f3cc97aa21919ea82129
     resource: repo://tests/launcher/launcher_test.sh
   - id: openwiki-source-fcdc68f3e44110f07c155369
     resource: repo://tests/launcher/testdata/yarn_path_project/.yarnrc.yml
   - id: openwiki-source-d066155d67929b81ea0f151f
     resource: repo://tests/launcher/yarn_cli_test.sh
+  - id: openwiki-source-eb3dcfac0b874f311a6353ac
+    resource: repo://tests/yarn_binary/yarn_binary_tests.bzl
+  - id: openwiki-source-6da6376cacb3a4c5f3725a78
+    resource: repo://yarn/private/install/repository.bzl
   - id: openwiki-source-d9081795909674dafc7044aa
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-c20b05d8b903795173b9a3b2
     resource: repo://yarn/private/yarn_binary.sh.tpl
-generated: { by: "codex", at: "2026-12-21T10:32:11.631Z" }
+generated: { by: "claude-code", at: "2026-10-04T12:22:38.266Z" }
+verified:
+  - by: openwiki/0.5.1
+    at: 2026-11-19T09:16:08.640Z
 ---
 
 # Launcher and execution model
@@ -93,10 +95,6 @@ project the user was standing in. When that variable is absent — the executabl
 run directly — the current directory is left alone. The last statement is an
 `exec`, so Yarn replaces the launcher process and its exit status and output
 streams are the target's.
-
-## Running package scripts
-
-`yarn_run` and `yarn_run_test` use the launcher to run package scripts with the workspace artifact layout and the declared inputs. Use `yarn_binary` for interactive commands that need a writable checkout.
 
 ## Consequences
 

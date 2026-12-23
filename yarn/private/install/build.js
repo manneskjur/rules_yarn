@@ -90,8 +90,6 @@ const fail = (message) => {
 };
 
 function build(config, scratch) {
-  if (process.platform !== "linux") fail("native Yarn builds require a Linux execution platform");
-
   // The headers and gyp settings node-gyp builds against: those of the
   // Node.js toolchain the module is for, at <toolchain>/include/node beside
   // its bin/node.

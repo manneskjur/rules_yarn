@@ -4,7 +4,7 @@
 # stand-in (tests/fixture_registry/fixtures/node_gyp.js) that records what it
 # was given and writes what a gyp build leaves; the real one runs in
 # e2e/install. On Linux the consumer registers the `llvm` C/C++ toolchain; on
-# any other host, a requested native build fails while pure dependencies build.
+# any other host, naming a package for building is refused.
 #
 # Usage: install_builds_test.sh <rlocation of the Bazel binary> <of Node.js>
 #          <of install_consumer/MODULE.bazel>
@@ -128,11 +128,8 @@ lock && pin || fail_with "$last_log" "locking and pinning the project again fail
 
 if ! $linux; then
   builds '["native"]'
-  last_log="$work/pure-dependency.log"
-  b build @npm//:node_modules/left >"$last_log" 2>&1
-  record $? "Not Linux: a pure dependency builds from an install that also names native packages"
-  ! build && log_has "rules_yarn can only build native@" && log_has "on Linux"
-  record $? "Not Linux: requesting a native build fails and names the package"
+  ! build && log_has "names native@1.0.0, native@2.0.0 for building, which is supported only on Linux"
+  record $? "Not Linux: naming a package for building fails, naming the package"
   builds
   consumer_finish
   exit

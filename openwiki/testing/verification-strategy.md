@@ -3,16 +3,23 @@ type: testing
 title: Verification strategy
 description: The test layers that hold the ruleset's guarantees — Starlark unit tests over selection, analysis tests over the rule, shell tests that execute the launcher and the real Yarn CLI, Node.js tests of the install driver's programs, consumer modules that use only the public API, nested-Bazel tests that install from a local registry in a hostile host, and a test of the Yarn behavior the install's design rests on.
 tags: [testing, rules-testing, analysis-test, sh-test, e2e]
-verified:
-  - by: openwiki/0.11.0
-    at: 2026-12-21T12:13:52.400Z
 sources:
   - id: openwiki-source-a4bd6b79c62e34a3dbb09576
     resource: repo://.bazelignore
+  - id: openwiki-source-61e437e4689f6b29dc54938b
+    resource: repo://.bazelrc
   - id: openwiki-source-a996efa61d56b86aea305719
     resource: repo://.bcr/presubmit.yml
   - id: openwiki-source-164e2da859b5277df81c7d94
     resource: repo://.github/workflows/ci.yml
+  - id: openwiki-source-59d9ddc709e90a3c0e34a2d0
+    resource: repo://BUILD.bazel
+  - id: openwiki-source-6baa3bd517a8e6434ec03836
+    resource: repo://e2e/install/BUILD.bazel
+  - id: openwiki-source-8f322198adc8ed03086b9d4d
+    resource: repo://e2e/install/installed_test.sh
+  - id: openwiki-source-d159ea9440fc4640c297be62
+    resource: repo://e2e/install/part_test.sh
   - id: openwiki-source-9166404a3cbd4408b80101ce
     resource: repo://e2e/smoke/BUILD.bazel
   - id: openwiki-source-bf3f205da02e00511cb718fc
@@ -31,18 +38,38 @@ sources:
     resource: repo://tests/bcr/BUILD.bazel
   - id: openwiki-source-9396675ac7636781156cad60
     resource: repo://tests/bcr/MODULE.bazel
+  - id: openwiki-source-82caa9f3eab4a43e183311bb
+    resource: repo://tests/docs/BUILD.bazel
+  - id: openwiki-source-a8aba4c9b8a07e5ed3cadfbc
+    resource: repo://tests/docs/docs_test.js
   - id: openwiki-source-42fff598a74b8a8cf6e6de47
     resource: repo://tests/extensions/extensions_tests.bzl
   - id: openwiki-source-cbb7c78690cd64711a0bd498
     resource: repo://tests/fixture_registry/harness.sh
-  - id: openwiki-source-5acd8082cf092648ed8281d5
-    resource: repo://tests/install/offline_production_test.js
+  - id: openwiki-source-225340f64cde50bf1db88e14
+    resource: repo://tests/install/BUILD.bazel
+  - id: openwiki-source-186e1eeea778492c4f3de07f
+    resource: repo://tests/install/extract_test.js
+  - id: openwiki-source-e2f407b8e02db47e00a29b1f
+    resource: repo://tests/install/layout_test.js
+  - id: openwiki-source-515ecb9fb76cac4da668ba48
+    resource: repo://tests/install/node_test.sh
+  - id: openwiki-source-bb76665a0173e3c463c3f320
+    resource: repo://tests/install/sources_test.js
+  - id: openwiki-source-6f81bc5575accb64cf886747
+    resource: repo://tests/install/yarn_behavior_test.sh
+  - id: openwiki-source-ca84f08526069556e5f272aa
+    resource: repo://tests/install/yarnrc_yarn_test.js
   - id: openwiki-source-dbc74d28193fcb310b3e1626
     resource: repo://tests/integration/BUILD.bazel
   - id: openwiki-source-93582a2f2259eee3ad262a36
     resource: repo://tests/integration/consumer.sh
   - id: openwiki-source-d38c9b970d1bda57d9bd1209
     resource: repo://tests/integration/fixtures/cycle_probe.js
+  - id: openwiki-source-bfe00a88896432bdfb87d372
+    resource: repo://tests/integration/install_consumer/MODULE.bazel
+  - id: openwiki-source-bbb5bcd1f33855c01068e6e3
+    resource: repo://tests/integration/install_refusals_test.sh
   - id: openwiki-source-0ecae0a713b810a3bd4ff8b3
     resource: repo://tests/integration/install_tarballs_test.sh
   - id: openwiki-source-24cd100d0b69e38c82893ab4
@@ -51,6 +78,8 @@ sources:
     resource: repo://tests/launcher/BUILD.bazel
   - id: openwiki-source-8de250de58da6ab4a8a00c9f
     resource: repo://tests/launcher/host_tool.sh
+  - id: openwiki-source-8a52f3cc97aa21919ea82129
+    resource: repo://tests/launcher/launcher_test.sh
   - id: openwiki-source-d066155d67929b81ea0f151f
     resource: repo://tests/launcher/yarn_cli_test.sh
   - id: openwiki-source-26c30b7d6e8e08696306b1d2
@@ -69,7 +98,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "codex", at: "2026-12-21T10:32:11.631Z" }
+generated: { by: "claude-code", at: "2026-11-19T19:25:05.306Z" }
+verified:
+  - by: openwiki/0.5.1
+    at: 2026-11-28T19:02:08.499Z
 ---
 
 # Verification strategy
@@ -206,8 +238,6 @@ attribute and field, and the public names to be present, and fails on an
 entry of a kind it does not know; it compares nothing else, since the rule's
 output is not stable across Bazel versions. It failed with one field's doc
 string emptied.
-
-The offline archive fixture compares two production archives byte for byte and checks their workspace links. A development archive built from the same inputs includes the development-only workspace link.
 
 ## Layer 4 — the consumer modules
 

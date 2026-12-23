@@ -3,9 +3,6 @@ type: operations
 title: Version pinning and lockfiles
 description: Every pinned input in the repository, where each is declared, how a new Yarn version and its digest are added, and how lockfile enforcement differs between the root module and the consumer smoke module.
 tags: [pinning, lockfile, bzlmod, integrity, maintenance]
-verified:
-  - by: openwiki/0.11.0
-    at: 2026-12-21T11:40:37.946Z
 sources:
   - id: openwiki-source-61e437e4689f6b29dc54938b
     resource: repo://.bazelrc
@@ -15,6 +12,8 @@ sources:
     resource: repo://AGENTS.md
   - id: openwiki-source-5ddddec9b291e745b3647f27
     resource: repo://e2e/install/.bazelrc
+  - id: openwiki-source-bc52b7fdf1f189e434bbea21
+    resource: repo://e2e/smoke/.bazelrc
   - id: openwiki-source-549241bca0b004f1752341b2
     resource: repo://e2e/smoke/.bazelversion
   - id: openwiki-source-e27756e3a61ff66626b48e05
@@ -23,9 +22,22 @@ sources:
     resource: repo://MODULE.bazel
   - id: openwiki-source-01bd775b2b199eca72dcc70e
     resource: repo://tests/bcr/.bazelrc
+  - id: openwiki-source-cbb7c78690cd64711a0bd498
+    resource: repo://tests/fixture_registry/harness.sh
+  - id: openwiki-source-4d1c6b2c9f156f6176f800c9
+    resource: repo://tests/integration/bazel_binary_test.sh
+  - id: openwiki-source-dbc74d28193fcb310b3e1626
+    resource: repo://tests/integration/BUILD.bazel
+  - id: openwiki-source-6d6a780c5679ea526fd316e5
+    resource: repo://tests/integration/install_consumer/.bazelrc
+  - id: openwiki-source-bfe00a88896432bdfb87d372
+    resource: repo://tests/integration/install_consumer/MODULE.bazel
   - id: openwiki-source-847ceba95f7fcfa239c5f25b
     resource: repo://yarn/private/versions.bzl
-generated: { by: "codex", at: "2026-12-21T10:32:11.631Z" }
+generated: { by: "claude-code", at: "2026-11-19T18:41:03.606Z" }
+verified:
+  - by: openwiki/0.5.1
+    at: 2026-11-28T19:02:08.499Z
 ---
 
 # Version pinning and lockfiles
@@ -41,7 +53,7 @@ are few enough to list.
 | `MODULE.bazel` | Bazel module dependencies and their versions; js-yaml 4.3.0, by URL and the npm registry's integrity, which `yarn.install` reads YAML with; the Node.js version used for development and the Yarn version used by the ruleset's own tests; the Bazel 9.2.0 binary the nested-Bazel tests run, one per platform by SHA-256 |
 | `MODULE.bazel.lock` | the resolved graph and the registry file hashes behind it |
 | `.bazelversion` | the Bazel release |
-| `yarn/private/versions.bzl` | every Yarn version the ruleset can fetch, with its integrity digest |
+| `yarn/private/versions.bzl` | every Yarn version the ruleset can fetch, with its integrity digest and its cache version |
 | `e2e/smoke/MODULE.bazel`, `e2e/smoke/MODULE.bazel.lock`, `e2e/smoke/.bazelversion` | the same, for the CLI consumer module |
 | `e2e/install/MODULE.bazel`, `e2e/install/MODULE.bazel.lock`, `e2e/install/.bazelversion` | the same, for the `yarn.install` consumer module |
 | `e2e/install/yarn.lock`, `e2e/install/yarn_pins.json` | the npm packages that module installs, and each tarball's URL and SHA-512 integrity |
@@ -68,6 +80,11 @@ checked against an upstream record — the `bin/yarn.js` file of the
 `@yarnpkg/cli-dist` package on the npm registry, or the hash recorded for that
 version in Corepack's configuration — because the bundle is served from the
 same location Corepack uses.
+
+Beside each digest sits a cache version: the number Yarn's lockfile cache key
+starts with, which an install checks against the project's lockfile, so a
+lockfile written by a Yarn with another cache format is refused rather than
+installed. Adding a Yarn version means recording both.
 
 js-yaml is pinned for a related reason. `yarn.install` reads `yarn.lock` and
 `.yarnrc.yml` with the parser Yarn uses, so the pin follows the Yarn version:

@@ -3,9 +3,6 @@ type: operations
 title: Releasing and publishing
 description: How a release is cut and offered to the Bazel Central Registry — the .bcr templates, the archive the repository builds rather than taking from GitHub, the module the registry presubmit runs, and what is still missing before a first publication.
 tags: [release, registry, bcr, distribution, bzlmod]
-verified:
-  - by: openwiki/0.11.0
-    at: 2026-12-21T10:32:11.631Z
 sources:
   - id: openwiki-source-d3c2a83adfd3b7d09ba44bdc
     resource: repo://.bcr/config.yml
@@ -48,6 +45,9 @@ sources:
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
 generated: { by: "claude-code", at: "2026-11-28T19:02:08.499Z" }
+verified:
+  - by: openwiki/0.5.1
+    at: 2026-11-28T19:02:08.499Z
 ---
 
 # Releasing and publishing

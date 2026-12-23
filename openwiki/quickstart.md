@@ -3,10 +3,11 @@ type: quickstart
 title: Quickstart
 description: What rules_yarn is and is not, and which page answers each common task — depending on it, adding a Yarn version, changing the launcher, running the tests, cutting a release, following the contributor workflow.
 tags: [quickstart, navigation, bazel, yarn]
-verified:
-  - by: openwiki/0.11.0
-    at: 2026-12-21T10:56:35.641Z
 sources:
+  - id: openwiki-source-a4bd6b79c62e34a3dbb09576
+    resource: repo://.bazelignore
+  - id: openwiki-source-164e2da859b5277df81c7d94
+    resource: repo://.github/workflows/ci.yml
   - id: openwiki-source-8037e2358a2c4f9b2c722a11
     resource: repo://AGENTS.md
   - id: openwiki-source-9166404a3cbd4408b80101ce
@@ -17,13 +18,14 @@ sources:
     resource: repo://MODULE.bazel
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
-  - id: openwiki-source-044df30840b4f85a8f7d705c
-    resource: repo://yarn/defs.bzl
   - id: openwiki-source-d9081795909674dafc7044aa
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-c20b05d8b903795173b9a3b2
     resource: repo://yarn/private/yarn_binary.sh.tpl
 generated: { by: "claude-code", at: "2026-11-19T18:41:03.606Z" }
+verified:
+  - by: openwiki/0.5.1
+    at: 2026-11-19T18:41:03.606Z
 ---
 
 # Quickstart

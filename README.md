@@ -155,8 +155,8 @@ What it guarantees:
   verified tarballs, so peer dependencies, `packageExtensions` and patches —
   your own and Yarn's built-in ones — work as Yarn does them. Yarn sees none of
   the host's configuration, and nothing from your `.yarnrc.yml` but
-  `packageExtensions`, `enableTransparentWorkspaces`, `defaultProtocol`,
-  `compressionLevel`, `pnpmInstallConcurrency`, `taskPoolConcurrency`, and enabled plugins (see
+  `packageExtensions`, `enableTransparentWorkspaces`, `defaultProtocol` and
+  `compressionLevel`, and the plugins it lists when you enable them (see
   [Project plugins](#project-plugins)): no proxy or network setting reaches
   it, and a project that lists a plugin fails to fetch until you do. A
   plugin you enable is trusted code: the install gates only the network
@@ -548,7 +548,7 @@ On Bazel 8, the `llvm` toolchain also needs `common
 Every installed version of each named package, patched or not, is built by
 running the package's own locked node-gyp — the one Yarn adds to its
 dependencies — as `node-gyp rebuild --release`, in an action whose Python is
-rules_python's, whose `make` comes from a pinned Debian binary, whose compiler,
+rules_python's, whose `make` is GNU make built from source, whose compiler,
 linker and archiver come from the registered C/C++ toolchain, and whose
 headers are the Node.js toolchain's. The package's own install scripts never
 run, so `prebuild-install` downloads nothing. The built package then takes
@@ -584,10 +584,10 @@ With no package named, the install uses no C/C++ or Python toolchain at all.
 
 Known limits:
 
-- Native packages require Linux target and execution platforms. On a non-Linux
-  target, requesting one fails with the package name. Other targets of the same
-  install that do not reach that native artifact can still build on macOS.
-  A non-Linux executor fails before invoking node-gyp.
+- Linux only: on any other host, naming a package for building fails,
+  naming the package. A Linux host asked for another target platform fails
+  earlier, resolving the Node.js toolchain, since its toolchains are for one
+  platform.
 - The module is built for the Node.js toolchain's ABI, and loads only in a
   Node.js with that ABI.
 - The Makefiles node-gyp writes run the host's shell and coreutils (`sh`,
@@ -622,7 +622,7 @@ Yarn's relative links and executable modes. The consumer places the workspace
 files at the linked locations. Bazel runs focus without network or lifecycle
 scripts and can reuse the archive across source edits.
 
-## Production closures
+### Production closures
 
 `production` names workspaces, by directory (`.` for the root), to give a
 production closure: exactly what `yarn workspaces focus <workspace>

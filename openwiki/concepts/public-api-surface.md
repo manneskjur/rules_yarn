@@ -3,22 +3,35 @@ type: concept
 title: Public API surface
 description: What consumers of rules_yarn may depend on — the yarn_binary rule, the yarn module extension, and the repository they produce — and the load-visibility boundary that keeps everything else internal.
 tags: [public-api, starlark, visibility, bzl-library, consumer-contract]
-verified:
-  - by: openwiki/0.11.0
-    at: 2026-12-21T10:56:35.641Z
 sources:
+  - id: openwiki-source-59d9ddc709e90a3c0e34a2d0
+    resource: repo://BUILD.bazel
+  - id: openwiki-source-9166404a3cbd4408b80101ce
+    resource: repo://e2e/smoke/BUILD.bazel
   - id: openwiki-source-e27756e3a61ff66626b48e05
     resource: repo://e2e/smoke/MODULE.bazel
   - id: openwiki-source-d92bdd4d3d554717b6869e2d
     resource: repo://MODULE.bazel
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
+  - id: openwiki-source-82caa9f3eab4a43e183311bb
+    resource: repo://tests/docs/BUILD.bazel
+  - id: openwiki-source-a8aba4c9b8a07e5ed3cadfbc
+    resource: repo://tests/docs/docs_test.js
   - id: openwiki-source-b24cb6f741eb257166e5a139
     resource: repo://yarn/BUILD.bazel
   - id: openwiki-source-044df30840b4f85a8f7d705c
     resource: repo://yarn/defs.bzl
+  - id: openwiki-source-0cac83747c9667016d88977f
+    resource: repo://yarn/extensions.bzl
+  - id: openwiki-source-389aae0621c075486ee3c083
+    resource: repo://yarn/private/BUILD.bazel
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
+  - id: openwiki-source-5e468f7d2c202d45c6c999ba
+    resource: repo://yarn/private/install/BUILD.bazel
+  - id: openwiki-source-9e1e67b90ea3e259fedb1f39
+    resource: repo://yarn/private/install/node_modules.bzl
   - id: openwiki-source-6da6376cacb3a4c5f3725a78
     resource: repo://yarn/private/install/repository.bzl
   - id: openwiki-source-77af9b38275467de97821b41
@@ -27,12 +40,17 @@ sources:
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "codex", at: "2026-12-21T10:32:11.631Z" }
+generated: { by: "claude-code", at: "2026-11-19T18:41:03.606Z" }
+verified:
+  - by: openwiki/0.5.1
+    at: 2026-11-19T18:41:03.606Z
 ---
 
 # Public API surface
 
-The ruleset exposes launchers and action rules through `defs.bzl`, dependency configuration through `extensions.bzl`, and dependency providers through `providers.bzl`.
+The ruleset exposes three symbols and two kinds of generated repository.
+Everything else is an implementation detail, and that statement is enforced by
+the build rather than by convention.
 
 ## The surface
 
@@ -44,13 +62,10 @@ loads its files under the module's name.
 | Entry point | Symbol | What a consumer does with it |
 | --- | --- | --- |
 | `@parkrevil_rules_yarn//yarn:defs.bzl` | `yarn_binary` | declares a runnable Yarn target in a `BUILD.bazel` file |
-| `@parkrevil_rules_yarn//yarn:defs.bzl` | `yarn_run`, `yarn_run_test` | runs a workspace package script as a build action or test |
-| `@parkrevil_rules_yarn//yarn:defs.bzl` | `yarn_production_archive` | prepares an offline Yarn closure as a deterministic dependency archive |
 | `@parkrevil_rules_yarn//yarn:extensions.bzl` | `yarn` | declares which Yarn version to fetch (`yarn.distribution`) and which projects to install (`yarn.install`), in `MODULE.bazel` |
 | `@parkrevil_rules_yarn//yarn:providers.bzl` | `YarnNodeModulesInfo` | reads an installed tree from a rule of its own |
 | a distribution repository | `@yarn` | the label passed to `yarn_binary`'s `yarn` attribute |
 | an install repository | `@<name>//:node_modules` | the installed tree as artifacts, carrying `YarnNodeModulesInfo` |
-| an install repository | `@<name>//:production_inputs` | project and cache inputs for the offline archive when `production_cache` is enabled |
 | an install's pin repository | `@<name>_pin//:pin` | the command that writes the pin file, in a repository of its own that depends on no pinned file |
 | an install repository | `@<name>//:node_modules/<package>`, `@<name>//:node_modules/@<scope>`, `@<name>//:<workspace>/node_modules/<package>` | one direct dependency's or scope's part of the tree — what it reaches through Yarn's links — carrying `YarnNodeModulesInfo` for that part |
 
@@ -86,7 +101,8 @@ layers:
   `visibility(["//tests/...", "//yarn/..."])`. Bazel enforces this by default;
   a package outside those patterns that tries to load one fails during loading
   with a `.bzl` load visibility violation, not at analysis or run time.
-- **Target visibility.** Implementation libraries have scoped visibility so the public files can re-export the supported API. The repository
+- **Target visibility.** Only the two `bzl_library` targets that back a public
+  file — the extension and the rule — are exposed to `//yarn`. The repository
   and version libraries declare no visibility at all, so they stay private to
   `//yarn/private` and are reachable only from inside that package; the launcher
   template is exported privately as well. Each ruleset package also has an

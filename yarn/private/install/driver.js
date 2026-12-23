@@ -697,11 +697,7 @@ async function install(config) {
       child.stdout.on("data", (d) => { stdout += d; output += d; });
       child.stderr.on("data", (d) => (output += d));
       child.on("error", (e) => resolve({code: -1, stdout, output: `${output}\n${e.message}`}));
-      child.on("close", (code, signal) => resolve({
-        code,
-        stdout,
-        output: signal ? `${output}\nYarn terminated by ${signal}` : output,
-      }));
+      child.on("close", (code) => resolve({code, stdout, output}));
     });
     const env = yarnEnvironment(work, rcName);
     const yarn = (args) => run(project, env, args);
@@ -937,7 +933,6 @@ async function install(config) {
     }
     copy("");
     writeJson(path.join(config.out, "production_project.json"), paths);
-
   }
   fs.rmSync(work, {recursive: true, force: true});
   return {
