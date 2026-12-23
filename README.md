@@ -1172,16 +1172,21 @@ naming the attribute:
 - `yarn workspaces foreach` and `yarn workspaces list`
 
 The run then fails, even if the script hides the refusal, as
-`yarn workspaces list | wc -l` does.
+`yarn workspaces list | wc -l` does. In a project the script makes for itself,
+such as a test's fixture, they are not refused, unless it has the root
+`package.json` or the `yarn.lock` of the run's, as a copy of the project does.
 
 **Do not set it for a script or tool that finds the workspaces itself,** such
 as one with a glob over `package.json` files, one that reads the root's
 `workspaces` or `yarn.lock`, or one that uses `@yarnpkg/core`. Nothing refuses
-those: they can pass having checked less. Nor is Yarn's command refused when a
-tool starts Yarn with another `HOME`, where the run's settings are not. And
-`yarn run a:b`, which looks for a script with a colon in its name in every
-workspace, looks only in those the run has: it fails if none has the script,
-and runs it if just one does, where in the whole project several might.
+those: they can pass having checked less. Nor is Yarn's command refused in a
+copy of the project whose root `package.json` and `yarn.lock` both differ from
+the run's, or when a tool starts Yarn with another `HOME`, where the run's
+settings are not, and a refusal goes unseen if Yarn ran in the background and
+outlives the script. And `yarn run a:b`, which looks for a script with a colon
+in its name in every workspace, looks only in those the run has: it fails if
+none has the script, and runs it if just one does, where in the whole project
+several might.
 
 A workspace whose directory holds another's, as the root's does, always has
 every workspace, whatever the attribute says, since its scripts are where a

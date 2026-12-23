@@ -358,7 +358,7 @@ function run(config, extraArgs) {
     if (typeof config.reachedWorkspacesOnly !== "boolean") throw new RunError("the configuration does not say whether the run has only the workspaces its own reaches");
     const refusals = config.reachedWorkspacesOnly ? path.join(scratch, "refused-commands") : null;
     const env = runEnvironment({scratch, rcName, statePath, ci: config.ci, env: config.env, mode, testProtocol: config.testProtocol});
-    fs.writeFileSync(path.join(env.HOME, ".yarnrc.yml"), homeSettings(plugin, refusals));
+    fs.writeFileSync(path.join(env.HOME, ".yarnrc.yml"), homeSettings(plugin, refusals === null ? null : {project, refusals}));
     const cwd = config.workspace === "." ? project : path.join(project, config.workspace);
     const result = cp.spawnSync(process.execPath, [locate(config.yarn), "rules-yarn-run", config.workspace, config.script, ...config.args, ...extraArgs], {cwd, env, stdio: "inherit"});
     if (result.error) throw new RunError(`Yarn could not be started: ${result.error.message}`);
@@ -380,15 +380,15 @@ function run(config, extraArgs) {
   }
 }
 
-// The home folder's Yarn configuration: the run plugin, by its absolute
-// path; for a project that has only the workspaces the run's reaches, the
-// plugin's setting for one, the file `refusals` it lists the commands it
-// refuses in; and no environment files. `refusals` is null for a project that
-// has them all, whose configuration leaves the setting out: Yarn reads a
-// `null` in a configuration file as a string (parsers' FAILSAFE_SCHEMA). JSON,
-// which is YAML.
-function homeSettings(plugin, refusals) {
-  const reachedOnly = refusals === null ? {} : {[REACHED_ONLY]: refusals};
+// The home folder's Yarn configuration: the run plugin, by its absolute path;
+// for a project that has only the workspaces the run's reaches, the plugin's
+// setting for one, `reached`: the project's directory and the file `refusals`
+// it lists the commands it refuses there in; and no environment files.
+// `reached` is null for a project that has them all, whose configuration
+// leaves the setting out: Yarn reads a `null` in a configuration file as a
+// string (parsers' FAILSAFE_SCHEMA). JSON, which is YAML.
+function homeSettings(plugin, reached) {
+  const reachedOnly = reached === null ? {} : {[REACHED_ONLY]: reached};
   return `${JSON.stringify({injectEnvironmentFiles: [], plugins: [{path: plugin}], ...reachedOnly}, null, 2)}\n`;
 }
 

@@ -27,7 +27,7 @@ Rejected:
 
 ## Known limit: tools that find the workspaces themselves
 
-With the attribute, a script or tool that finds the workspaces by a glob over `package.json` files, from the root's `workspaces`, from `yarn.lock` or through `@yarnpkg/core` passes over those the run does not have. The run cannot tell such a tool from any other. Nor does it refuse a command of a Yarn that a tool starts with another `HOME`, where the run's settings are not. `yarn run a:b`, which looks for a script with a colon in its name in every workspace, looks in those the run has: it fails if none has it, but runs it if one does where in the whole project several do, which Yarn refuses as ambiguous. The README and the attribute's documentation say not to set it for one.
+With the attribute, a script or tool that finds the workspaces by a glob over `package.json` files, from the root's `workspaces`, from `yarn.lock` or through `@yarnpkg/core` passes over those the run does not have. The run cannot tell such a tool from any other. Nor does it refuse a command of a Yarn that a tool starts with another `HOME`, where the run's settings are not, nor does the run see a refusal by a `yarn` in the background that outlives the script, nor refuse the command in a copy of the project whose root `package.json` and `yarn.lock` both differ from the run's. `yarn run a:b`, which looks for a script with a colon in its name in every workspace, looks in those the run has: it fails if none has it, but runs it if one does where in the whole project several do, which Yarn refuses as ambiguous. The README and the attribute's documentation say not to set it for one.
 
 ## Impact
 

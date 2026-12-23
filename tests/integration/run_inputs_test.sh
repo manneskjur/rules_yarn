@@ -65,6 +65,17 @@ const {globSync} = require("fs");
 const {dirname} = require("path");
 for (const file of globSync("{,packages/*/,packages/d/inner/,elsewhere/*/}package.json", {cwd: __dirname}).sort()) console.log(`workspace ${dirname(file)}`);
 JS
+# A project of a script's own, as a test of a tool may make one.
+cat >"$p/made.cjs" <<'JS'
+const {mkdirSync, mkdtempSync, writeFileSync} = require("fs");
+const {execFileSync} = require("child_process");
+const made = mkdtempSync(`${require("os").tmpdir()}/made-`);
+mkdirSync(`${made}/one`);
+writeFileSync(`${made}/package.json`, '{"name": "made", "workspaces": ["one"]}');
+writeFileSync(`${made}/one/package.json`, '{"name": "one"}');
+writeFileSync(`${made}/yarn.lock`, "");
+execFileSync("yarn", ["workspaces", "list"], {cwd: made, stdio: "inherit"});
+JS
 cat >"$p/yarn.config.cjs" <<'JS'
 module.exports = {async constraints({Yarn}) {
   for (const w of Yarn.workspaces()) if (!w.manifest.license) w.error(`${w.ident} has no license`);
@@ -76,7 +87,7 @@ JS
 # workspaces it reaches alone.
 whole_project="constraints dedupe foreach info yarn-list"
 scripts='"list": "node $PROJECT_CWD/list.cjs && node index.js", "lock": "cat $PROJECT_CWD/yarn.lock", "act": "node index.js > act.txt",
-  "constraints": "yarn constraints", "dedupe": "yarn dedupe --check", "foreach": "yarn workspaces foreach -A --include declares exec pwd", "info": "yarn info -A", "yarn-list": "yarn workspaces list --json", "piped": "yarn workspaces list --json | cat", "colon": "yarn run only:declares"'
+  "constraints": "yarn constraints", "dedupe": "yarn dedupe --check", "foreach": "yarn workspaces foreach -A --include declares exec pwd", "info": "yarn info -A", "yarn-list": "yarn workspaces list --json", "piped": "yarn workspaces list --json | cat", "colon": "yarn run only:declares", "made": "node $PROJECT_CWD/made.cjs"'
 # manifest <workspace> <its dependencies, as JSON members> [more members]
 manifest() {
   local license='"license": "MIT", ' own=
@@ -127,6 +138,8 @@ yarn_run_test(name = "colon_test", reached_workspaces_only = True, script = "col
 
 yarn_run_test(name = "whole_colon_test", script = "colon", tags = ["manual"], workspace = "@npm//:packages/$1/workspace")
 
+yarn_run_test(name = "made_test", reached_workspaces_only = True, script = "made", tags = ["manual"], workspace = "@npm//:packages/$1/workspace")
+
 yarn_run_test(name = "piped_test", reached_workspaces_only = True, script = "piped", tags = ["manual"], workspace = "@npm//:packages/$1/workspace")
 
 yarn_run_test(name = "whole_test", script = "list", tags = ["manual"], workspace = "@npm//:packages/$1/workspace")
@@ -145,7 +158,7 @@ sources() {
   { echo 'load("@parkrevil_rules_yarn//yarn:defs.bzl", "yarn_run_test")'
     for script in list lock yarn-list; do echo "yarn_run_test(name = \"${script}_test\", script = \"$script\", workspace = \"@npm//:workspace\")"; done
     echo 'exports_files(["package.json", ".yarnrc.yml", "pins.json", "yarn.lock"] + glob(["patches/*"]))'
-    echo 'filegroup(name = "sources", visibility = ["//visibility:public"], srcs = ["package.json", "list.cjs", "yarn.config.cjs", "//proj/elsewhere/far:files"] + ['
+    echo 'filegroup(name = "sources", visibility = ["//visibility:public"], srcs = ["package.json", "list.cjs", "made.cjs", "yarn.config.cjs", "//proj/elsewhere/far:files"] + ['
     for w in "$@"; do echo "    \"//proj/packages/$w:files\","; done
     echo '])'; } >"$p/BUILD.bazel"
 }
@@ -228,6 +241,9 @@ done
 ! b test //proj/packages/a:piped_test >"$work/build.log" 2>&1 \
   && log_of a/piped_test | grep -qF "the script exited with status 0 though Yarn refused \`yarn workspaces list\`"
 record $? "Whole-project command whose refusal the script hides in a pipe: the run fails"
+
+b test //proj/packages/a:made_test >"$work/build.log" 2>&1 && log_of a/made_test | grep -q "one$"
+record $? "Project a script makes for itself: with reached_workspaces_only Yarn lists its workspaces"
 
 b test //proj/packages/a:whole_colon_test >"$work/build.log" 2>&1 && log_of a/whole_colon_test | grep -qx ran-only-declares \
   && ! b test //proj/packages/a:colon_test >"$work/build.log" 2>&1 && ! log_of a/colon_test | grep -qx ran-only-declares \

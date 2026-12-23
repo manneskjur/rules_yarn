@@ -36,14 +36,17 @@
 //   run's `installStatePath`.
 
 const fs = require("node:fs");
+const path = require("node:path");
 
 // The `nodeLinker` value that selects this plugin's linker. A script that
 // reads Yarn's configuration sees it (the README says so).
 const LINKER = "rules-yarn-tree";
 
-// The setting that says the project has only the workspaces the run's own
-// reaches (`reached_workspaces_only`): the file to list each command refused
-// for that in, which fails the run (driver.js). Null otherwise.
+// The setting that says the run's project has only the workspaces its own
+// reaches (`reached_workspaces_only`): the directory of that project, and the
+// file to list each command refused for that in, which fails the run
+// (driver.js). Both are null otherwise. The directory tells the run's project
+// from one a script makes (isRunsProject).
 const REACHED_ONLY = "rulesYarnReachedWorkspacesOnly";
 
 // The commands of Yarn 4.18.0 that look for workspaces through the whole
@@ -71,6 +74,19 @@ const WHOLE_PROJECT = new Map([
 
 const REFUSING = Symbol.for("@rules_yarn/plugin-run refuses whole-project commands");
 
+// Whether the project at `cwd` is the run's own, at `own`, or a copy of it, as a
+// script may make to leave the original as it was: one with the root manifest or
+// the lockfile of the run's. By the directory's identity, not its name, which
+// may lead there through a link or in another letter case.
+function isRunsProject(cwd, own) {
+  const [a, b] = [cwd, own].map((directory) => fs.statSync(directory));
+  if (a.dev === b.dev && a.ino === b.ino) return true;
+  return ["package.json", "yarn.lock"].some((name) => {
+    const [x, y] = [cwd, own].map((directory) => path.join(directory, name));
+    return fs.existsSync(x) && fs.existsSync(y) && fs.readFileSync(x).equals(fs.readFileSync(y));
+  });
+}
+
 // Has Yarn refuse each of those commands where the project has only the
 // workspaces the run's own reaches (REACHED_ONLY). Yarn finds nothing wrong
 // with such a project, so the command would pass over the others in silence.
@@ -91,9 +107,9 @@ function refuseWholeProjectCommands({Command, Configuration, UsageError, npath})
     const name = (this.constructor.paths ?? []).map((words) => words.join(" ")).find((words) => WHOLE_PROJECT.has(words));
     if (name !== undefined && WHOLE_PROJECT.get(name)(this)) {
       const configuration = await Configuration.find(this.context.cwd, this.context.plugins);
-      const refusals = configuration.get(REACHED_ONLY);
-      if (refusals !== null) {
-        fs.appendFileSync(npath.fromPortablePath(refusals), `yarn ${name}\n`);
+      const project = configuration.get(REACHED_ONLY).get("project");
+      if (project !== null && configuration.projectCwd !== null && isRunsProject(npath.fromPortablePath(configuration.projectCwd), npath.fromPortablePath(project))) {
+        fs.appendFileSync(npath.fromPortablePath(configuration.get(REACHED_ONLY).get("refusals")), `yarn ${name}\n`);
         throw new UsageError(`\`yarn ${name}\` looks for workspaces through the whole project, and this run has only those its own reaches, so it would pass over the others; take \`reached_workspaces_only\` off the rule that runs this script, and the run has them all`);
       }
     }
@@ -350,9 +366,12 @@ module.exports = {
     return {
       configuration: {
         [REACHED_ONLY]: {
-          description: "Where to list the commands refused because the project has only the workspaces the run's own reaches",
-          type: SettingsType.ABSOLUTE_PATH,
-          default: null,
+          description: "For a run whose project has only the workspaces its own reaches, that project, and where to list the commands refused in it",
+          type: SettingsType.SHAPE,
+          properties: {
+            project: {description: "The directory of the run's project", type: SettingsType.ABSOLUTE_PATH, default: null},
+            refusals: {description: "The file to list the commands refused in it in", type: SettingsType.ABSOLUTE_PATH, default: null},
+          },
         },
       },
       linkers: [TreeLinker],
