@@ -412,3 +412,28 @@ sh_test(
     ],
     deps = ["@bazel_tools//tools/bash/runfiles"],
 )
+
+sh_test(
+    name = "offline_production_test",
+    size = "medium",
+    srcs = ["node_test.sh"],
+    args = [
+        "$(rlocationpath @nodejs//:node_bin)",
+        "$(rlocationpath offline_production_test.js)",
+        "BSDTAR=$(rlocationpath :bsdtar)",
+        "FIXTURE_REGISTRY=$(rlocationpath //tests/fixture_registry:fixture_registry.js)",
+        "YARN_JS=$(rlocationpath @yarn)",
+    ],
+    data = [
+        "offline_production_test.js",
+        ":bsdtar",
+        "//tests/fixture_registry:fixture_registry.js",
+        "//tests/fixture_registry:harness",
+        "//yarn/private/install:check.js",
+        "//yarn/private/install:offline_production.js",
+        "//yarn/private/install:plugin.cjs",
+        "@nodejs//:node_bin",
+        "@yarn",
+    ],
+    deps = ["@bazel_tools//tools/bash/runfiles"],
+)

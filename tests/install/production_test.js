@@ -293,6 +293,16 @@ test("production with supported_architectures missing os, cpu or libc is refused
   assert.deepEqual(refusals({architectures: {os: ["current"], cpu: ["current"], libc: ["current"]}}).errors, []);
 });
 
+test("production_cache is refused without named architectures, and with settings of the linker the archive uses", () => {
+  const {archiveRefusals} = require("../../yarn/private/install/production.js");
+  const given = {productionCache: true, architectures: {os: ["linux", "darwin"], cpu: ["x64"], libc: ["glibc"]}, yarnrc: null, yaml};
+  assert.deepEqual(archiveRefusals(given), []);
+  assert.match(archiveRefusals({...given, architectures: {}}).join("\n"), /`production_cache` is given without `supported_architectures`/);
+  assert.match(archiveRefusals({...given, architectures: {os: ["linux"], cpu: ["x64"]}}).join("\n"), /does not name `libc`/);
+  assert.match(archiveRefusals({...given, yarnrc: "nmMode: hardlinks-local\n"}).join("\n"), /nmMode/);
+  assert.deepEqual(archiveRefusals({...given, productionCache: false, architectures: {}, yarnrc: "nmMode: hardlinks-local\n"}), []);
+});
+
 test("a production entry given twice is refused naming it", () => {
   assert.match(refusals({production: ["packages/a", "packages/b", "packages/a"]}).errors.join("\n"), /`production` names packages\/a more than once/);
 });

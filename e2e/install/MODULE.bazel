@@ -32,6 +32,29 @@ yarn.install(
 )
 use_repo(yarn, "npm", "npm_pin", "yarn")
 
+yarn.install(
+    name = "npm_offline",
+    lockfile = "//:yarn.lock",
+    package_json = "//:package.json",
+    patches = ["//:patches/is-number.patch"],
+    pins = "//:yarn_pins.json",
+    production_cache = True,
+    sources = "//:sources",
+    supported_architectures = {
+        "cpu": [
+            "arm64",
+            "x64",
+        ],
+        "libc": ["glibc"],
+        "os": [
+            "darwin",
+            "linux",
+        ],
+    },
+    yarnrc = "//:.yarnrc.yml",
+)
+use_repo(yarn, "npm_offline", "npm_offline_pin")
+
 # A project of its own whose native dependency is built by node-gyp, on Linux
 # only, with the C/C++ toolchain registered below.
 yarn.install(

@@ -20,6 +20,7 @@ exports_files(
         "driver.js",
         "layout.js",
         "node_modules.bzl",
+        "offline_production.js",
         "pin.cjs",
         "plugin.cjs",
         "production.js",
@@ -96,4 +97,10 @@ filegroup(
         "yarnrc.js",
     ],
     visibility = ["//visibility:public"],
+)
+
+bzl_library(
+    name = "offline_production",
+    srcs = ["offline_production.bzl"],
+    visibility = ["//yarn:__pkg__"],
 )

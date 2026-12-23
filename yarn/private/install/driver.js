@@ -60,7 +60,7 @@ const extract = require("./extract.js");
 const {deriveLayout} = require("./layout.js");
 const {buildErrors} = require("./builds.js");
 const {OUTPUT_VERSION, redacted, redactMessage} = require("./plugin.cjs");
-const {byBytes, deriveHoisted, deriveProduction, hoistedListing, hoistedRefusals, productionRefusals} = require("./production.js");
+const {archiveRefusals, byBytes, deriveHoisted, deriveProduction, hoistedListing, hoistedRefusals, productionRefusals} = require("./production.js");
 const {CARRIED, carriedFiles} = require("./yarnrc.js");
 
 const crypto = require("node:crypto");
@@ -218,6 +218,16 @@ function load(config) {
     return {errors: [`\`production\` could not be checked: ${e.message}`]};
   }
   errors.push(...production.errors);
+  try {
+    errors.push(...archiveRefusals({
+      productionCache: config.productionCache === true,
+      architectures: config.architectures,
+      yarnrc: config.yarnrc ? fs.readFileSync(config.yarnrc, "utf8") : null,
+      yaml,
+    }));
+  } catch (e) {
+    return {errors: [`\`production_cache\` could not be checked: ${e.message}`]};
+  }
   try {
     errors.push(...hoistedRefusals({
       hoisted,
@@ -588,6 +598,8 @@ function serve(tarballs, paths) {
 // - verifyLinks: with `layout`, whether the hook holds every link on disk to
 //   Yarn's model of the project (the install's `verify_links`), true or
 //   false and always written; without it, null;
+// - archives: with `layout`, whether the hook also reports what archives need
+//   (the install's `production_cache`);
 // - projectPlugins: the project's own plugins, by their paths, listed after
 //   rules_yarn's, so that Yarn loads them in the order `.yarnrc.yml` gives
 //   and rules_yarn's `wrapNetworkRequest` is the innermost (Configuration
@@ -596,7 +608,7 @@ function serve(tarballs, paths) {
 // - requests: with project plugins, the file that says how rules_yarn's
 //   hook handles their requests: answered (servedRequests) or, for the pin
 //   target, recorded (record); it needs `plugin`. Without, null.
-function installSettings({loopback, architectures, plugin, layout, verifyLinks, projectPlugins, requests}) {
+function installSettings({loopback, architectures, plugin, layout, verifyLinks, archives = false, projectPlugins, requests}) {
   if (!Array.isArray(projectPlugins)) throw new Error("installSettings needs `projectPlugins` as a list");
   if (requests !== null && typeof requests !== "string") throw new Error("installSettings needs `requests` as a string or null");
   if ((projectPlugins.length > 0) !== (requests !== null)) throw new Error("installSettings needs `requests` exactly when it loads project plugins");
@@ -625,6 +637,7 @@ function installSettings({loopback, architectures, plugin, layout, verifyLinks, 
   if (layout !== null) {
     rc.rulesYarnLayoutPath = layout;
     rc.rulesYarnVerifyLinks = verifyLinks;
+    if (archives) rc.rulesYarnArchives = true;
   }
   return rc;
 }
@@ -686,6 +699,7 @@ async function install(config) {
       plugin: layout === null && requests === null ? null : config.plugin,
       layout,
       verifyLinks: layout === null ? null : config.verifyLinks,
+      archives: config.productionCache === true,
       ...projectPluginSettings(config, dir, requests),
     });
     // The requests the project's plugins made that the install refused.
@@ -912,6 +926,32 @@ async function install(config) {
       return {errors: [`${workspace} is listed as a workspace, but Yarn did not install it as one`]};
     }
     scripts[workspace] = installed.scripts[workspace];
+  }
+  if (config.productionCache) {
+    fs.renameSync(path.join(work, "cache"), path.join(config.out, "production_cache"));
+    const destination = path.join(config.out, "production_project");
+    fs.mkdirSync(destination);
+    const paths = {};
+    let index = 0;
+    function copy(relative) {
+      const source = path.join(config.project, relative);
+      if (fs.statSync(source).isDirectory()) {
+        for (const name of fs.readdirSync(source).sort(byBytes)) {
+          copy(relative === "" ? name : relative + "/" + name);
+        }
+      } else {
+        const filename = "production_project/" + index++;
+        fs.copyFileSync(source, path.join(config.out, filename));
+        paths[filename] = relative;
+      }
+    }
+    copy("");
+    writeJson(path.join(config.out, "production_project.json"), {
+      files: paths,
+      manifests: [".", ...config.workspaces].map((workspace) => path.posix.join(workspace, "package.json")),
+      architectures: installed.declared,
+      conditional: installed.conditional,
+    });
   }
   fs.rmSync(work, {recursive: true, force: true});
   return {

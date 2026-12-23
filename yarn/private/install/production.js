@@ -585,6 +585,19 @@ function productionRefusals({production, workspaces, architectures, yarnrc, mani
   return {errors, names};
 }
 
+// What is refused before any Yarn run when `production_cache` is true, for
+// yarn_production_archive: architectures left to the host, and settings of the
+// linker the archive uses that the install does not carry to it. Manifests it
+// is given whole, `installConfig` among them.
+function archiveRefusals({productionCache, architectures, yarnrc, yaml}) {
+  if (!productionCache) return [];
+  const attribute = "production_cache";
+  return [
+    ...architectureRefusals({attribute, tree: "an archive", single: false, architectures}),
+    ...linkerRefusals({attribute, yarnrc, manifests: {}, yaml}),
+  ];
+}
+
 // What is refused before any Yarn run when `hoisted` is true: `build`
 // given at all, since the layout is the install's unbuilt store artifacts
 // (design.md, "Built packages are refused"); what `production` refuses of the
@@ -614,4 +627,4 @@ function hoistedRefusals({hoisted, build, architectures, yarnrc, manifests, yaml
   return errors;
 }
 
-module.exports = {byBytes, parseYarnState, devirtualize, storeTarget, contentDigest, hoistedListing, deriveTree, deriveProduction, deriveHoisted, productionRefusals, hoistedRefusals};
+module.exports = {byBytes, parseYarnState, devirtualize, storeTarget, contentDigest, hoistedListing, deriveTree, deriveProduction, deriveHoisted, archiveRefusals, productionRefusals, hoistedRefusals};
