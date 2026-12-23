@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:e4bcffc431a3491f46d7d060279e4f2200a440c8b87db9f5b742042ff5143964",
+  "pageVersion": "sha256:d33b24a70126248e562f6aa4de10a17d1f1b0e15597a020cb3adc64312a5eda9",
   "claims": [
     {
       "id": "claim_80120293013247f8b2a4c96dba175e61",
@@ -162,15 +162,15 @@
     },
     {
       "id": "claim_bf245540c1364794a6f152376765c414",
-      "statement": "Neither harness hook is built by Bazel, so each carries a plain test script naming the decisions it is supposed to make — forty cases for the generated-file guard and fifty-six rows for the wiki staleness gate, mostly refusals, the latter including injected failures of the commands the gate depends on through a checked-in wrapper — and CI runs both.",
+      "statement": "Neither harness hook is built by Bazel, so each carries a plain test script naming the decisions it is supposed to make, mostly refusals — the generated-file guard's also run against a PATH whose realpath lacks -m and in a repository reached through a symlink, and the wiki staleness gate's including injected failures of the commands the gate depends on through a checked-in wrapper — and CI runs both.",
       "evidence": [
         {
           "resource": "repo://.github/workflows/ci.yml#L184-L190",
           "version": "repo-lines-v1:sha256:80b928a3aef7616b25d39c5c4aab94a42ac1d8c3cd526602327162de2f0bbff3:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGRkNTg0YjM3NjAwYjg2MTE3NTFlZTg1NTZjOTA4ZmRiYWIyYTM0NjljZWU0YmFiMmNkMjM2YTRmYTZmMDRkOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjIwNTRmMjcwMjNjZDUzZGY3MWFjZTkyMzRiYWM3NDhiMzNmM2E4MGFmMjU0ZDIyNTVlNTY5ZGExNzgwZTZlNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGRjOWEyZDk2ZjY4ZjAzMTY3MGQwNGI5MDUzMjgzMWYxOTgzOTRlM2U3NGYyNjI1MjAxOGVmMWJiY2NkNDM2NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzg4NWMxYmM1ZDY5MWZiM2EyNWE5NzRiMDQyOGQwZDE2N2Q1MTE3ZDNlN2NkNTY1NzA2ODk2YjgyN2RiNGNkYiJ9"
         },
         {
-          "resource": "repo://tools/hooks/fixtures/failing_tool.sh",
-          "version": "repo-file-v1:sha256:3fd254ff8bfaf039d69747c3cf858d23783bb78cbea5109c8f564df075e6b561"
+          "resource": "repo://tools/hooks/fixtures/failing_tool.sh#L1-L35",
+          "version": "repo-lines-v1:sha256:3fd254ff8bfaf039d69747c3cf858d23783bb78cbea5109c8f564df075e6b561:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4MDc2ZDNkMjhkMjFlMDIwMTJiMjBlYWY3ZGJmNzU0MDlhNjI3NzEzNDQzOTAyNWYyODJlMzY4ZTMzMDVhYmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIwNmNkZGQ5NzdhYzU5MWQ2ZTM3OWMwNGYyNzcxYjg5YTRmMTViYTdhYTliYzRjZWQ4YjJkZTk2OWRjNmMzZGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
           "resource": "repo://tools/hooks/openwiki_staleness_test.sh#L1-L12",
@@ -181,8 +181,16 @@
           "version": "repo-lines-v1:sha256:dea3ddf84246c84ad234dbfd7686d4b6c7d448ca99b9d30efc12647d13e2733b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI2NmEwMmQ5NzY1ODkxMDJmYTc3ZmVmYWNhNDcyMzEzMWVjMDVjZWM0ZDk3NDc3MWU2NGUwZWQ2ZDI2YWJmMjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJiNDlmMjlkZjg5ZDAzNmY1MjQ5YjU5Y2Q0Njk4NDgwMTQ3ZTMxM2ZkMTRmNGIzODY2M2E4YTExZDM1M2JiYWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA5ODExMTQ5NzEyNDY3ZWI0ZDYxM2NlNGEzNTlkNDJlNmU1N2IzYmY0ZDE5ZDc2ZThlYTFmY2VjOThlZGY1NWIifQ"
         },
         {
-          "resource": "repo://tools/hooks/protect_generated_test.sh#L1-L12",
-          "version": "repo-lines-v1:sha256:d47568cb51f0273df1d224507aa2a02f79e8fd774bbf8891d72aef7e774ed1a6:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkOTVmYzA0YTgwYzk1MmY0OWNlNDE4ODYyN2M1M2IwZmJlOGM0NDA0MWI5NTJkNTkyYWNkMWRlOTk4NjE0NjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4ZmJjMTViNmMzZjZkNDEyYWMzMTM4ZDkzODg0MTMzMjU0NjA3YWM5NmU1ZmE3OGNkMTU2M2UwMjc3MWI1MGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFkYzhiMjVlMDNiOTA0MzQyZjU5ZjVmNDA0ZTVjNDQ4MjMzODAzMzk4YjY5YzA2MDI1NzYxZDE0MWU1OWJhZTcifQ"
+          "resource": "repo://tools/hooks/protect_generated_test.sh#L110-L130",
+          "version": "repo-lines-v1:sha256:931a63c762423e4dfd22f8dd6a1df298c99bdf40d9bd32db56a9819ce93e1cfb:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxYWIxOGM2OGNhNTg2YmY4NmEwMGNjNmIxNWMxYTQwNWFjMmVhNTQ5ODY4MThkOGFmYjBhODU4YjMzOTRjMjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIwMDQ5OWYyZmRiMGE4NGJjOTMyMTZjNzAzOGRjODU1ZjhmZTJhYjc1ODAzZTAxNmI1OTcyM2U5MmZlYzg4M2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQyMjA1NzI3OTM3ZGUyNGFlMDJiMThhMzcwZjA5MmFiMjRlZDFjMjhhOTg4MWU5NzQ5NjU5ZDAxMGQzMzM2MTEifQ"
+        },
+        {
+          "resource": "repo://tools/hooks/protect_generated_test.sh#L132-L219",
+          "version": "repo-lines-v1:sha256:64b5d1ac30b0724381b21996e5242b0901786660780095e006dd71ab7dc09e4f:eyJzZWxlY3RlZExpbmVDb3VudCI6ODgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEyN2QwZTA1ZTAxMzFkNjcwNjQ5ZTg0OTlhOTM4YzA4NTZlNjcxMmM3N2I3OGEzM2I0MDlmNGY4MDQxNDc5NTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMxNmY0YzczMzFjOWNmZWRjYzQ3N2UxMWVkZmIwNTEwMWNjNDVlM2RjNzZjMzE3NDVmZWY1ZWY1MjBjMWRkZWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY1NTlhZTQxNGM4ZjIwOThhZDM1MjQxYWI3MTk5MmZmMDBjMjRjNjlmNWY5N2Y5MTZlZGUzMjQ5NWRkNzQ5M2IiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcyZTU0MGRkMzFiZmM0YmJiOTFjZmVlOGE0NGVjNjRhOWJiNjQ1NmEwNWExMjAzNzU0YmJhYjliN2ZhMDk0M2MifQ"
+        },
+        {
+          "resource": "repo://tools/hooks/protect_generated_test.sh#L83-L105",
+          "version": "repo-lines-v1:sha256:e4f9b7ee09be8807780ea7498366bc09e29674df3212beaf8edb1fe9e4db580d:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE0YzM3N2FiNWUyYjg4MjlkMzJlYThhZWExMzZlOTA4YzMzMGFiYjY4YWM5ZjY5NDBjODdjY2Q3NDI5NWRjOTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMyM2M3N2U2MTY2NTNlOGJjNmFmNWNjZjhiYzUwZmNmNGIyM2QyMzViMmM3MTk5Y2NkZGVkNGE0NDIzOTllNGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRjNmJlMzI4NGUzNDc0MjY3YTYwOWE1NzNkYTFjZWViMzllZGQ3YjhlMjRmZmJmYTEwMTkwODNkNDU1MzdjYzcifQ"
         }
       ]
     },
@@ -471,6 +479,6 @@
   ],
   "verification": {
     "by": "openwiki/0.5.1",
-    "at": "2026-11-28T19:02:08.499Z"
+    "at": "2026-12-23T11:54:23.278Z"
   }
 }
