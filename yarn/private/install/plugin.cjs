@@ -326,12 +326,10 @@ module.exports = {
       try {
         ({project} = await Project.find(configuration, context.cwd));
       } catch (e) {
-        // Rarely reached: before the plan step, or the pin target, can run,
-        // the install's fetch has run the workspaces step (below), whose
-        // Project.find reads the same manifests and lockfile and fails the
-        // fetch on whatever Yarn cannot read in them. Left for a project
-        // that Yarn reads under its defaults but not under the install's
-        // configuration.
+        // A lockfile broken since the workspaces were found: the project
+        // repository, whose workspaces step (below) reads it too and fails
+        // on it, does not watch it, and the install does. What Yarn cannot
+        // read in a manifest has failed that step before.
         return {errors: [`Yarn cannot read the project: ${e.message}`]};
       }
       if (project.lockfileLastVersion === -1) return {errors: ["yarn.lock is a Yarn 1 lockfile; only lockfiles written by Yarn 2 or later can be installed"]};

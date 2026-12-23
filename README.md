@@ -238,7 +238,8 @@ does — any glob that field allows, a workspace's own `workspaces` included —
 through `rules_yarn`'s plugin, which reads none of your configuration
 (`.yarnrc.yml`, its plugins, `YARN_*` variables) to do it, only the
 manifests and `yarn.lock`, so a lockfile Yarn cannot read fails discovery
-with Yarn's reason. Each workspace has its targets, `production` names them
+with Yarn's reason, or, when only `yarn.lock` changed since, the install with
+the same one. Each workspace has its targets, `production` names them
 by directory, and they are what Yarn installs.
 
 Adding, removing or moving a workspace is seen by the next build, and so is an
