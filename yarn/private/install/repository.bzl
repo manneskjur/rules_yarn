@@ -324,6 +324,10 @@ def _yarn_install_repository_impl(repository_ctx):
         run(repository_ctx, node_path, [driver, "plan", "plan_config.json"], timeout = 600)
         plan = json.decode(repository_ctx.read("plan.json"))
         errors = plan["errors"]
+    if not errors:
+        for notice in plan["notices"]:
+            # buildifier: disable=print
+            print("yarn.install(name = \"{}\"): {}".format(attr.install_name, notice))
     tarballs = {}
     if not errors:
         for resolution in plan["tarballs"]:

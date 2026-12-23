@@ -182,7 +182,8 @@ function prepare({output, yarn, tar, plugin, settings, os, cpu, libc, production
       // Yarn's code for a request the settings refuse, here of a package's
       // metadata and not of its tarball.
       const why = production && /YN0080.* Request to '[^']*(?<!\.tgz)'/.test(result.stdout) ? "\nYarn asked for a range yarn.lock does not hold: most likely that of a dependency that a dev dependency of the same workspace overrides, since a production focus drops devDependencies before resolving. Give both the same range." : "";
-      throw new Error(`Yarn could not lay out the dependencies:\n${result.stdout}${result.stderr}${why}`);
+      const ended = result.signal ? `\nYarn was ended by ${result.signal}` : "";
+      throw new Error(`Yarn could not lay out the dependencies:\n${result.stdout}${result.stderr}${ended}${why}`);
     }
     archive(project, path.resolve(tar), path.resolve(output));
   } finally {

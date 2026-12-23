@@ -19,8 +19,9 @@
 //   node driver.js plan <config.json>
 //     Reads and checks the project, and writes <out>/plan.json:
 //     {"errors": [...]} or {"errors": [], "tarballs": [<resolution>, ...],
-//     "paths": {<resolution>: [<path>, ...]}}, the npm: entries to fetch for
-//     the declared architectures and the paths Yarn requests each at. Yarn
+//     "paths": {<resolution>: [<path>, ...]}, "notices": [...]}, the npm:
+//     entries to fetch for the declared architectures, the paths Yarn requests
+//     each at, and what to tell of the settings (yarnrc.js). Yarn
 //     itself reads the project, through rules_yarn's plugin (plugin.cjs,
 //     `rules-yarn-plan`), offline.
 //
@@ -303,7 +304,7 @@ function plan(config) {
     encoding: "utf8",
     maxBuffer: 1 << 30,
   });
-  const yarnOutput = `${result.stdout ?? ""}${result.stderr ?? ""}${result.error ? result.error.message : ""}`;
+  const yarnOutput = outputOf(result, loaded.carried);
   let planned;
   try {
     const refused = requests && requests.refused();
@@ -317,7 +318,7 @@ function plan(config) {
   }
   const errors = [...loaded.errors, ...planned.errors];
   if (errors.length > 0) return {errors};
-  return {errors: [], tarballs: planned.tarballs, paths: planned.paths};
+  return {errors: [], notices: loaded.carried?.notices ?? [], tarballs: planned.tarballs, paths: planned.paths};
 }
 
 // The project's workspaces, which Yarn discovers in its checkout
@@ -340,7 +341,7 @@ function workspaces(config) {
     encoding: "utf8",
     maxBuffer: 1 << 30,
   });
-  const yarnOutput = `${result.stdout ?? ""}${result.stderr ?? ""}${result.error ? result.error.message : ""}`;
+  const yarnOutput = outputOf(result);
   try {
     if (result.status !== 0) throw new Error(`Yarn could not read the project's workspaces:\n${yarnOutput}`);
     const discovered = pluginOutput(output, "list of workspaces", yarnOutput);
@@ -380,7 +381,7 @@ function plugins(config) {
     encoding: "utf8",
     maxBuffer: 1 << 30,
   });
-  const yarnOutput = `${result.stdout ?? ""}${result.stderr ?? ""}${result.error ? result.error.message : ""}`;
+  const yarnOutput = outputOf(result);
   try {
     if (result.status !== 0) throw new Error(`Yarn could not read the project's plugins:\n${yarnOutput}`);
     const read = pluginOutput(output, "list of plugins", yarnOutput);
@@ -508,7 +509,7 @@ function record(config) {
         args.push("--input", path.join(dir, "input.json"));
       }
       const result = cp.spawnSync(process.execPath, args, {cwd: project, env: yarnEnvironment(dir, rcName), encoding: "utf8", maxBuffer: 1 << 30});
-      const yarnOutput = `${result.stdout ?? ""}${result.stderr ?? ""}${result.error ? result.error.message : ""}`;
+      const yarnOutput = outputOf(result, carried);
       if (result.status !== 0) throw new Error(`Yarn could not resolve the project from its lockfile for the pin target:\n${yarnOutput}`);
       return pluginOutput(output, `${command} output`, yarnOutput);
     };
@@ -643,6 +644,15 @@ function installSettings({loopback, architectures, plugin, layout, verifyLinks, 
   return rc;
 }
 
+// What a run of Yarn printed, and what ended it when Yarn did not: a system
+// out of memory kills Yarn with a signal, and Yarn then says nothing. A limit
+// left out of the carried settings (yarnrc.js) may be why, so it is told again.
+function outputOf({stdout, stderr, error, signal}, carried = null) {
+  const printed = `${stdout ?? ""}${stderr ?? ""}${error ? error.message : ""}`;
+  if (!signal) return printed;
+  return `${printed}${printed === "" || printed.endsWith("\n") ? "" : "\n"}${[`Yarn was ended by ${signal}`, ...(carried?.notices ?? [])].join("\n")}`;
+}
+
 // The whole environment Yarn runs in, under `work`.
 function yarnEnvironment(work, rcName) {
   return {
@@ -712,7 +722,7 @@ async function install(config) {
       child.stdout.on("data", (d) => { stdout += d; output += d; });
       child.stderr.on("data", (d) => (output += d));
       child.on("error", (e) => resolve({code: -1, stdout, output: `${output}\n${e.message}`}));
-      child.on("close", (code) => resolve({code, stdout, output}));
+      child.on("close", (code, signal) => resolve({code, stdout, output: outputOf({stdout: output, signal}, loaded.carried)}));
     });
     const env = yarnEnvironment(work, rcName);
     const yarn = (args) => run(project, env, args);
@@ -905,7 +915,7 @@ async function install(config) {
   // run's rules check at analysis. The run finds the installed packages in
   // the tree itself (yarn/private/run/plugin.cjs), so Yarn's install state
   // is not kept.
-  fs.writeFileSync(path.join(config.out, "yarnrc_carried.yml"), loaded.carried ? loaded.carried.layered : "");
+  fs.writeFileSync(path.join(config.out, "yarnrc_carried.yml"), loaded.carried ? loaded.carried.shaping : "");
 
   let production;
   try {
@@ -1125,4 +1135,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = {workspaces, plugins, plan, record, install, servedRequests, refusedRequests, pluginOutput, hostOf, caseSensitive, reproducibility, withoutPaths, installSettings, yarnEnvironment};
+module.exports = {workspaces, plugins, outputOf, plan, record, install, servedRequests, refusedRequests, pluginOutput, hostOf, caseSensitive, reproducibility, withoutPaths, installSettings, yarnEnvironment};
