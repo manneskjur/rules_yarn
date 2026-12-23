@@ -1,8 +1,12 @@
 load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
 
-# The run's driver, an attribute default of the rules defined here.
+# The run's driver and Yarn plugin, attribute defaults of the rules defined
+# here.
 exports_files(
-    ["driver.js"],
+    [
+        "driver.js",
+        "plugin.cjs",
+    ],
     visibility = ["//tests:__subpackages__"],
 )
 

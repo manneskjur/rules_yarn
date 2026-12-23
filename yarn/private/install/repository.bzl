@@ -21,7 +21,6 @@ _PROGRAMS = [
     Label("//yarn/private/install:layout.js"),
     Label("//yarn/private/install:plugin.cjs"),
     Label("//yarn/private/install:production.js"),
-    Label("//yarn/private/install:state.js"),
     Label("//yarn/private/install:syml.js"),
     Label("//yarn/private/install:yarnrc.js"),
 ]
@@ -447,7 +446,6 @@ def _yarn_install_repository_impl(repository_ctx):
 yarn_project(
     name = "project",
     install_name = {install_name},
-    install_state = "install_state.bin",
     lockfile = "stage/project/yarn.lock",
     manifests = {manifests},
     node_modules = ":node_modules",
