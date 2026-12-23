@@ -309,6 +309,8 @@ def _yarn_install_repository_impl(repository_ctx):
         # The pinned answers are fetched only for an install that loads
         # project plugins, which alone asks for them.
         "requests": requests,
+        # Whether package scripts can run, which takes the project's files.
+        "runs": bool(attr.sources),
         "unfetchedRequests": unfetched_requests,
         "workspaces": workspaces,
         "yarn": str(yarn),
@@ -462,11 +464,13 @@ yarn_project(
     name = "project",
     install_name = {install_name},
     lockfile = "stage/project/yarn.lock",
+    lockfiles = {lockfiles},
     manifests = {manifests},
     node_modules = ":node_modules",
     project = {project},
     project_links = {project_links},
     project_repo = {project_repo},
+    reached = {reached},
     reserved = {reserved},
     scripts = {scripts},
     workspaces = {workspace_dirs},{sources}
@@ -517,11 +521,16 @@ yarn_project(
         project_repo = repr(root.repo_name),
         project_links = repr({link["path"]: link["target"] for link in layout["projectLinks"]}),
         workspace_dirs = repr(sorted(workspaces)),
-        # What a package-script run takes from the install: every workspace's
+        # What a package-script run takes from the install: each workspace's
         # package.json as the install staged it, and each workspace's script
         # names, which the driver read as Yarn does.
         manifests = repr({"stage/project/" + ("" if w == "." else w + "/") + "package.json": w for w in ["."] + sorted(workspaces)}),
         scripts = repr(layout["scripts"]),
+        # The workspaces a run of each workspace reaches, and the lockfile of
+        # those alone, which Yarn's own code wrote (plugin.cjs, `runsOf`);
+        # none without `sources`.
+        reached = repr(layout["reached"]),
+        lockfiles = repr({"_rules_yarn/lockfiles/" + ("" if w == "." else w + "/") + "yarn.lock": w for w in sorted(layout["reached"])}),
         # Every name at the repository's root, read from it rather than kept
         # by hand, and the ones this BUILD file adds: a copied source must not
         # take any of them.

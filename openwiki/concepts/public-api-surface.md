@@ -52,14 +52,16 @@ sources:
     resource: repo://yarn/private/run/BUILD.bazel
   - id: openwiki-source-67768b176adf638922c74968
     resource: repo://yarn/private/run/info.bzl
+  - id: openwiki-source-16100a98bebfcff7ed1223f3
+    resource: repo://yarn/private/run/run.bzl
   - id: openwiki-source-d9081795909674dafc7044aa
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-23T20:09:39.316Z" }
+generated: { by: "claude-code", at: "2026-12-23T20:47:58.587Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T20:09:39.316Z
+    at: 2026-12-23T20:47:58.587Z
 ---
 
 # Public API surface
@@ -78,7 +80,7 @@ loads its files under the module's name.
 | Entry point | Symbol | What a consumer does with it |
 | --- | --- | --- |
 | `@parkrevil_rules_yarn//yarn:defs.bzl` | `yarn_binary` | declares a runnable Yarn target in a `BUILD.bazel` file |
-| `@parkrevil_rules_yarn//yarn:defs.bzl` | `yarn_run`, `yarn_run_test` | runs a workspace's `package.json` script as a build action or a test; `placed` gives it a file or directory at a chosen path |
+| `@parkrevil_rules_yarn//yarn:defs.bzl` | `yarn_run`, `yarn_run_test` | runs a workspace's `package.json` script as a build action or a test; `placed` gives it a file or directory at a chosen path; `reached_workspaces_only = True` leaves the workspaces its own does not reach out of the run |
 | `@parkrevil_rules_yarn//yarn:defs.bzl` | `yarn_declarations` | type-checks a workspace and gives its TypeScript declarations to the workspaces that depend on it |
 | `@parkrevil_rules_yarn//yarn:defs.bzl` | `yarn_production_archive` | builds one `.tar.gz` of the `node_modules` directories for a target platform |
 | `@parkrevil_rules_yarn//yarn:extensions.bzl` | `yarn` | declares which Yarn version to fetch (`yarn.distribution`) and which projects to install (`yarn.install`), in `MODULE.bazel` |
@@ -95,6 +97,15 @@ loads its files under the module's name.
 | an install repository | `@<name>//:store/<package>@<version>-<hash>` | one package's files, as the production and hoisted layouts name them |
 | an install repository | `@<name>//:hoisted` | with `hoisted = True`, the hoisted layout, carrying `YarnHoistedInfo` |
 | an install repository | `@<name>//:production_inputs` | with `production_cache = True`, what `yarn_production_archive` takes |
+
+By default a script's project has every workspace's `package.json` and the whole
+`yarn.lock`. `reached_workspaces_only = True` leaves it those of the workspaces its
+own reaches, so that a change to another does not run it again. It is not for a
+script that checks the whole project: Yarn's own commands for that are refused,
+but a tool that finds the workspaces itself can pass having checked less. The root,
+and any workspace whose directory holds another's, has every workspace whatever the
+attribute says. See
+[What a run reaches](../architecture/launcher-execution.md#what-a-run-reaches).
 
 A dependency's or scope's target is named after the link Yarn writes for it,
 as `rules_js` names its `node_modules/<package>` targets. Its

@@ -18,9 +18,10 @@
 // supply; it must agree with the configuration's own.
 //
 // The driver builds a project root in scratch space, in which every project
-// path is real (design.md, "The scratch project root"): every workspace's
-// package.json; copies, writable, of every file of the workspaces the run's
-// workspace reaches; Yarn's links into the project recreated with their
+// path is real (design.md, "The scratch project root"): the package.json
+// of every workspace, or with `reached_workspaces_only` of each one the run's
+// workspace reaches; copies, writable, of every file of the workspaces it
+// reaches; Yarn's links into the project recreated with their
 // relative targets; each node_modules a real directory, whose only link out
 // is `.store`, to the installed packages. It runs `node <yarn.js>
 // rules-yarn-run <workspace> <script> <args>` in the workspace's directory,
@@ -35,7 +36,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const {LINKER} = require("./plugin.cjs");
+const {LINKER, REACHED_ONLY} = require("./plugin.cjs");
 
 class RunError extends Error {}
 
@@ -200,8 +201,8 @@ function storeOf({relative}, at) {
 }
 
 // The project root in scratch space. `entries` is the workspace target's
-// listing, `manifests` every workspace's package.json and `extras` the rule's
-// extra inputs, each by its project path. The store, the install's directory of
+// listing, `manifests` the package.json of each workspace the project is to
+// have and `extras` the rule's extra inputs, each by its project path. The store, the install's directory of
 // installed packages, is linked when the listing names one, and is where the
 // listing's are; each must be in it. `lockfile` is null for a tool that is not
 // Yarn (../declarations/declarations.js).
@@ -466,8 +467,10 @@ function run(config, extraArgs) {
     const rcName = rcFilename();
     fs.copyFileSync(locate(config.yarnrc), path.join(scratch, rcName));
 
+    if (typeof config.reachedWorkspacesOnly !== "boolean") throw new RunError("the configuration does not say whether the run has only the workspaces its own reaches");
+    const refusals = config.reachedWorkspacesOnly ? path.join(scratch, "refused-commands") : null;
     const env = runEnvironment({scratch, rcName, statePath, ci: config.ci, env: config.env, mode, testProtocol: config.testProtocol});
-    fs.writeFileSync(path.join(env.HOME, ".yarnrc.yml"), homeSettings(plugin));
+    fs.writeFileSync(path.join(env.HOME, ".yarnrc.yml"), homeSettings(plugin, refusals === null ? null : {project, refusals}));
     const cwd = config.workspace === "." ? project : path.join(project, config.workspace);
     const result = cp.spawnSync(process.execPath, [locate(config.yarn), "rules-yarn-run", config.workspace, config.script, ...config.args, ...extraArgs], {cwd, env, stdio: "inherit"});
     if (result.error) throw new RunError(`Yarn could not be started: ${result.error.message}`);
@@ -476,6 +479,12 @@ function run(config, extraArgs) {
       process.stderr.write(`rules_yarn: \`yarn rules-yarn-run ${config.workspace} ${config.script}\` ${how}\n`);
       return result.status === null ? 1 : result.status;
     }
+    // A script can hide the refused command's status, as a pipe into another
+    // does, and go on with less than the whole project.
+    if (refusals !== null && fs.existsSync(refusals)) {
+      const commands = [...new Set(fs.readFileSync(refusals, "utf8").trim().split("\n"))].map((c) => `\`${c}\``).join(", ");
+      throw new RunError(`the script exited with status 0 though Yarn refused ${commands}, which looks for workspaces through the whole project, in a run that has only those its own reaches; take \`reached_workspaces_only\` off the rule that runs this script`);
+    }
     if (mode === "action") copyOutputs(project, config.outputs, locate);
     return 0;
   } finally {
@@ -483,10 +492,16 @@ function run(config, extraArgs) {
   }
 }
 
-// The home folder's Yarn configuration: the run plugin, by its absolute
-// path, and no environment files. JSON, which is YAML.
-function homeSettings(plugin) {
-  return `${JSON.stringify({injectEnvironmentFiles: [], plugins: [{path: plugin}]}, null, 2)}\n`;
+// The home folder's Yarn configuration: the run plugin, by its absolute path;
+// for a project that has only the workspaces the run's reaches, the plugin's
+// setting for one, `reached`: the project's directory and the file `refusals`
+// it lists the commands it refuses there in; and no environment files.
+// `reached` is null for a project that has them all, whose configuration
+// leaves the setting out: Yarn reads a `null` in a configuration file as a
+// string (parsers' FAILSAFE_SCHEMA). JSON, which is YAML.
+function homeSettings(plugin, reached) {
+  const reachedOnly = reached === null ? {} : {[REACHED_ONLY]: reached};
+  return `${JSON.stringify({injectEnvironmentFiles: [], plugins: [{path: plugin}], ...reachedOnly}, null, 2)}\n`;
 }
 
 function main() {

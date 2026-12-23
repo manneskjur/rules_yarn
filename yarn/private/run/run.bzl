@@ -126,6 +126,24 @@ def _listing_entry(file):
     kind = "link" if file.is_symlink else "directory" if file.is_directory else "file"
     return json.encode([kind, file.short_path, file.path])
 
+def _whole(ctx, info):
+    """Whether the run's project has every workspace's manifest and the whole lockfile.
+
+    By default, since a script that checks the whole project and is given a
+    part of it can pass having checked less. Always for a workspace whose
+    directory holds another's, as the root's does: its scripts are where a
+    project keeps such checks.
+    """
+    prefix = "" if info.workspace == "." else info.workspace + "/"
+    return not ctx.attr.reached_workspaces_only or bool([w for w in info.workspaces if w != info.workspace and w.startswith(prefix)])
+
+def _manifests(ctx, info):
+    """The `package.json` files the run's project has, by project path."""
+    return info.all_manifests if _whole(ctx, info) else info.manifests
+
+def _lockfile(ctx, info):
+    return info.all_lockfile if _whole(ctx, info) else info.lockfile
+
 def _overlaps(a, b):
     return a == b or a.startswith(b + "/") or b.startswith(a + "/")
 
@@ -276,9 +294,14 @@ def _check(ctx, info, extra_files, outputs, in_runfiles):
                 "; to leave CI unset, say `ci = False`" if name == "CI" else "",
             ))
 
-    # What the project root holds from the install: copied files, every
-    # workspace's package.json and the lockfile.
-    taken = [(path, _folded(path)) for path in info.sources + info.manifests.keys() + [_LOCKFILE]]
+    # What the project root holds from the install: copied files, the
+    # workspaces' package.json files and the lockfile.
+    manifests = _manifests(ctx, info)
+    taken = [(path, _folded(path)) for path in info.sources + manifests.keys() + [_LOCKFILE]]
+
+    # The package.json of a workspace the run does not reach is not there, and
+    # would make it a workspace of a project whose lockfile leaves it out.
+    unreached = [(path, _folded(path)) for path in info.all_manifests if path not in manifests]
 
     located = []
     for file in extra_files:
@@ -307,6 +330,9 @@ def _check(ctx, info, extra_files, outputs, in_runfiles):
             if _overlaps(relative, other) if checked_out else _overlaps(folded, other_folded):
                 errors.append("{}, where the workspace's target already places {}".format(at, other))
                 break
+        for other, other_folded in unreached:
+            if _overlaps(relative, other) if checked_out else _overlaps(folded, other_folded):
+                errors.append("{}, which overlaps {}, the package.json of another workspace, which {} does not reach; without `reached_workspaces_only` the run has every workspace's".format(at, other, workspace_name))
         for other, other_folded, other_source, other_checked_out in sources:
             if _overlaps(relative, other) if checked_out and other_checked_out else _overlaps(folded, other_folded):
                 errors.append("{}, which overlaps {}, where {}".format(at, other, other_source))
@@ -416,6 +442,7 @@ def _config(ctx, info, mode):
         "env": ctx.attr.env,
         "mode": mode,
         "prefix": info.prefix,
+        "reachedWorkspacesOnly": not _whole(ctx, info),
         "script": ctx.attr.script,
         # The protocol variables a test's driver passes on, when Bazel sets them.
         "testProtocol": _TEST_PROTOCOL_PASSED if mode == "test" else [],
@@ -424,12 +451,12 @@ def _config(ctx, info, mode):
     }
 
 def _files(ctx, info):
-    return {"lockfile": info.lockfile, "plugin": ctx.file._plugin, "yarn": info.yarn, "yarnrc": info.yarnrc}
+    return {"lockfile": _lockfile(ctx, info), "plugin": ctx.file._plugin, "yarn": info.yarn, "yarnrc": info.yarnrc}
 
 def _inputs(ctx, info, extras, more = []):
     return depset(
-        [ctx.file._driver, ctx.file._plugin, info.yarn, info.lockfile, info.yarnrc] + more +
-        info.manifests.values() + [file for _, file in extras],
+        [ctx.file._driver, ctx.file._plugin, info.yarn, _lockfile(ctx, info), info.yarnrc] + more +
+        _manifests(ctx, info).values() + [file for _, file in extras],
         transitive = [info.files],
     )
 
@@ -457,7 +484,7 @@ def _yarn_run_impl(ctx):
         executable = nodeinfo.node,
         arguments = [ctx.file._driver.path] + driver_arguments(ctx, _config(ctx, info, "action"), info.files, _files(ctx, info), {
             "extras": extras,
-            "manifests": sorted(info.manifests.items()),
+            "manifests": sorted(_manifests(ctx, info).items()),
             "outDirs": out_dirs,
             "outs": outs,
         }),
@@ -485,7 +512,7 @@ def _yarn_run_test_impl(ctx):
     ctx.actions.write(config, json.encode(_config(ctx, info, "test") | {
         "extras": [[relative, to_rlocation_path(ctx, file)] for relative, file in extras],
         "listing": to_rlocation_path(ctx, listing),
-        "manifests": [[relative, to_rlocation_path(ctx, file)] for relative, file in sorted(info.manifests.items())],
+        "manifests": [[relative, to_rlocation_path(ctx, file)] for relative, file in sorted(_manifests(ctx, info).items())],
         "outputs": [],
     } | {key: to_rlocation_path(ctx, file) for key, file in _files(ctx, info).items()}))
 
@@ -513,6 +540,9 @@ _COMMON_ATTRS = {
     "placed": attr.label_keyed_string_dict(
         allow_files = True,
         doc = "Further inputs at paths of your choosing: a map from a target to the path, relative to the project, at which the script finds the one file or directory (a tree artifact) the target gives. The target may be of any package or repository, and the path need not exist in the checkout. Refused: a path that leaves the project, is not normalized, is under `node_modules` or `.yarn` or names `yarn.lock`, one that overlaps another file of the run or a declared output, a target giving no file or several, and, in a test, two inputs that overlap in its runfiles, in any case, unless both are source files: one file built in two configurations, or a directory whose own path holds the other.",
+    ),
+    "reached_workspaces_only": attr.bool(
+        doc = "Whether the run's project has only the `package.json` files and the locked dependencies of the workspaces its own reaches, so that a change to another does not run the script again. By default it has every workspace's `package.json` and the whole `yarn.lock`. With it, Yarn's commands that look for workspaces through the whole project, such as `yarn constraints` and `yarn workspaces list`, are refused, and the run fails. Nothing refuses a script or tool that finds the workspaces itself, by a glob over `package.json` files for example: it can pass having checked less, so do not set this for one. A workspace whose directory holds another workspace's, as the root's does, always has every one, whatever this says.",
     ),
     "script": attr.string(
         mandatory = True,

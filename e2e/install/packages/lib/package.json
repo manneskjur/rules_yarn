@@ -3,5 +3,8 @@
   "version": "1.0.0",
   "dependencies": {
     "is-number": "7.0.0"
+  },
+  "scripts": {
+    "every-workspace": "yarn workspaces list --json | grep packages/app"
   }
 }
