@@ -1,5 +1,6 @@
 load("@parkrevil_rules_yarn//yarn:defs.bzl", "yarn_run_test")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load(":production.bzl", "production_manifest")
 load(":provider_root.bzl", "provider_root")
 
 exports_files([
@@ -214,5 +215,30 @@ sh_test(
         "1.0.0",
     ],
     data = [":provider_root_workspace"],
+    deps = ["@rules_shell//shell/runfiles"],
+)
+
+# A workspace's production closure, copied out as an image would place it,
+# with the project's own files: its production dependencies require from
+# there, and nothing else is in it.
+production_manifest(
+    name = "production_app",
+    production = "@npm//:packages/app/production",
+)
+
+sh_test(
+    name = "production_test",
+    size = "small",
+    srcs = ["production_test.sh"],
+    args = [
+        "$(rlocationpath @nodejs//:node_bin)",
+        "$(rlocationpath :production_app)",
+        "packages/app",
+    ],
+    data = [
+        ":production_app",
+        ":sources",
+        "@nodejs//:node_bin",
+    ],
     deps = ["@rules_shell//shell/runfiles"],
 )

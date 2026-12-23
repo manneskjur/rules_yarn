@@ -211,4 +211,4 @@ function deriveLayout(packageMap, readManifest) {
   };
 }
 
-module.exports = {deriveLayout, withWrittenLinks};
+module.exports = {deriveLayout, withWrittenLinks, TARGET_NAME};

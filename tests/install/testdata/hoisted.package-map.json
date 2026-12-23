@@ -1,0 +1,42 @@
+{
+  "packages": {
+    ".": {
+      "url": "..",
+      "dependencies": {}
+    },
+    "../packages/b/node_modules/right": {
+      "url": "../packages/b/node_modules/right",
+      "dependencies": {
+        "right": "../packages/b/node_modules/right"
+      }
+    },
+    "a": {
+      "url": "../packages/a",
+      "dependencies": {
+        "a": "a",
+        "b": "b",
+        "right": "right",
+        "v": "v"
+      }
+    },
+    "b": {
+      "url": "../packages/b",
+      "dependencies": {
+        "b": "b",
+        "right": "../packages/b/node_modules/right"
+      }
+    },
+    "right": {
+      "url": "./right",
+      "dependencies": {
+        "right": "right"
+      }
+    },
+    "v": {
+      "url": "../vendor/v",
+      "dependencies": {
+        "v": "v"
+      }
+    }
+  }
+}

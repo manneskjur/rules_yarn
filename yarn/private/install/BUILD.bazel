@@ -33,6 +33,7 @@ exports_files(
         "lockfile.js",
         "node_modules.bzl",
         "pin.cjs",
+        "production.js",
         "repository.bzl",
         "sources.js",
         "syml.js",

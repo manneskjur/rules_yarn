@@ -81,6 +81,27 @@ sh_test(
 )
 
 sh_test(
+    name = "production_test",
+    size = "small",
+    srcs = ["node_test.sh"],
+    args = [
+        "$(rlocationpath @nodejs//:node_bin)",
+        "$(rlocationpath production_test.js)",
+        "JS_YAML=$(rlocationpath @js_yaml//:index.js)",
+    ],
+    data = [
+        "production_test.js",
+        "//yarn/private/install:layout.js",
+        "//yarn/private/install:production.js",
+        "//yarn/private/install:syml.js",
+        "@js_yaml",
+        "@js_yaml//:index.js",
+        "@nodejs//:node_bin",
+    ] + glob(["testdata/**"]),
+    deps = ["@bazel_tools//tools/bash/runfiles"],
+)
+
+sh_test(
     name = "conditions_test",
     size = "small",
     srcs = ["node_test.sh"],
