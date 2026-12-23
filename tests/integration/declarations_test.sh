@@ -292,6 +292,19 @@ echo "# refused"
 
 ! types //packages/app:undeclared && log_has "error TS2307: Cannot find module 'ui'"
 record $? "An import of a workspace \`deps\` leaves out: does not resolve"
+wrong "$ui/index.ts" 'export interface Theme' 'export {default as right} from "right"; export interface Theme' //packages/ui:types "error TS2307: Cannot find module 'right'"
+record $? "An import of an npm package that only another workspace's package.json names: does not resolve"
+wrong "$ws/packages/top/src/index.ts" 'export const width' 'export {theme} from "ui"; export const width' //packages/top:types "error TS2307: Cannot find module 'ui'"
+record $? "An import of a workspace the importer's package.json does not name, though a dependency's package.json does: does not resolve"
+edit "$ws/packages/top/BUILD.bazel" "(s) => s.replace('deps = [', 'deps = [\"//packages/ui:types\", ')"
+grep -qF '"//packages/ui:types", ' "$ws/packages/top/BUILD.bazel" \
+  && wrong "$ws/packages/top/src/index.ts" 'export const width' 'export {theme} from "ui"; export const width' //packages/top:types "error TS2307: Cannot find module 'ui'"
+record $? "The same with that workspace among \`deps\`: does not resolve"
+edit "$ws/packages/top/BUILD.bazel" "(s) => s.replace('\"//packages/ui:types\", ', '')"
+edit "$ui/index.ts" "(s) => s + 'export {version as compiler} from \"typescript\";\n'"
+types //packages/ui:types
+record $? "An import of an npm package the root's package.json names, and the importer's does not: resolves, as Node.js looks for it"
+edit "$ui/index.ts" "(s) => s.replace('export {version as compiler} from \"typescript\";\n', '')"
 ! types //packages/app:outside && log_has '`srcs` holds packages/ui/src/extra.tsx, which is in workspace packages/ui, not in packages/app'
 record $? "A source of another workspace: analysis fails naming it"
 ! types //packages/app:twice && log_has "both give the declarations of workspace packages/ui"
