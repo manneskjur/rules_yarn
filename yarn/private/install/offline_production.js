@@ -1,12 +1,23 @@
 "use strict";
+// Archives the `node_modules` directories Yarn's node-modules linker writes for
+// chosen workspaces, for yarn_production_archive:
+//
+//   node offline_production.js @<arguments, one a line>
+//
+// It stages the project the install staged, with the manifests given in place
+// of its own, runs `yarn workspaces focus` there from the install's cache, with
+// the network, lifecycle scripts and every build off, and writes what it finds
+// as a tar whose bytes depend on nothing else.
 
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const {execFileSync, spawnSync} = require("node:child_process");
 const {isDeepStrictEqual} = require("node:util");
 
 const DEPENDENCY_FIELDS = new Set(["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]);
+
+// With the byte-order mark Yarn takes, too.
+const readManifest = (file) => JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
 
 function checkProjection(original, projection, relative) {
   for (const key of new Set([...Object.keys(original), ...Object.keys(projection)])) {
@@ -70,106 +81,133 @@ function archive(project, tar, output) {
   ], {cwd: project, stdio: "inherit"});
 }
 
-function prepare(configuration, output) {
-  const {files, yarn, tar, workspaces, architectures, manifests = {}, production = true, plugins = [], requests = {}, rulesPlugin} = configuration;
-  const work = fs.mkdtempSync(path.join(os.tmpdir(), "rules-yarn-production-"));
+const ONE = {"--output": "output", "--yarn": "yarn", "--tar": "tar", "--plugin": "plugin", "--settings": "settings", "--os": "os", "--cpu": "cpu", "--libc": "libc"};
+const MANY = {"--workspace": "workspaces", "--workspace-manifest": "workspaceManifests", "--project-plugin": "projectPlugins", "--cache": "cache"};
+const NAMED = {"--project": "project", "--manifest": "manifests", "--request": "requests"};
+
+// The rule's arguments: files each as their own, so that Bazel can rewrite
+// their paths.
+function parseArguments([file, ...rest]) {
+  if (rest.length > 0 || !file?.startsWith("@")) throw new Error("usage: offline_production.js @<arguments>");
+  const lines = fs.readFileSync(file.slice(1), "utf8").split("\n").slice(0, -1);
+  const options = {production: true, workspaces: [], workspaceManifests: [], projectPlugins: [], cache: [], project: {}, manifests: {}, requests: {}};
+  while (lines.length > 0) {
+    const flag = lines.shift();
+    if (flag === "--development") options.production = false;
+    else if (Object.hasOwn(ONE, flag)) options[ONE[flag]] = lines.shift();
+    else if (Object.hasOwn(MANY, flag)) options[MANY[flag]].push(lines.shift());
+    else if (Object.hasOwn(NAMED, flag)) options[NAMED[flag]][lines.shift()] = lines.shift();
+    else throw new Error(`unknown argument ${flag}`);
+  }
+  return options;
+}
+
+function prepare({output, yarn, tar, plugin, settings, os, cpu, libc, production, workspaces, workspaceManifests, projectPlugins, cache, project: files, manifests, requests}) {
+  // Beside the output, which is on the disk Bazel gave the action.
+  const work = path.resolve(`${output}.work`);
+  fs.rmSync(work, {recursive: true, force: true});
   try {
     const project = path.join(work, "project");
-    const cache = path.join(work, "cache");
-    const home = path.join(work, "home");
-    for (const directory of [project, cache, home]) fs.mkdirSync(directory);
+    for (const directory of ["project", "cache", "home", "global", "tmp"]) fs.mkdirSync(path.join(work, directory), {recursive: true});
+    for (const file of cache) fs.symlinkSync(path.resolve(file), path.join(work, "cache", path.basename(file)));
     for (const [relative, source] of Object.entries(files)) {
       if (relative.split("/").some((part) => part === "" || part === "." || part === "..")) {
         throw new Error(`Invalid staged path: ${relative}`);
       }
-      const target = path.join(work, relative);
+      const target = path.join(project, relative);
+      const given = manifests[relative];
+      if (given !== undefined) checkProjection(readManifest(source), readManifest(given), relative);
       fs.mkdirSync(path.dirname(target), {recursive: true});
-      if (relative.startsWith("cache/")) {
-        fs.symlinkSync(path.resolve(source), target);
-      } else {
-        const projection = manifests[relative];
-        if (projection) {
-          checkProjection(JSON.parse(fs.readFileSync(source)), JSON.parse(fs.readFileSync(projection)), relative);
-        }
-        fs.copyFileSync(projection || source, target);
+      fs.copyFileSync(given ?? source, target);
+      fs.chmodSync(target, 0o644);
+    }
+    // `enableScripts: false` stops neither a workspace's own install scripts
+    // (Yarn 4.18.0, Project.ts, `linkEverything`), and `yarn workspaces focus`
+    // has no `--mode=skip-build`, nor a package's that
+    // `dependenciesMeta.<package>.built: true` names in the root's manifest.
+    for (const relative of workspaceManifests) {
+      const file = path.join(project, relative);
+      const manifest = readManifest(file);
+      for (const script of ["preinstall", "install", "postinstall"]) delete manifest.scripts?.[script];
+      for (const entry of Object.values(manifest.dependenciesMeta ?? {})) {
+        if (entry.built === true) entry.built = false;
       }
+      fs.writeFileSync(file, JSON.stringify(manifest));
     }
-    // Yarn allows dependenciesMeta.built=true to override enableScripts.
-    // Native builds belong to the explicitly selected Bazel actions.
-    const manifestFile = path.join(project, "package.json");
-    const manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
-    for (const entry of Object.values(manifest.dependenciesMeta ?? {})) {
-      if (entry.built === true) entry.built = false;
-    }
-    fs.chmodSync(manifestFile, 0o644);
-    fs.writeFileSync(manifestFile, JSON.stringify(manifest));
 
+    // The lockfile as given, for the plugin to hold every resolution to: Yarn
+    // may write the project's own.
+    const lockfile = path.join(work, "yarn.lock");
+    fs.copyFileSync(path.join(project, "yarn.lock"), lockfile);
     const rcName = ".rules-yarn-production.yml";
-    const carried = path.join(work, "settings.yml");
-    if (fs.existsSync(carried)) fs.renameSync(carried, path.join(work, rcName));
-    const pluginSettings = {};
+    fs.copyFileSync(settings, path.join(work, rcName));
     const refused = path.join(work, "refused-requests.txt");
-    if (plugins.length) {
-      pluginSettings.plugins = [{path: path.resolve(rulesPlugin)}, ...plugins.map((plugin) => ({path: path.join(project, plugin)}))];
-      pluginSettings.rulesYarnRequests = path.join(work, "requests.json");
+    const rc = {
+      plugins: [{path: path.resolve(plugin)}, ...projectPlugins.map((p) => ({path: path.join(project, p)}))],
+      rulesYarnLockfile: lockfile,
+      enableNetwork: false,
+      networkSettings: {},
+      injectEnvironmentFiles: [],
+      supportedArchitectures: {os: [os], cpu: [cpu], ...(libc === undefined ? {} : {libc: [libc]})},
+    };
+    if (projectPlugins.length > 0) {
+      rc.rulesYarnRequests = path.join(work, "requests.json");
       fs.writeFileSync(refused, "");
-      fs.writeFileSync(pluginSettings.rulesYarnRequests, JSON.stringify({
+      fs.writeFileSync(rc.rulesYarnRequests, JSON.stringify({
         loopback: null,
         served: Object.fromEntries(Object.entries(requests).map(([url, source]) => [url, path.resolve(source)])),
         refused,
         used: path.join(work, "used-requests.txt"),
       }));
     }
-    fs.writeFileSync(path.join(project, rcName), JSON.stringify({
-      ...pluginSettings,
-      enableNetwork: false,
-      networkSettings: {},
-      injectEnvironmentFiles: [],
-      supportedArchitectures: architectures,
-    }));
-    const lock = path.join(project, "yarn.lock");
-    const locked = fs.readFileSync(lock);
-    const env = {
-      PATH: path.dirname(process.execPath),
-      HOME: home,
-      TMPDIR: work,
-      LC_ALL: "C",
-      YARN_RC_FILENAME: rcName,
-      YARN_CACHE_FOLDER: cache,
-      YARN_ENABLE_GLOBAL_CACHE: "false",
-      YARN_ENABLE_IMMUTABLE_CACHE: "true",
-      YARN_ENABLE_MIRROR: "false",
-      YARN_ENABLE_NETWORK: "false",
-      YARN_CHECKSUM_BEHAVIOR: "throw",
-      YARN_NODE_LINKER: "node-modules",
-      YARN_ENABLE_SCRIPTS: "false",
-      YARN_ENABLE_HARDENED_MODE: "false",
-      YARN_ENABLE_TELEMETRY: "false",
-      YARN_IGNORE_PATH: "1",
-    };
-    const args = ["workspaces", "focus", "--json", ...(production ? ["--production"] : []), ...(workspaces.length ? ["--", ...workspaces] : ["--all"])];
-    const result = spawnSync(process.execPath, [path.resolve(yarn), ...args], {
+    fs.writeFileSync(path.join(project, rcName), JSON.stringify(rc));
+    const result = spawnSync(process.execPath, [
+      path.resolve(yarn), "workspaces", "focus",
+      ...(production ? ["--production"] : []),
+      ...(workspaces.length > 0 ? ["--", ...workspaces] : ["--all"]),
+    ], {
       cwd: project,
-      env,
+      env: {
+        PATH: path.dirname(process.execPath),
+        HOME: path.join(work, "home"),
+        TMPDIR: path.join(work, "tmp"),
+        LC_ALL: "C",
+        YARN_RC_FILENAME: rcName,
+        YARN_GLOBAL_FOLDER: path.join(work, "global"),
+        YARN_CACHE_FOLDER: path.join(work, "cache"),
+        YARN_ENABLE_GLOBAL_CACHE: "false",
+        YARN_ENABLE_MIRROR: "false",
+        YARN_CHECKSUM_BEHAVIOR: "throw",
+        YARN_NODE_LINKER: "node-modules",
+        YARN_ENABLE_SCRIPTS: "false",
+        YARN_ENABLE_HARDENED_MODE: "false",
+        YARN_ENABLE_TELEMETRY: "false",
+        YARN_IGNORE_PATH: "1",
+      },
       encoding: "utf8",
+      maxBuffer: 1 << 28,
     });
     if (result.error) throw result.error;
-    if (result.status !== 0) throw new Error(result.stdout + result.stderr);
-    for (const line of result.stdout.split("\n").filter((line) => line.trim())) {
-      const message = JSON.parse(line);
-      if (message.name === 85 && message.data.trimStart().replace(/^│\s*/, "").startsWith("+")) {
-        throw new Error(`Yarn focus added a resolution: ${message.data}`);
-      }
+    const asked = projectPlugins.length > 0 ? fs.readFileSync(refused, "utf8") : "";
+    if (asked !== "") throw new Error(`A Yarn plugin of the project made a request the pin file does not record:\n${asked}${result.stdout}`);
+    if (result.status !== 0) {
+      // Yarn's code for a request the settings refuse, here of a package's
+      // metadata and not of its tarball.
+      const why = production && /YN0080.* Request to '[^']*(?<!\.tgz)'/.test(result.stdout) ? "\nYarn asked for a range yarn.lock does not hold: most likely that of a dependency that a dev dependency of the same workspace overrides, since a production focus drops devDependencies before resolving. Give both the same range." : "";
+      throw new Error(`Yarn could not lay out the dependencies:\n${result.stdout}${result.stderr}${why}`);
     }
-    if (plugins.length && fs.statSync(refused).size > 0) {
-      throw new Error("A Yarn plugin requested an artifact without a pinned response");
-    }
-    if (!fs.readFileSync(lock).equals(locked)) throw new Error("Yarn focus changed yarn.lock");
     archive(project, path.resolve(tar), path.resolve(output));
   } finally {
     fs.rmSync(work, {recursive: true, force: true});
   }
 }
 
-if (require.main === module) prepare(JSON.parse(fs.readFileSync(process.argv[2], "utf8")), process.argv[3]);
-module.exports = {prepare};
+if (require.main === module) {
+  try {
+    prepare(parseArguments(process.argv.slice(2)));
+  } catch (e) {
+    process.stderr.write(`rules_yarn: ${e.message}\n`);
+    process.exit(1);
+  }
+}
+module.exports = {parseArguments, prepare};

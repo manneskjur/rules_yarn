@@ -60,7 +60,7 @@ const extract = require("./extract.js");
 const {deriveLayout} = require("./layout.js");
 const {buildErrors} = require("./builds.js");
 const {OUTPUT_VERSION, redacted, redactMessage} = require("./plugin.cjs");
-const {byBytes, deriveHoisted, deriveProduction, hoistedListing, hoistedRefusals, productionRefusals} = require("./production.js");
+const {archiveRefusals, byBytes, deriveHoisted, deriveProduction, hoistedListing, hoistedRefusals, productionRefusals} = require("./production.js");
 const {CARRIED, carriedFiles} = require("./yarnrc.js");
 
 const crypto = require("node:crypto");
@@ -218,6 +218,16 @@ function load(config) {
     return {errors: [`\`production\` could not be checked: ${e.message}`]};
   }
   errors.push(...production.errors);
+  try {
+    errors.push(...archiveRefusals({
+      productionCache: config.productionCache === true,
+      architectures: config.architectures,
+      yarnrc: config.yarnrc ? fs.readFileSync(config.yarnrc, "utf8") : null,
+      yaml,
+    }));
+  } catch (e) {
+    return {errors: [`\`production_cache\` could not be checked: ${e.message}`]};
+  }
   try {
     errors.push(...hoistedRefusals({
       hoisted,
@@ -932,7 +942,12 @@ async function install(config) {
       }
     }
     copy("");
-    writeJson(path.join(config.out, "production_project.json"), paths);
+    writeJson(path.join(config.out, "production_project.json"), {
+      files: paths,
+      manifests: [".", ...config.workspaces].map((workspace) => path.posix.join(workspace, "package.json")),
+      architectures: installed.declared,
+      conditional: installed.conditional,
+    });
   }
   fs.rmSync(work, {recursive: true, force: true});
   return {

@@ -44,6 +44,16 @@ const PACKAGES = [
     optionalDependencies: {"tool-linux-x64": "1.0.0", "tool-linux-arm64": "1.0.0", "tool-darwin-x64": "1.0.0", "tool-darwin-arm64": "1.0.0"}},
   ...[["linux", "x64"], ["linux", "arm64"], ["darwin", "x64"], ["darwin", "arm64"]].map(([os, cpu]) => (
     {name: `tool-${os}-${cpu}`, version: "1.0.0", os: [os], cpu: [cpu], files: {"binary.txt": `${os}-${cpu}\n`}})),
+  // A package with an install script, and a native binary of its own for each
+  // platform, as esbuild has.
+  {name: "prebuilt", version: "1.0.0", scripts: {postinstall: "node mark.js"},
+    files: {"index.js": "", "mark.js": "require('fs').writeFileSync('postinstall-ran', '');\n"},
+    optionalDependencies: {"prebuilt-linux-x64": "1.0.0", "prebuilt-linux-arm64": "1.0.0", "prebuilt-darwin-x64": "1.0.0", "prebuilt-darwin-arm64": "1.0.0"}},
+  ...[["linux", "x64"], ["linux", "arm64"], ["darwin", "x64"], ["darwin", "arm64"]].map(([os, cpu]) => (
+    {name: `prebuilt-${os}-${cpu}`, version: "1.0.0", os: [os], cpu: [cpu], files: {}, extra: [{name: "package/bin/prebuilt", data: `\x7fELF ${os}-${cpu}\n`, mode: 0o755}]})),
+  // One for each libc, as sharp has.
+  {name: "by-libc", version: "1.0.0", files: {"index.js": ""}, optionalDependencies: {"by-libc-glibc": "1.0.0", "by-libc-musl": "1.0.0"}},
+  ...["glibc", "musl"].map((libc) => ({name: `by-libc-${libc}`, version: "1.0.0", os: ["linux"], libc: [libc], files: {"index.js": ""}})),
   {name: "linky", version: "1.0.0", files: {"index.js": "module.exports = 'linky';\n"}, links: {"alias.js": "index.js"}},
   // Two packages that depend on each other, so that the installed tree holds
   // a cycle of links.
@@ -161,7 +171,7 @@ function build(port) {
   const tarballs = new Map();
   for (const p of PACKAGES) {
     const manifest = {name: p.name, version: p.version, main: "index.js"};
-    for (const field of ["bin", "os", "cpu", "dependencies", "optionalDependencies", "peerDependencies", "peerDependenciesMeta", "scripts"]) if (p[field]) manifest[field] = p[field];
+    for (const field of ["bin", "os", "cpu", "libc", "dependencies", "optionalDependencies", "peerDependencies", "peerDependenciesMeta", "scripts"]) if (p[field]) manifest[field] = p[field];
     const bytes = tar({"package.json": JSON.stringify(manifest, null, 2) + "\n", ...p.files}, p.links, p.extra, p.prefix);
     const file = `${p.name.split("/").pop()}-${p.version}.tgz`;
     const tarballPath = `/${p.name}/-/${file}`;

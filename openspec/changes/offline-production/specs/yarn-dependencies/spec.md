@@ -2,31 +2,54 @@
 
 ### Requirement: Offline production archive
 
-The rules SHALL produce a platform-specific gzip-compressed tar archive of the dependency paths, relative links, and executable bits written by Yarn's node-modules linker.
+The rules SHALL give the dependencies of chosen workspaces as a gzip-compressed tar archive of the paths, relative links and execute bits that Yarn's `node-modules` linker writes for the target platform.
 
-#### Scenario: Reconstruct a focused workspace offline
+#### Scenario: One target, several platforms
 
-- GIVEN a pinned Yarn bundle and the inputs of a locked project
-- WHEN Bazel runs the production action twice without networking
-- THEN both archives contain the same bytes, including Yarn's workspace links
-- AND the action inputs exclude ordinary workspace source files
+- GIVEN an install whose `supported_architectures` name several platforms, and a dependency with a native binary for each
+- WHEN the archive is built for three of them through a transition
+- THEN each archive holds its platform's binary, executable, and no other's
+- AND each action takes the cache files of its platform, and of the others only those Yarn reads on every platform
 
-#### Scenario: Bound Yarn's package preparation concurrency
+#### Scenario: Two builds give the same bytes
 
-- GIVEN a project declares its `pnpmInstallConcurrency` and `taskPoolConcurrency` in `.yarnrc.yml`
-- WHEN the install repository prepares the locked project
-- THEN Yarn uses those settings while preparing the locked package cache and layout
+- GIVEN two output bases that share no cache
+- WHEN each builds the archive
+- THEN the bytes are the same
 
-#### Scenario: A shared install includes a Linux-only native build
+#### Scenario: A source edit
 
-- GIVEN a locked install with an explicitly named native package
-- WHEN a macOS action needs only dependencies outside that package's closure
-- THEN Bazel can build the requested pure dependencies
-- AND a target requiring the native artifact fails with the package name and supported platform
+- GIVEN a built archive
+- WHEN a workspace's source changes and its manifest does not
+- THEN no archive action runs
 
-#### Scenario: Use a declared GNU Make release for a native build
+#### Scenario: One action for every configuration
 
-- GIVEN an install that requests a native addon for a supported Linux architecture
-- WHEN Bazel prepares its native build inputs
-- THEN GNU Make is extracted from an integrity-pinned binary package
-- AND no compilation of GNU Make or Autoconf is part of the build graph
+- GIVEN `--experimental_output_paths=strip`, a sandboxed strategy and a disk cache
+- WHEN the archive is built in one compilation mode and then another
+- THEN the second comes from the cache
+
+#### Scenario: Install scripts
+
+- GIVEN a dependency with a `postinstall`, a root manifest whose `dependenciesMeta` asks Yarn to run it, and workspaces with install scripts of their own
+- WHEN the archive is built
+- THEN no script runs
+
+#### Scenario: Something the lockfile or the pins do not hold
+
+- GIVEN a dependency `yarn.lock` does not record, a cache file whose bytes it does not name, or a project plugin's request the pin file does not record
+- WHEN the archive is built
+- THEN it fails naming it, and no request leaves the action
+
+#### Scenario: A manifest in place of the project's
+
+- GIVEN a manifest that leaves dependencies out, and one that differs otherwise
+- WHEN an archive is built with each
+- THEN the first archive lacks what only those dependencies brought
+- AND the second fails naming the file and the field
+
+#### Scenario: A platform the archive cannot be for
+
+- GIVEN a Linux target without `libc`, another with one, or a platform the install has no packages for
+- WHEN the archive is analysed
+- THEN it fails naming the platform and what to change

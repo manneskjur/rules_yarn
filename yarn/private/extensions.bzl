@@ -474,7 +474,7 @@ When given, the install repository copies them into its tree at their paths rela
         "build": attr.string_list(
             doc = """Packages whose native module is built, Linux only: each name's every installed version is built by its locked node-gyp in an action whose Python, make, C/C++ toolchain and Node.js headers come from Bazel. The package's own lifecycle scripts never run. See the README's "Native modules".""",
         ),
-        "production_cache": attr.bool(doc = "Expose the pinned cache and staged project as :production_inputs for yarn_production_archive."),
+        "production_cache": attr.bool(doc = "Whether to give `:production_inputs`, the project's manifests, lockfile and every fetched package, for `yarn_production_archive`. Requires `supported_architectures` to name `os`, `cpu` and `libc`. See the README's \"Offline production archives\"."),
         "production": attr.string_list(
             doc = """Workspaces, by directory relative to the project root (`.` for the root), to give a production closure: exactly what `yarn workspaces focus <workspace> --production` installs with Yarn's `node-modules` linker and lifecycle scripts disabled, as the install's own package artifacts at Yarn's paths. Each gives a target, `:<workspace>/production` (`:production` for the root), carrying `YarnProductionInfo`, and an entry of `PRODUCTION` in the repository's `production.bzl`; each package it holds gets a target, `:store/<name>@<version>-<hash>`. See the README's "Production closures".
 

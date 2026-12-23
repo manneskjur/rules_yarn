@@ -6,32 +6,36 @@ _TAR = Label("@tar.bzl//tar/toolchain:type")
 OfflineProductionInputsInfo = provider(
     doc = "The pinned project and Yarn cache used by an offline archive action.",
     fields = {
-        "files": "Mapping from staging path to input file.",
+        "architectures": "The platforms the install has packages for, each `<os>-<cpu>`, with `-<libc>` where the install names one.",
+        "cache": "Files of Yarn's cache.",
+        "conditional": "Mapping from the name of a cache file only some platforms use to theirs, as in `architectures`.",
+        "manifests": "The project-relative path of each workspace's `package.json`.",
         "plugins": "Project-relative paths to the project's Yarn plugins.",
+        "project": "Mapping from project-relative path to input file.",
         "requests": "Mapping from request URL to its pinned response file.",
+        "settings": "The settings the install carries from `.yarnrc.yml`.",
     },
 )
 
 def _inputs_impl(ctx):
-    files = {
-        "project/" + relative: target.files.to_list()[0]
-        for target, relative in ctx.attr.project.items()
-    }
-    files.update({"cache/" + file.basename: file for file in ctx.files.cache})
-    files["settings.yml"] = ctx.file.settings
     return [OfflineProductionInputsInfo(
-        files = files,
+        architectures = ctx.attr.architectures,
+        cache = ctx.files.cache,
+        conditional = ctx.attr.conditional,
+        manifests = ctx.attr.manifests,
         plugins = ctx.attr.plugins,
-        requests = {
-            url: target.files.to_list()[0]
-            for target, url in ctx.attr.requests.items()
-        },
+        project = {relative: target.files.to_list()[0] for target, relative in ctx.attr.project.items()},
+        requests = {url: target.files.to_list()[0] for target, url in ctx.attr.requests.items()},
+        settings = ctx.file.settings,
     )]
 
 offline_production_inputs = rule(
     implementation = _inputs_impl,
     attrs = {
+        "architectures": attr.string_list(),
         "cache": attr.label_list(allow_files = True),
+        "conditional": attr.string_list_dict(),
+        "manifests": attr.string_list(),
         "plugins": attr.string_list(),
         "project": attr.label_keyed_string_dict(allow_files = True),
         "requests": attr.label_keyed_string_dict(allow_files = True),
@@ -39,24 +43,52 @@ offline_production_inputs = rule(
     },
 )
 
+def _target(ctx, constraints, what):
+    for constraint, name in constraints.items():
+        if ctx.target_platform_has_constraint(constraint[platform_common.ConstraintValueInfo]):
+            return name
+    fail("{}: the target platform has no {} that Yarn has a name for; it needs one of {}".format(
+        ctx.label,
+        what,
+        ", ".join([str(constraint.label) for constraint in constraints]),
+    ))
+
 def _archive_impl(ctx):
     inputs = ctx.attr.install[OfflineProductionInputsInfo]
-    files = dict(inputs.files)
     manifests = {}
     for target, relative in ctx.attr.manifests.items():
-        path = "project/" + relative
-        if path not in files or not path.endswith("/package.json"):
+        if relative not in inputs.manifests:
             fail("Yarn manifest override has no workspace manifest at {}".format(relative))
         overrides = target.files.to_list()
-        if len(overrides) != 1 or path in manifests:
+        if len(overrides) != 1 or relative in manifests:
             fail("Provide exactly one file for the Yarn manifest override at {}".format(relative))
-        manifests[path] = overrides[0]
+        manifests[relative] = overrides[0]
 
-    axes = ["os", "cpu"] + (["libc"] if ctx.attr.architectures.get("os") == ["linux"] else [])
-    for axis in axes:
-        values = ctx.attr.architectures.get(axis, [])
-        if len(values) != 1 or values[0] == "current":
-            fail("yarn_production_archive requires one explicit {} value".format(axis))
+    # The archive is for the platform it is built for, so that a transition
+    # gives its own. No constraint of @platforms names a libc.
+    os = _target(ctx, ctx.attr._os, "operating system")
+    cpu = _target(ctx, ctx.attr._cpu, "CPU")
+    if (os == "linux") != (ctx.attr.libc != ""):
+        fail("{}: `libc` is {}, and the target platform is {}; {}".format(
+            ctx.label,
+            repr(ctx.attr.libc),
+            os,
+            "name the libc the archive is for, `glibc` or `musl`" if os == "linux" else "only Linux has one to name",
+        ))
+    platform = "{}-{}".format(os, cpu)
+    for_platform = [platform + "-" + ctx.attr.libc] if ctx.attr.libc else [platform, platform + "-glibc", platform + "-musl"]
+    if not [name for name in for_platform if name in inputs.architectures]:
+        fail("{}: the archive is for {}, and {} has packages for {} only; add it to the install's `supported_architectures`".format(
+            ctx.label,
+            for_platform[0],
+            ctx.attr.install.label,
+            ", ".join(inputs.architectures),
+        ))
+    cache = [
+        file
+        for file in inputs.cache
+        if file.basename not in inputs.conditional or [name for name in inputs.conditional[file.basename] if name in for_platform]
+    ]
 
     toolchains = ctx.exec_groups["archive"].toolchains
     node = toolchains[_NODE].nodeinfo.node
@@ -64,48 +96,72 @@ def _archive_impl(ctx):
         fail("yarn_production_archive requires a file-backed Node.js toolchain")
     tar_toolchain = toolchains[_TAR]
     tar = tar_toolchain.tarinfo
-    config = ctx.actions.declare_file(ctx.label.name + ".json")
-    ctx.actions.write(config, json.encode({
-        "architectures": ctx.attr.architectures,
-        "files": {name: file.path for name, file in files.items()},
-        "manifests": {name: file.path for name, file in manifests.items()},
-        "plugins": inputs.plugins,
-        "production": ctx.attr.production,
-        "requests": {url: file.path for url, file in inputs.requests.items()},
-        "rulesPlugin": ctx.file._plugin.path,
-        "tar": tar.binary.path,
-        "workspaces": ctx.attr.workspaces,
-        "yarn": ctx.file.yarn.path,
-    }))
     archive = ctx.actions.declare_file(ctx.label.name + ".tar.gz")
+
+    # Each file is an argument of its own, never text made from its path, so
+    # that Bazel can give the action the same command line in every
+    # configuration (`supports-path-mapping`).
+    args = ctx.actions.args()
+    args.set_param_file_format("multiline")
+    args.use_param_file("@%s", use_always = True)
+    args.add("--output", archive)
+    args.add("--yarn", ctx.file.yarn)
+    args.add("--tar", tar.binary)
+    args.add("--plugin", ctx.file._plugin)
+    args.add("--settings", inputs.settings)
+    args.add("--os", os)
+    args.add("--cpu", cpu)
+    if ctx.attr.libc:
+        args.add("--libc", ctx.attr.libc)
+    if not ctx.attr.production:
+        args.add("--development")
+    args.add_all(ctx.attr.workspaces, before_each = "--workspace")
+    args.add_all(inputs.plugins, before_each = "--project-plugin")
+    args.add_all(inputs.manifests, before_each = "--workspace-manifest")
+    args.add_all(cache, before_each = "--cache")
+    for flag, files in [("--project", inputs.project), ("--manifest", manifests), ("--request", inputs.requests)]:
+        for name, file in files.items():
+            args.add(flag, name)
+            args.add(file)
+
     ctx.actions.run(
         executable = node,
-        arguments = [ctx.file._driver.path, config.path, archive.path],
+        arguments = [ctx.file._driver.path, args],
         inputs = depset(
-            list(files.values()) + list(manifests.values()) + list(inputs.requests.values()) + [config, ctx.file.yarn, ctx.file._driver, ctx.file._plugin],
+            cache + inputs.project.values() + manifests.values() + inputs.requests.values() + ctx.files._plugin_files + [inputs.settings, ctx.file.yarn, ctx.file._driver, ctx.file._plugin],
             transitive = [tar_toolchain.default.files],
         ),
         tools = [tar.binary],
         outputs = [archive],
         env = tar.default_env,
         mnemonic = "YarnProductionArchive" if ctx.attr.production else "YarnDevelopmentArchive",
-        execution_requirements = {"block-network": "1"},
+        progress_message = "Archiving the dependencies of %{label}",
+        execution_requirements = {"block-network": "1", "supports-path-mapping": "1"},
         exec_group = "archive",
     )
     return [DefaultInfo(files = depset([archive]))]
 
 yarn_production_archive = rule(
     implementation = _archive_impl,
-    doc = "Runs Yarn focus offline and archives the linked dependency paths. Development dependencies are excluded by default.",
+    doc = "Runs `yarn workspaces focus` offline, with lifecycle scripts disabled, and archives the `node_modules` directories Yarn's `node-modules` linker writes, for the target platform. See the README's \"Offline production archives\".",
     attrs = {
-        "architectures": attr.string_list_dict(mandatory = True, doc = "Yarn supported architectures for this archive. Set os and cpu to the target platform and libc for Linux."),
-        "install": attr.label(mandatory = True, providers = [OfflineProductionInputsInfo], doc = "The install repository's production_inputs target."),
-        "manifests": attr.label_keyed_string_dict(allow_files = True, doc = "Optional projected manifests, keyed by label with project-relative path as the value. Projections can only remove declared dependencies."),
-        "production": attr.bool(default = True, doc = "Set to False to include development dependencies in the focused closure."),
-        "workspaces": attr.string_list(doc = "Workspace package names to focus. Defaults to all workspaces."),
-        "yarn": attr.label(mandatory = True, allow_single_file = True, doc = "Pinned Yarn JavaScript release bundle."),
+        "install": attr.label(mandatory = True, providers = [OfflineProductionInputsInfo], doc = "The `:production_inputs` target of an install with `production_cache = True`. Its `supported_architectures` must include the target platform."),
+        "libc": attr.string(values = ["", "glibc", "musl"], doc = "The libc of a Linux target, which must be named, since no constraint of `@platforms` says it. The operating system and CPU are the target platform's."),
+        "manifests": attr.label_keyed_string_dict(allow_files = True, doc = "Manifests to use in place of the project's, each a target giving one file, to the project-relative path of the `package.json` it replaces. One may only leave dependencies out; any other difference fails the build."),
+        "production": attr.bool(default = True, doc = "Whether development dependencies are left out."),
+        "workspaces": attr.string_list(doc = "Workspaces to archive the dependencies of, by package name. Empty, all of them."),
+        "yarn": attr.label(mandatory = True, allow_single_file = True, doc = "The pinned Yarn release bundle, `@<distribution>//:yarn`."),
+        "_cpu": attr.label_keyed_string_dict(default = {
+            Label("@platforms//cpu:aarch64"): "arm64",
+            Label("@platforms//cpu:x86_64"): "x64",
+        }),
         "_driver": attr.label(default = Label(":offline_production.js"), allow_single_file = True),
+        "_os": attr.label_keyed_string_dict(default = {
+            Label("@platforms//os:linux"): "linux",
+            Label("@platforms//os:osx"): "darwin",
+        }),
         "_plugin": attr.label(default = Label(":plugin.cjs"), allow_single_file = True),
+        "_plugin_files": attr.label_list(default = [Label(":check.js")], allow_files = True),
     },
     exec_groups = {"archive": exec_group(toolchains = [_NODE, _TAR])},
 )

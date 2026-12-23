@@ -13,3 +13,8 @@ sh_library(
     ],
     visibility = ["//tests:__subpackages__"],
 )
+
+exports_files(
+    ["fixture_registry.js"],
+    visibility = ["//tests:__subpackages__"],
+)
