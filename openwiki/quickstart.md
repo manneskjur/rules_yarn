@@ -24,10 +24,10 @@ sources:
     resource: repo://yarn/private/extensions.bzl
   - id: openwiki-source-c20b05d8b903795173b9a3b2
     resource: repo://yarn/private/yarn_binary.sh.tpl
-generated: { by: "claude-code", at: "2026-12-23T16:04:19.307Z" }
+generated: { by: "claude-code", at: "2026-12-23T20:09:39.316Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T21:07:16.892Z
+    at: 2026-12-23T21:12:28.976Z
 ---
 
 # Quickstart
@@ -49,7 +49,9 @@ build scripts, one artifact per package, and a target per direct dependency,
 such as `@npm//:node_modules/react`, holding only what that dependency needs.
 
 `yarn_run` and `yarn_run_test` run a workspace's own `package.json` scripts as
-Bazel actions and tests over what an install laid out. An install can also give
+Bazel actions and tests over what an install laid out. `yarn_declarations`
+type-checks a workspace and gives its TypeScript declarations to the workspaces
+that depend on it. An install can also give
 a workspace's production dependencies, as data or as one archive per platform,
 give the project in Yarn's hoisted layout, load the project's Yarn plugins, and
 build named native modules on Linux. Each of these is off until the install
@@ -62,6 +64,7 @@ asks for it.
 | depend on the ruleset and declare a Yarn target | [Public API surface](concepts/public-api-surface.md) |
 | install a project's dependencies, or understand how that works | [Installing a project's dependencies](architecture/dependency-installation.md) |
 | run a workspace's package scripts | [Launcher and execution model](architecture/launcher-execution.md#running-package-scripts) |
+| compile a workspace's TypeScript declarations | [Launcher and execution model](architecture/launcher-execution.md#compiling-declarations) |
 | get a production closure, an archive or a hoisted tree | [Installing a project's dependencies](architecture/dependency-installation.md#production-closures) |
 | understand how a version string becomes `@yarn` | [Yarn distribution pipeline](architecture/distribution-pipeline.md) |
 | add or change a supported Yarn version | [Version pinning and lockfiles](operations/version-pinning.md) |

@@ -217,9 +217,9 @@ function prunedFor(workspace) {
       entries.push({kind: "link", relative: `${prefix}node_modules/${name}`, execPath: path.join(modules, name)});
     }
   }
-  for (const slug of fs.readdirSync(store)) entries.push({kind: "store", relative: `node_modules/.store/${slug}`});
+  for (const slug of fs.readdirSync(store)) entries.push({kind: "store", relative: `node_modules/.store/${slug}`, execPath: path.join(store, slug)});
   driver.buildProject({
-    project, entries, store,
+    project, entries,
     manifests: manifests.map((m) => [m, path.join(own.project, m)]),
     lockfile: path.join(own.project, "yarn.lock"),
     extras: [], locate: (p) => p, mode: "action", workspaceName: "_main",

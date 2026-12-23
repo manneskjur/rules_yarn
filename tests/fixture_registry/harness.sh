@@ -116,10 +116,12 @@ plant_host() {
 }
 
 # Starts a registry whose state directory is $1; see fixture_registry.js for
-# the control files it reads there.
+# the control files it reads there. A test that needs a published package
+# served defines registry_packages, given that directory, to put it there.
 start_registry() {
   local state=$1
   mkdir -p "$state" || die "mkdir $state failed"
+  if declare -F registry_packages >/dev/null; then registry_packages "$state"; fi
   "$node" "$registry" "$state" &
   pids+=($!)
   for _ in $(seq 1 100); do

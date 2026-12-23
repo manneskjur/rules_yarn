@@ -23,10 +23,21 @@ deny_without_jq() {
   exit 0
 }
 
-for tool in jq realpath; do
-  command -v "$tool" >/dev/null 2>&1 ||
-    deny_without_jq "tools/hooks/protect_generated.sh needs ${tool} to decide whether this file is generated, and refuses rather than guess while it is missing."
+command -v jq >/dev/null 2>&1 ||
+  deny_without_jq "tools/hooks/protect_generated.sh needs jq to decide whether this file is generated, and refuses rather than guess while it is missing."
+
+# Resolving a path that need not exist takes GNU realpath's -m, which macOS's
+# own /bin/realpath does not have. Homebrew's coreutils installs GNU's as
+# grealpath, so each name is tried for what it does, not for being there.
+resolver=
+for candidate in realpath grealpath; do
+  if "$candidate" -m --relative-to=/ -- /a/../b >/dev/null 2>&1; then
+    resolver=$candidate
+    break
+  fi
 done
+[ -n "$resolver" ] ||
+  deny_without_jq "tools/hooks/protect_generated.sh needs GNU realpath, as realpath or grealpath, to decide whether this file is generated, and refuses rather than guess without it. On macOS, install Homebrew's coreutils."
 
 deny() {
   jq -nc --arg r "$1" '{
@@ -47,7 +58,10 @@ path=$(jq -r '.tool_input.file_path // .tool_input.notebook_path // empty' <<<"$
 # A payload that parsed and names no file is not a write to a generated file.
 [ -n "$path" ] || exit 0
 
-# Names a repository-relative path that a generator owns, or nothing.
+# Names a repository-relative path that a generator owns, or nothing. Case is
+# ignored, on every host: macOS's file system ignores it, so openwiki/INDEX.md
+# is the generated index there, and nowhere is it a file anyone needs.
+shopt -s nocasematch
 reason_for() {
   case "$1" in
     .. | ../*) return ;;
@@ -71,16 +85,36 @@ case "$path" in
   *) path=$repository/$path ;;
 esac
 
+refuse_if_generated() {
+  local reason
+  reason=$(reason_for "$1")
+  [ -z "$reason" ] || deny "$reason ($1)"
+}
+
+unresolved() {
+  deny "tools/hooks/protect_generated.sh could not resolve $path, and refuses rather than guess."
+}
+
 # Judge the path by what it names rather than how it is spelled, in both
 # directions. Following symlinks catches a path that reaches a generated file
 # from elsewhere; not following them catches a generated path that has been
 # replaced by a symlink leading somewhere harmless. Either spelling landing on
 # a generated file is enough to refuse.
-for resolution in -m -ms; do
-  relative=$(realpath "$resolution" --relative-to="$repository" -- "$path") ||
-    deny "tools/hooks/protect_generated.sh could not resolve $path, and refuses rather than guess."
-  reason=$(reason_for "$relative")
-  [ -z "$reason" ] || deny "$reason ($relative)"
+relative=$("$resolver" -m --relative-to="$repository" -- "$path") || unresolved
+refuse_if_generated "$relative"
+
+# The spelling can reach the repository through a symlink above it, as every
+# path under macOS's /var or /tmp does, so the repository is recognised among
+# the path's ancestors as a directory, not by its name.
+ancestor=$("$resolver" -ms -- "$path") || unresolved
+relative=
+while [ "$ancestor" != / ]; do
+  relative=${ancestor##*/}${relative:+/$relative}
+  ancestor=${ancestor%/*}
+  ancestor=${ancestor:-/}
+  if [ "$ancestor" -ef "$repository" ]; then
+    refuse_if_generated "$relative"
+  fi
 done
 
 exit 0

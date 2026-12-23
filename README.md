@@ -1019,6 +1019,41 @@ The rule must be in the workspace's own package (the root's for
 `out_dirs = ["dist"]` above is the project's `packages/app/dist`. The root's
 `sources` then lists `//packages/app:files` beside its own glob.
 
+An input whose Bazel path is not the path the script expects goes in `placed`,
+a map from a target to a path relative to the project:
+
+```starlark
+yarn_run_test(
+    name = "server_test",
+    placed = {
+        # What a bundler's rule built for another workspace, in a directory
+        # it named, where that workspace's package.json says its build is.
+        "//packages/lib:bundle": "packages/lib/dist",
+        # The directory a rule of another package declares, at a path the
+        # checkout does not have. A source directory serves as well.
+        "//tools/site": "embedded/site",
+    },
+    script = "test",
+    workspace = "@npm//:packages/app/workspace",
+)
+```
+
+Each target gives one file or one directory (a tree artifact, as each of
+`out_dirs` is, or a source directory); a `filegroup` of a directory's files is
+refused. A path that leaves the project, is under `node_modules` or `.yarn`,
+names `yarn.lock`, or overlaps another file of the run or an output is refused
+at analysis; in a test, so are two inputs that overlap in its runfiles, as one
+file built in two configurations does, unless both are source files. Names
+that differ only in the case of ASCII letters are one name to these checks, on
+every host. Two that differ otherwise and that a file system takes for one
+(`K` and the Kelvin sign on macOS) are refused when the script runs, except in
+a test's runfiles, which the rule cannot see. Checked-out files at their own
+paths, and workspaces, may differ in case alone, as the checkout shows the
+disk allows. What a
+directory holds shows only when the script runs: a `yarn.lock` in it is
+refused then, and a `package.json` at a path the root's `workspaces` globs
+match is a workspace `yarn.lock` does not have, which Yarn refuses.
+
 What a run does:
 
 - **Through Yarn.** It runs the script as `yarn run <script> <args>` runs
@@ -1037,7 +1072,8 @@ What a run does:
   it); Yarn's links between them, as Yarn wrote them; and each
   `node_modules` a real directory, whose only link out of the project is
   `node_modules/.store`, to the installed packages. `srcs` (`data` for a
-  test) adds inputs at their paths in the project.
+  test) adds inputs at their paths in the project, and `placed` at paths you
+  choose.
 - **Over the installed tree, with no install state.** Yarn asks a linker
   where each installed package is. The run's plugin, which the home
   folder's `.yarnrc.yml` lists, registers a linker of `rules_yarn`'s own,
@@ -1089,6 +1125,12 @@ What a run does:
   alike, keeping their modes. A declared output the script did not write, or
   a symbolic link in one, fails the action.
 - Actions and tests are tagged `block-network`.
+- **One action for every configuration.** Under Bazel's
+  `--experimental_output_paths=strip`, which Bazel marks experimental, and a
+  sandboxed or remote strategy, an action's paths no longer hold the
+  configuration's name, so what a `fastbuild` build ran is found in the cache
+  for `-c opt` and for a tool, when its inputs are the same. `yarn_declarations`
+  is the same. Neither needs the flag, and it changes nothing for a test.
 
 Refused at analysis, naming what is wrong: a script the workspace's
 `package.json` does not have, or a name Yarn would resolve elsewhere (a
@@ -1138,6 +1180,90 @@ What it does not isolate, and known limits:
   sees it as its working directory, `INIT_CWD`, `PROJECT_CWD`, `HOME` and
   `TMPDIR`; an output that embeds one of these (a source map's absolute
   path, a build tool's cache key) differs on every run too.
+
+## Compiling TypeScript declarations
+
+`yarn_declarations` type-checks one workspace with the TypeScript it resolves
+and gives its declarations as a directory. Workspaces it depends on take part
+through their own declarations, so an edit that leaves a workspace's
+declarations as they were — a function's body, a test — recompiles no
+dependent:
+
+```starlark
+# packages/app/BUILD.bazel
+load("@parkrevil_rules_yarn//yarn:defs.bzl", "yarn_declarations")
+
+TESTS = glob(["src/**/*.test.ts"])
+
+yarn_declarations(
+    name = "declarations",
+    srcs = glob(["src/**"], exclude = TESTS),
+    data = ["//:tsconfig.base.json"],  # what tsconfig.json extends
+    test_srcs = TESTS,
+    tsconfig = "//:tsconfig.json",
+    visibility = ["//visibility:public"],
+    workspace = "@npm//:packages/app/workspace",
+    deps = ["//packages/lib:declarations"],
+)
+```
+
+- **Resolution.** Imports resolve by package name through the links Yarn wrote.
+  A dependency's `package.json` may name TypeScript sources in `main`, `types`,
+  `typesVersions`, `exports` and `imports`; a dependent sees each such entry as
+  the declaration of that source. An import of a workspace missing from `deps`
+  fails. Dependencies' sources are not inputs; a `paths` entry that
+  names one finds its declaration. Of a `package.json`, only what TypeScript
+  resolves by is an input, unless the file is in `srcs` or `data`: list it when
+  a source imports it, and then every edit of it compiles again.
+- **What is compiled** is `srcs`, `test_srcs` and `globals`, whatever the
+  tsconfig includes or excludes, with the `typescript` the workspace declares,
+  or else the root's. Tests may be outside `root_dir`, and need not be what a
+  declaration can describe; one that is not costs a second compilation. The
+  rule sets where and what TypeScript emits and turns off `incremental`,
+  `composite`, `declarationMap` and `preserveSymlinks`, since the install is
+  links; every other option but `skipLibCheck` is the tsconfig's.
+- **What is checked.** Under `skipLibCheck` TypeScript takes a type it cannot
+  find for `any` and says nothing. So the declarations a workspace writes by hand
+  and those its dependencies give are checked all the same, and a dependency
+  whose declarations need a module, a global or a `lib` that this workspace does
+  not have fails the build, naming the declaration. So does one that does not
+  hold under this workspace's options, as may be where the two differ in
+  `exactOptionalPropertyTypes` or `esModuleInterop`: give both the same.
+  - The declarations TypeScript writes for a workspace are checked where each
+    dependent compiles against them, not as they are written. Those of a
+    workspace that no other depends on are never checked, so one may name a type
+    that nothing resolves.
+  - A dependency's declarations that name a package without types need a
+    `declare module` for it in this workspace's `globals`, strict or not. For a
+    workspace without `noImplicitAny`, this alone rests on the wording of
+    TypeScript's `--traceResolution`: with a TypeScript that words it otherwise
+    than those tested, such a type may be `any`.
+  - `skipLibCheck` still passes over npm packages' declarations, `globals`,
+    `data` and `test_srcs`. Checking them to do so adds about 2 s to a
+    compilation that reaches 1,300 of their files, or 0.2 s with TypeScript 7.
+- **What is given** is each source's declaration at its path in the workspace,
+  and the hand-written declarations and JSON of `srcs`; JSON that dependents
+  need not see belongs in `data`. A workspace whose `package.json` names
+  `dist/index.d.ts` sets `root_dir = "src"` and `out_dir = "dist"`: what is
+  under `src` is then given under `dist`, and the paths declarations and
+  `package.json` name it by are changed to match. The output is the same on
+  every machine: a declaration that would hold a path of the build, or refer
+  to a file a dependent does not get, fails it, as does a `node_modules`
+  directory above the one the build runs in.
+- **Globals.** A global that one workspace's hand-written declaration declares
+  is not seen by its dependents, as with a published package. Each that needs
+  it, if only through a dependency's declarations, names the file in `globals`.
+- **Tests that import a dependent.** When a workspace's tests use a workspace
+  that depends on it, `deps` would be a cycle. Give the tests a target of their
+  own, with the same `srcs`, the tests as `test_srcs`, and that workspace in
+  `deps`; it takes `root_dir` and `out_dir` from the first target.
+
+Tested with TypeScript 4.9.5, 5.6.3, 5.9.3, 6.0.3 and 7.1.2, in each module mode
+a version has.
+
+To put the declarations where another tool expects them, give the target to
+`placed` of `yarn_run`: `{"//packages/app:declarations":
+"dist-types/packages/app"}`.
 
 ## Public API
 
@@ -1244,6 +1370,7 @@ why, `:pin` and `production.bzl` exist.
 | `outs` | `[]` | Files the script writes, relative to the workspace. |
 | `out_dirs` | `[]` | Directories the script writes, relative to the workspace. At least one output, among both, is required. |
 | `srcs` | `[]` | Further inputs, placed at their paths in the project. |
+| `placed` | `{}` | Further inputs at paths you choose: a map from a target giving one file or directory to its path in the project. |
 | `env` | `{}` | Variables added to the script's environment, except those the run, Yarn or Bazel's test protocol sets. |
 | `ci` | `True` | Whether `CI` is `true`; `False` leaves it unset. |
 
@@ -1253,6 +1380,24 @@ The attributes of `yarn_run` but `outs`, `out_dirs` and `srcs`, with `data`
 for further inputs. Its `args` are the ones every test has: Bazel expands
 `$(location)` and Make variables in them and splits them as a shell would,
 and adds `--test_arg`s after them. The test's status is the script's.
+
+### `yarn_declarations` (rule)
+
+| Attribute | Default | Description |
+| --- | --- | --- |
+| `workspace` | required | The workspace's target, `@<install>//:<workspace>/workspace`, or `@<install>//:workspace` for the root. |
+| `tsconfig` | required | The TypeScript configuration, whose `compilerOptions` apply. |
+| `srcs` | `[]` | The workspace's sources, with the hand-written declarations and JSON among them, all given to dependents. |
+| `test_srcs` | `[]` | Sources type-checked with them, whose declarations are left out. |
+| `globals` | `[]` | Declaration files from anywhere in the project that declare globals or modules for this compilation. |
+| `data` | `[]` | Files `tsconfig` extends, and others a source reaches, at their paths in the project. |
+| `deps` | `[]` | The `yarn_declarations` of each workspace this one imports. |
+| `root_dir` | `""` | The directory of the workspace that `out_dir` stands for, as `rootDir`. |
+| `out_dir` | `""` | Where in the workspace the declarations belong. |
+| `javascript` | `False` | Whether to emit JavaScript too, in the `javascript` output group. |
+
+It provides `YarnDeclarationsInfo`, and its default output is the directory of
+declarations.
 
 ### `yarn_production_archive` (rule)
 

@@ -32,10 +32,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-1182253f19cc7fc5a1a4410d
     resource: repo://tools/hooks/protect_generated.sh
-generated: { by: "claude-code", at: "2026-12-23T16:04:19.307Z" }
+generated: { by: "claude-code", at: "2026-12-23T20:09:39.316Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T17:43:20.770Z
+    at: 2026-12-23T20:09:39.316Z
 ---
 
 # Development workflow
@@ -121,20 +121,27 @@ variable still got through.
 
 It fails closed. A payload it cannot parse, a tool it needs that is absent, a
 path it cannot resolve — each is a refusal, not a pass, because a guard that
-answers nothing is a guard that permits. The one refusal it has to phrase
-without `jq` is hand-written JSON.
+answers nothing is a guard that permits. A refusal it phrases before it knows
+it has `jq`, or before the payload is read, is hand-written JSON. It needs GNU
+`realpath`, whose `-m` resolves a path that need not exist: it takes whichever
+of `realpath` and `grealpath` accepts that option, since macOS's own does not,
+and without one it refuses, naming Homebrew's `coreutils`.
 
 Paths are judged by what they name rather than how they are spelled: every path
 is resolved twice, following symlinks and not following them, and either
-spelling landing on a generated file is enough. Bookkeeping is recognised by
+spelling landing on a generated file is enough. In the second the repository
+is found among the path's ancestors by directory identity, not by name, so
+reaching it through a symlink, as under macOS's `/var`, changes nothing. Case
+is ignored, as macOS's file system ignores it. Bookkeeping is recognised by
 shape — a dot-named entry at any depth — so a file OpenWiki adds later is
 covered without the guard being edited.
 
 `tools/hooks/protect_generated_test.sh` is the guard's contract written out as
-a table: forty rows naming every generated path, the neighbouring paths that
-must stay editable, the spellings a path can arrive in, two symlink
-constructions built in a throwaway repository, and the payloads the guard has
-to answer without a usable path. It is a plain script, not a Bazel target, and
+a table: rows naming every generated path, the neighbouring paths that
+must stay editable, the spellings a path can arrive in, symlink
+constructions built in a throwaway repository, the payloads the guard has
+to answer without a usable path, and a host whose `realpath` lacks `-m`, with
+and without `grealpath`. It is a plain script, not a Bazel target, and
 CI runs it.
 
 ## The wiki staleness gate
