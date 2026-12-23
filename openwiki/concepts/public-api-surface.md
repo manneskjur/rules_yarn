@@ -56,10 +56,10 @@ sources:
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-23T20:40:17.587Z" }
+generated: { by: "claude-code", at: "2026-12-23T21:20:50.114Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T20:40:17.587Z
+    at: 2026-12-23T21:20:50.114Z
 ---
 
 # Public API surface
@@ -104,9 +104,9 @@ attribute says. See
 [What a run reaches](../architecture/launcher-execution.md#what-a-run-reaches).
 
 `yarn.install` reads only the fields of a `package.json` that decide what is
-installed, so an edit of `scripts` installs nothing again. `manifest_fields`
-names further fields, for a project whose Yarn plugins read them; without it
-such a plugin finds the field missing. See [What installs
+installed, so an edit of `scripts` installs nothing again. One that loads Yarn
+plugins of the project reads each file whole, unless `project_manifests` is set;
+`manifest_fields` then names further fields the plugins read. See [What installs
 again](../architecture/dependency-installation.md#what-installs-again).
 
 A dependency's or scope's target is named after the link Yarn writes for it,

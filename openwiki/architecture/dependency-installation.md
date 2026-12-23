@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts â
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T20:40:17.587Z
+    at: 2026-12-23T21:20:50.114Z
 sources:
   - id: openwiki-source-6baa3bd517a8e6434ec03836
     resource: repo://e2e/install/BUILD.bazel
@@ -133,7 +133,7 @@ sources:
     resource: repo://yarn/private/native/native.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-23T20:40:17.587Z" }
+generated: { by: "claude-code", at: "2026-12-23T21:20:50.114Z" }
 ---
 
 # Installing a project's dependencies
@@ -231,25 +231,32 @@ stands between the checkout and the install. It finds the workspaces, watches
 their manifests and every place a workspace could appear, and writes each
 `package.json` twice: whole, and with only the fields Yarn resolves, links and
 lays a project out by. `project.js` lists those fields. Of the manifests,
-the install watches only what this repository wrote, and any that `plugin_inputs`
-names. An edit of `scripts`, `exports` or `sideEffects`, or
-of the file's layout, leaves the projected file as it was, so it starts Yarn
+the install watches only the copies it takes from this repository, and any that
+`plugin_inputs` names. An install that loads no Yarn plugin of the project takes
+the projected ones. For it, an edit of `scripts`, `exports` or `sideEffects`, of
+the file's white space or of the order of its top-level fields leaves the projected file as it was, so it starts Yarn
 once to find the workspaces and installs nothing. An edit of `version`, a
 dependency or another listed field installs again.
 
-The pin target and the offline archives read the same projection. Package
+The pin target and the offline archives read the same copies. Package
 scripts do not: `yarn_run` and `yarn_run_test` have the whole files, and take
-the script names from this repository too, so a new script needs no install.
+the script names from this repository too, so a new script needs no install
+where the manifests are projected.
 
-A Yarn plugin of the project may read a field that is not listed. It finds the
-field missing unless one of two attributes provides it:
+A Yarn plugin of the project may read any field. So an install with
+`local_plugins` or `external_plugins` takes the whole files, and any edit of one
+installs again. `project_manifests = True` asks for the projection there too. A
+plugin then finds a field that is not listed missing, unless one of two
+attributes provides it:
 
 - `manifest_fields` names further fields to keep in every workspace's manifest;
 - `plugin_inputs` may name a workspace's `package.json`, which is then staged
   whole, so any edit of it installs again.
 
-The list of fields was read from Yarn 4.18.0's source. A later Yarn could read
-another, so adding a Yarn version has to check it.
+The list of fields was read from Yarn 4.18.0's source. A test records what the
+pinned Yarn's `Manifest.load` reads, and fails for a field that is neither kept
+nor listed as dropped. It does not see a field read only when another has a
+value, or one that other code of Yarn's reads from the raw manifest.
 
 ### Staging and running the driver
 
@@ -628,9 +635,9 @@ A project's `.yarnrc.yml` may list Yarn plugins. The install loads none by
 default: a listed plugin fails the install, naming the attribute that would
 enable it. `local_plugins` admits plugins whose file is in the project, and
 `external_plugins` those Yarn would download, from a file pinned by SHA-256.
-Files the plugins read are named in `plugin_inputs`, and fields of a
-`package.json` that an install does not read in `manifest_fields`; see [What
-installs again](#what-installs-again).
+Files the plugins read are named in `plugin_inputs`. They see each
+`package.json` whole unless `project_manifests` is set; see [What installs
+again](#what-installs-again).
 
 A plugin may ask the network for something while Yarn resolves, as the
 Backstage plugin does for its release manifest. The pin target records those
@@ -715,7 +722,7 @@ inputs give equal bytes.
 dependencies out. Only the fields an install reads, and those in
 `manifest_fields`, are compared: an action of its own, `YarnProjectManifest`,
 projects the given file first, so an edit of any other field makes no archive
-again. Where `plugin_inputs` names the workspace's `package.json`, the given
+again. Where the install reads the workspace's `package.json` whole, the given
 file is used whole, and a difference in any field but a dependency left out
 fails the build.
 

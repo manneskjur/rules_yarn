@@ -40,10 +40,10 @@ sources:
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-c20b05d8b903795173b9a3b2
     resource: repo://yarn/private/yarn_binary.sh.tpl
-generated: { by: "claude-code", at: "2026-12-23T20:40:17.587Z" }
+generated: { by: "claude-code", at: "2026-12-23T21:20:50.114Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T20:40:17.587Z
+    at: 2026-12-23T21:20:50.114Z
 ---
 
 # Launcher and execution model
@@ -195,8 +195,9 @@ In no case does a run have the files or the installed packages of a workspace
 its own does not reach.
 
 A run has each `package.json` whole, as it is in the checkout, though the install
-reads only some of its fields. So editing a script runs it again and installs
-nothing, and a new script can be named by the next build. A name the workspace
+may read only some of its fields. So where the install projects its manifests,
+editing a script runs it again and installs nothing. A new script can be named
+by the next build. A name the workspace
 does not have is refused at analysis. See [What installs
 again](dependency-installation.md#what-installs-again).
 
