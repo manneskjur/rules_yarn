@@ -353,7 +353,6 @@ function run(config) {
       entries: readListing(fs.readFileSync(locate(config.listing), "utf8"), config.prefix),
       manifests: config.manifests,
       lockfile: null,
-      store: config.store === null ? null : locate(config.store),
       extras: [...config.srcs, ...config.testSrcs, ...config.globals, ...config.data].map(([relative, file]) => [relative, locate(file)]),
       locate,
       mode: "action",

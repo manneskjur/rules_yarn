@@ -361,6 +361,16 @@ def _check(ctx, info, extra_files, outputs, in_runfiles):
         fail("{} cannot run a script of {}:\n  - {}".format(ctx.label, workspace_name, "\n  - ".join(errors)))
     return extras
 
+def _listing(ctx, files):
+    """Lists part of an install's tree, a depset of files, as driver.js reads it."""
+    args = ctx.actions.args()
+    args.set_param_file_format("multiline")
+
+    # The workspace's target is not flattened here: each entry is written
+    # when the file is (Args.add_all with map_each, Bazel 9.2.0).
+    args.add_all(files, map_each = _listing_entry, expand_directories = False, allow_closure = False)
+    return args
+
 def write_listing(ctx, name, files):
     """Declares a file listing part of an install's tree, as driver.js reads it.
 
@@ -373,44 +383,67 @@ def write_listing(ctx, name, files):
       The listing, a `File`.
     """
     listing = ctx.actions.declare_file(name)
-    args = ctx.actions.args()
-    args.set_param_file_format("multiline")
-
-    # The workspace's target is not flattened here: each entry is written
-    # when the file is (Args.add_all with map_each, Bazel 9.2.0).
-    args.add_all(files, map_each = _listing_entry, expand_directories = False, allow_closure = False)
-    ctx.actions.write(listing, args)
+    ctx.actions.write(listing, _listing(ctx, files))
     return listing
 
-def _config(ctx, info, mode, extras, listing, outputs, locate):
-    return json.encode({
+def driver_arguments(ctx, config, installed, files, placed):
+    """An action's arguments, as driver.js's `readArguments` reads them.
+
+    Each file is an argument of its own, and so is the listing's, never text
+    made from its path, so that Bazel can give the action the same command line
+    in every configuration (`supports-path-mapping`, ExecutionRequirements.java,
+    Bazel 8.3.0 and 9.2.0). It maps `File.path` in a `map_each` too
+    (StarlarkCustomCommandLine.java, `pathMapper.storeIn`, both versions).
+
+    Args:
+      ctx: the rule's context.
+      config: a dict of what is no file, encoded as JSON.
+      installed: a depset of the install's files to list.
+      files: a dict from a key of the driver's configuration to a file.
+      placed: a dict from a key to a list of [project path, file].
+
+    Returns:
+      A list of `Args`.
+    """
+    args = ctx.actions.args()
+    args.set_param_file_format("multiline")
+    args.use_param_file("@%s", use_always = True)
+    args.add(json.encode(config))
+    for key, file in files.items():
+        args.add("--file", key)
+        args.add_all([file], expand_directories = False)
+    for key, pairs in placed.items():
+        for relative, file in pairs:
+            args.add_all(["--placed", key, relative])
+            args.add_all([file], expand_directories = False)
+    listing = _listing(ctx, installed)
+    listing.use_param_file("--listing=%s", use_always = True)
+    return [args, listing]
+
+def _config(ctx, info, mode):
+    """What a run's configuration holds that is no file."""
+    return {
         # A test's `args` is the built-in attribute of every test, which Bazel
         # expands and passes on the command line, followed by `--test_arg`s;
         # the driver appends those.
         "args": ctx.attr.args if mode == "action" else [],
         "ci": ctx.attr.ci,
         "env": ctx.attr.env,
-        "extras": [[relative, locate(file)] for relative, file in extras],
-        "listing": locate(listing),
-        "lockfile": locate(info.lockfile),
-        "manifests": [[relative, locate(file)] for relative, file in sorted(info.manifests.items())],
         "mode": mode,
-        "outputs": outputs,
-        "plugin": locate(ctx.file._plugin),
         "prefix": info.prefix,
         "script": ctx.attr.script,
-        "store": (info.store if mode == "action" else info.store_rlocation),
         # The protocol variables a test's driver passes on, when Bazel sets them.
         "testProtocol": _TEST_PROTOCOL_PASSED if mode == "test" else [],
         "workspace": info.workspace,
         "workspaceName": ctx.workspace_name,
-        "yarn": locate(info.yarn),
-        "yarnrc": locate(info.yarnrc),
-    })
+    }
 
-def _inputs(ctx, info, extras, config, listing):
+def _files(ctx, info):
+    return {"lockfile": info.lockfile, "plugin": ctx.file._plugin, "yarn": info.yarn, "yarnrc": info.yarnrc}
+
+def _inputs(ctx, info, extras, more = []):
     return depset(
-        [ctx.file._driver, ctx.file._plugin, config, listing, info.yarn, info.lockfile, info.yarnrc] +
+        [ctx.file._driver, ctx.file._plugin, info.yarn, info.lockfile, info.yarnrc] + more +
         info.manifests.values() + [file for _, file in extras],
         transitive = [info.files],
     )
@@ -427,38 +460,33 @@ def _yarn_run_impl(ctx):
         in_runfiles = False,
     )
     ws_prefix = "" if info.workspace == "." else info.workspace + "/"
-    outputs = []
-    declared = []
-    for out in ctx.attr.outs:
-        file = ctx.actions.declare_file(out)
-        declared.append(file)
-        outputs.append([ws_prefix + out, file.path, "file"])
-    for out in ctx.attr.out_dirs:
-        directory = ctx.actions.declare_directory(out)
-        declared.append(directory)
-        outputs.append([ws_prefix + out, directory.path, "directory"])
+    outs = [[ws_prefix + out, ctx.actions.declare_file(out)] for out in ctx.attr.outs]
+    out_dirs = [[ws_prefix + out, ctx.actions.declare_directory(out)] for out in ctx.attr.out_dirs]
+    declared = [file for _, file in outs + out_dirs]
 
     nodeinfo = ctx.toolchains[NODE_TOOLCHAIN_TYPE].nodeinfo
     if not nodeinfo.node:
         fail("yarn_run requires a file-backed Node.js toolchain, but the resolved one only provides the host path \"{}\"".format(nodeinfo.node_path))
 
-    listing = write_listing(ctx, "_rules_yarn_run/{}/listing.jsonl".format(ctx.label.name), info.files)
-    config = ctx.actions.declare_file("_rules_yarn_run/{}/config.json".format(ctx.label.name))
-    ctx.actions.write(config, _config(ctx, info, "action", extras, listing, outputs, lambda file: file.path))
     ctx.actions.run(
         executable = nodeinfo.node,
-        arguments = [ctx.file._driver.path],
+        arguments = [ctx.file._driver.path] + driver_arguments(ctx, _config(ctx, info, "action"), info.files, _files(ctx, info), {
+            "extras": extras,
+            "manifests": sorted(info.manifests.items()),
+            "outDirs": out_dirs,
+            "outs": outs,
+        }),
         # The driver's mode is chosen by this variable, never by an argument
         # (driver.js). Without use_default_shell_env the action's environment
         # is this alone (StarlarkActionFactoryApi.run, Bazel 9.2.0).
-        env = {"RULES_YARN_RUN_ACTION": config.path},
-        inputs = _inputs(ctx, info, extras, config, listing),
+        env = {"RULES_YARN_RUN_ACTION": "1"},
+        inputs = _inputs(ctx, info, extras),
         outputs = declared,
         mnemonic = "YarnRun",
         progress_message = "Running yarn run {} in {} for %{{label}}".format(ctx.attr.script, info.workspace),
         # Applied where the strategy can (ExecutionRequirements.java, Bazel
         # 9.2.0); Yarn's own network is off too.
-        execution_requirements = {"block-network": ""},
+        execution_requirements = {"block-network": "", "supports-path-mapping": ""},
         toolchain = NODE_TOOLCHAIN_TYPE,
     )
     return [DefaultInfo(files = depset(declared))]
@@ -466,13 +494,19 @@ def _yarn_run_impl(ctx):
 def _yarn_run_test_impl(ctx):
     info = ctx.attr.workspace[YarnRunWorkspaceInfo]
     extras = _check(ctx, info, ctx.files.data, [], in_runfiles = True)
-    listing = write_listing(ctx, "_rules_yarn_run/{}/listing.jsonl".format(ctx.label.name), info.files)
+    listing = ctx.actions.declare_file("_rules_yarn_run/{}/listing.jsonl".format(ctx.label.name))
+    ctx.actions.write(listing, _listing(ctx, info.files))
     config = ctx.actions.declare_file("_rules_yarn_run/{}/config.json".format(ctx.label.name))
-    ctx.actions.write(config, _config(ctx, info, "test", extras, listing, [], lambda file: to_rlocation_path(ctx, file)))
+    ctx.actions.write(config, json.encode(_config(ctx, info, "test") | {
+        "extras": [[relative, to_rlocation_path(ctx, file)] for relative, file in extras],
+        "listing": to_rlocation_path(ctx, listing),
+        "manifests": [[relative, to_rlocation_path(ctx, file)] for relative, file in sorted(info.manifests.items())],
+        "outputs": [],
+    } | {key: to_rlocation_path(ctx, file) for key, file in _files(ctx, info).items()}))
 
     executable = ctx.actions.declare_file(ctx.label.name)
     runfiles = write_launcher(ctx, "yarn_run_test", executable, ctx.file._driver)
-    runfiles = runfiles.merge(ctx.runfiles(transitive_files = _inputs(ctx, info, extras, config, listing)))
+    runfiles = runfiles.merge(ctx.runfiles(transitive_files = _inputs(ctx, info, extras, [config, listing])))
     return [
         DefaultInfo(executable = executable, runfiles = runfiles),
         # The driver finds its configuration here (RunEnvironmentInfo, Bazel
