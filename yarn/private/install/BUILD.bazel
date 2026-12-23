@@ -60,3 +60,16 @@ filegroup(
     srcs = glob(["*"]),
     visibility = ["//:__subpackages__"],
 )
+
+# The pin program and the modules it loads, which each install repository's
+# pin target takes into its runfiles (node_modules.bzl, yarn_pin_entry).
+filegroup(
+    name = "pin_program",
+    srcs = [
+        "check.js",
+        "lockfile.js",
+        "pin.cjs",
+        "syml.js",
+    ],
+    visibility = ["//visibility:public"],
+)

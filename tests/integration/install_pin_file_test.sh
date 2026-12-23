@@ -38,6 +38,25 @@ rm "$ws/pins.json"
 ! build && log_has "the pin file does not exist" && pin && build
 record $? "Missing pin file: the build says so, and the pin target, still available, writes it"
 
+# The pin target's runfiles hold every file it loads: run from a copy of them
+# with links resolved, and without the copied MANIFEST, whose absolute paths
+# lead back to the sources, a file its programs load that the runfiles lack is
+# missing, not found beside its source.
+last_log="$work/pin-copy.log"
+copy="$work/pin-copy"
+b build @npm//:pin >"$last_log" 2>&1 \
+  && rm -rf "$copy" && mkdir -p "$copy" \
+  && cp -RL "$bazel_bin/external/$npm_repo/pin.runfiles" "$copy/pin.runfiles" \
+  && cp "$bazel_bin/external/$npm_repo/pin" "$copy/pin" \
+  && rm "$copy/pin.runfiles/MANIFEST" \
+  && rm "$ws/pins.json" \
+  && (cd "$work" && env -i PATH="$PATH" HOME="$work/home" TMPDIR="$work/tmp" BUILD_WORKING_DIRECTORY="$ws" BUILD_WORKSPACE_DIRECTORY="$ws" "$copy/pin") >>"$last_log" 2>&1 \
+  && cmp -s "$ws/pins.json" "$work/pins.good"
+status=$?
+[ "$status" -eq 0 ] || tail -20 "$last_log" | sed 's/^/    /'
+record "$status" "A copy of the pin target's runfiles, links resolved, writes the pin file: they hold every file it loads"
+cp "$work/pins.good" "$ws/pins.json"
+
 # Why the pin file exists: the lockfile's checksum is the SHA-512 of Yarn's own
 # cache archive, not of the registry's tarball, whose digest is the one pinned.
 "$node" -e '

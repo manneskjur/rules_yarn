@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Requires the Bazel binary the nested-Bazel tests run to be the version in
-# .bazelversion, so that a bump of one cannot leave the other behind.
+# Requires a Bazel binary the nested-Bazel tests run to be the version its
+# version file names (.bazelversion for the main one, bazel_8.version for
+# 8.3.0), so that a bump of one cannot leave the other behind.
 #
-# Usage: bazel_binary_test.sh <rlocation of the binary> <rlocation of .bazelversion>
+# Usage: bazel_binary_test.sh <rlocation of the binary> <rlocation of the version file>
 
 # --- begin runfiles.bash initialization v3 ---
 # Copy-pasted from the Bazel Bash runfiles library v3.
@@ -29,5 +30,5 @@ version_file="$(rlocation "$2")"
 want=$(head -1 "$version_file")
 # The client answers --version itself, without starting a server.
 reported=$("$bazel" --version) || fail "the Bazel binary did not report its version"
-[[ "$reported" == "bazel $want" ]] || fail "the Bazel binary reports '$reported', but .bazelversion says $want"
-echo "PASS: the Bazel binary reports $want, as .bazelversion says"
+[[ "$reported" == "bazel $want" ]] || fail "the Bazel binary reports '$reported', but $2 says $want"
+echo "PASS: the Bazel binary reports $want, as $2 says"

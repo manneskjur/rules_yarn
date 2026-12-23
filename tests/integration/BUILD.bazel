@@ -50,6 +50,22 @@ alias(
     tags = ["manual"],
 )
 
+# Bazel 8.3.0, the oldest version the module supports, for the tests whose
+# subject differs between versions.
+alias(
+    name = "bazel_8",
+    actual = select(
+        {
+            ":darwin_arm64": "@bazel_8_3_0_binary_darwin_arm64//file",
+            ":darwin_x86_64": "@bazel_8_3_0_binary_darwin_x86_64//file",
+            ":linux_arm64": "@bazel_8_3_0_binary_linux_arm64//file",
+            ":linux_x86_64": "@bazel_8_3_0_binary_linux_x86_64//file",
+        },
+        no_match_error = "the nested-Bazel tests run on Linux and macOS, on x86_64 or arm64",
+    ),
+    tags = ["manual"],
+)
+
 # Manual, as every target here is: it fetches a Bazel binary, which `//...`
 # has no other use for.
 sh_test(
@@ -63,6 +79,22 @@ sh_test(
     data = [
         ":bazel",
         "//:.bazelversion",
+    ],
+    tags = ["manual"],
+    deps = ["@rules_shell//shell/runfiles"],
+)
+
+sh_test(
+    name = "bazel_8_binary_test",
+    size = "small",
+    srcs = ["bazel_binary_test.sh"],
+    args = [
+        "$(rlocationpath :bazel_8)",
+        "$(rlocationpath bazel_8.version)",
+    ],
+    data = [
+        "bazel_8.version",
+        ":bazel_8",
     ],
     tags = ["manual"],
     deps = ["@rules_shell//shell/runfiles"],
@@ -128,6 +160,7 @@ sh_library(
         "install_host_test",
         "install_pin_file_test",
         "install_refusals_test",
+        "install_reproducible_test",
         "install_tarballs_test",
         "install_targets_test",
         "install_workspaces_test",
@@ -137,6 +170,36 @@ sh_library(
     ]
 ]
 
+# install_reproducible_test again under Bazel 8.3.0, whose repository contents
+# cache keys neither the host's system nor its CPU.
+sh_test(
+    name = "install_reproducible_bazel_8_test",
+    timeout = "long",
+    srcs = ["install_reproducible_test.sh"],
+    args = [
+        "$(rlocationpath :bazel_8)",
+        "$(rlocationpath @nodejs//:node_bin)",
+        "$(rlocationpath install_consumer/MODULE.bazel)",
+    ],
+    data = [
+        ":bazel_8",
+        "//:local_repository_files",
+        "@nodejs//:node_bin",
+    ] + glob(["fixtures/*"]) + glob(
+        ["install_consumer/**"],
+        exclude = ["install_consumer/bazel-*/**"],
+    ),
+    tags = [
+        "exclusive",
+        "manual",
+        "requires-network",
+    ],
+    deps = [
+        ":consumer",
+        "@rules_shell//shell/runfiles",
+    ],
+)
+
 # Every test here. The suite is `manual` itself, because `manual` keeps out of
 # `//...` only the tests no suite lists by name. A suite's tags also select
 # among the tests it lists, so it carries no tag that a test here lacks.
@@ -144,6 +207,7 @@ test_suite(
     name = "integration_tests",
     tags = ["manual"],
     tests = [
+        ":bazel_8_binary_test",
         ":bazel_binary_test",
         ":install_builds_test",
         ":install_downloader_test",
@@ -151,6 +215,8 @@ test_suite(
         ":install_host_test",
         ":install_pin_file_test",
         ":install_refusals_test",
+        ":install_reproducible_bazel_8_test",
+        ":install_reproducible_test",
         ":install_tarballs_test",
         ":install_targets_test",
         ":install_workspaces_test",
