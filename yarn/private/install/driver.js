@@ -65,7 +65,7 @@ const {buildErrors} = require("./builds.js");
 const {OUTPUT_VERSION, redacted, redactMessage} = require("./plugin.cjs");
 const {archiveRefusals, byBytes, deriveHoisted, deriveProduction, hoistedListing, hoistedRefusals, productionRefusals} = require("./production.js");
 const {projected} = require("./project.js");
-const {withoutInstallScripts} = require("./scripts.js");
+const {readManifest, withoutInstallScripts} = require("./scripts.js");
 const {CARRIED, carriedFiles} = require("./yarnrc.js");
 
 const crypto = require("node:crypto");
@@ -137,9 +137,9 @@ function reproducibility({host, actual, architectures}) {
   return {reproducible: true, reason: null};
 }
 
-function readJson(file, what) {
+function readJson(file, what, read = (f) => JSON.parse(fs.readFileSync(f, "utf8"))) {
   try {
-    return JSON.parse(fs.readFileSync(file, "utf8"));
+    return read(file);
   } catch (e) {
     throw new Error(`${what} cannot be read as JSON: ${e.message}`);
   }
@@ -160,7 +160,7 @@ function load(config) {
   // repository fetch, and with it the pin target that repairs a bad pin file.
   let packageJson;
   try {
-    packageJson = readJson(path.join(project, "package.json"), "package.json");
+    packageJson = readJson(path.join(project, "package.json"), "package.json", readManifest);
   } catch (e) {
     return {errors: [e.message]};
   }
@@ -208,7 +208,7 @@ function load(config) {
   const manifests = {".": packageJson};
   for (const workspace of (config.production || []).length > 0 || hoisted ? config.workspaces : []) {
     try {
-      manifests[workspace] = readJson(path.join(project, workspace, "package.json"), `${workspace}/package.json`);
+      manifests[workspace] = readJson(path.join(project, workspace, "package.json"), `${workspace}/package.json`, readManifest);
     } catch (e) {
       errors.push(e.message);
     }

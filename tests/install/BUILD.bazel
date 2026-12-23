@@ -125,6 +125,7 @@ sh_test(
     data = [
         "project_test.js",
         "//yarn/private/install:project.js",
+        "//yarn/private/install:scripts.js",
         "@nodejs//:node_bin",
     ],
     deps = ["@bazel_tools//tools/bash/runfiles"],

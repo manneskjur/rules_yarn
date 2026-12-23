@@ -1,7 +1,7 @@
 """Unit tests for selecting Yarn distributions in the `yarn` module extension, and the repositories it names for pinned files."""
 
 load("@rules_testing//lib:analysis_test.bzl", "analysis_test")
-load("//yarn/private:extensions.bzl", "pinned_file_repository_name", "pinned_files", "root_repositories", "select_distributions", "select_installs")
+load("//yarn/private:extensions.bzl", "pinned_file_repository_name", "pinned_files", "projects_manifests", "root_repositories", "select_distributions", "select_installs")
 
 _SUPPORTED_VERSIONS = ["1.0.0", "2.0.0"]
 
@@ -13,11 +13,13 @@ def _module(*, distributions, installs = [], name = "dep", version = "1.2.3", is
         version = version,
     )
 
-def _install(name, distribution = "yarn", dev = False):
+def _install(name, distribution = "yarn", dev = False, manifest_fields = [], project_manifests = False):
     return struct(
         dev = dev,
         distribution = distribution,
+        manifest_fields = manifest_fields,
         name = name,
+        project_manifests = project_manifests,
     )
 
 def _installs(selected_distributions, *modules):
@@ -273,6 +275,29 @@ def _test_install_naming_an_unknown_distribution_fails(env):
     ])
     env.expect.that_bool(result.installs == None).equals(True)
 
+def _test_manifest_fields_need_project_manifests(env):
+    def installs(**kwargs):
+        return _installs(
+            {"yarn": "1.0.0"},
+            _module(is_root = True, name = "", distributions = [_distribution("1.0.0")], installs = [_install("npm", manifest_fields = ["backend"], **kwargs)]),
+        )
+
+    env.expect.that_collection(installs().errors).contains_exactly([
+        "yarn.install(name = \"npm\") in the root module: `manifest_fields` adds to the fields of each package.json that `project_manifests = True` keeps; set that too, or remove `manifest_fields`.",
+    ])
+    env.expect.that_collection(installs(project_manifests = True).errors).contains_exactly([])
+
+def _test_manifests_are_whole_for_the_projects_plugins(env):
+    for local, external, asked, projected in [
+        (False, False, False, True),
+        (True, False, False, False),
+        (False, True, False, False),
+        (True, True, False, False),
+        (True, True, True, True),
+    ]:
+        tag = struct(local_plugins = local, external_plugins = external, project_manifests = asked)
+        env.expect.that_bool(projects_manifests(tag)).equals(projected)
+
 def _test_install_is_reported_like_a_distribution(env):
     result = _report(
         {"yarn": "1.0.0", "npm": None},
@@ -379,6 +404,8 @@ def extensions_test_suite(name):
         "test_repository_the_extension_did_not_create_is_not_reported": _test_repository_the_extension_did_not_create_is_not_reported,
         "test_root_module_decides_over_dependency": _test_root_module_decides_over_dependency,
         "test_root_module_may_use_custom_name": _test_root_module_may_use_custom_name,
+        "test_manifest_fields_need_project_manifests": _test_manifest_fields_need_project_manifests,
+        "test_manifests_are_whole_for_the_projects_plugins": _test_manifests_are_whole_for_the_projects_plugins,
         "test_root_install_is_selected": _test_root_install_is_selected,
         "test_root_module_uses_default_name": _test_root_module_uses_default_name,
         "test_unsupported_version_fails": _test_unsupported_version_fails,

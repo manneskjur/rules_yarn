@@ -718,7 +718,7 @@ test("the pin target stages exactly the list the pin repository wrote with the i
       manifests = ["app", "lib"].map((w) => fs.readFileSync(path.join(config.project, "packages", w, "package.json"), "utf8"));
       return {errors: [], requests: {"https://data.example/a": {sha256: sha256("a")}}, failed: []};
     },
-  }, false, {stage: [["package.json", "package.json"], ["yarn.lock", "yarn.lock"], ["package.json", "packages/app/package.json"], ["package.json", "packages/lib/package.json", true]], manifestFields: ["backend"]}, '{"name": "x", "scripts": {}, "backend": 1}');
+  }, false, {stage: [["package.json", "package.json"], ["yarn.lock", "yarn.lock"], ["package.json", "packages/app/package.json"], ["package.json", "packages/lib/package.json", true], ["package.json", "packages/app/package.json"]], manifestFields: ["backend"]}, '{"name": "x", "scripts": {}, "backend": 1}');
   assert.deepEqual(pinned.result.requests, {"https://data.example/a": {sha256: sha256("a")}});
   assert.deepEqual(Object.keys(staged).sort(), ["local.cjs", "package.json", "packages/app/package.json", "packages/lib/package.json", "yarn.lock"]);
   assert.deepEqual(manifests.map((text) => JSON.parse(text)), [{name: "x", scripts: {}, backend: 1}, {name: "x", backend: 1}]);

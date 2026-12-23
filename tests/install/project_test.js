@@ -4,7 +4,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+
 const {FIELDS, projected} = require("../../yarn/private/install/project.js");
+const {withoutInstallScripts} = require("../../yarn/private/install/scripts.js");
 
 test("the fields an install reads are kept as they are, and no other", () => {
   const kept = Object.fromEntries(FIELDS.map((field) => [field, {b: field, a: [1]}]));
@@ -27,4 +32,13 @@ test("a file Yarn reads as an empty manifest gives one, and what is not an objec
   assert.equal(projected(""), projected("{}"));
   assert.equal(projected("\uFEFF"), projected("{}"));
   for (const text of ["[]", "null", "1"]) assert.deepEqual(JSON.parse(projected(text)), JSON.parse(text));
+});
+
+test("a manifest read whole may be empty, or have a byte-order mark, too", () => {
+  const file = path.join(fs.mkdtempSync(path.join(process.env.TEST_TMPDIR || os.tmpdir(), "whole-")), "package.json");
+  for (const [text, expected] of [["", {}], ["\uFEFF", {}], ['\uFEFF{"name": "a", "scripts": {"install": "x"}}', {name: "a", scripts: {}}]]) {
+    fs.writeFileSync(file, text);
+    withoutInstallScripts(file);
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, "utf8")), expected);
+  }
 });

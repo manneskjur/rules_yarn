@@ -388,18 +388,14 @@ function tarballCredentials(packages, secrets) {
 // Stages the project into `staged` exactly as the install stages it: each
 // file of `config.stage`, which the pin repository wrote from the install's
 // own code (stage.bzl), from its path relative to `workspace` to its path in
-// the project, a workspace's package.json with only the fields the install
-// reads (project.js).
+// the project, a package.json the install projects with only the fields it
+// reads (project.js). Written, not copied: a copy has the checkout's mode,
+// and a read-only one could not be staged again for `plugin_inputs`.
 function stageProject(config, workspace, staged) {
   for (const [from, to, manifest] of config.stage) {
     const [source, target] = [path.join(workspace, from), path.join(staged, to)];
-    if (!manifest) {
-      stage(source, target);
-      continue;
-    }
-    // Written, not copied: a copy has the checkout's mode, perhaps read-only.
     fs.mkdirSync(path.dirname(target), {recursive: true});
-    fs.writeFileSync(target, projected(fs.readFileSync(source, "utf8"), config.manifestFields));
+    fs.writeFileSync(target, manifest ? projected(fs.readFileSync(source, "utf8"), config.manifestFields) : fs.readFileSync(source));
   }
 }
 

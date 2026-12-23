@@ -64,6 +64,7 @@ def _yarn_pin_repository_impl(repository_ctx):
         plugin_inputs = attr.plugin_inputs,
         workspaces = workspaces,
         manifests = source,
+        projected = attr.project_manifests,
     )
     repository_ctx.file("pin_config.json", json.encode({
         "architectures": attr.supported_architectures,
@@ -112,6 +113,7 @@ yarn_pin_repository = repository_rule(
         "package_json": attr.label(mandatory = True),
         "patches": attr.label_list(),
         "pins": attr.label(mandatory = True),
+        "project_manifests": attr.bool(mandatory = True),
         "plugin_inputs": attr.label_list(),
         "supported_architectures": attr.string_list_dict(),
         "yarn": attr.label(mandatory = True, allow_single_file = True, doc = "The Yarn bundle, which finds the project's workspaces."),

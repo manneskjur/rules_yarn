@@ -127,8 +127,11 @@ echo
 echo "# fields a project's plugin reads"
 
 edit "$ws/MODULE.bazel" "(s) => s.replace('yarnrc = ', 'manifest_fields = [\"backend\"],\n    yarnrc = ')"
+! build && log_has 'manifest_fields' && log_has 'project_manifests = True'
+record $? "manifest_fields alone: refused, naming project_manifests"
+edit "$ws/MODULE.bazel" "(s) => s.replace('yarnrc = ', 'project_manifests = True,\n    yarnrc = ')"
 all && installs
-record $? "manifest_fields: installs"
+record $? "manifest_fields with project_manifests: installs"
 edit "$lib" "(s) => s.replace('{', '{\"backend\": 1, ')"
 all && installs && [ "$(ran | cut -d' ' -f1)" = 3 ]
 record $? "An edit of a field it names: the install and every archive"
@@ -154,16 +157,28 @@ JS
 yarnrc 'plugins:
   - path: .yarn/plugins/backend.cjs
 '
-reads() { edit "$ws/MODULE.bazel" "(s) => s.replace(/    (manifest_fields|plugin_inputs|local_plugins) = .*\\n/g, '').replace('    yarnrc = ', '    local_plugins = True,\\n    $1    yarnrc = ')"; }
-reads 'manifest_fields = ["backend"],\n'
+reads() { edit "$ws/MODULE.bazel" "(s) => s.replace(/    (project_manifests|manifest_fields|plugin_inputs|local_plugins) = .*\\n/g, '').replace('    yarnrc = ', '    local_plugins = True,\\n    $1    yarnrc = ')"; }
+reads ''
+pin && all && installs
+record $? "By default, the plugin finds the field: the pin target, the install and every archive read each package.json whole"
+edit "$lib" "(s) => s.replace('\"sideEffects\": false', '\"sideEffects\": true')"
+all && installs && [ "$(ran | cut -d' ' -f1)" = 3 ]
+record $? "... so an edit of any field is one of the install and every archive"
+edit "$ws/package.json" "(s) => '\\uFEFF' + s"
 pin && all
+record $? "... and a package.json with a byte-order mark, which Yarn takes, is taken whole"
+reads 'project_manifests = True,\n    manifest_fields = ["backend"],\n'
+pin && all && installs
 record $? "A plugin that reads a field manifest_fields names: the pin target, the install and every archive, one given lib's package.json, have it"
-reads 'plugin_inputs = ["//packages/lib:package.json"],\n'
+edit "$lib" "(s) => s.replace('\"sideEffects\": true', '\"sideEffects\": false')"
+all && ! installs && [ "$(ran | cut -d' ' -f1)" = 0 ]
+record $? "... and an edit of a field it does not name runs neither again"
+reads 'project_manifests = True,\n    plugin_inputs = ["//packages/lib:package.json"],\n'
 pin && all
 record $? "A plugin that reads a package.json plugin_inputs names: the same"
-reads ''
+reads 'project_manifests = True,\n'
 ! pin && grep -qF 'lib names no backend' "$last_log"
-record $? "Neither: the plugin does not find the field in the pin target"
+record $? "project_manifests alone: the plugin does not find the field in the pin target"
 ! build && log_has 'lib names no backend'
 record $? "... or in the install"
 

@@ -15,6 +15,7 @@ const path = require("node:path");
 
 const {installSettings, pluginOutput, yarnEnvironment} = require("../../yarn/private/install/driver.js");
 const {OUTPUT_VERSION} = require("../../yarn/private/install/plugin.cjs");
+const {DROPPED, FIELDS} = require("../../yarn/private/install/project.js");
 
 const YARN = process.env.YARN_JS;
 const PLUGIN = path.join(__dirname, "../../yarn/private/install/plugin.cjs");
@@ -131,6 +132,28 @@ test("a plugin that does not run the hook leaves no layout, which is refused", (
   const file = path.join(dir, "layout.json");
   install(dir, withLayout(file, stub));
   assert.throws(() => pluginOutput(file, "layout", ""), /^Error: rules_yarn's Yarn plugin wrote no layout, so Yarn did not run it$/);
+});
+
+// A field a later Yarn reads is on neither list until someone has decided
+// whether an install depends on it.
+test("the fields the pinned Yarn reads of a package.json are those an install keeps and those it is known to drop", () => {
+  const {dir} = project();
+  const recorder = path.join(dir, "recorder.cjs");
+  const file = path.join(dir, "read.json");
+  fs.writeFileSync(recorder, `module.exports = {name: "recorder", factory: (require) => {
+  const read = new Set();
+  new (require("@yarnpkg/core").Manifest)().load(new Proxy({}, {
+    get: (_, field) => void read.add(String(field)),
+    has: (_, field) => (read.add(String(field)), false),
+    getOwnPropertyDescriptor: (_, field) => void read.add(String(field)),
+    ownKeys: () => (read.add("every field"), []),
+  }));
+  require("node:fs").writeFileSync(${JSON.stringify(file)}, JSON.stringify([...read].sort()));
+  return {};
+}};
+`);
+  yarn(dir, {plugins: [recorder]}, ["config", "get", "nodeLinker"]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, "utf8")), [...FIELDS, ...DROPPED].sort());
 });
 
 // The pin target's list: the lockfile's npm: entries as Yarn reads them.

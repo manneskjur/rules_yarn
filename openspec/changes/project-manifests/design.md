@@ -18,9 +18,13 @@ Those Yarn 4.18.0's `Manifest.load` reads and its resolution or its linkers use,
 
 `scripts` is not among them. An install runs none of a workspace's, and an archive already removes them.
 
-### A plugin's fields are named
+### Whole for a project's plugins, unless the consumer says otherwise
 
-Yarn gives no way to learn which fields a plugin reads, as it gives none for the files. `manifest_fields` is their counterpart of `plugin_inputs`. The whole manifest whenever a project has plugins was the alternative. It would leave a project with any plugin, however little that reads, with the cost this change removes.
+Yarn gives no way to learn which fields a plugin reads, as it gives none for the files. A plugin that finds a field missing may give another result and no error. So an install that may load a plugin of the project, by `local_plugins` or `external_plugins`, reads each manifest whole, and so do its pin target and its archives. `project_manifests = True` asks for the projection, and `manifest_fields` names what the plugins read besides. They are two attributes because an empty list cannot say whether the consumer has looked. `manifest_fields` alone is refused, since it would have no effect.
+
+The two attributes decide it, not the plugins `.yarnrc.yml` lists: an install that lists one and has neither attribute fails. One that has an attribute and lists none reads the manifests whole, which costs installs and never a wrong one.
+
+Rejected: a manifest that reports a field when a plugin reads it. `Manifest.load` reads most fields by name for every manifest, and plugins read the properties it sets, or the file itself.
 
 ### Archives project what they are given
 
@@ -28,4 +32,4 @@ Yarn gives no way to learn which fields a plugin reads, as it gives none for the
 
 ## Risks
 
-- A later Yarn could read a field this list lacks. The list is of the pinned versions' source, and a new Yarn version is a change to `versions.bzl` that must check it.
+- A later Yarn could read a field this list lacks. `plugin_test` records what the pinned Yarn's `Manifest.load` reads and fails for a field that is on neither list of `project.js`. That test does not see a field read only when another has a value, nor one Yarn's other code reads from `Manifest.raw`.

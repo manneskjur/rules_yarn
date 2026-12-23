@@ -207,13 +207,13 @@ def _yarn_install_repository_impl(repository_ctx):
 
     # What is staged in the project, as the pin target stages it too
     # (stage.bzl): the lockfile, the patches, the plugins' inputs and each
-    # workspace's manifest, as the project repository projected it: that one
-    # watches the checkout's, and this one only what it wrote, so that an edit
-    # of a field no install reads installs nothing again. A refusal of the
-    # patches fails the fetch itself rather than becoming the repository's
-    # error targets: a failed fetch is never kept, so the next build stages
-    # again whatever was fixed, wherever it was, with no recorded input to
-    # have missed it.
+    # workspace's manifest, as the project repository wrote it, projected or
+    # whole: that one watches the checkout's, and this one only the copies it
+    # takes, so that an edit of a field those leave out installs nothing again.
+    # A refusal of the patches fails the fetch itself rather than becoming the
+    # repository's error targets: a failed fetch is never kept, so the next
+    # build stages again whatever was fixed, wherever it was, with no recorded
+    # input to have missed it.
     project = "stage/project"
     source = repository_ctx.path(root).dirname
     listed = repository_ctx.path(attr.workspaces)
@@ -226,7 +226,8 @@ def _yarn_install_repository_impl(repository_ctx):
         patches = attr.patches,
         plugin_inputs = attr.plugin_inputs,
         workspaces = workspaces,
-        manifests = listed.dirname.get_child("projected"),
+        manifests = listed.dirname.get_child("projected" if attr.project_manifests else "whole"),
+        projected = attr.project_manifests,
     )
     if staged.refusals:
         fail(refusal(attr.install_name, staged.refusals))
@@ -686,6 +687,7 @@ yarn_install_repository = repository_rule(
         "plugin_inputs": attr.label_list(allow_files = True, doc = "Files of the project the project's Yarn plugins read, staged at their paths."),
         "production": attr.string_list(),
         "production_cache": attr.bool(),
+        "project_manifests": attr.bool(mandatory = True, doc = "Whether each package.json is read with only the fields an install reads and `manifest_fields`, not whole."),
         "manifest_fields": attr.string_list(doc = "Fields of package.json kept besides those an install reads."),
         "optional_request_files": attr.label_keyed_string_dict(allow_files = True, doc = "Each optional pinned network request's `status.json`, to its URL: served only when it says Bazel fetched the answer."),
         "request_files": attr.label_keyed_string_dict(allow_files = True, doc = "Each required pinned network request's download, to its URL."),
@@ -693,7 +695,7 @@ yarn_install_repository = repository_rule(
         "supported_architectures": attr.string_list_dict(),
         "tarballs": attr.label_keyed_string_dict(allow_files = True),
         "verify_links": attr.bool(mandatory = True, doc = "Whether the install holds every dependency link on disk to Yarn's model of the project; from the extension, whose tag gives the default."),
-        "workspaces": attr.label(mandatory = True, allow_single_file = True, doc = "The project repository's `workspaces.json`, beside the projected manifests."),
+        "workspaces": attr.label(mandatory = True, allow_single_file = True, doc = "The project repository's `workspaces.json`, beside the manifests, whole and projected."),
         "yarn": attr.label(mandatory = True, allow_single_file = True),
         "yarn_version": attr.string(mandatory = True),
         "yarnrc": attr.label(allow_single_file = True),

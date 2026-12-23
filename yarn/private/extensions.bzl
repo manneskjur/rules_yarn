@@ -129,6 +129,12 @@ def select_installs(module_ctx, *, distributions, _fail = fail):
                     declared = ", ".join(sorted(distributions.keys())),
                 ))
                 return None
+            if tag.manifest_fields and not tag.project_manifests:
+                _fail((
+                    "yarn.install(name = \"{name}\") in the root module: `manifest_fields` adds to the fields of " +
+                    "each package.json that `project_manifests = True` keeps; set that too, or remove `manifest_fields`."
+                ).format(name = tag.name))
+                return None
             installs[tag.name] = tag
 
     # Each install's pin target is in a repository of its own, which takes a
@@ -304,6 +310,20 @@ def _host(module_ctx):
     # names it; the key then holds only that.
     return host_of(module_ctx.os.name, module_ctx.os.arch, ldd, case_sensitive) or "unsupported"
 
+def projects_manifests(tag):
+    """Whether an install keeps only some fields of each package.json.
+
+    A plugin of the project may read any field, so one that may load them does
+    so only when told to.
+
+    Args:
+        tag: The `yarn.install` tag.
+
+    Returns:
+        A bool.
+    """
+    return tag.project_manifests or not (tag.local_plugins or tag.external_plugins)
+
 def _create_install(module_ctx, name, tag, version, host):
     # A pin file that is missing, empty or not a pin file yields no tarballs;
     # the install repository then reports why, and the pin target, which
@@ -336,6 +356,7 @@ def _create_install(module_ctx, name, tag, version, host):
                 downloads["optional"]["@{}//:status.json".format(repository)] = url
             else:
                 downloads[kind]["@{}//:file".format(repository)] = url
+    project_manifests = projects_manifests(tag)
     yarn_pin_repository(
         name = pin_repository_name(name),
         distribution = tag.distribution,
@@ -345,6 +366,7 @@ def _create_install(module_ctx, name, tag, version, host):
         lockfile = tag.lockfile,
         manifest_fields = tag.manifest_fields,
         package_json = tag.package_json,
+        project_manifests = project_manifests,
         patches = tag.patches,
         pins = tag.pins,
         plugin_inputs = tag.plugin_inputs,
@@ -371,6 +393,7 @@ def _create_install(module_ctx, name, tag, version, host):
         lockfile = tag.lockfile,
         manifest_fields = tag.manifest_fields,
         package_json = tag.package_json,
+        project_manifests = project_manifests,
         patches = tag.patches,
         pins = tag.pins,
         plugin_files = downloads["plugin"],
@@ -474,8 +497,11 @@ The project's workspaces are the ones the selected Yarn discovers from its `work
         "plugin_inputs": attr.label_list(
             doc = "Source files of the project its Yarn plugins read, such as a `backstage.json`, each staged into the install's copy of the project at its path relative to `package_json` and an input of the install, and staged again by the pin target when it records the plugins' requests. Each label names a file: a directory, a `filegroup` or another rule is refused, since a repository rule reads only source files, and so is a file outside the project. Yarn publishes no way to learn which files a plugin reads, so they are listed here.",
         ),
+        "project_manifests": attr.bool(
+            doc = "Whether the install, the pin target and the archives of `yarn_production_archive` read only the fields of each workspace's `package.json` that Yarn resolves, links and lays out a project by, and those in `manifest_fields`, so that an edit of any other runs none of them again. An install that loads no Yarn plugin of the project, with neither `local_plugins` nor `external_plugins`, always does. One that may load them reads each file whole unless this is set, since a plugin may read any field, and one that reads a field left out finds it missing. See the README's \"What installs again\".",
+        ),
         "manifest_fields": attr.string_list(
-            doc = "Fields of the workspaces' `package.json` files that the project's Yarn plugins read. The install, the pin target and the archives of `yarn_production_archive` see only the fields Yarn resolves, links and lays out a project by, and these, so that an edit of any other runs none of them again. A plugin that reads one not named here finds it missing. A `package.json` in `plugin_inputs` is staged whole instead. See the README's \"What installs again\".",
+            doc = "With `project_manifests`, further fields of the workspaces' `package.json` files to keep, for the project's Yarn plugins that read them. A `package.json` in `plugin_inputs` is staged whole instead.",
         ),
         "sources": attr.label(
             doc = """A target whose files are the project's own files, typically a `filegroup` globbing the project.

@@ -497,7 +497,7 @@ def discover_workspaces(repository_ctx, node, driver, plugin, yarn, source, path
             workspaces.append(directory)
     return errors, sorted(workspaces), {w["path"]: w["scripts"] for w in discovered.get("workspaces", [])}
 
-def project_stage(repository_ctx, *, root, lockfile, patches, plugin_inputs, workspaces, manifests):
+def project_stage(repository_ctx, *, root, lockfile, patches, plugin_inputs, workspaces, manifests, projected):
     """What is staged in the project, and what is refused.
 
     The root manifest, the lockfile, each workspace's manifest, the patches
@@ -513,18 +513,20 @@ def project_stage(repository_ctx, *, root, lockfile, patches, plugin_inputs, wor
         plugin_inputs: The `plugin_inputs` labels.
         workspaces: The workspace directories but the root's.
         manifests: The path of the directory holding every workspace's
-            package.json, projected, at its path in the project.
+            package.json at its path in the project.
+        projected: Whether those are staged with only the fields an install
+            reads.
 
     Returns:
         A struct: `files`, each a struct of `source` (its path), `workspace`
         (relative to the workspace root), `project` (relative to the
-        project) and `manifest`, whether it is a workspace's, projected;
+        project) and `manifest`, whether it is a workspace's to stage projected;
         `patches`, their paths in the project; `refusals`, the patches
         refused; and `input_refusals`, the `plugin_inputs` refused.
     """
     prefix = (root.package + "/") if root.package else ""
     files = [
-        struct(source = manifests.get_child(path), workspace = prefix + path, project = path, manifest = True)
+        struct(source = manifests.get_child(path), workspace = prefix + path, project = path, manifest = projected)
         for path in ["package.json"] + [w + "/package.json" for w in workspaces]
     ]
     files.append(struct(source = repository_ctx.path(lockfile), workspace = workspace_path(lockfile), project = "yarn.lock", manifest = False))

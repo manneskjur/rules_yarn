@@ -11,11 +11,17 @@ const fs = require("node:fs");
 
 // Of the fields Yarn 4.18.0 reads (`Manifest.load`), those its resolution
 // (`WorkspaceResolver.resolve`, `Workspace.accepts`), its linkers and the
-// ruleset's own refusals use. It uses the others to run scripts, to pack and
-// publish, and, `type` and `preferUnplugged`, in Plug'n'Play.
+// ruleset's own refusals use.
 const FIELDS = [
   "bin", "cpu", "dependencies", "dependenciesMeta", "devDependencies", "installConfig", "languageName", "libc", "name",
   "optionalDependencies", "os", "packageManager", "peerDependencies", "peerDependenciesMeta", "resolutions", "version", "workspaces",
+];
+
+// The others it reads, to run scripts, to pack and publish, and, `type` and
+// `preferUnplugged`, in Plug'n'Play. plugin_test holds the two lists to the
+// pinned Yarn.
+const DROPPED = [
+  "browser", "files", "license", "main", "module", "preferUnplugged", "private", "publishConfig", "scripts", "type",
 ];
 
 // The projection of a package.json's text. The fields are in one order,
@@ -34,4 +40,4 @@ if (require.main === module) {
   fs.writeFileSync(to, projected(fs.readFileSync(from, "utf8"), further));
 }
 
-module.exports = {FIELDS, projected};
+module.exports = {DROPPED, FIELDS, projected};

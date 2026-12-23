@@ -82,9 +82,9 @@ so do the runfiles and output paths built from them.
   the attribute, until you enable the kind of plugin it lists
   (`local_plugins` or `external_plugins`; see [Project
   plugins](#project-plugins)), then run the pin target again.
-- A project whose Yarn plugins read a field of a `package.json` that Yarn does
-  not install by must name it in `manifest_fields`; see [What installs
-  again](#what-installs-again).
+- An install that loads Yarn plugins of the project reads each `package.json`
+  whole, so any edit of one installs again, until you set `project_manifests`;
+  see [What installs again](#what-installs-again).
 
 ## Usage
 
@@ -298,8 +298,9 @@ discovers again, whatever was fixed.
 
 ### What installs again
 
-An install reads each workspace's `package.json` through a projection that
-holds only the fields Yarn resolves, links and lays a project out by:
+An install that loads no Yarn plugin of the project reads each workspace's
+`package.json` through a projection that holds only the fields Yarn resolves,
+links and lays a project out by:
 
 `bin`, `cpu`, `dependencies`, `dependenciesMeta`, `devDependencies`,
 `installConfig`, `languageName`, `libc`, `name`, `optionalDependencies`, `os`,
@@ -308,24 +309,31 @@ holds only the fields Yarn resolves, links and lays a project out by:
 
 An edit of one of them installs again, and builds the project's [offline
 production archives](#offline-production-archives) again. An edit of any other,
-such as `scripts`, `exports` or `sideEffects`, or of the file's layout, does
-neither. `yarn_run` and `yarn_run_test` have the whole file, so a script's edit
-runs it again, and a new script can be named by the next build.
+such as `scripts`, `exports` or `sideEffects`, does neither. Nor does one of the
+file's white space or of the order of its top-level fields. The order inside a
+field is kept, so reordering `dependencies` installs again. `yarn_run` and
+`yarn_run_test` have the whole file, so a script's edit runs it again,
+and a new script can be named by the next build.
 
-A Yarn plugin of the project may read a field of its own. Name it:
+A Yarn plugin of the project may read any field, and neither Yarn nor the plugin
+says which. So an install with `local_plugins` or `external_plugins` reads each
+`package.json` whole, and any edit of one installs again and builds the archives
+again. When you know what the plugins read, ask for the projection and name the
+fields it lacks, if any:
 
 ```starlark
 yarn.install(
     name = "npm",
+    local_plugins = True,
+    project_manifests = True,
     manifest_fields = ["backend"],
     # ...
 )
 ```
 
-The install, the pin target and the archives then see that field, and an edit
-of it installs again. A plugin that reads a field you did not name finds it
-missing, as in a `package.json` without it: neither Yarn nor a plugin says
-which it reads. To give a plugin a workspace's whole `package.json`, name the
+The install, the pin target and the archives then see those fields as well, and
+an edit of one installs again. A plugin that reads a field you did not name
+finds it missing, as in a `package.json` without it. To give a plugin a workspace's whole `package.json`, name the
 file in `plugin_inputs`. Any edit of that file then installs again, and an
 archive takes a manifest given for that workspace whole too.
 
@@ -492,9 +500,9 @@ a `filegroup` or another rule, or a file outside the project, fails the
 fetch naming the attribute. The pin target stages the project with the
 install's own code, so it refuses such a file, a patch outside the project
 and a workspace the install cannot watch alike, with the same message. A file a plugin reads that is not listed is
-missing in the install's copy of the project, and so is a `package.json` field
-that is neither one an install reads nor in `manifest_fields` ([What installs
-again](#what-installs-again)). The project's plugins are not
+missing in the install's copy of the project, and so is, with
+`project_manifests`, a `package.json` field that is neither one an install reads
+nor in `manifest_fields` ([What installs again](#what-installs-again)). The project's plugins are not
 loaded by `yarn_run` and `yarn_run_test`.
 
 The pin target holds to the same attributes. With neither on it downloads
@@ -739,8 +747,9 @@ it, from the pin file.
 `manifests` gives a manifest to use in place of a workspace's, to leave
 dependencies out of the archive. Any other difference from the project's own
 manifest, in a field [an install reads](#what-installs-again) or one
-`manifest_fields` names, fails the build. So does one in any field, where `plugin_inputs` names the workspace's
-`package.json`: the project's plugins may read it.
+`manifest_fields` names, fails the build. So does one in any field where the
+install reads the workspace's `package.json` whole: the project's plugins may
+read it.
 
 An archive or a [production closure](#production-closures)? Both are what
 `yarn workspaces focus --production` lays out.
@@ -1294,7 +1303,8 @@ Repository naming and version selection follow Bazel's
 | `local_plugins` | `False` | Whether to load the project's Yarn plugins whose files are in the project; see [Project plugins](#project-plugins). |
 | `external_plugins` | `False` | Whether to load the project's Yarn plugins Yarn would download, from the files the pin file pins for their URLs; see [Project plugins](#project-plugins). |
 | `plugin_inputs` | `[]` | Source files of the project its Yarn plugins read, each named by its own label (a directory, a `filegroup` or a file outside the project is refused), staged at their paths in the install's copy of the project and in the pin target's. |
-| `manifest_fields` | `[]` | Fields of the workspaces' `package.json` files that the project's Yarn plugins read, besides those an install reads; see [What installs again](#what-installs-again). |
+| `project_manifests` | `False` | Whether an install that loads the project's Yarn plugins reads only the fields of each `package.json` it needs itself and those in `manifest_fields`. One that loads none always does; see [What installs again](#what-installs-again). |
+| `manifest_fields` | `[]` | With `project_manifests = True`, which it needs, further fields of each `package.json` to keep, for the project's Yarn plugins that read them. |
 | `sources` | none | A target holding the project's own files, typically a `filegroup` globbing the project. It must be `//visibility:public`, since the install repository's name is not stable. Needed for the workspace targets. |
 | `patches` | `[]` | Every patch file a `patch:` entry applies, other than Yarn's built-in ones. |
 | `supported_architectures` | host | Yarn's `supportedArchitectures`: lists under `os`, `cpu` and `libc`. |
@@ -1379,7 +1389,7 @@ and adds `--test_arg`s after them. The test's status is the script's.
 | `workspaces` | `[]` | Workspaces to archive the dependencies of, by package name. Empty, all of them. |
 | `libc` | none | `glibc` or `musl`, required for a Linux target platform and refused for any other. |
 | `production` | `True` | Whether development dependencies are left out. |
-| `manifests` | `{}` | Manifests to use in place of the project's: a map from a target giving one file to the path of the `package.json` it replaces. In the fields an install reads and those in its `manifest_fields`, one may only leave dependencies out; in every field, for a workspace whose `package.json` is in `plugin_inputs`. |
+| `manifests` | `{}` | Manifests to use in place of the project's: a map from a target giving one file to the path of the `package.json` it replaces. One may only leave dependencies out, in the fields an install reads and those in its `manifest_fields`, or in every field where the install reads the workspace's `package.json` whole ([What installs again](#what-installs-again)). |
 
 It gives one file, `<name>.tar.gz`.
 
