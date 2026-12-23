@@ -35,12 +35,19 @@ normalized or leaving the project, as `outs` is.
 ### The disk has the last word
 
 Analysis compares text, and macOS's file system takes `Node_modules` for
-`node_modules`. The two directory names and `yarn.lock` are refused in any
-case. Two other paths differing in case are two files on Linux, so analysis
-lets them be; the driver refuses an input whose path is taken, and one whose
-directory's real path is outside the project, and an output already there. That holds for `srcs` and `data`
-too, whose generated files could already be written into the installed tree
-this way.
+`node_modules`. Every comparison of paths takes names that differ in the case
+of ASCII letters for one, on every host: two that differ only so are one path
+or two depending on the disk, and a file placed inside a directory through the
+other spelling would land there or beside it, and be refused or not by the
+order the inputs are listed in. Two files of the checkout, or two workspaces,
+are let be, since both are there. File systems fold more than ASCII, which
+Starlark does not, so the driver asks the disk: it refuses an input whose path
+is taken, or inside a directory that is another input or a `node_modules`, or
+whose directory's real path is outside the project; an output already there or
+inside such a directory; and, once the script has run, two outputs that are
+one path or one inside the other. That holds for
+`srcs` and `data` too, whose generated files could already be written into the
+installed tree this way.
 
 ### Two inputs at one runfiles path, in a test
 
@@ -55,6 +62,9 @@ second copy of every input for a case with no known use.
 
 ## Risks
 
+- In a test, two inputs whose runfiles paths a file system takes for one by more
+  than the case of ASCII letters are not seen: Starlark cannot fold them, and
+  the driver finds one file already standing for both.
 - One target cannot be placed at two paths in one run, since the target is the
   key. A second target naming the same file (`alias`, `filegroup`) can. A
   message names an `alias` by the target it stands for, as Bazel gives it.

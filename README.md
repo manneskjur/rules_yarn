@@ -927,7 +927,8 @@ yarn_run_test(
         # What a bundler's rule built for another workspace, in a directory
         # it named, where that workspace's package.json says its build is.
         "//packages/lib:bundle": "packages/lib/dist",
-        # A directory of another package, at a path the checkout does not have.
+        # The directory a rule of another package declares, at a path the
+        # checkout does not have. A source directory serves as well.
         "//tools/site": "embedded/site",
     },
     script = "test",
@@ -936,14 +937,20 @@ yarn_run_test(
 ```
 
 Each target gives one file or one directory (a tree artifact, as each of
-`out_dirs` is). A path that leaves the project, is under `node_modules` or
-`.yarn`, names `yarn.lock`, or overlaps another file of the run or an output
-is refused at analysis; in a test, so are two inputs that overlap in its
-runfiles, as one file built in two configurations does, unless both are source
-files. What a directory holds
-shows only when the script runs: a `yarn.lock` in it is refused then, and a
-`package.json` at a path the root's `workspaces` globs match is a workspace
-`yarn.lock` does not have, which Yarn refuses.
+`out_dirs` is, or a source directory); a `filegroup` of a directory's files is
+refused. A path that leaves the project, is under `node_modules` or `.yarn`,
+names `yarn.lock`, or overlaps another file of the run or an output is refused
+at analysis; in a test, so are two inputs that overlap in its runfiles, as one
+file built in two configurations does, unless both are source files. Names
+that differ only in the case of ASCII letters are one name to these checks, on
+every host. Two that differ otherwise and that a file system takes for one
+(`K` and the Kelvin sign on macOS) are refused when the script runs, except in
+a test's runfiles, which the rule cannot see. Checked-out files at their own
+paths, and workspaces, may differ in case alone, as the checkout shows the
+disk allows. What a
+directory holds shows only when the script runs: a `yarn.lock` in it is
+refused then, and a `package.json` at a path the root's `workspaces` globs
+match is a workspace `yarn.lock` does not have, which Yarn refuses.
 
 What a run does:
 

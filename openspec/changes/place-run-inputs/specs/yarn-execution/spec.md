@@ -25,9 +25,17 @@ A package-script run SHALL take a file or a directory given by any target, of an
 - **THEN** the script finds each at its own path
 
 #### Scenario: Refused at analysis
-- **WHEN** a placed path is empty, absolute, not normalized, leaves the project, is under `node_modules` or `.yarn` or names `yarn.lock`, each name in any case, or overlaps a file of the workspace's target, another input or a declared output, or its target gives no file or more than one, or, in a test, two inputs that are not both source files overlap in its runfiles, in any case, as one file built in two configurations does
+- **WHEN** a placed path is empty, absolute, not normalized, leaves the project, is under `node_modules` or `.yarn` or names `yarn.lock`, each name in any case, or overlaps a file of the workspace's target, another input or a declared output, the names compared in any case, or its target gives no file or more than one, or, in a test, two inputs that are not both source files overlap in its runfiles, in any case, as one file built in two configurations does
 - **THEN** analysis fails, naming the target and the path
 
 #### Scenario: Refused when the script runs
-- **WHEN** an extra input's path is one the file system takes for another file of the project, or leads out of the project through a link, or an output exists before the script starts
+- **WHEN** an extra input's path is one the file system takes for another file of the project or for one inside another input or a `node_modules` directory, or leads out of the project through a link, or an output exists before the script starts or is, to the file system, inside an input directory
 - **THEN** the run fails before the script starts, naming the path, and writes nothing outside the project
+
+#### Scenario: Outputs that are one path to the file system
+- **WHEN** two declared outputs are one path to the file system, or one is inside the other
+- **THEN** the run fails after the script, naming both
+
+#### Scenario: Names the checkout tells apart
+- **WHEN** two checked-out files at their own paths, or two workspaces, differ only in case
+- **THEN** analysis takes each for itself

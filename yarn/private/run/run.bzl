@@ -3,7 +3,7 @@
 load("//yarn/private:yarn_binary.bzl", "LAUNCHER_ATTRS", "NODE_RUNTIME_TOOLCHAIN_TYPE", "SH_TOOLCHAIN_TYPE", "to_rlocation_path", "write_launcher")
 load(":info.bzl", "YarnRunWorkspaceInfo")
 
-visibility(["//yarn/..."])
+visibility(["//tests/...", "//yarn/..."])
 
 # The Node.js toolchain for the execution platform, which runs the action.
 NODE_TOOLCHAIN_TYPE = Label("@rules_nodejs//nodejs:toolchain_type")
@@ -129,13 +129,34 @@ def _listing_entry(file):
 def _overlaps(a, b):
     return a == b or a.startswith(b + "/") or b.startswith(a + "/")
 
-def _owner(relative, workspaces):
-    """The deepest workspace directory holding a project path, or the root."""
+# Paths are compared as `_folded` gives them. Names that differ only in case are
+# one name to some file systems, macOS's among them, so a path that is another's,
+# or inside it, but for case is refused on every host, rather than on some
+# alone. Starlark's `lower` knows ASCII letters alone (string.lower, Bazel 9.2.0);
+# the driver refuses what a disk takes for one path beyond them.
+def _folded(path):
+    return path.lower()
+
+def owner(relative, workspaces):
+    """Finds the workspace a project path is in.
+
+    Args:
+      relative: the project path.
+      workspaces: every workspace's project path.
+
+    Returns:
+      The deepest workspace directory holding the path, or the root's, ".".
+    """
+    by_name = {_folded(workspace): workspace for workspace in workspaces}
     segments = relative.split("/")
     for n in range(len(segments) - 1, 0, -1):
         directory = "/".join(segments[:n])
+
+        # Two workspaces may differ in case alone, where the disk allows it.
         if directory in workspaces:
             return directory
+        if _folded(directory) in by_name:
+            return by_name[_folded(directory)]
     return "."
 
 def _refused_path(relative):
@@ -240,7 +261,7 @@ def _check(ctx, info, extra_files, outputs, in_runfiles):
 
     # What the project root holds from the install: copied files, every
     # workspace's package.json and the lockfile.
-    taken = info.sources + info.manifests.keys() + [_LOCKFILE]
+    taken = [(path, _folded(path)) for path in info.sources + info.manifests.keys() + [_LOCKFILE]]
 
     located = []
     for file in extra_files:
@@ -248,39 +269,43 @@ def _check(ctx, info, extra_files, outputs, in_runfiles):
         if error:
             errors.append(error)
         else:
-            located.append([relative, file, "{} is at {}".format(file.short_path, relative), file.short_path + " is"])
+            located.append([relative, file, "{} is at {}".format(file.short_path, relative), file.short_path + " is", file.is_source])
     for target, path in ctx.attr.placed.items():
         file, error = _placed_file(target, path)
         if error:
             errors.append(error)
         else:
             puts = "`placed` puts {}".format(target.label)
-            located.append([path, file, "{} at {}".format(puts, path), puts])
+            located.append([path, file, "{} at {}".format(puts, path), puts, False])
 
     extras = []
     sources = []
     runfiles = []
-    for relative, file, at, source in located:
-        for other in taken:
-            if _overlaps(relative, other):
+    for relative, file, at, source, checked_out in located:
+        folded = _folded(relative)
+
+        # Files of the checkout at their own paths are there side by side, so
+        # the disk tells their names apart.
+        for other, other_folded in taken:
+            if _overlaps(relative, other) if checked_out else _overlaps(folded, other_folded):
                 errors.append("{}, where the workspace's target already places {}".format(at, other))
                 break
-        for other, other_source in sources:
-            if _overlaps(relative, other):
+        for other, other_folded, other_source, other_checked_out in sources:
+            if _overlaps(relative, other) if checked_out and other_checked_out else _overlaps(folded, other_folded):
                 errors.append("{}, which overlaps {}, where {}".format(at, other, other_source))
 
         # A runfiles tree holds one thing at a path, and a test would read it
         # for both: one file built in two configurations has one short path
         # (File.short_path, Bazel 9.2.0), and a directory's may be that of a
-        # package holding the other. Some file systems take a name in any case.
-        # Two source files are what they are in the source tree, whichever path
-        # leads to them.
+        # package holding the other. Two source files are what they are in the
+        # source tree, whichever path leads to them.
         if in_runfiles:
-            for other in runfiles:
-                if other != file and not (file.is_source and other.is_source) and _overlaps(file.short_path.lower(), other.short_path.lower()):
+            short = _folded(file.short_path)
+            for other, other_short in runfiles:
+                if other != file and not (file.is_source and other.is_source) and _overlaps(short, other_short):
                     errors.append("{}, but among the test's runfiles {} overlaps {}, another input, so the test would find one of them at both; build one of them under another name, or in the same configuration".format(at, file.short_path, other.short_path))
-            runfiles.append(file)
-        sources.append([relative, source])
+            runfiles.append((file, short))
+        sources.append((relative, folded, source, checked_out))
         extras.append([relative, file])
 
     declared = []
@@ -292,23 +317,25 @@ def _check(ctx, info, extra_files, outputs, in_runfiles):
         if "" in segments or "." in segments:
             errors.append("`{}` names {}, which is not a normalized path".format(attribute, path))
             continue
+        segments = _folded(path).split("/")
         if "node_modules" in segments or "package.json" in segments or _LOCKFILE in segments:
             errors.append("`{}` names {}, which names node_modules, package.json or yarn.lock".format(attribute, path))
             continue
         relative = ws_prefix + path
-        owner = _owner(relative, info.workspaces)
-        if owner != ws:
-            errors.append("`{}` names {}, which is in workspace {}, not in {}".format(attribute, path, owner, workspace_name))
+        holder = owner(relative, info.workspaces)
+        if holder != ws:
+            errors.append("`{}` names {}, which is in workspace {}, not in {}".format(attribute, path, holder, workspace_name))
             continue
-        for other in taken:
-            if _overlaps(relative, other):
+        folded = _folded(relative)
+        for other, other_folded in taken:
+            if _overlaps(folded, other_folded):
                 errors.append("`{}` names {}, which overlaps {}, a file the workspace's target places there".format(attribute, path, other))
                 break
-        for other, source in sources:
-            if _overlaps(relative, other):
+        for other, other_folded, source, _ in sources:
+            if _overlaps(folded, other_folded):
                 errors.append("`{}` names {}, which overlaps {}, where {}".format(attribute, path, other, source))
         for other, _ in declared:
-            if _overlaps(relative, ws_prefix + other):
+            if _overlaps(folded, _folded(ws_prefix + other)):
                 errors.append("`{}` names {}, which overlaps the output {}".format(attribute, path, other))
         declared.append([path, attribute])
 

@@ -65,7 +65,7 @@ function installTree() {
 
 function build(tree, overrides = {}) {
   const project = path.join(tmp("scratch"), "project");
-  driver.buildProject({
+  const directories = driver.buildProject({
     project,
     entries: driver.readListing(tree.listing, tree.prefix),
     manifests: tree.manifests,
@@ -77,7 +77,7 @@ function build(tree, overrides = {}) {
     workspaceName: "_main",
     ...overrides,
   });
-  return project;
+  return overrides.directories ? directories : project;
 }
 
 test("the project root holds every workspace's package.json, writable copies, Yarn's links as they are, and the store as its one link out", () => {
@@ -317,6 +317,55 @@ test("an extra input whose path the file system already has is refused, however 
   else spelled();
 });
 
+test("two outputs that are one path to the file system are refused, naming both", () => {
+  const project = tmp("project");
+  write(path.join(project, "k.txt"), "x");
+  const outputs = ["k.txt", "\u212a.txt"].map((name, n) => [name, path.join(tmp("out"), String(n)), "file"]);
+  const expected = fs.existsSync(path.join(project, "\u212a.txt")) ? /k\.txt and \u212a\.txt are one path to this file system/ : /the script did not write \u212a\.txt/;
+  assert.throws(() => driver.copyOutputs(project, outputs, (p) => p), expected);
+  // One inside the other is copied out twice.
+  write(path.join(project, "k/x"), "x");
+  assert.throws(() => driver.copyOutputs(project, [["k", path.join(tmp("out"), "k"), "directory"], ["\u212a/x", path.join(tmp("out"), "x"), "file"]], (p) => p), fs.existsSync(path.join(project, "\u212a")) ? /k and \u212a\/x are one path to this file system, or one inside the other/ : /the script did not write \u212a\/x/);
+  // A path through a link the script made is a path of its own.
+  fs.symlinkSync("k", path.join(project, "latest"));
+  driver.copyOutputs(project, ["k/x", "latest/x"].map((name, n) => [name, path.join(tmp("out"), String(n)), "file"]), (p) => p);
+  // Unless both name the one link.
+  fs.symlinkSync("k", path.join(project, "link"));
+  assert.throws(() => driver.copyOutputs(project, ["link/x", "lin\u212a/x"].map((name, n) => [name, path.join(tmp("out"), String(n)), "file"]), (p) => p), fs.existsSync(path.join(project, "lin\u212a")) ? /link\/x and lin\u212a\/x are one path/ : /the script did not write lin\u212a\/x/);
+  // Two links to one file are two outputs.
+  fs.linkSync(path.join(project, "k.txt"), path.join(project, "l.txt"));
+  driver.copyOutputs(project, ["k.txt", "l.txt"].map((name) => [name, path.join(tmp("out"), name), "file"]), (p) => p);
+});
+test("an extra input inside a directory another one placed is refused in either order, however it is spelled", () => {
+  const extra = tmp("extra");
+  write(path.join(extra, "site/index.html"), "x");
+  const site = path.join(extra, "site");
+  const file = path.join(site, "index.html");
+  assert.throws(() => build(installTree(), {extras: [["embedded/site", site], ["embedded/site/sub/extra.html", file]]}), /embedded\/site\/sub\/extra\.html is inside embedded\/site, a directory that is an input itself/);
+  assert.throws(() => build(installTree(), {extras: [["embedded/site/extra.html", file], ["embedded/site", site]]}), /embedded\/site is already in the project/);
+  // The Kelvin sign, which no analysis takes for a k; some file systems do.
+  const tree = installTree();
+  write(path.join(tree.root, "k"), "");
+  const insensitive = fs.existsSync(path.join(tree.root, "\u212a"));
+  const spelled = () => build(installTree(), {extras: [["embedded/kit", site], ["embedded/\u212ait/extra.html", file]]});
+  if (insensitive) assert.throws(spelled, /is inside embedded\/kit, a directory that is an input itself/);
+  else spelled();
+  // Nor may an output be inside one, or an input or output be in node_modules,
+  // there yet or not, which the long s spells on some file systems.
+  const written = (relative, extras) => {
+    const scratch = path.join(tmp("scratch"), "project");
+    const directories = build(installTree(), {project: scratch, extras, directories: true});
+    driver.checkOutputs(scratch, [[relative]], directories);
+  };
+  const outputInside = () => written("embedded/\u212ait/new.txt", [["embedded/kit", site]]);
+  if (insensitive) assert.throws(outputInside, /new\.txt is inside embedded\/kit, a directory that is an input itself/);
+  else outputInside();
+  for (const relative of ["node_module\u017f/new.txt", "packages/a/node_module\u017f/new.txt", "packages/b/node_module\u017f/new.txt", "packages/b/node_module\u017f"]) {
+    for (const each of [() => written(relative, []), () => written("x", [[relative, file]])]) assert.throws(each, /node_module\u017f(\/new\.txt)? is, or is under, a node_modules directory/);
+  }
+  // Beside it is no conflict.
+  build(installTree(), {extras: [["embedded/site", site], ["embedded/other/extra.html", file]]});
+});
 test("an extra input whose path leads out of the project through a link is refused, and nothing is written there", () => {
   const tree = installTree();
   const extra = path.join(tmp("extra"), "x");

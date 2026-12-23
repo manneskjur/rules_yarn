@@ -29,4 +29,23 @@
     attribute did not state it, and runfiles paths differing only in case were
     let through, which read one file at both on macOS. Both fixed, the second
     with a case.
+  - 2026-12-23, adversarial review of the pull request: project paths that
+    differ only in case were compared as two, so a file could land inside a
+    placed directory on macOS, or be refused, by the order of the inputs. Every
+    comparison now takes them for one, outputs and workspaces' directories
+    included, with eight cases seen to fail; and the driver refuses what only
+    the disk takes for one. Copies share blocks on Linux where the disk can;
+    Node.js cannot on macOS.
+  - 2026-12-23, review of that fix: two workspaces, or two checked-out files,
+    that differ only in case were refused where the disk has both; two outputs
+    the disk takes for one were both given. Fixed, with a test of each; the one
+    of two checked-out files needs a disk that tells case apart, so it runs on
+    Linux only.
+  - 2026-12-23, last pass: what only the disk takes for one was still let
+    through for `node_modules` (spelt with a long s), for an output inside an
+    input directory and for one output inside another; and two outputs reached
+    through a link the script made were refused. All fixed, with cases in
+    `driver_test.js`; the two exceptions for case are now in the spec. Its
+    reviewer then found the first still open where a workspace has no
+    `node_modules` yet, and one link under two spellings; both fixed, with cases.
 - [x] 1.6 Wiki regenerated; `tools/hooks/openwiki_staleness.sh` passes.

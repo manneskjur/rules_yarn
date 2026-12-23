@@ -90,9 +90,16 @@ function rlocation(shortPath, workspaceName) {
   return shortPath.startsWith("../") ? shortPath.slice(3) : `${workspaceName}/${shortPath}`;
 }
 
+// A copy that shares the file's blocks on Linux where the file system can
+// (Btrfs, XFS), and a plain one elsewhere: Node.js 24.21.0 has no clone on macOS
+// (libuv 1.52.1, src/unix/fs.c, `uv__fs_copyfile`).
+function copyFile(from, to) {
+  fs.copyFileSync(from, to, fs.constants.COPYFILE_FICLONE);
+}
+
 function copyWritable(from, to) {
   fs.mkdirSync(path.dirname(to), {recursive: true});
-  fs.copyFileSync(from, to);
+  copyFile(from, to);
   fs.chmodSync(to, fs.statSync(from).mode & 0o111 ? 0o755 : 0o644);
 }
 
@@ -109,18 +116,37 @@ function namesLockfile(relative) {
   return relative.toLowerCase().split("/").includes(LOCKFILE);
 }
 
-// Puts an extra input into the project. The rules refuse a path another file
-// has and one under node_modules; what they compare is text, and a file
-// system may take two spellings for one path, so the disk is asked too: the
-// path must be free, and its directory inside the project, whose one link out
-// is to the installed store.
-function addExtra(file, project, relative) {
-  const to = path.join(project, relative);
-  let above = path.dirname(to);
+// What the disk knows a directory by, under whatever spelling.
+function identity(directory) {
+  const {dev, ino} = fs.statSync(directory, {bigint: true});
+  return `${dev}:${ino}`;
+}
+
+// Refuses a project path inside a directory that is not its to write in.
+// `directories` has each that is an extra input, by identity.
+function refuseInside(project, relative, directories) {
+  let above = path.dirname(path.join(project, relative));
   while (!fs.existsSync(above)) above = path.dirname(above);
   if (!fs.statSync(above).isDirectory()) throw new RunError(`${relative} is below ${path.relative(project, above)}, which is a file`);
   const root = fs.realpathSync(project);
-  if (!`${fs.realpathSync(above)}/`.startsWith(`${root}/`)) throw new RunError(`${relative} leads out of the project, so no input may be there`);
+  if (!`${fs.realpathSync(above)}/`.startsWith(`${root}/`)) throw new RunError(`${relative} leads out of the project`);
+  // In capitals, since a file system that ignores case takes a long s for an s,
+  // whose lower case is itself.
+  if (relative.split("/").some((name) => name.toUpperCase() === "NODE_MODULES")) {
+    throw new RunError(`${relative} is, or is under, a node_modules directory, which holds only what the install put there`);
+  }
+  for (let dir = above; dir !== project; dir = path.dirname(dir)) {
+    const holder = directories.get(identity(dir));
+    if (holder !== undefined) throw new RunError(`${relative} is inside ${holder}, a directory that is an input itself`);
+  }
+}
+
+// Puts an extra input into the project. The rules refuse a path another file
+// has and one under node_modules; what they compare is text, and a file
+// system may take two spellings for one path, so the disk is asked too.
+function addExtra(file, project, relative, directories) {
+  const to = path.join(project, relative);
+  refuseInside(project, relative, directories);
   if (fs.existsSync(to)) throw new RunError(`${relative} is already in the project, where an extra input would replace it`);
   try {
     fs.statSync(file);
@@ -128,6 +154,7 @@ function addExtra(file, project, relative) {
     throw new RunError(`the extra input for ${relative} cannot be read: ${e.message}`);
   }
   copyExtra(file, to, relative);
+  if (fs.statSync(to).isDirectory()) directories.set(identity(to), relative);
 }
 
 // An extra input, file or directory, copied writable to its project path
@@ -198,12 +225,23 @@ function buildProject({project, entries, manifests, lockfile, store, extras, loc
     }
   }
   if (reachesStore) fs.symlinkSync(store, path.join(project, "node_modules", ".store"));
+  const directories = new Map();
   for (const [relative, file] of extras) {
     if (namesLockfile(relative)) throw new RunError(`${relative} is a yarn.lock, or under a directory of that name, among the extra inputs`);
-    addExtra(file, project, relative);
+    addExtra(file, project, relative, directories);
   }
+  return directories;
 }
 
+// Refuses an output that is there before the script runs, under whatever
+// spelling, which would be taken for what the script wrote, and one inside a
+// directory of refuseInside's.
+function checkOutputs(project, outputs, directories) {
+  for (const [relative] of outputs) {
+    if (fs.existsSync(path.join(project, relative))) throw new RunError(`${relative} is already in the project before the script runs, so it cannot be an output`);
+    refuseInside(project, relative, directories);
+  }
+}
 
 // Yarn's configuration file name for the run: drawn afresh, so that no file
 // above the scratch directory or in a home directory can carry it.
@@ -261,6 +299,22 @@ function runEnvironment({scratch, rcName, statePath, ci, env, mode, testProtocol
   return {...env, ...fixed};
 }
 
+// A path of the project by the names the disk has for its parts. A link the
+// script made is not followed: a path through one is a path of its own.
+function diskName(project, relative) {
+  let directory = project;
+  return relative.split("/").map((name) => {
+    const names = fs.readdirSync(directory);
+    const same = (other) => {
+      const [a, b] = [name, other].map((n) => fs.lstatSync(path.join(directory, n), {bigint: true}));
+      return a.dev === b.dev && a.ino === b.ino;
+    };
+    const found = names.includes(name) ? name : names.find(same) ?? name;
+    directory = path.join(directory, found);
+    return found;
+  }).join("/");
+}
+
 // Copies each declared output out of the project, keeping modes, and refuses
 // a missing output, one of the wrong kind, and a link anywhere in one, which
 // would dangle once scratch is gone.
@@ -276,11 +330,12 @@ function copyOutputs(project, outputs, locate) {
         fs.mkdirSync(path.join(to, name), {recursive: true});
         copyTree(source, path.join(to, name), here);
       } else if (stat.isFile()) {
-        fs.copyFileSync(source, path.join(to, name));
+        copyFile(source, path.join(to, name));
         fs.chmodSync(path.join(to, name), stat.mode & 0o777);
       } else errors.push(`${here} is neither a file nor a directory`);
     }
   };
+  const names = [];
   for (const [relative, destination, kind] of outputs) {
     const source = path.join(project, relative);
     let stat;
@@ -290,13 +345,23 @@ function copyOutputs(project, outputs, locate) {
       errors.push(`the script did not write ${relative}`);
       continue;
     }
+    if (stat.isSymbolicLink()) {
+      errors.push(`${relative} is a symbolic link; an output may not be one`);
+      continue;
+    }
+    const name = diskName(project, relative);
+    const other = names.find(([taken]) => `${taken}/`.startsWith(`${name}/`) || `${name}/`.startsWith(`${taken}/`));
+    if (other !== undefined) {
+      errors.push(`${other[1]} and ${relative} are one path to this file system, or one inside the other, so they cannot both be outputs`);
+      continue;
+    }
+    names.push([name, relative]);
     const to = locate(destination);
-    if (stat.isSymbolicLink()) errors.push(`${relative} is a symbolic link; an output may not be one`);
-    else if (kind === "file") {
+    if (kind === "file") {
       if (!stat.isFile()) errors.push(`${relative} is declared in \`outs\` but is not a file`);
       else {
         fs.mkdirSync(path.dirname(to), {recursive: true});
-        fs.copyFileSync(source, to);
+        copyFile(source, to);
         fs.chmodSync(to, stat.mode & 0o777);
       }
     } else if (!stat.isDirectory()) errors.push(`${relative} is declared in \`out_dirs\` but is not a directory`);
@@ -348,7 +413,7 @@ function run(config, extraArgs) {
   try {
     const project = path.join(scratch, "project");
     const entries = readListing(fs.readFileSync(locate(config.listing), "utf8"), config.prefix);
-    buildProject({
+    const directories = buildProject({
       project,
       entries,
       manifests: config.manifests,
@@ -359,11 +424,7 @@ function run(config, extraArgs) {
       mode,
       workspaceName: config.workspaceName,
     });
-    // One the file system already has, under whatever spelling, would be taken
-    // for what the script wrote.
-    for (const [relative] of config.outputs) {
-      if (fs.existsSync(path.join(project, relative))) throw new RunError(`${relative} is already in the project before the script runs, so it cannot be an output`);
-    }
+    checkOutputs(project, config.outputs, directories);
     // Not written here: Yarn writes it, if a script runs `yarn`.
     const statePath = path.join(scratch, "install-state.gz");
 
@@ -418,4 +479,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = {buildProject, copyOutputs, homeSettings, readConfig, readListing, rlocation, run, runEnvironment, RunError};
+module.exports = {buildProject, checkOutputs, copyOutputs, homeSettings, readConfig, readListing, rlocation, run, runEnvironment, RunError};

@@ -1,4 +1,7 @@
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load(":run_test.bzl", "run_test_suite")
+
+run_test_suite(name = "run_test")
 
 sh_test(
     name = "driver_test",

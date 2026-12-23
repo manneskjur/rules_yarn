@@ -5,7 +5,7 @@ description: How the yarn_binary rule resolves toolchains, expands a shell launc
 tags: [rule, toolchain, runfiles, launcher, bazel-run]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T09:15:47.083Z
+    at: 2026-12-23T11:04:36.878Z
 sources:
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
@@ -23,7 +23,7 @@ sources:
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-c20b05d8b903795173b9a3b2
     resource: repo://yarn/private/yarn_binary.sh.tpl
-generated: { by: "claude-code", at: "2026-12-23T09:15:47.083Z" }
+generated: { by: "claude-code", at: "2026-12-23T11:04:36.878Z" }
 ---
 
 # Launcher and execution model
@@ -100,7 +100,7 @@ streams are the target's.
 
 ## Running package scripts
 
-`yarn_run` and `yarn_run_test` use the launcher to run package scripts with the workspace artifact layout and the declared inputs. `srcs` and `data` put an input at its own path in the project; `placed` puts a target's one file or directory at a path the rule names, from any package or repository. A path another input has, or one under `node_modules`, is refused at analysis, and the driver refuses one the file system takes for a path already there, or that leads out of the project. Use `yarn_binary` for interactive commands that need a writable checkout.
+`yarn_run` and `yarn_run_test` use the launcher to run package scripts with the workspace artifact layout and the declared inputs. `srcs` and `data` put an input at its own path in the project; `placed` puts a target's one file or directory at a path the rule names, from any package or repository. A path another input has, or one under `node_modules`, is refused at analysis, with names that differ only in the case of ASCII letters taken for one, and the driver refuses one the file system takes for a path already there, one inside a directory that is another input or a `node_modules`, or one that leads out of the project. Use `yarn_binary` for interactive commands that need a writable checkout.
 
 ## Consequences
 

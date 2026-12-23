@@ -221,6 +221,14 @@ yarn_run(
 
 # Refused at analysis: an output inside a nested workspace.
 yarn_run(
+    name = "bad_nested_case",
+    outs = ["Packages/b/x.txt"],
+    script = "root",
+    tags = ["manual"],
+    workspace = "@npm//:workspace",
+)
+
+yarn_run(
     name = "bad_nested",
     outs = ["packages/b/x.txt"],
     script = "root",
@@ -299,6 +307,19 @@ yarn_run_test(name = "placed_test", placed = PLACED, script = "placed-check", ta
 
 yarn_run(name = "bad_placed_overlap", outs = ["x.txt"], placed = {":a_tree": "embedded", ":another_tree": "embedded/more"}, script = "env", tags = ["manual"], workspace = W)
 
+# Two source files of the checkout that differ in case alone, where the disk has
+# both.
+yarn_run(name = "case_pair", srcs = ["pair/x", "pair/X/y"], outs = ["x.txt"], script = "env", tags = ["manual"], workspace = W)
+
+# The same overlaps, in names some file systems take for one, both ways round.
+yarn_run(name = "bad_placed_overlap_case", outs = ["x.txt"], placed = {":a_tree": "Embedded/site", ":another_tree": "embedded/site/more"}, script = "env", tags = ["manual"], workspace = W)
+
+yarn_run(name = "bad_placed_overlap_case_reversed", outs = ["x.txt"], placed = {":a_tree": "embedded/site/more", ":another_tree": "Embedded/site"}, script = "env", tags = ["manual"], workspace = W)
+
+yarn_run(name = "bad_placed_on_source_case", outs = ["x.txt"], placed = {":a_tree": "packages/a/INDEX.js"}, script = "env", tags = ["manual"], workspace = W)
+
+yarn_run(name = "bad_placed_on_output_case", outs = ["x.txt"], placed = {":a_tree": "packages/a/X.txt"}, script = "env", tags = ["manual"], workspace = W)
+
 yarn_run(name = "bad_placed_on_src", srcs = [":gen_extra"], outs = ["x.txt"], placed = {":a_tree": "packages/a/gen"}, script = "env", tags = ["manual"], workspace = W)
 
 # One path in the output tree, built for the target and for the exec
@@ -367,6 +388,12 @@ yarn_run(name = "bad_source", outs = ["index.js"], script = "env", tags = ["manu
 yarn_run(name = "bad_package_json", out_dirs = ["dist/package.json"], script = "env", tags = ["manual"], workspace = W)
 
 yarn_run(name = "bad_overlap", outs = ["o/x.txt"], out_dirs = ["o"], script = "env", tags = ["manual"], workspace = W)
+
+yarn_run(name = "bad_overlap_case", outs = ["O/x.txt"], out_dirs = ["o"], script = "env", tags = ["manual"], workspace = W)
+
+yarn_run(name = "bad_source_case", outs = ["Index.js"], script = "env", tags = ["manual"], workspace = W)
+
+yarn_run(name = "bad_node_modules_case", outs = ["Node_modules/x.txt"], script = "env", tags = ["manual"], workspace = W)
 
 yarn_run(name = "bad_extra", srcs = ["index.js"], outs = ["x.txt"], script = "env", tags = ["manual"], workspace = W)
 
@@ -596,6 +623,12 @@ refused bad_package_json '`out_dirs` names dist/package.json, which names node_m
 record $? "Output naming package.json: analysis fails naming it"
 refused bad_overlap '`out_dirs` names o, which overlaps the output o/x.txt'
 record $? "Overlapping outputs: analysis fails naming them"
+refused bad_overlap_case '`out_dirs` names o, which overlaps the output O/x.txt'
+record $? "Outputs overlapping but for case: analysis fails naming them"
+refused bad_source_case '`outs` names Index.js, which overlaps packages/a/index.js'
+record $? "Output at a source's path but for case: analysis fails naming it"
+refused bad_node_modules_case '`outs` names Node_modules/x.txt, which names node_modules, package.json or yarn.lock'
+record $? "Output under Node_modules: analysis fails naming it"
 refused bad_extra 'proj/packages/a/index.js is at packages/a/index.js, where the workspace'"'"'s target already places packages/a/index.js'
 record $? "Extra input on a source: analysis fails naming it"
 refused bad_env '`env` sets YARN_ENABLE_NETWORK, which the run fixes'
@@ -651,10 +684,23 @@ placed_refused on_workspace "\`placed\` puts @@//proj/packages/a:a_tree at packa
 placed_refused on_output '`outs` names x.txt, which overlaps packages/a/x.txt, where `placed` puts @@//proj/packages/a:a_tree' "Placed on an output: analysis fails naming both"
 placed_refused on_src '`placed` puts @@//proj/packages/a:a_tree at packages/a/gen, which overlaps packages/a/gen/extra.txt, where proj/packages/a/gen/extra.txt is' "Placed over one of srcs: analysis fails naming both"
 placed_refused overlap '`placed` puts @@//proj/packages/a:another_tree at embedded/more, which overlaps embedded, where `placed` puts @@//proj/packages/a:a_tree' "Two placed inputs overlapping: analysis fails naming both"
+placed_refused overlap_case '`placed` puts @@//proj/packages/a:another_tree at embedded/site/more, which overlaps Embedded/site, where `placed` puts @@//proj/packages/a:a_tree' "Two placed inputs overlapping but for case: analysis fails naming both"
+placed_refused overlap_case_reversed '`placed` puts @@//proj/packages/a:another_tree at Embedded/site, which overlaps embedded/site/more, where `placed` puts @@//proj/packages/a:a_tree' "The same in the other order: analysis fails naming both"
+placed_refused on_source_case "$(at packages/a/INDEX.js "x" | sed 's/, which x$//'), where the workspace's target already places packages/a/index.js" "Placed on a source but for case: analysis fails naming both"
+placed_refused on_output_case '`outs` names x.txt, which overlaps packages/a/X.txt, where `placed` puts @@//proj/packages/a:a_tree' "Placed on an output but for case: analysis fails naming both"
+if [ -e "$a/INDEX.js" ]; then
+  echo "      (this disk ignores case, so it cannot hold two files that differ in it)"
+else
+  mkdir -p "$a/pair/X" && echo x >"$a/pair/x" && echo y >"$a/pair/X/y"
+  b build --nobuild //proj/packages/a:case_pair >"$work/build.log" 2>&1
+  record $? "Two files of the checkout whose paths overlap but for case, where the disk has both: allowed"
+fi
 placed_refused none '`placed` puts @@//proj/packages/a:no_files at embedded, but it gives no file' "Placed target giving no file: analysis fails naming it"
 placed_refused two '`placed` puts @@//proj/packages/a:two_files at embedded, but it gives 2 files' "Placed target giving two: analysis fails naming it"
 ! b build //proj:bad_nested >"$work/build.log" 2>&1 && log_has '`outs` names packages/b/x.txt, which is in workspace packages/b, not in the root workspace'
 record $? "Root output inside a nested workspace: analysis fails naming the workspace"
+! b build //proj:bad_nested_case >"$work/build.log" 2>&1 && log_has '`outs` names Packages/b/x.txt, which is in workspace packages/b, not in the root workspace'
+record $? "The same but for case: analysis fails naming the workspace"
 
 echo
 echo "# the host"
