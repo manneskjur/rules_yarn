@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "pages": {
     "/openwiki/architecture/dependency-installation.md": {
+      "gitHead": "1e7f8211b92bbd121f06301353ac658d1b17728f",
+      "sourceFingerprint": "sha256:1cbc0f63c99500c30a58c9602b754b51b3fe3ec412fec70eeee860d523b87c66",
       "pageVersion": "sha256:81a5d8d1af9949fd00c663b99d261eb1ef1b1888fce2c571e4c9f28c29d8ad16",
       "completedBy": "claude-code",
-      "completedRunId": "c9a2a5b6-6273-4b1d-937e-fffed35c414d",
-      "gitHead": "1e7f8211b92bbd121f06301353ac658d1b17728f",
-      "sourceFingerprint": "sha256:1cbc0f63c99500c30a58c9602b754b51b3fe3ec412fec70eeee860d523b87c66"
+      "completedRunId": "c9a2a5b6-6273-4b1d-937e-fffed35c414d"
     },
     "/openwiki/architecture/distribution-pipeline.md": {
       "gitHead": "7b0385af0bd66964ad9986d01a9e11422d78dfda",
@@ -16,11 +16,11 @@
       "completedRunId": "2d9446cc-4130-4797-87ce-020fedc84a09"
     },
     "/openwiki/architecture/launcher-execution.md": {
-      "pageVersion": "sha256:dea7e84971546665ccfa9a6893a2cdd356839b5a06a4ece0fb1d0412fc54834a",
+      "pageVersion": "sha256:b55f3c20214b2ae660810d5de368dbbf47e669b93ddf9d2fc9763727d8857611",
       "completedBy": "claude-code",
-      "completedRunId": "c9a2a5b6-6273-4b1d-937e-fffed35c414d",
-      "gitHead": "1e7f8211b92bbd121f06301353ac658d1b17728f",
-      "sourceFingerprint": "sha256:1cbc0f63c99500c30a58c9602b754b51b3fe3ec412fec70eeee860d523b87c66"
+      "completedRunId": "7bbed614-5d85-47b2-8345-d8ee70fc256c",
+      "gitHead": "7639c96da492ed863b787c04a00d1bf4960d4558",
+      "sourceFingerprint": "sha256:b982497ca01af8d2e4a5a04fd7467959f3ac551edb8d9fac63a90440e9e9a5d2"
     },
     "/openwiki/concepts/public-api-surface.md": {
       "gitHead": "85e482a2b558ae6b0ffad68b1b214f0c65fd7659",
@@ -30,11 +30,11 @@
       "completedRunId": "49c5a1d8-57e6-4bb4-83ab-0e557f403743"
     },
     "/openwiki/operations/publishing.md": {
+      "gitHead": "1e7f8211b92bbd121f06301353ac658d1b17728f",
+      "sourceFingerprint": "sha256:1cbc0f63c99500c30a58c9602b754b51b3fe3ec412fec70eeee860d523b87c66",
       "pageVersion": "sha256:3d268e4b9d8bc945f20d23c6cbd75a3f27017283031fcd8b83e4ed2d0379de32",
       "completedBy": "claude-code",
-      "completedRunId": "c9a2a5b6-6273-4b1d-937e-fffed35c414d",
-      "gitHead": "1e7f8211b92bbd121f06301353ac658d1b17728f",
-      "sourceFingerprint": "sha256:1cbc0f63c99500c30a58c9602b754b51b3fe3ec412fec70eeee860d523b87c66"
+      "completedRunId": "c9a2a5b6-6273-4b1d-937e-fffed35c414d"
     },
     "/openwiki/operations/version-pinning.md": {
       "gitHead": "85e482a2b558ae6b0ffad68b1b214f0c65fd7659",
@@ -44,18 +44,18 @@
       "completedRunId": "49c5a1d8-57e6-4bb4-83ab-0e557f403743"
     },
     "/openwiki/quickstart.md": {
+      "gitHead": "1e7f8211b92bbd121f06301353ac658d1b17728f",
+      "sourceFingerprint": "sha256:1cbc0f63c99500c30a58c9602b754b51b3fe3ec412fec70eeee860d523b87c66",
       "pageVersion": "sha256:276d43dfd37be6e9bec2ce2463e3cae3e1667f28cd9018772900ff7dc6f3297c",
       "completedBy": "claude-code",
-      "completedRunId": "c9a2a5b6-6273-4b1d-937e-fffed35c414d",
-      "gitHead": "1e7f8211b92bbd121f06301353ac658d1b17728f",
-      "sourceFingerprint": "sha256:1cbc0f63c99500c30a58c9602b754b51b3fe3ec412fec70eeee860d523b87c66"
+      "completedRunId": "c9a2a5b6-6273-4b1d-937e-fffed35c414d"
     },
     "/openwiki/testing/verification-strategy.md": {
+      "gitHead": "1e7f8211b92bbd121f06301353ac658d1b17728f",
+      "sourceFingerprint": "sha256:1cbc0f63c99500c30a58c9602b754b51b3fe3ec412fec70eeee860d523b87c66",
       "pageVersion": "sha256:2223f4aa4e266fc18d9d5ace3ffc19a3393ca6f725362ee2056500e890288cea",
       "completedBy": "claude-code",
-      "completedRunId": "c9a2a5b6-6273-4b1d-937e-fffed35c414d",
-      "gitHead": "1e7f8211b92bbd121f06301353ac658d1b17728f",
-      "sourceFingerprint": "sha256:1cbc0f63c99500c30a58c9602b754b51b3fe3ec412fec70eeee860d523b87c66"
+      "completedRunId": "c9a2a5b6-6273-4b1d-937e-fffed35c414d"
     },
     "/openwiki/workflows/development-workflow.md": {
       "gitHead": "85e482a2b558ae6b0ffad68b1b214f0c65fd7659",
