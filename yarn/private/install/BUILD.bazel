@@ -27,15 +27,13 @@ exports_files(
     [
         "builds.js",
         "check.js",
-        "conditions.js",
         "driver.js",
         "layout.js",
-        "lockfile.js",
         "node_modules.bzl",
         "pin.cjs",
+        "plugin.cjs",
         "production.js",
         "repository.bzl",
-        "sources.js",
         "syml.js",
         "yarnrc.js",
     ],
@@ -67,9 +65,8 @@ filegroup(
     name = "pin_program",
     srcs = [
         "check.js",
-        "lockfile.js",
         "pin.cjs",
-        "syml.js",
+        "plugin.cjs",
     ],
     visibility = ["//visibility:public"],
 )

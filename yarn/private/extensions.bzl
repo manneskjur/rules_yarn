@@ -3,7 +3,7 @@
 load("//yarn/private/install:repository.bzl", "yarn_install_repository")
 load("//yarn/private/install:tarball.bzl", "yarn_tarball")
 load(":repositories.bzl", "yarn_distribution")
-load(":versions.bzl", "YARN_CACHE_VERSIONS", "YARN_URL_TEMPLATE", "YARN_VERSIONS")
+load(":versions.bzl", "YARN_URL_TEMPLATE", "YARN_VERSIONS")
 
 visibility(["//tests/...", "//yarn/..."])
 
@@ -181,13 +181,18 @@ def host_of(os_name, os_arch, ldd, case_sensitive):
     """The host as the install repository's `host` attribute names it.
 
     Its system and CPU as the install repository rule names them, and on Linux
-    its libc as the first step of Yarn 4.18.0's `getLibc` reads it
-    (`nodeUtils.ts`: the header of `/usr/bin/ldd`), `unknown` when that
-    decides nothing; Yarn's second step, Node's process report, cannot run
-    here. Last, `cs` or `ci`: whether the output base's file system tells
-    names apart by case, which decides whether packages whose paths differ
-    only by case can sit side by side. The driver checks the value against
-    the host it runs on (`reproducibility` in driver.js).
+    its libc as our own reading of the header of `/usr/bin/ldd` names it,
+    `unknown` when that decides nothing. This is our policy, not Yarn's code.
+    The extension could ask Yarn (`module_ctx.execute`), but only with Node.js
+    available at extension time, for this one value; instead the driver holds
+    the value against the libc Yarn's published `nodeUtils.getArchitecture()`
+    reports for the install, and a mismatch fails closed: the install
+    repository is not marked reproducible (`repo_metadata`), so Bazel does not
+    cache its contents as reproducible. Last,
+    `cs` or `ci`: whether the output base's file system tells names apart by
+    case, which decides whether packages whose paths differ only by case can
+    sit side by side. The driver checks the whole value against the host it
+    runs on (`reproducibility` in driver.js).
 
     Args:
         os_name: `module_ctx.os.name`.
@@ -256,7 +261,6 @@ def _create_install(module_ctx, name, tag, version, host):
         distribution = tag.distribution,
         hoisted = tag.hoisted,
         host = host,
-        cache_version = YARN_CACHE_VERSIONS[version],
         install_name = name,
         lockfile = tag.lockfile,
         package_json = tag.package_json,
@@ -266,6 +270,7 @@ def _create_install(module_ctx, name, tag, version, host):
         sources = str(tag.sources) if tag.sources else "",
         supported_architectures = tag.supported_architectures,
         tarballs = tarballs,
+        verify_links = tag.verify_links,
         workspaces = tag.workspaces,
         yarn = "@{}//:yarn.js".format(tag.distribution),
         yarn_version = version,
@@ -367,6 +372,12 @@ Fetching fails, naming the cause, when an entry is not a workspace, the workspac
             doc = """Whether to give `:hoisted`: the whole project's layout as `yarn install` writes it with Yarn's `node-modules` linker, dev dependencies included, lifecycle scripts disabled, as data over the install's own package artifacts (each install path under the project root to its package's directory artifact, the `.bin` entries, the links into workspaces and `link:` directories), for actions that need a hoisted `node_modules` rather than the install's pnpm layout and stage it themselves. It carries `YarnHoistedInfo`; no action copies a package. Without it, nothing about the install changes. See the README's "Hoisted layout".
 
 Fetching fails, naming the cause, when `build` is given, since the layout is the install's unbuilt package artifacts; when `supported_architectures` does not name exactly one `os`, one `cpu` and one `libc`, none of them `current`; when `.yarnrc.yml` sets `nmHoistingLimits`, `nmSelfReferences` or `nmMode`, or a manifest sets `installConfig`; when a workspace declares `bin` (all of these before any Yarn run); when Yarn asks the registry for anything the install did not fetch; when a package's files in Yarn's tree differ from the install's artifact other than by a `.bin` target's execute bit; when Yarn's tree holds a file in a `node_modules`, scope or `.bin` directory other than its two records; and when Yarn writes a link into a package location that is not a `.bin` entry.""",
+        ),
+        "verify_links": attr.bool(
+            doc = """Whether to hold every dependency link the install wrote to the link Yarn's model of the project gives it, failing the fetch, naming each, when a link is missing, points elsewhere, is not a link, or is one Yarn does not give. On by default; turn it off only when a Yarn release places links differently from what the check expects and the fetch fails for that alone.
+
+The installed tree is read from disk, which is what Node.js resolves through. Yarn publishes the dependency graph (each package's dependencies, resolved through `storedResolutions`, and where its linker put each package), but not where the pnpm linker writes the links for it. The check reads that from three conventions of the pnpm linker in Yarn 4.18.0: a package's links are in the `node_modules` beside its store directory; a package that is not a workspace and does not depend on its own name has a link to itself; a workspace's peer-dependency instance shares its workspace's links. A Yarn that changes any of them fails every fetch with this check on. Off, the links on disk are taken as they are, and every other refusal stays: an entry in a `node_modules` that is not a link, a link to anything but an installed package, a workspace or a `link:` directory, and every check of the project before Yarn runs. See the README's "Link check".""",
+            default = True,
         ),
         "supported_architectures": attr.string_list_dict(
             doc = """Yarn's `supportedArchitectures`: lists under `os`, `cpu` and `libc`, each value a Node.js platform, architecture or C library name, or `current` for the host's.

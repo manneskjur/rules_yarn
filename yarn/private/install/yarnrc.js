@@ -49,7 +49,10 @@ function carriedOf(settings) {
   return out;
 }
 
-// configUtils.isConflictMarker in Yarn 4.18.0.
+// Whether a value is a conflict marker (`{onConflict: <string>, ...}`), the
+// shape Yarn's documented `onConflict` setting syntax gives a value. Our own
+// test of that shape: Yarn exports no function for it, and this file decides
+// which settings are carried, before any Yarn runs.
 function isConflictMarker(data) {
   return isObject(data) && Object.hasOwn(data, "onConflict") && typeof data.onConflict === "string";
 }

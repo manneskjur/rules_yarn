@@ -23,6 +23,6 @@ function loaded(file, seen = new Set()) {
 test("the repository rule watches driver.js and every module it loads", () => {
   const rule = fs.readFileSync(path.join(dir, "repository.bzl"), "utf8");
   const list = rule.slice(rule.indexOf("_PROGRAMS = ["), rule.indexOf("]", rule.indexOf("_PROGRAMS = [")));
-  const watched = new Set([...list.matchAll(/:([\w.]+\.js)"\)/g)].map((m) => m[1]));
+  const watched = new Set([...list.matchAll(/:([\w.]+\.c?js)"\)/g)].map((m) => m[1]));
   assert.deepEqual([...watched].sort(), [...loaded("driver.js")].sort());
 });

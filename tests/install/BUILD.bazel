@@ -24,42 +24,32 @@ sh_test(
 )
 
 sh_test(
-    name = "lockfile_test",
-    size = "small",
-    srcs = ["node_test.sh"],
-    args = [
-        "$(rlocationpath @nodejs//:node_bin)",
-        "$(rlocationpath lockfile_test.js)",
-        "JS_YAML=$(rlocationpath @js_yaml//:index.js)",
-    ],
-    data = [
-        "lockfile_test.js",
-        "//yarn/private/install:lockfile.js",
-        "//yarn/private/install:syml.js",
-        "@js_yaml",
-        "@js_yaml//:index.js",
-        "@nodejs//:node_bin",
-    ] + glob(["testdata/**"]),
-    deps = ["@bazel_tools//tools/bash/runfiles"],
-)
-
-sh_test(
     name = "check_test",
-    size = "small",
+    size = "medium",
     srcs = ["node_test.sh"],
     args = [
         "$(rlocationpath @nodejs//:node_bin)",
         "$(rlocationpath check_test.js)",
         "JS_YAML=$(rlocationpath @js_yaml//:index.js)",
+        "YARN_JS=$(rlocationpath @yarn)",
     ],
     data = [
         "check_test.js",
+        "//yarn/private/install:archive.js",
+        "//yarn/private/install:builds.js",
         "//yarn/private/install:check.js",
-        "//yarn/private/install:lockfile.js",
+        "//yarn/private/install:driver.js",
+        "//yarn/private/install:extract.js",
+        "//yarn/private/install:layout.js",
+        "//yarn/private/install:plugin.cjs",
+        "//yarn/private/install:production.js",
+        "//yarn/private/install:state.js",
         "//yarn/private/install:syml.js",
+        "//yarn/private/install:yarnrc.js",
         "@js_yaml",
         "@js_yaml//:index.js",
         "@nodejs//:node_bin",
+        "@yarn",
     ] + glob(["testdata/**"]),
     deps = ["@bazel_tools//tools/bash/runfiles"],
 )
@@ -123,27 +113,6 @@ sh_test(
 )
 
 sh_test(
-    name = "conditions_test",
-    size = "small",
-    srcs = ["node_test.sh"],
-    args = [
-        "$(rlocationpath @nodejs//:node_bin)",
-        "$(rlocationpath conditions_test.js)",
-        "JS_YAML=$(rlocationpath @js_yaml//:index.js)",
-    ],
-    data = [
-        "conditions_test.js",
-        "//yarn/private/install:conditions.js",
-        "//yarn/private/install:lockfile.js",
-        "//yarn/private/install:syml.js",
-        "@js_yaml",
-        "@js_yaml//:index.js",
-        "@nodejs//:node_bin",
-    ] + glob(["testdata/**"]),
-    deps = ["@bazel_tools//tools/bash/runfiles"],
-)
-
-sh_test(
     name = "yarnrc_test",
     size = "small",
     srcs = ["node_test.sh"],
@@ -176,13 +145,12 @@ sh_test(
         "//yarn/private/install:archive.js",
         "//yarn/private/install:builds.js",
         "//yarn/private/install:check.js",
-        "//yarn/private/install:conditions.js",
         "//yarn/private/install:driver.js",
         "//yarn/private/install:extract.js",
         "//yarn/private/install:layout.js",
-        "//yarn/private/install:lockfile.js",
+        "//yarn/private/install:plugin.cjs",
+        "//yarn/private/install:production.js",
         "//yarn/private/install:repository.bzl",
-        "//yarn/private/install:sources.js",
         "//yarn/private/install:state.js",
         "//yarn/private/install:syml.js",
         "//yarn/private/install:yarnrc.js",
@@ -193,30 +161,31 @@ sh_test(
 
 sh_test(
     name = "driver_test",
-    size = "small",
+    size = "medium",
     srcs = ["node_test.sh"],
     args = [
         "$(rlocationpath @nodejs//:node_bin)",
         "$(rlocationpath driver_test.js)",
         "JS_YAML=$(rlocationpath @js_yaml//:index.js)",
+        "YARN_JS=$(rlocationpath @yarn)",
     ],
     data = [
         "driver_test.js",
         "//yarn/private/install:archive.js",
         "//yarn/private/install:builds.js",
         "//yarn/private/install:check.js",
-        "//yarn/private/install:conditions.js",
         "//yarn/private/install:driver.js",
         "//yarn/private/install:extract.js",
         "//yarn/private/install:layout.js",
-        "//yarn/private/install:lockfile.js",
-        "//yarn/private/install:sources.js",
+        "//yarn/private/install:plugin.cjs",
+        "//yarn/private/install:production.js",
         "//yarn/private/install:state.js",
         "//yarn/private/install:syml.js",
         "//yarn/private/install:yarnrc.js",
         "@js_yaml",
         "@js_yaml//:index.js",
         "@nodejs//:node_bin",
+        "@yarn",
     ],
     deps = ["@bazel_tools//tools/bash/runfiles"],
 )
@@ -236,12 +205,11 @@ sh_test(
         "//yarn/private/install:archive.js",
         "//yarn/private/install:builds.js",
         "//yarn/private/install:check.js",
-        "//yarn/private/install:conditions.js",
         "//yarn/private/install:driver.js",
         "//yarn/private/install:extract.js",
         "//yarn/private/install:layout.js",
-        "//yarn/private/install:lockfile.js",
-        "//yarn/private/install:sources.js",
+        "//yarn/private/install:plugin.cjs",
+        "//yarn/private/install:production.js",
         "//yarn/private/install:state.js",
         "//yarn/private/install:syml.js",
         "//yarn/private/install:yarnrc.js",
@@ -314,29 +282,6 @@ sh_test(
     deps = ["@bazel_tools//tools/bash/runfiles"],
 )
 
-sh_test(
-    name = "sources_test",
-    size = "small",
-    srcs = ["node_test.sh"],
-    args = [
-        "$(rlocationpath @nodejs//:node_bin)",
-        "$(rlocationpath sources_test.js)",
-        "JS_YAML=$(rlocationpath @js_yaml//:index.js)",
-    ],
-    data = [
-        "sources_test.js",
-        "//yarn/private/install:check.js",
-        "//yarn/private/install:lockfile.js",
-        "//yarn/private/install:sources.js",
-        "//yarn/private/install:state.js",
-        "//yarn/private/install:syml.js",
-        "@js_yaml",
-        "@js_yaml//:index.js",
-        "@nodejs//:node_bin",
-    ] + glob(["testdata/**"]),
-    deps = ["@bazel_tools//tools/bash/runfiles"],
-)
-
 yarn_binary(
     name = "yarn",
     yarn = "@yarn",
@@ -396,12 +341,11 @@ sh_test(
         "//yarn/private/install:archive.js",
         "//yarn/private/install:builds.js",
         "//yarn/private/install:check.js",
-        "//yarn/private/install:conditions.js",
         "//yarn/private/install:driver.js",
         "//yarn/private/install:extract.js",
         "//yarn/private/install:layout.js",
-        "//yarn/private/install:lockfile.js",
-        "//yarn/private/install:sources.js",
+        "//yarn/private/install:plugin.cjs",
+        "//yarn/private/install:production.js",
         "//yarn/private/install:state.js",
         "//yarn/private/install:syml.js",
         "//yarn/private/install:yarnrc.js",
@@ -409,6 +353,38 @@ sh_test(
         "@yarn",
         "@yarn_bundles//:BUNDLES",
         "@yarn_bundles//:bundles",
+    ],
+    deps = ["@bazel_tools//tools/bash/runfiles"],
+)
+
+sh_test(
+    name = "plugin_test",
+    size = "medium",
+    srcs = ["node_test.sh"],
+    args = [
+        "$(rlocationpath @nodejs//:node_bin)",
+        "$(rlocationpath plugin_test.js)",
+        "JS_YAML=$(rlocationpath @js_yaml//:index.js)",
+        "YARN_JS=$(rlocationpath @yarn)",
+    ],
+    data = [
+        "plugin_test.js",
+        "//tests/fixture_registry:harness",
+        "//yarn/private/install:archive.js",
+        "//yarn/private/install:builds.js",
+        "//yarn/private/install:check.js",
+        "//yarn/private/install:driver.js",
+        "//yarn/private/install:extract.js",
+        "//yarn/private/install:layout.js",
+        "//yarn/private/install:plugin.cjs",
+        "//yarn/private/install:production.js",
+        "//yarn/private/install:state.js",
+        "//yarn/private/install:syml.js",
+        "//yarn/private/install:yarnrc.js",
+        "@js_yaml",
+        "@js_yaml//:index.js",
+        "@nodejs//:node_bin",
+        "@yarn",
     ],
     deps = ["@bazel_tools//tools/bash/runfiles"],
 )
