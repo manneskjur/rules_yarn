@@ -86,7 +86,8 @@
 //   links the pnpm linker wrote, read from disk, which is the tree Node.js
 //   resolves through, each held to the link Yarn's model of the project
 //   gives it unless the configuration sets `rulesYarnVerifyLinks` to false,
-//   and the architectures each conditional package's cache file is for. When
+//   and, when the configuration sets `rulesYarnArchives`, the architectures
+//   each conditional package's cache file is for. When
 //   the configuration sets `rulesYarnLockfile`, it refuses a resolution that
 //   lockfile does not record.
 //
@@ -1037,8 +1038,10 @@ module.exports = {
         packages,
         links,
         scripts,
-        declared: declaredArchitectures(configuration).map((a) => a.name),
-        conditional: conditionalFiles(project, cache),
+        ...(configuration.get("rulesYarnArchives") ? {
+          declared: declaredArchitectures(configuration).map((a) => a.name),
+          conditional: conditionalFiles(project, cache),
+        } : {}),
       };
     }
 
@@ -1100,6 +1103,11 @@ module.exports = {
           description: "A file saying how rules_yarn's wrapNetworkRequest hook handles the requests of a configuration that loads the project's plugins: recorded, for the pin target, or answered from the file pinned for each URL, passed on to the loopback registry, or refused, each answer and refusal written down; unset, where no project plugin is loaded, the hook passes every request on",
           type: SettingsType.ABSOLUTE_PATH,
           default: null,
+        },
+        rulesYarnArchives: {
+          description: "Whether rules_yarn's afterAllInstalled hook also reports the declared architectures and those each conditional package's cache file is for, which yarn_production_archive reads",
+          type: SettingsType.BOOLEAN,
+          default: false,
         },
         rulesYarnVerifyLinks: {
           description: "Whether rules_yarn's afterAllInstalled hook holds every dependency link on disk to the link Yarn's model of the project gives it, refusing a tree that differs",

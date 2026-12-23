@@ -177,6 +177,7 @@ function prepare({output, yarn, tar, plugin, settings, os, cpu, libc, production
         YARN_CACHE_FOLDER: path.join(work, "cache"),
         YARN_ENABLE_GLOBAL_CACHE: "false",
         YARN_ENABLE_MIRROR: "false",
+        YARN_ENABLE_IMMUTABLE_CACHE: "true",
         YARN_CHECKSUM_BEHAVIOR: "throw",
         YARN_NODE_LINKER: "node-modules",
         YARN_ENABLE_SCRIPTS: "false",

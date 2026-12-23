@@ -598,6 +598,8 @@ function serve(tarballs, paths) {
 // - verifyLinks: with `layout`, whether the hook holds every link on disk to
 //   Yarn's model of the project (the install's `verify_links`), true or
 //   false and always written; without it, null;
+// - archives: with `layout`, whether the hook also reports what archives need
+//   (the install's `production_cache`);
 // - projectPlugins: the project's own plugins, by their paths, listed after
 //   rules_yarn's, so that Yarn loads them in the order `.yarnrc.yml` gives
 //   and rules_yarn's `wrapNetworkRequest` is the innermost (Configuration
@@ -606,7 +608,7 @@ function serve(tarballs, paths) {
 // - requests: with project plugins, the file that says how rules_yarn's
 //   hook handles their requests: answered (servedRequests) or, for the pin
 //   target, recorded (record); it needs `plugin`. Without, null.
-function installSettings({loopback, architectures, plugin, layout, verifyLinks, projectPlugins, requests}) {
+function installSettings({loopback, architectures, plugin, layout, verifyLinks, archives = false, projectPlugins, requests}) {
   if (!Array.isArray(projectPlugins)) throw new Error("installSettings needs `projectPlugins` as a list");
   if (requests !== null && typeof requests !== "string") throw new Error("installSettings needs `requests` as a string or null");
   if ((projectPlugins.length > 0) !== (requests !== null)) throw new Error("installSettings needs `requests` exactly when it loads project plugins");
@@ -635,6 +637,7 @@ function installSettings({loopback, architectures, plugin, layout, verifyLinks, 
   if (layout !== null) {
     rc.rulesYarnLayoutPath = layout;
     rc.rulesYarnVerifyLinks = verifyLinks;
+    if (archives) rc.rulesYarnArchives = true;
   }
   return rc;
 }
@@ -696,6 +699,7 @@ async function install(config) {
       plugin: layout === null && requests === null ? null : config.plugin,
       layout,
       verifyLinks: layout === null ? null : config.verifyLinks,
+      archives: config.productionCache === true,
       ...projectPluginSettings(config, dir, requests),
     });
     // The requests the project's plugins made that the install refused.

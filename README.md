@@ -639,7 +639,10 @@ file of a workspace but its manifest is an input, so an edit of a source builds
 no archive.
 
 The operating system and CPU are those of the target platform, so a transition
-or `--platforms` gives each platform its own archive. No constraint of
+or `--platforms` gives each platform its own archive. Any system and CPU whose
+name Node.js documents will do; for another, the analysis fails. An archive for
+Windows has the packages for it, but links in `node_modules/.bin` as on Linux:
+Yarn writes the `.cmd` files Windows needs only when it runs there. No constraint of
 `@platforms` says which libc a Linux platform has, so `libc` must. The install's
 `supported_architectures` must include the platform. The action takes the
 packages of its platform alone, and what Yarn reads whatever the platform:
