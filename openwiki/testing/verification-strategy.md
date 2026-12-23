@@ -113,7 +113,7 @@ sources:
 generated: { by: "claude-code", at: "2026-12-23T17:43:20.770Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T17:43:20.770Z
+    at: 2026-12-23T21:07:16.892Z
 ---
 
 # Verification strategy
