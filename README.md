@@ -672,6 +672,11 @@ to where its directory is in the project; place the workspace's files there. No
 file of a workspace but its manifest is an input, so an edit of a source builds
 no archive.
 
+The action lays the dependencies out in its temporary directory, `TMPDIR` or
+`/tmp`, which needs room for all of them, and writes nothing beside the archive.
+Where a remote worker counts that directory's files against a limit, a large
+archive needs a worker whose temporary directory is outside it, or a higher one.
+
 The operating system and CPU are those of the target platform, so a transition
 or `--platforms` gives each platform its own archive. Any system and CPU whose
 name Node.js documents will do; for another, the analysis fails. An archive for

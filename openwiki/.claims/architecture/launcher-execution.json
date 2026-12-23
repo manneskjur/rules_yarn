@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:c016e9e41e43bc638836214398c6604dc2c32e78b3be5e4e684072d81de7795c",
+  "pageVersion": "sha256:16cf1a792deffba0d05ab3d65cd1b3be4587267cfe89aa1c593bb1377dd1de12",
   "claims": [
     {
       "id": "claim_dc8ca9a0db904b2abc728ee78830c9be",
@@ -409,7 +409,7 @@
       "statement": "yarn_declarations checks a dependency's declarations and the hand-written ones of srcs even under skipLibCheck, but those of a workspace no other depends on are never checked.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1220-L1230",
+          "resource": "repo://README.md#L1225-L1235",
           "version": "repo-lines-v1:sha256:6f99d745085bc0b627861c7a8a2c1437ae19ac98de9d64402d45a137b4367b21:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU1N2EzOWFjZDJlZjU2ZThmYjcyNTU1NWZjNGEyNTUzN2QyZGY2YWQ2ZmVhODcwNDlkNDY3MTI1MjU4MmU1NDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE0NDcwMzY3NWU1OGY1NTAzMDdjZjhkNmM4ZmQwZmI3N2QxN2UxMzE4YTY1YmY5YzU3MTI2MTYyYjE3NWNhNjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhiODI0NmI2M2M2Y2RkYmJmYmY4ZDcwYzI2MzAyZmY0YmUyZTIxMTEwZmRjZjc4OTc4M2MwMGU1N2NhMTc1MDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU0M2U1ZDdiMmM3ZmQ2YzBkYjcyOWQwZDAzNDI0ZjUwMTUwNDYzMDk0ZGZmYTliY2JiNmZiYTM5Njg5Mjc0M2MifQ"
         },
         {
@@ -421,6 +421,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-23T20:09:39.316Z"
+    "at": "2026-12-23T21:12:28.976Z"
   }
 }
