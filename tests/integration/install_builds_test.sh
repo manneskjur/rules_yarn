@@ -3,8 +3,11 @@
 # them, and what it does when it names none. The registry's node-gyp is a
 # stand-in (tests/fixture_registry/fixtures/node_gyp.js) that records what it
 # was given and writes what a gyp build leaves; the real one runs in
-# e2e/install. On Linux the consumer registers the `llvm` C/C++ toolchain; on
-# any other host, naming a package for building is refused.
+# e2e/install. The consumer registers the `llvm` C/C++ toolchain, which builds
+# for Linux from macOS too, so that only the ruleset keeps node-gyp on the
+# platform it builds for. Where no such platform can run it, what needs a
+# package named for building fails, and nothing else does. Run under 9.2.0 and,
+# as install_builds_bazel_8_test, under 8.3.0.
 #
 # Usage: install_builds_test.sh <rlocation of the Bazel binary> <of Node.js>
 #          <of install_consumer/MODULE.bazel>
@@ -27,6 +30,7 @@ consumer_setup "$@"
 
 linux=false
 [ "$(uname -s)" = Linux ] && linux=true
+case "$(uname -m)" in x86_64) cpu=x86_64 other=aarch64 ;; *) cpu=aarch64 other=x86_64 ;; esac
 
 # Sets yarn.install's `build` in the consumer's MODULE.bazel; no argument
 # removes it.
@@ -46,9 +50,38 @@ stores_of() {
   done
 }
 
-if $linux; then
-  printf '\nbazel_dep(name = "llvm", version = "0.8.27")\nregister_toolchains("@llvm//toolchain:all")\n' >>"$ws/MODULE.bazel"
-fi
+printf '\nbazel_dep(name = "llvm", version = "0.8.27")\nbazel_dep(name = "platforms", version = "1.1.0")\nregister_toolchains("@llvm//toolchain:all")\n' >>"$ws/MODULE.bazel"
+# llvm's runtime libraries need it on Bazel 8, as e2e/install/.bazelrc says.
+printf 'common --experimental_cc_static_library\n' >>"$ws/.bazelrc"
+cat >>"$ws/BUILD.bazel" <<'BUILD'
+
+[
+    platform(
+        name = "{}_{}".format(os, cpu),
+        constraint_values = [
+            "@platforms//cpu:" + cpu,
+            "@platforms//os:" + os,
+        ],
+    )
+    for os in ["linux", "macos"]
+    for cpu in ["aarch64", "x86_64"]
+]
+
+load(":stub_toolchain.bzl", "stub_toolchain")
+
+# A Python toolchain that runs on macOS alone, for --extra_toolchains.
+stub_toolchain(name = "stub")
+
+toolchain(
+    name = "python_on_macos",
+    exec_compatible_with = ["@platforms//os:macos"],
+    toolchain = ":stub",
+    toolchain_type = "@@rules_python+//python:exec_tools_toolchain_type",
+)
+BUILD
+cat >"$ws/stub_toolchain.bzl" <<'BZL'
+stub_toolchain = rule(implementation = lambda ctx: [platform_common.ToolchainInfo()])
+BZL
 
 # native 1.0.0, patched, at the root; native 2.0.0 through native-user.
 mkdir -p "$ws/patches"
@@ -126,10 +159,36 @@ edit "$ws/package.json" "(s) => { const m = JSON.parse(s); delete m.dependencies
 architectures '{}'
 lock && pin || fail_with "$last_log" "locking and pinning the project again failed"
 
+echo "# where a build cannot run"
+
+builds '["native"]'
+# refused <what> <reason> <flag>...: what reaches no native package builds, and
+# each target that holds one fails with the reason.
+refused() {
+  local what=$1 reason=$2 status=0 target
+  shift 2
+  b build "$@" @npm//:node_modules/left >"$work/build.log" 2>&1
+  record $? "$what: a package that reaches no native one builds, from an install that names some for building"
+  for target in @npm//:node_modules @npm//:node_modules/native-user @npm//:packages/w/workspace; do
+    ! b build "$@" "$target" >"$work/build.log" 2>&1 && grep -qE "native@[12]\.0\.0 is named for building, $reason" "$work/build.log" || { echo "$target"; status=1; }
+  done
+  record "$status" "$what: each target that holds a package named for building fails, naming the package, the platform and what to do"
+}
+$linux || refused "A target that is not Linux" "which rules_yarn does for Linux alone, and the target platform, @@(platforms//host:host|bazel_tools//tools:host_platform), is not Linux\. Build it for a Linux platform"
+refused "A Linux target of another CPU than the host's" "which is done on the operating system and CPU it is for, and for the target platform, @@//:linux_$other, no registered execution platform is .*\. Build it on a Linux host" "--platforms=//:linux_$other"
+$linux || refused "A Linux target whose only Linux executor has another CPU" "which is done on the operating system and CPU it is for, and for the target platform, @@//:linux_$cpu, no registered execution platform is .*\. Build it on a Linux host" "--platforms=//:linux_$cpu" "--extra_execution_platforms=@platforms//host,//:linux_$other"
+refused "A Linux executor with no Python toolchain" "and no Python toolchain is registered that runs on Linux on the CPU of the target platform, @@//:linux_$cpu, and builds for it" "--platforms=//:linux_$cpu" "--extra_execution_platforms=@platforms//host,//:linux_$cpu" "--@@rules_python+//python/config_settings:exec_tools_toolchain=disabled"
+$linux || refused "A Linux executor with no Python toolchain, after a macOS one with it" "which is done on the operating system and CPU it is for, and for the target platform, @@//:linux_$cpu, no registered execution platform is .* with C/C\+\+ and Python toolchains that run there" "--platforms=//:linux_$cpu" "--extra_execution_platforms=//:macos_$cpu,//:linux_$cpu" "--@@rules_python+//python/config_settings:exec_tools_toolchain=disabled" "--extra_toolchains=//:python_on_macos"
+
+# The other platforms come first, as a macOS host with a Linux remote executor
+# may have them, and the toolchain builds for Linux on each.
+case "$cpu" in x86_64) node_cpu=amd64 ;; *) node_cpu=arm64 ;; esac
+b aquery "--platforms=//:linux_$cpu" "--extra_execution_platforms=//:macos_$cpu,//:linux_$other,//:linux_$cpu" 'mnemonic("Yarn(NodeGyp|RefuseNativeBuild)", @npm//:node_modules)' >"$work/build.log" 2>&1
+[ "$(grep -c '^  Mnemonic: YarnNodeGyp$' "$work/build.log")" = 2 ] && [ "$(grep -c "^  Execution platform: //:linux_$cpu\$" "$work/build.log")" = 2 ] \
+  && [ "$(grep -cE "^  Command Line: \(exec [^ ]*nodejs_linux_$node_cpu/" "$work/build.log")" = 2 ]
+record $? "A Linux executor registered after others: node-gyp runs on it, with its Node.js"
+
 if ! $linux; then
-  builds '["native"]'
-  ! build && log_has "names native@1.0.0, native@2.0.0 for building, which is supported only on Linux"
-  record $? "Not Linux: naming a package for building fails, naming the package"
   builds
   consumer_finish
   exit

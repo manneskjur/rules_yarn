@@ -110,10 +110,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-23T16:32:18.244Z" }
+generated: { by: "claude-code", at: "2026-12-23T17:43:20.770Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T16:32:18.244Z
+    at: 2026-12-23T17:43:20.770Z
 ---
 
 # Verification strategy
@@ -217,7 +217,7 @@ Yarn, or the host's bsdtar from `tar.bzl`.
 | `plugin_test` | what rules_yarn's Yarn plugin reports of an install — packages, links, platforms, builds — and the link check, on and off |
 | `workspaces_test` | the workspaces Yarn finds in a checkout, read without its configuration, and the refusals |
 | `project_plugins_test` | which project plugins are loaded or refused, requests answered only from pinned files, and what the pin target records and redacts |
-| `builds_test` | which packages node-gyp may build, and each refusal |
+| `builds_test` | which packages node-gyp may build, and each refusal; a build run on another platform than the one it is for refused before node-gyp runs |
 | `production_test` | a production closure derived from Yarn's records and matched to the install's packages, and each refusal |
 | `hoisted_test` | the hoisted layout, its refusals, its content digests and its listing |
 | `offline_production_test` | an archive's contents, its bytes being the same each time, no scripts run, and what fails it |
@@ -316,10 +316,10 @@ from inside a module that has already fetched. The tests in
 `tests/integration/` each run a Bazel of their own, inside the test, on a
 fresh copy of a consumer, the child workspace `install_consumer/`. That
 Bazel is the 9.2.0 binary `MODULE.bazel` pins by digest, not one found on the
-host (see Version pinning). Three tests — `install_discovery`,
-`install_reproducible` and `production_archive` — run again under Bazel 8.3.0,
-because what they show rests on Bazel behavior that differs between versions
-or is experimental. The layout follows `rules_bazel_integration_test`'s
+host (see Version pinning). Four tests — `install_builds`,
+`install_discovery`, `install_reproducible` and `production_archive` — run again under Bazel 8.3.0,
+because what they show rests on Bazel behavior that differs between versions,
+is experimental, or, for `install_builds`, is not documented. The layout follows `rules_bazel_integration_test`'s
 pattern without that module as a dependency:
 
 - the child is in `--deleted_packages`, so the root's `//...` does not load
@@ -374,7 +374,7 @@ they wrote, so when a chain of them stops, the failing step's log is printed.
 | `install_discovery_test` | the workspaces found; which edits fetch again and which do not, across the forms of `workspaces` patterns; symbolic links and patterns outside the project refused |
 | `install_workspaces_test` | a workspace's target: what it holds, workspaces that depend on each other, an edit copying only that workspace again; refused sources |
 | `install_plugins_test` | project plugins off by default; local and external ones enabled; requests answered from pinned files; stale and missing pins |
-| `install_builds_test` | the refusals of `build`; on Linux, native modules built with Bazel's Python, make and C/C++ toolchain |
+| `install_builds_test` | the refusals of `build`; where a build cannot run, each target that holds a named package failing with the reason and the others building, a Linux executor with no Python toolchain included, also after a macOS one that has it; node-gyp's action on a Linux execution platform registered after others; on Linux, native modules built with Bazel's Python, make and C/C++ toolchain |
 | `install_reproducible_test` | byte-identical install repositories in two output bases and at two project paths, naming no path; a successful install reused from the contents cache, a failed one not kept |
 | `production_test`, `production_refusals_test` | a closure compared with Yarn's own run; no install script run, a workspace's own or a package's; `production.bzl` agreeing with the provider; each refusal |
 | `production_archive_test` | one target built for three platforms; no source among its inputs; the same bytes in a second output base; the refusals |
