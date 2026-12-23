@@ -449,3 +449,13 @@ sh_test(
     ],
     deps = ["@bazel_tools//tools/bash/runfiles"],
 )
+
+# Only Linux can run it. e2e/install and install_builds_test build with it.
+sh_test(
+    name = "make_test",
+    size = "small",
+    srcs = ["make_test.sh"],
+    args = ["$(rootpath //yarn/private/install:make)"],
+    data = ["//yarn/private/install:make"],
+    target_compatible_with = ["@platforms//os:linux"],
+)

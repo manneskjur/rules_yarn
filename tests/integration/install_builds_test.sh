@@ -79,7 +79,7 @@ plain_rule=$?
 # repositories of the llvm toolchain registered on Linux (not llvm_version,
 # which loading its registered toolchains reads), and an interpreter
 # of rules_python's (python_3_<minor>_<platform>); and make.
-toolchains=$(ls "$output_base/external" | sed 's/\.marker$//' | sort -u | grep -E '\+local_config_cc$|\+python_3_[0-9]+_|^make\+|^llvm\+\+' | grep -v '^llvm++llvm+llvm_version$' || true)
+toolchains=$(ls "$output_base/external" | sed 's/\.marker$//' | sort -u | grep -E '\+local_config_cc$|\+python_3_[0-9]+_|gnu_make_linux_|^llvm\+\+' | grep -v '^llvm++llvm+llvm_version$' || true)
 [ "$built_ok" = 0 ] || cat "$work/build.log"
 [ "$built_ok" = 0 ] && [ "$plain_rule" = 0 ] && [ -z "$toolchains" ]
 record $? "Nothing named: the install uses yarn_node_modules, and building it fetches no Python, make or C/C++ toolchain${toolchains:+ (fetched: $toolchains)}"
@@ -161,10 +161,11 @@ record $? "Install script not run: no prebuild-install mark, and node-gyp ran re
 tools() {
   [ "$(field "$1" '[r.runs.python, r.runs.make, r.runs.cc, r.runs.cxx, r.nodedir.absolute, r.nodedir.commonGypi, r.npmConfig.length === 0].join(" ")')" = "true true true true true true true" ] \
     && [ "$(field "$1" "const ob = process.argv[2] + '/'; const first = (v) => (v ?? '').split(' ')[0]; [r.env.NODE_GYP_FORCE_PYTHON, r.env.MAKE, first(r.env.CC), first(r.env.CXX), first(r.env.LINK), r.env.AR, ...(r.env.LDFLAGS ?? '').split(' ')].filter((p) => !p.startsWith(ob)).join(' ')" "$(realpath "$output_base")")" = "" ] \
-    && [ -n "$(field "$1" "r.env.LDFLAGS")" ]
+    && [ -n "$(field "$1" "r.env.LDFLAGS")" ] \
+    && [ "$(field "$1" "r.env.MAKE.endsWith('/yarn/private/install/bin/make')")" = true ]
 }
 all tools
-record $? "node-gyp got Bazel's Python, make and C/C++ toolchain and its C++ runtime, all under the output base, a node dir with common.gypi, and no npm_config_* variable"
+record $? "node-gyp got Bazel's Python, the pinned make and C/C++ toolchain and its C++ runtime, all under the output base, a node dir with common.gypi, and no npm_config_* variable"
 
 products() {
   [ -f "$1/build/Release/native.node" ] && [ -f "$1/build/Release/lib.target/libshared.so" ] \

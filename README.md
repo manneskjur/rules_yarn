@@ -548,7 +548,7 @@ On Bazel 8, the `llvm` toolchain also needs `common
 Every installed version of each named package, patched or not, is built by
 running the package's own locked node-gyp — the one Yarn adds to its
 dependencies — as `node-gyp rebuild --release`, in an action whose Python is
-rules_python's, whose `make` is GNU make built from source, whose compiler,
+rules_python's, whose `make` is Debian 12's GNU Make 4.3, whose compiler,
 linker and archiver come from the registered C/C++ toolchain, and whose
 headers are the Node.js toolchain's. The package's own install scripts never
 run, so `prebuild-install` downloads nothing. The built package then takes
@@ -1274,12 +1274,13 @@ Checked on 2026-09-20 on Linux x86_64:
 | `bazel_skylib` | 1.9.2 |
 | `rules_cc` | 0.2.17 |
 | `rules_python` | 1.9.0 |
-| `make` | 4.4.1.bcr.3 |
+| GNU Make (Debian 12's package) | 4.3-4.1 |
 | `llvm` (the C/C++ toolchain `e2e/install` registers) | 0.8.27 |
 
-The rows for `rules_cc`, `rules_python`, `make` and `llvm`, which only
+The rows for `rules_cc`, `rules_python` and `llvm`, which only
 [native modules](#native-modules) use, were checked on 2026-12-09 on Linux
-arm64 and, under emulation, x86_64, with Bazel 9.2.0 and 8.3.0.
+arm64 and, under emulation, x86_64, with Bazel 9.2.0 and 8.3.0; GNU Make, which
+they use too, on 2026-12-23 on Linux x86_64 with both.
 
 `parkrevil_rules_yarn` declares `bazel_compatibility = [">=8.3.0"]`, the
 release where the repository API it uses arrives. Bazel refuses an older

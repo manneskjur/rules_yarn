@@ -22,9 +22,8 @@ bazel_dep(name = "tar.bzl", version = "0.10.9")
 # What yarn_node_modules_built, used only when an install names packages for
 # building, needs: the C/C++ toolchain API and its toolchain type, rules_python's
 # exec-tools toolchain type (PyExecToolsInfo.exec_runtime, first in 1.9.0),
-# GNU make built from source, and the Linux constraint it checks. The consumer
-# registers the C/C++ toolchain.
-bazel_dep(name = "make", version = "4.4.1.bcr.3")
+# and the Linux constraint it checks. The consumer registers the C/C++
+# toolchain, and GNU make is below.
 bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "rules_cc", version = "0.2.17")
 bazel_dep(name = "rules_python", version = "1.9.0")
@@ -50,6 +49,7 @@ use_repo(
 tar_toolchains = use_extension("@tar.bzl//tar:extensions.bzl", "toolchains")
 use_repo(
     tar_toolchains,
+    "bsd_tar_toolchains",
     "bsd_tar_toolchains_darwin_amd64",
     "bsd_tar_toolchains_darwin_arm64",
     "bsd_tar_toolchains_linux_amd64",
@@ -87,6 +87,24 @@ filegroup(
 # tools/build_defs/repo/http.bzl; a repository rule's dev_dependency in its
 # ModuleFileGlobals.java (repo_rule_proxy).
 http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
+
+# GNU Make, which node-gyp runs: Debian 12's package, by the SHA-256 its index
+# publishes (https://packages.debian.org/bookworm/amd64/make/download, and
+# arm64), from Debian's archive of every package it has published, which keeps a
+# version once the mirrors drop it. It needs glibc 2.27, less than the Node.js
+# toolchain's 2.28.
+[
+    http_file(
+        name = "gnu_make_linux_" + architecture,
+        downloaded_file_path = "make.deb",
+        sha256 = sha256,
+        urls = ["https://snapshot.debian.org/archive/debian/20210412T203128Z/pool/main/m/make-dfsg/make_4.3-4.1_{}.deb".format(architecture)],
+    )
+    for architecture, sha256 in {
+        "amd64": "a1a83af8cbd854af887b72ad196b1f4af58387815e21ced1000253a116a46e2a",
+        "arm64": "7ef5f5c0e3f909c811f941598107119af0a0554641b5cc590f584cea6a55d204",
+    }.items()
+]
 
 http_file(
     name = "bazel_binary_darwin_arm64",
