@@ -7,7 +7,10 @@ exports_files(
         "driver.js",
         "plugin.cjs",
     ],
-    visibility = ["//tests:__subpackages__"],
+    visibility = [
+        "//tests:__subpackages__",
+        "//yarn/private/declarations:__pkg__",
+    ],
 )
 
 # What the install repositories' node_modules.bzl loads; see info.bzl.
@@ -20,7 +23,7 @@ bzl_library(
 bzl_library(
     name = "run",
     srcs = ["run.bzl"],
-    visibility = ["//yarn:__pkg__"],
+    visibility = ["//yarn:__subpackages__"],
     deps = [
         ":info",
         "//yarn/private:yarn_binary",

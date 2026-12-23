@@ -2,8 +2,10 @@
 // Runs a workspace's package.json script through the Yarn the install selected,
 // for yarn_run (an action) and yarn_run_test (a test).
 //
-//   RULES_YARN_RUN_ACTION=<config.json> node driver.js
-//     yarn_run's action: paths in the configuration are execution paths.
+//   RULES_YARN_RUN_ACTION=1 node driver.js @<arguments> --listing=<listing>
+//     yarn_run's action: every path is an execution path, and an argument of its
+//     own in a parameter file (readArguments), never in text the rule made, so
+//     that Bazel can give each configuration's action the same command line.
 //
 //   RULES_YARN_RUN_CONFIG=<runfiles path> node driver.js <args>...
 //     yarn_run_test's executable, started by the yarn_binary launcher: every
@@ -47,27 +49,44 @@ function locator(mode) {
 }
 
 function readConfig(argv, env) {
-  const action = env.RULES_YARN_RUN_ACTION;
+  const action = env.RULES_YARN_RUN_ACTION !== undefined;
   const test = env.RULES_YARN_RUN_CONFIG;
   if (action && test) throw new RunError("both RULES_YARN_RUN_ACTION and RULES_YARN_RUN_CONFIG are set; the driver runs either yarn_run's action or yarn_run_test, which each set one");
   if (!action && !test) throw new RunError("neither RULES_YARN_RUN_ACTION nor RULES_YARN_RUN_CONFIG is set; the driver runs only as yarn_run's action or yarn_run_test's executable");
-  let file;
-  let extraArgs;
   if (action) {
-    if (argv.length > 0) throw new RunError(`yarn_run's action takes no arguments, but was given ${JSON.stringify(argv)}`);
-    file = action;
-    extraArgs = [];
-  } else {
-    const runfiles = env.RUNFILES_DIR;
-    if (!runfiles) throw new RunError("RUNFILES_DIR is not set; yarn_run_test runs under `bazel test`, which sets it");
-    file = path.join(runfiles, test);
-    // The test's own arguments (its `args`, then `--test_arg`s) follow the rule's.
-    extraArgs = argv;
+    const {outs = [], outDirs = [], ...config} = readArguments(argv);
+    if (config.mode !== "action") throw new RunError("the arguments are for a test, not for yarn_run's action");
+    return {config: {extras: [], ...config, outputs: [...outs.map((out) => [...out, "file"]), ...outDirs.map((out) => [...out, "directory"])]}, extraArgs: []};
   }
+  const runfiles = env.RUNFILES_DIR;
+  if (!runfiles) throw new RunError("RUNFILES_DIR is not set; yarn_run_test runs under `bazel test`, which sets it");
+  const file = path.join(runfiles, test);
   const config = JSON.parse(fs.readFileSync(file, "utf8"));
-  if (action && config.mode !== "action") throw new RunError(`${file} is for a test, not for yarn_run's action`);
-  if (test && config.mode !== "test") throw new RunError(`${file} is for an action, not for a test`);
-  return {config, extraArgs};
+  if (config.mode !== "test") throw new RunError(`${file} is for an action, not for a test`);
+  // The test's own arguments (its `args`, then `--test_arg`s) follow the rule's.
+  return {config, extraArgs: argv};
+}
+
+// The configuration in the arguments run.bzl's `driver_arguments` gives an
+// action: a file whose first line is JSON, in which nothing is a path of the
+// execution root, followed by `--file <key> <path>` and `--placed <key>
+// <project path> <path>`, a line each; and the listing's own file.
+function readArguments(argv) {
+  const [parameters, listing] = [/^@(.+)$/.exec(argv[0]), /^--listing=(.+)$/.exec(argv[1])];
+  if (argv.length !== 2 || parameters === null || listing === null) throw new RunError(`an action's arguments are @<file> --listing=<file>, not ${JSON.stringify(argv)}`);
+  const [json, ...lines] = fs.readFileSync(parameters[1], "utf8").split("\n").slice(0, -1);
+  const config = {...JSON.parse(json), listing: listing[1]};
+  while (lines.length > 0) {
+    const flag = lines.shift();
+    if (flag === "--file") {
+      const [key, file] = lines.splice(0, 2);
+      config[key] = file;
+    } else if (flag === "--placed") {
+      const [key, relative, file] = lines.splice(0, 3);
+      (config[key] ??= []).push([relative, file]);
+    } else throw new RunError(`${parameters[1]} holds ${JSON.stringify(flag)} where a flag belongs`);
+  }
+  return config;
 }
 
 // The entries of the workspace target's listing that are part of the project
@@ -90,9 +109,16 @@ function rlocation(shortPath, workspaceName) {
   return shortPath.startsWith("../") ? shortPath.slice(3) : `${workspaceName}/${shortPath}`;
 }
 
+// A copy that shares the file's blocks on Linux where the file system can
+// (Btrfs, XFS), and a plain one elsewhere: Node.js 24.21.0 has no clone on macOS
+// (libuv 1.52.1, src/unix/fs.c, `uv__fs_copyfile`).
+function copyFile(from, to) {
+  fs.copyFileSync(from, to, fs.constants.COPYFILE_FICLONE);
+}
+
 function copyWritable(from, to) {
   fs.mkdirSync(path.dirname(to), {recursive: true});
-  fs.copyFileSync(from, to);
+  copyFile(from, to);
   fs.chmodSync(to, fs.statSync(from).mode & 0o111 ? 0o755 : 0o644);
 }
 
@@ -103,9 +129,51 @@ function copyWritable(from, to) {
 const LOCKFILE = "yarn.lock";
 
 // Whether a project path is, or is under, something named yarn.lock: Yarn
-// checks only that the name exists, so a directory of that name counts too.
+// checks only that the name exists, so a directory of that name counts too, and
+// a file system may find it in any case.
 function namesLockfile(relative) {
-  return relative.split("/").includes(LOCKFILE);
+  return relative.toLowerCase().split("/").includes(LOCKFILE);
+}
+
+// What the disk knows a directory by, under whatever spelling.
+function identity(directory) {
+  const {dev, ino} = fs.statSync(directory, {bigint: true});
+  return `${dev}:${ino}`;
+}
+
+// Refuses a project path inside a directory that is not its to write in.
+// `directories` has each that is an extra input, by identity.
+function refuseInside(project, relative, directories) {
+  let above = path.dirname(path.join(project, relative));
+  while (!fs.existsSync(above)) above = path.dirname(above);
+  if (!fs.statSync(above).isDirectory()) throw new RunError(`${relative} is below ${path.relative(project, above)}, which is a file`);
+  const root = fs.realpathSync(project);
+  if (!`${fs.realpathSync(above)}/`.startsWith(`${root}/`)) throw new RunError(`${relative} leads out of the project`);
+  // In capitals, since a file system that ignores case takes a long s for an s,
+  // whose lower case is itself.
+  if (relative.split("/").some((name) => name.toUpperCase() === "NODE_MODULES")) {
+    throw new RunError(`${relative} is, or is under, a node_modules directory, which holds only what the install put there`);
+  }
+  for (let dir = above; dir !== project; dir = path.dirname(dir)) {
+    const holder = directories.get(identity(dir));
+    if (holder !== undefined) throw new RunError(`${relative} is inside ${holder}, a directory that is an input itself`);
+  }
+}
+
+// Puts an extra input into the project. The rules refuse a path another file
+// has and one under node_modules; what they compare is text, and a file
+// system may take two spellings for one path, so the disk is asked too.
+function addExtra(file, project, relative, directories) {
+  const to = path.join(project, relative);
+  refuseInside(project, relative, directories);
+  if (fs.existsSync(to)) throw new RunError(`${relative} is already in the project, where an extra input would replace it`);
+  try {
+    fs.statSync(file);
+  } catch (e) {
+    throw new RunError(`the extra input for ${relative} cannot be read: ${e.message}`);
+  }
+  copyExtra(file, to, relative);
+  if (fs.statSync(to).isDirectory()) directories.set(identity(to), relative);
 }
 
 // An extra input, file or directory, copied writable to its project path
@@ -115,25 +183,36 @@ function copyExtra(from, to, relative) {
   if (!stat.isDirectory()) return copyWritable(from, to);
   fs.mkdirSync(to, {recursive: true});
   for (const name of fs.readdirSync(from)) {
-    if (name === LOCKFILE) throw new RunError(`${relative}/${name} is a yarn.lock inside an extra input; Yarn would take ${relative} as a project root`);
+    if (namesLockfile(name)) throw new RunError(`${relative}/${name} is a yarn.lock inside an extra input; Yarn would take ${relative} as a project root`);
     copyExtra(path.join(from, name), path.join(to, name), `${relative}/${name}`);
   }
 }
 
 const STORE = "node_modules/.store/";
 
+// The store an installed package at `at` is in: what is left of its path
+// without its own place there.
+function storeOf({relative}, at) {
+  const within = `/${relative.slice(STORE.length)}`;
+  if (!at.endsWith(within)) throw new RunError(`${relative} is at ${at}, which is not its place in a store`);
+  if (fs.lstatSync(at, {throwIfNoEntry: false}) === undefined) throw new RunError(`${relative} is not in the store: there is no ${at}`);
+  return at.slice(0, -within.length);
+}
+
 // The project root in scratch space. `entries` is the workspace target's
 // listing, `manifests` every workspace's package.json and `extras` the rule's
-// extra inputs, each by its project path; `store` the install's store
-// directory, or null when it installed nothing. The store is linked when the
-// listing names installed packages, each of which must be in it.
-function buildProject({project, entries, manifests, lockfile, store, extras, locate, mode, workspaceName}) {
+// extra inputs, each by its project path. The store, the install's directory of
+// installed packages, is linked when the listing names one, and is where the
+// listing's are; each must be in it. `lockfile` is null for a tool that is not
+// Yarn (../declarations/declarations.js).
+function buildProject({project, entries, manifests, lockfile, extras, locate, mode, workspaceName}) {
+  const placeOf = (entry) => (mode === "action" ? locate(entry.execPath) : locate(rlocation(entry.shortPath, workspaceName)));
   fs.mkdirSync(project, {recursive: true});
   const manifestPaths = new Map(manifests.map(([relative, file]) => [relative, locate(file)]));
   for (const [relative, file] of manifestPaths) copyWritable(file, path.join(project, relative));
-  copyWritable(lockfile, path.join(project, "yarn.lock"));
+  if (lockfile !== null) copyWritable(lockfile, path.join(project, LOCKFILE));
   fs.mkdirSync(path.join(project, "node_modules"), {recursive: true});
-  let reachesStore = false;
+  let store = null;
   for (const entry of entries) {
     // The install refuses a yarn.lock among `sources`: at the root one
     // would replace the lockfile the install laid the tree out from, which
@@ -146,17 +225,12 @@ function buildProject({project, entries, manifests, lockfile, store, extras, loc
       if (entry.kind !== "store" || !entry.relative.startsWith(STORE)) {
         throw new RunError(`${entry.relative} is a ${entry.kind} in the store, or a store entry outside it`);
       }
-      if (store === null) throw new RunError(`the workspace reaches installed packages, but the install gave no node_modules/.store (${entry.relative})`);
-      const inStore = path.join(store, entry.relative.slice(STORE.length));
-      try {
-        fs.lstatSync(inStore);
-      } catch {
-        throw new RunError(`${entry.relative} is not in the store at ${store}`);
-      }
-      reachesStore = true;
+      const holds = storeOf(entry, placeOf(entry));
+      if (store !== null && holds !== store) throw new RunError(`${entry.relative} is in the store at ${holds}, and others are in ${store}`);
+      store = holds;
       continue;
     }
-    const at = mode === "action" ? locate(entry.execPath) : locate(rlocation(entry.shortPath, workspaceName));
+    const at = placeOf(entry);
     const to = path.join(project, entry.relative);
     if (entry.kind === "link") {
       fs.mkdirSync(path.dirname(to), {recursive: true});
@@ -175,13 +249,24 @@ function buildProject({project, entries, manifests, lockfile, store, extras, loc
       throw new RunError(`${entry.relative} is a ${entry.kind}, which a workspace's target does not hold outside node_modules/.store`);
     }
   }
-  if (reachesStore) fs.symlinkSync(store, path.join(project, "node_modules", ".store"));
+  if (store !== null) fs.symlinkSync(store, path.join(project, "node_modules", ".store"));
+  const directories = new Map();
   for (const [relative, file] of extras) {
     if (namesLockfile(relative)) throw new RunError(`${relative} is a yarn.lock, or under a directory of that name, among the extra inputs`);
-    copyExtra(file, path.join(project, relative), relative);
+    addExtra(file, project, relative, directories);
   }
+  return directories;
 }
 
+// Refuses an output that is there before the script runs, under whatever
+// spelling, which would be taken for what the script wrote, and one inside a
+// directory of refuseInside's.
+function checkOutputs(project, outputs, directories) {
+  for (const [relative] of outputs) {
+    if (fs.existsSync(path.join(project, relative))) throw new RunError(`${relative} is already in the project before the script runs, so it cannot be an output`);
+    refuseInside(project, relative, directories);
+  }
+}
 
 // Yarn's configuration file name for the run: drawn afresh, so that no file
 // above the scratch directory or in a home directory can carry it.
@@ -239,6 +324,22 @@ function runEnvironment({scratch, rcName, statePath, ci, env, mode, testProtocol
   return {...env, ...fixed};
 }
 
+// A path of the project by the names the disk has for its parts. A link the
+// script made is not followed: a path through one is a path of its own.
+function diskName(project, relative) {
+  let directory = project;
+  return relative.split("/").map((name) => {
+    const names = fs.readdirSync(directory);
+    const same = (other) => {
+      const [a, b] = [name, other].map((n) => fs.lstatSync(path.join(directory, n), {bigint: true}));
+      return a.dev === b.dev && a.ino === b.ino;
+    };
+    const found = names.includes(name) ? name : names.find(same) ?? name;
+    directory = path.join(directory, found);
+    return found;
+  }).join("/");
+}
+
 // Copies each declared output out of the project, keeping modes, and refuses
 // a missing output, one of the wrong kind, and a link anywhere in one, which
 // would dangle once scratch is gone.
@@ -254,11 +355,12 @@ function copyOutputs(project, outputs, locate) {
         fs.mkdirSync(path.join(to, name), {recursive: true});
         copyTree(source, path.join(to, name), here);
       } else if (stat.isFile()) {
-        fs.copyFileSync(source, path.join(to, name));
+        copyFile(source, path.join(to, name));
         fs.chmodSync(path.join(to, name), stat.mode & 0o777);
       } else errors.push(`${here} is neither a file nor a directory`);
     }
   };
+  const names = [];
   for (const [relative, destination, kind] of outputs) {
     const source = path.join(project, relative);
     let stat;
@@ -268,13 +370,23 @@ function copyOutputs(project, outputs, locate) {
       errors.push(`the script did not write ${relative}`);
       continue;
     }
+    if (stat.isSymbolicLink()) {
+      errors.push(`${relative} is a symbolic link; an output may not be one`);
+      continue;
+    }
+    const name = diskName(project, relative);
+    const other = names.find(([taken]) => `${taken}/`.startsWith(`${name}/`) || `${name}/`.startsWith(`${taken}/`));
+    if (other !== undefined) {
+      errors.push(`${other[1]} and ${relative} are one path to this file system, or one inside the other, so they cannot both be outputs`);
+      continue;
+    }
+    names.push([name, relative]);
     const to = locate(destination);
-    if (stat.isSymbolicLink()) errors.push(`${relative} is a symbolic link; an output may not be one`);
-    else if (kind === "file") {
+    if (kind === "file") {
       if (!stat.isFile()) errors.push(`${relative} is declared in \`outs\` but is not a file`);
       else {
         fs.mkdirSync(path.dirname(to), {recursive: true});
-        fs.copyFileSync(source, to);
+        copyFile(source, to);
         fs.chmodSync(to, stat.mode & 0o777);
       }
     } else if (!stat.isDirectory()) errors.push(`${relative} is declared in \`out_dirs\` but is not a directory`);
@@ -326,17 +438,17 @@ function run(config, extraArgs) {
   try {
     const project = path.join(scratch, "project");
     const entries = readListing(fs.readFileSync(locate(config.listing), "utf8"), config.prefix);
-    buildProject({
+    const directories = buildProject({
       project,
       entries,
       manifests: config.manifests,
       lockfile,
-      store: config.store === null ? null : locate(config.store),
       extras: config.extras.map(([relative, file]) => [relative, locate(file)]),
       locate,
       mode,
       workspaceName: config.workspaceName,
     });
+    checkOutputs(project, config.outputs, directories);
     // Not written here: Yarn writes it, if a script runs `yarn`.
     const statePath = path.join(scratch, "install-state.gz");
 
@@ -391,4 +503,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = {buildProject, copyOutputs, homeSettings, readConfig, readListing, rlocation, run, runEnvironment, RunError};
+module.exports = {buildProject, checkOutputs, copyExtra, copyOutputs, copyWritable, homeSettings, readArguments, readConfig, readListing, removeTree, rlocation, run, runEnvironment, RunError, storeOf};

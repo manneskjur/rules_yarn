@@ -1,4 +1,4 @@
-load("@parkrevil_rules_yarn//yarn:defs.bzl", "yarn_production_archive", "yarn_run_test")
+load("@parkrevil_rules_yarn//yarn:defs.bzl", "yarn_declarations", "yarn_production_archive", "yarn_run_test")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load(":production.bzl", "production_manifest")
 load(":provider_root.bzl", "provider_root")
@@ -138,6 +138,7 @@ filegroup(
     name = "sources",
     srcs = [
         "check.ts",
+        "embedded.js",
         "package.json",
         "root.json",
         "tsconfig.json",
@@ -258,4 +259,29 @@ yarn_production_archive(
     }),
     manifests = {":production_manifest_input": "package.json"},
     yarn = "@yarn",
+)
+
+# Another workspace's build output, at a path of this rule's choosing.
+yarn_run_test(
+    name = "embedded_test",
+    size = "small",
+    placed = {"//packages/app:build": "embedded/app"},
+    script = "embedded",
+    workspace = "@npm//:workspace",
+)
+
+# One workspace's declarations, and another's compiled from them.
+yarn_declarations(
+    name = "lib_declarations",
+    srcs = ["packages/lib/x.ts"],
+    tsconfig = "tsconfig.json",
+    workspace = "@npm//:packages/lib/workspace",
+)
+
+yarn_declarations(
+    name = "root_declarations",
+    srcs = ["check.ts"],
+    tsconfig = "tsconfig.json",
+    workspace = "@npm//:workspace",
+    deps = [":lib_declarations"],
 )
