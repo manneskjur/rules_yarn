@@ -7,6 +7,7 @@ exports_files([
     ".yarnrc.yml",
     "package.json",
     "patches/is-number.patch",
+    "tsconfig.json",
     "yarn.lock",
     "yarn_pins.json",
 ])
@@ -132,8 +133,8 @@ sh_test(
 # The project's own files, which the install copies beside the installed tree
 # to create the links between workspaces and to link: directories. The install
 # repository's name is not stable, so the target has to be public. A glob does
-# not cross into packages/app, which is a package of its own, since it runs its
-# scripts; its files come from its own target.
+# not cross into packages/app or packages/lib, which are packages of their own,
+# since they run their scripts; their files come from their own targets.
 filegroup(
     name = "sources",
     srcs = [
@@ -143,10 +144,8 @@ filegroup(
         "root.json",
         "tsconfig.json",
         "//packages/app:files",
-    ] + glob([
-        "packages/**",
-        "vendor/**",
-    ]),
+        "//packages/lib:files",
+    ] + glob(["vendor/**"]),
     visibility = ["//visibility:public"],
 )
 
@@ -157,6 +156,15 @@ yarn_run_test(
     name = "typecheck_test",
     size = "small",
     script = "typecheck",
+    workspace = "@npm//:workspace",
+)
+
+# A root script that needs every workspace of the project, not only lib, which
+# the root depends on.
+yarn_run_test(
+    name = "every_workspace_test",
+    size = "small",
+    script = "every-workspace",
     workspace = "@npm//:workspace",
 )
 
@@ -270,18 +278,11 @@ yarn_run_test(
     workspace = "@npm//:workspace",
 )
 
-# One workspace's declarations, and another's compiled from them.
-yarn_declarations(
-    name = "lib_declarations",
-    srcs = ["packages/lib/x.ts"],
-    tsconfig = "tsconfig.json",
-    workspace = "@npm//:packages/lib/workspace",
-)
-
+# This workspace's declarations, compiled from those of packages/lib.
 yarn_declarations(
     name = "root_declarations",
     srcs = ["check.ts"],
     tsconfig = "tsconfig.json",
     workspace = "@npm//:workspace",
-    deps = [":lib_declarations"],
+    deps = ["//packages/lib:declarations"],
 )

@@ -14,10 +14,12 @@ filegroup(
     visibility = ["//:__pkg__"],
 )
 
-# The workspace's `test` script, through Yarn, as a test.
+# The workspace's `test` script, through Yarn, as a test. It needs no workspace
+# but those its own reaches, so a change to another does not run it again.
 yarn_run_test(
     name = "test",
     size = "small",
+    reached_workspaces_only = True,
     script = "test",
     workspace = "@npm//:packages/app/workspace",
 )

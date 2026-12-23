@@ -133,7 +133,7 @@ function environment(scratch, own) {
     fs.renameSync(path.join(scratch, "project/.yarn/install-state.gz"), env.YARN_INSTALL_STATE_PATH);
     fs.writeFileSync(path.join(env.HOME, ".yarnrc.yml"), "injectEnvironmentFiles: []\n");
   } else {
-    fs.writeFileSync(path.join(env.HOME, ".yarnrc.yml"), driver.homeSettings(PLUGIN));
+    fs.writeFileSync(path.join(env.HOME, ".yarnrc.yml"), driver.homeSettings(PLUGIN, null));
   }
   return env;
 }
@@ -523,4 +523,77 @@ test("Yarn cannot install while the run plugin is loaded: in a run's tree, it re
     assert.match(result.stdout, /rules_yarn's run plugin is loaded, so Yarn cannot install here/);
     assert.doesNotMatch(result.stdout, /Resolution step/);
   }
+});
+
+// Yarn 4.18.0's commands that look for workspaces through the whole project,
+// and so would pass over those a narrowed run lacks.
+const WHOLE_PROJECT = [
+  ["workspaces", "list"], ["workspaces", "foreach", "-A", "exec", "true"], ["workspaces", "foreach", "-W", "exec", "true"], ["workspaces", "foreach", "-R", "run", "a:b"],
+  ["constraints"], ["constraints", "--fix"], ["constraints", "query", "workspace(X)."], ["constraints", "source"],
+  ["dedupe"], ["dedupe", "--check"], ["info", "-A"], ["npm", "audit", "--all"],
+  ["why", "left"], ["explain", "peer-requirements"], ["version", "check"], ["version", "apply", "--all"], ["version", "patch", "--all", "--deferred"],
+];
+
+test("in a run of the reached workspaces alone, Yarn refuses each command that looks through the whole project, and no other", () => {
+  const {plugin} = setup();
+  const home = fs.mkdtempSync(path.join(plugin.scratch, "home-"));
+  const refusals = path.join(home, "refusals");
+  fs.writeFileSync(path.join(home, ".yarnrc.yml"), driver.homeSettings(PLUGIN, {project: plugin.project, refusals}));
+  const narrowed = {...plugin, env: {...plugin.env, HOME: home}};
+  const refused = /looks for workspaces through the whole project, and this run has only those its own reaches/;
+  for (const args of WHOLE_PROJECT) {
+    const result = yarnIn(narrowed, "packages/w", args);
+    assert.notEqual(result.status, 0, args.join(" "));
+    assert.match(result.stdout, refused, args.join(" "));
+    assert.match(result.stdout, /`reached_workspaces_only`/);
+    assert.match(fs.readFileSync(refusals, "utf8"), new RegExp(`^yarn ${args[0]}`), args.join(" "));
+    fs.rmSync(refusals);
+    assert.doesNotMatch(yarnIn(plugin, "packages/w", args).stdout, refused, args.join(" "));
+  }
+  // Through another command, and from another directory.
+  assert.match(yarnIn(narrowed, "packages/w", ["workspace", "a", "constraints"]).stdout, refused);
+  assert.match(yarnIn(narrowed, "packages/w", ["--cwd", "../..", "constraints"]).stdout, refused);
+  fs.rmSync(refusals);
+  for (const args of [["--version"], ["info"], ["bin"], ["config", "get", "nodeLinker"], ["workspace", "a", "exec", "true"], ["constraints", "--help"], ["rules-yarn-run", "packages/w", "call"]]) {
+    const result = yarnIn(narrowed, "packages/w", args);
+    assert.equal(result.status, 0, `${args.join(" ")}: ${result.stdout}${result.stderr}`);
+  }
+  assert.ok(!fs.existsSync(refusals));
+  // A project the script makes, inside the run's or apart from it, is not the
+  // one that lacks workspaces.
+  for (const made of [fs.mkdtempSync(path.join(plugin.scratch, "made-")), path.join(plugin.project, "packages/w/fixture")]) {
+    fs.mkdirSync(path.join(made, "one"), {recursive: true});
+    fs.writeFileSync(path.join(made, "package.json"), '{"name": "made", "workspaces": ["one"]}');
+    fs.writeFileSync(path.join(made, "one/package.json"), '{"name": "one"}');
+    fs.writeFileSync(path.join(made, "yarn.lock"), "");
+    const own = yarnIn({...narrowed, project: made}, ".", ["workspaces", "list"]);
+    assert.equal(own.status, 0, own.stdout);
+    assert.match(own.stdout, /one$/m);
+    assert.ok(!fs.existsSync(refusals));
+    fs.rmSync(made, {recursive: true});
+  }
+  // A copy of the run's lacks what the run's does, whichever of its two files
+  // the script has changed.
+  for (const changed of ["package.json", "yarn.lock"]) {
+    const copy = path.join(home, `copy-${changed}`);
+    fs.cpSync(plugin.project, copy, {recursive: true, verbatimSymlinks: true, filter: (from) => path.basename(from) !== "node_modules"});
+    fs.appendFileSync(path.join(copy, changed), "\n");
+    assert.match(yarnIn({...narrowed, project: copy}, ".", ["workspaces", "list"]).stdout, refused, changed);
+    fs.rmSync(refusals);
+  }
+  // The run's own, named in another letter case, where that names it.
+  const upper = path.join(path.dirname(plugin.project), path.basename(plugin.project).toUpperCase());
+  if (fs.existsSync(upper)) {
+    assert.match(yarnIn(narrowed, ".", ["--cwd", upper, "constraints"]).stdout, refused);
+    fs.rmSync(refusals);
+  }
+  // The run's own, named through a link.
+  const link = path.join(home, "link");
+  fs.symlinkSync(plugin.project, link);
+  assert.match(yarnIn(narrowed, ".", ["--cwd", link, "constraints"]).stdout, refused);
+  // A tool that starts Yarn with another home folder leaves the plugin behind.
+  const elsewhere = {...narrowed, env: {...narrowed.env, HOME: fs.mkdtempSync(path.join(plugin.scratch, "home-"))}};
+  const listed = yarnIn(elsewhere, "packages/w", ["workspaces", "list"]);
+  assert.equal(listed.status, 0, listed.stdout);
+  assert.match(listed.stdout, /packages\/w$/m);
 });

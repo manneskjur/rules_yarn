@@ -229,7 +229,7 @@ fs.writeFileSync(${JSON.stringify(seen)}, JSON.stringify({
   const config = {
     mode, workspace: "packages/a", script: "s", args: ["x", "y z"], env: {}, ci: true, yarn, lockfile: tree.lockfile,
     plugin: PLUGIN, yarnrc, manifests: tree.manifests, listing, prefix: tree.prefix,
-    extras: [], outputs: [], workspaceName: "_main", testProtocol: mode === "test" ? PASSED : [], ...extra,
+    extras: [], outputs: [], workspaceName: "_main", reachedWorkspacesOnly: false, testProtocol: mode === "test" ? PASSED : [], ...extra,
   };
   assert.equal(driver.run(config, extraArgs), 0);
   return JSON.parse(fs.readFileSync(seen, "utf8"));
@@ -240,6 +240,15 @@ test("the project root holds only what the checkout has, and Yarn reads the run'
   assert.deepEqual(seen.root, ["node_modules", "package.json", "packages", "yarn.lock"]);
   // The run plugin by its absolute path, and no environment files.
   assert.deepEqual(JSON.parse(seen.homeRc), {injectEnvironmentFiles: [], plugins: [{path: PLUGIN}]});
+  const narrowed = fakeRun("action", {reachedWorkspacesOnly: true});
+  const reached = JSON.parse(narrowed.homeRc).rulesYarnReachedWorkspacesOnly;
+  assert.deepEqual(reached, {project: path.join(path.dirname(narrowed.env.HOME), "project"), refusals: path.join(path.dirname(narrowed.env.HOME), "refused-commands")});
+  assert.throws(() => fakeRun("action", {reachedWorkspacesOnly: undefined}), /does not say whether/);
+  // A refusal the script's own status hides: the run fails all the same.
+  const hiding = path.join(tmp("hiding"), "yarn.js");
+  fs.writeFileSync(hiding, `const rc = JSON.parse(require("fs").readFileSync(process.env.HOME + "/.yarnrc.yml", "utf8"));
+require("fs").writeFileSync(rc.rulesYarnReachedWorkspacesOnly.refusals, "yarn constraints\\n");`);
+  assert.throws(() => fakeRun("action", {reachedWorkspacesOnly: true, yarn: hiding}), /the script exited with status 0 though Yarn refused `yarn constraints`/);
   assert.ok(path.isAbsolute(PLUGIN));
   // The carried settings are one directory above the project, in scratch space.
   assert.ok(seen.scratch.includes(seen.env.YARN_RC_FILENAME), seen.scratch.join(", "));

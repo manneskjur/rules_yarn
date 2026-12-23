@@ -29,8 +29,9 @@ def _yarn_declarations_impl(ctx):
             if not anywhere and owner(relative, lookup) != workspace:
                 errors.append("`{}` holds {}, which is in workspace {}, not in {}".format(attribute, relative, owner(relative, lookup), workspace))
                 continue
-            if relative in info.manifests:
-                # A workspace's own is always there, projected.
+            if relative in info.all_manifests:
+                # A workspace's own is always there, projected. Another's may be
+                # that of one this workspace does not reach.
                 given_manifests.setdefault(relative, (attribute, file))
                 continue
             if relative in taken:

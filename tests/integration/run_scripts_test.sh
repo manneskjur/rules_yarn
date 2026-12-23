@@ -58,6 +58,7 @@ cat >"$a/package.json" <<'JSON'
     "resolve": "node resolve.js > resolve.txt",
     "build": "node build.js",
     "other": "yarn workspace c run hello > other.txt && (yarn workspace c run uses-file >> other.txt 2>&1 || echo 'uses-file failed' >> other.txt) && yarn workspaces list --json >> other.txt",
+    "unreached": "yarn workspace c run hello",
     "host": "node host.js > host.txt",
     "host-check": "node host.js check",
     "fail": "echo failing-output && exit 3",
@@ -268,6 +269,8 @@ yarn_run(name = "resolve", outs = ["resolve.txt"], script = "resolve", workspace
 yarn_run(name = "build", outs = ["gen.txt"], out_dirs = ["out"], script = "build", workspace = W)
 
 yarn_run(name = "other", outs = ["other.txt"], script = "other", workspace = W)
+
+yarn_run_test(name = "other_unreached_test", reached_workspaces_only = True, script = "unreached", tags = ["manual"], workspace = W)
 
 yarn_run(name = "host", outs = ["host.txt"], script = "host", workspace = W)
 
@@ -508,6 +511,11 @@ b build //proj/packages/a:other >"$work/build.log" 2>&1 \
   && grep -qF '"location":"packages/a"' <<<"$other" && grep -qF '"location":"packages/b"' <<<"$other" \
   && grep -qF '"location":"packages/c"' <<<"$other" && grep -qF '"location":"."' <<<"$other"
 record $? "Another workspace through Yarn: a script of a workspace not reached runs, one needing its absent files fails, and the list names every workspace"
+
+! b test //proj/packages/a:other_unreached_test >"$work/build.log" 2>&1 \
+  && grep -q 'orkspace.*c.*not found' "$testlogs/proj/packages/a/other_unreached_test/test.log" \
+  && ! grep -q 'hello from c' "$testlogs/proj/packages/a/other_unreached_test/test.log"
+record $? "Another workspace through Yarn: with reached_workspaces_only, Yarn finds no workspace the run does not reach"
 
 b build //proj:root_out >"$work/build.log" 2>&1 && [ "$(out root-out.txt)" = "scenario at the root" ]
 record $? "Root script: a rule in the root's package runs the root's script"
