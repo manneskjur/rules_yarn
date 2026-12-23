@@ -9,8 +9,10 @@
 // network gate. Only the settings below are carried. Another setting that
 // changes what the lockfile records makes the immutable install fail; one
 // whose effect the lockfile does not record is not reproduced, and is not
-// detected. The settings below control the locked layout and how much work
-// Yarn can perform in parallel.
+// detected — which is why SHAPING, the ones that shape a locked install, are
+// carried exactly. LIMITS say how much Yarn does at once. They change no
+// result, but a host with little memory needs them: Yarn starts as many workers
+// as the host has processors, and the host may kill it.
 //
 // Nothing here interprets those settings. `carriedFiles` keeps the document as
 // Yarn parsed it (syml.js) and removes every top-level setting but the carried
@@ -22,21 +24,17 @@
 // written is read back with the same parser and must equal what was kept, or
 // the file is refused.
 //
-// A carried setting that depends on the environment is refused: Yarn replaces
+// A shaping setting that depends on the environment is refused, and a limit
+// that does is left out: Yarn replaces
 // `${NAME}` in a setting's strings from its environment
 // (miscUtils.replaceEnvVariables), and the install does not share the
 // developer's.
 
 const {parseSyml} = require("./syml.js");
 
-const CARRIED = [
-  "packageExtensions",
-  "enableTransparentWorkspaces",
-  "defaultProtocol",
-  "compressionLevel",
-  "pnpmInstallConcurrency",
-  "taskPoolConcurrency",
-];
+const SHAPING = ["packageExtensions", "enableTransparentWorkspaces", "defaultProtocol", "compressionLevel"];
+const LIMITS = ["pnpmInstallConcurrency", "taskPoolConcurrency"];
+const CARRIED = [...SHAPING, ...LIMITS];
 
 function isObject(data) {
   return typeof data === "object" && data !== null && !Array.isArray(data);
@@ -46,12 +44,12 @@ function own(target, key, value) {
   Object.defineProperty(target, key, {value, enumerable: true, writable: true, configurable: true});
 }
 
-// The carried settings of a mapping, in their original order.
-function carriedOf(settings) {
+// The settings of a mapping that `carried` names, in their original order.
+function carriedOf(settings, carried) {
   if (!isObject(settings)) return settings;
   const out = {};
   for (const key of Object.keys(settings)) {
-    if (CARRIED.includes(key)) own(out, key, settings[key]);
+    if (carried(key, settings[key])) own(out, key, settings[key]);
   }
   return out;
 }
@@ -69,14 +67,14 @@ function isConflictMarker(data) {
 // (configUtils.normalizeValue), so the carried settings are taken from there
 // and the marker kept around them; a `value` that is not a mapping is kept as
 // it is.
-function carriedDocument(document) {
-  if (!isConflictMarker(document)) return carriedOf(document);
+function carriedDocument(document, carried = (key) => CARRIED.includes(key)) {
+  if (!isConflictMarker(document)) return carriedOf(document, carried);
   const out = {};
   own(out, "onConflict", document.onConflict);
   if (Object.hasOwn(document, "value")) {
-    own(out, "value", carriedOf(document.value));
+    own(out, "value", carriedOf(document.value, carried));
   } else {
-    for (const [key, value] of Object.entries(carriedOf(document))) own(out, key, value);
+    for (const [key, value] of Object.entries(carriedOf(document, carried))) own(out, key, value);
   }
   return out;
 }
@@ -109,7 +107,7 @@ function write(document, yaml) {
   return out;
 }
 
-// The two files carrying the project's settings:
+// The files carrying the project's settings:
 //
 // - `alone`: the carried part of the project's document in its own shape, for
 //   Yarn to read on its own, which tells whether Yarn accepts it and what it
@@ -119,20 +117,31 @@ function write(document, yaml) {
 //   mapping gives Yarn no settings when Yarn accepts it at all, and kept here
 //   it would not be a mapping where the install's own file is one — Yarn,
 //   resolving the two, would then drop the install's settings too
-//   (`resolveValueAt` takes a type change as a reset) — so it is left out.
+//   (`resolveValueAt` takes a type change as a reset) — so it is left out;
+// - `shaping`: `layered` without the limits, for the actions that run Yarn on
+//   what was installed: a limit is of the host that installs, and a change to
+//   one would run every such action again;
 //
-// The driver has Yarn read both and requires Yarn to accept the first and to
+// and `notices`, what to tell of each limit left out.
+//
+// The driver has Yarn read the first two and requires Yarn to accept the first and to
 // report the same carried settings from each.
 function carriedFiles(text, yaml) {
-  const kept = carriedDocument(parseSyml(text, yaml, ".yarnrc.yml"));
+  const document = parseSyml(text, yaml, ".yarnrc.yml");
+  const kept = carriedDocument(document, (key, value) => SHAPING.includes(key) || (LIMITS.includes(key) && !dependsOnEnvironment(value)));
   const settings = isConflictMarker(kept) && Object.hasOwn(kept, "value") ? kept.value : kept;
-  for (const key of CARRIED) {
+  for (const key of SHAPING) {
     if (isObject(settings) && Object.hasOwn(settings, key) && dependsOnEnvironment(settings[key])) {
       throw new Error(`.yarnrc.yml sets ${key} from an environment variable; the install runs Yarn without the developer's environment, so that setting cannot be carried`);
     }
   }
   const layered = isConflictMarker(kept) && Object.hasOwn(kept, "value") && !isObject(kept.value) ? {} : kept;
-  return {alone: write(kept, yaml), layered: write(layered, yaml)};
+  const shaping = carriedDocument(layered, (key) => SHAPING.includes(key));
+  const all = carriedDocument(document);
+  const given = isConflictMarker(all) && Object.hasOwn(all, "value") ? all.value : all;
+  const notices = LIMITS.filter((key) => isObject(given) && Object.hasOwn(given, key) && dependsOnEnvironment(given[key]))
+    .map((key) => `.yarnrc.yml sets ${key} from an environment variable, which the install does not have, so Yarn runs with its default for ${key}; to limit it, write the value there`);
+  return {alone: write(kept, yaml), layered: write(layered, yaml), shaping: write(shaping, yaml), notices};
 }
 
 module.exports = {carriedFiles, carriedDocument, CARRIED};

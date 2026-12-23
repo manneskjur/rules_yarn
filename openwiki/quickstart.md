@@ -3,10 +3,11 @@ type: quickstart
 title: Quickstart
 description: What rules_yarn is and is not, and which page answers each common task — depending on it, adding a Yarn version, changing the launcher, running the tests, cutting a release, following the contributor workflow.
 tags: [quickstart, navigation, bazel, yarn]
-verified:
-  - by: openwiki/0.11.0
-    at: 2026-12-23T15:38:49.484Z
 sources:
+  - id: openwiki-source-a4bd6b79c62e34a3dbb09576
+    resource: repo://.bazelignore
+  - id: openwiki-source-164e2da859b5277df81c7d94
+    resource: repo://.github/workflows/ci.yml
   - id: openwiki-source-8037e2358a2c4f9b2c722a11
     resource: repo://AGENTS.md
   - id: openwiki-source-9166404a3cbd4408b80101ce
@@ -19,11 +20,14 @@ sources:
     resource: repo://README.md
   - id: openwiki-source-044df30840b4f85a8f7d705c
     resource: repo://yarn/defs.bzl
-  - id: openwiki-source-d9081795909674dafc7044aa
-    resource: repo://yarn/private/yarn_binary.bzl
+  - id: openwiki-source-e8d8326f8a04a478f4895424
+    resource: repo://yarn/private/extensions.bzl
   - id: openwiki-source-c20b05d8b903795173b9a3b2
     resource: repo://yarn/private/yarn_binary.sh.tpl
-generated: { by: "claude-code", at: "2026-11-19T18:41:03.606Z" }
+generated: { by: "claude-code", at: "2026-12-23T16:04:19.307Z" }
+verified:
+  - by: openwiki/0.11.0
+    at: 2026-12-23T17:43:20.770Z
 ---
 
 # Quickstart
@@ -31,19 +35,25 @@ generated: { by: "claude-code", at: "2026-11-19T18:41:03.606Z" }
 `rules_yarn` delivers one exact Yarn version to a Bazel workspace and runs it
 with a Bazel-managed Node.js runtime, so nobody needs Node.js, Yarn or Corepack
 installed. It also installs a Yarn project's locked dependencies as Bazel
-artifacts, every registry package fetched by Bazel with a pinned integrity. Linux and macOS are supported; the launcher is a Bash script and the
+artifacts, every registry package fetched by Bazel with a pinned integrity, and
+runs the project's own package scripts over them. Linux and macOS are supported; the launcher is a Bash script and the
 shell toolchain points at Bash on both, so Windows would need work the ruleset
 does not do.
 
-The two halves make different promises. `yarn_binary` runs the Yarn CLI and
+The parts make different promises. `yarn_binary` runs the Yarn CLI and
 nothing more: a command run through it gets no caching, sandboxing or
 dependency-installation guarantees from Bazel. `yarn.install` is the part with
 guarantees — integrity-checked fetching through Bazel's downloader, exactly the
 lockfile's versions, an offline layout isolated from the host, no dependency
 build scripts, one artifact per package, and a target per direct dependency,
 such as `@npm//:node_modules/react`, holding only what that dependency needs.
-Running the project's own scripts and builds as Bazel actions is not provided
-yet.
+
+`yarn_run` and `yarn_run_test` run a workspace's own `package.json` scripts as
+Bazel actions and tests over what an install laid out. An install can also give
+a workspace's production dependencies, as data or as one archive per platform,
+give the project in Yarn's hoisted layout, load the project's Yarn plugins, and
+build named native modules on Linux. Each of these is off until the install
+asks for it.
 
 ## Task routing
 
@@ -51,6 +61,8 @@ yet.
 | --- | --- |
 | depend on the ruleset and declare a Yarn target | [Public API surface](concepts/public-api-surface.md) |
 | install a project's dependencies, or understand how that works | [Installing a project's dependencies](architecture/dependency-installation.md) |
+| run a workspace's package scripts | [Launcher and execution model](architecture/launcher-execution.md#running-package-scripts) |
+| get a production closure, an archive or a hoisted tree | [Installing a project's dependencies](architecture/dependency-installation.md#production-closures) |
 | understand how a version string becomes `@yarn` | [Yarn distribution pipeline](architecture/distribution-pipeline.md) |
 | add or change a supported Yarn version | [Version pinning and lockfiles](operations/version-pinning.md) |
 | change how Yarn is launched, or debug a run | [Launcher and execution model](architecture/launcher-execution.md) |

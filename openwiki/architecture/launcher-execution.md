@@ -1,35 +1,37 @@
 ---
 type: architecture
 title: Launcher and execution model
-description: How the yarn_binary rule resolves toolchains, expands a shell launcher, finds Node.js and the Yarn entry point through runfiles, and controls the working directory and environment Yarn runs under.
+description: How the yarn_binary rule resolves toolchains, expands a shell launcher, finds Node.js and the Yarn entry point through runfiles, and controls the working directory and environment Yarn runs under, and how yarn_run and yarn_run_test run a package script.
 tags: [rule, toolchain, runfiles, launcher, bazel-run]
-verified:
-  - by: openwiki/0.11.0
-    at: 2026-12-23T15:38:49.484Z
 sources:
-  - id: openwiki-source-23775c3de52f3ab95a13cb8b
-    resource: repo://README.md
   - id: openwiki-source-8a52f3cc97aa21919ea82129
     resource: repo://tests/launcher/launcher_test.sh
   - id: openwiki-source-fcdc68f3e44110f07c155369
     resource: repo://tests/launcher/testdata/yarn_path_project/.yarnrc.yml
   - id: openwiki-source-d066155d67929b81ea0f151f
     resource: repo://tests/launcher/yarn_cli_test.sh
-  - id: openwiki-source-7d7229657c986494ef010b00
-    resource: repo://yarn/private/declarations/declarations.bzl
-  - id: openwiki-source-9e17469963fc6c925c87da06
-    resource: repo://yarn/private/declarations/declarations.js
-  - id: openwiki-source-fb86be238b014b1623c55de4
-    resource: repo://yarn/private/declarations/manifest.js
+  - id: openwiki-source-8c5a4ac6ba56a45c4b4050fd
+    resource: repo://tests/run/driver_test.js
+  - id: openwiki-source-eb3dcfac0b874f311a6353ac
+    resource: repo://tests/yarn_binary/yarn_binary_tests.bzl
+  - id: openwiki-source-f25531ccc0e0de3ac109650a
+    resource: repo://yarn/private/install/pin_entry.bzl
+  - id: openwiki-source-65e4c1ca2c8f7cc751e096c7
+    resource: repo://yarn/private/install/pin_repository.bzl
   - id: openwiki-source-54e97e2384da1dd9104dfb0e
     resource: repo://yarn/private/run/driver.js
+  - id: openwiki-source-53f43c678872a0db985db4a0
+    resource: repo://yarn/private/run/plugin.cjs
   - id: openwiki-source-16100a98bebfcff7ed1223f3
     resource: repo://yarn/private/run/run.bzl
   - id: openwiki-source-d9081795909674dafc7044aa
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-c20b05d8b903795173b9a3b2
     resource: repo://yarn/private/yarn_binary.sh.tpl
-generated: { by: "claude-code", at: "2026-12-23T15:38:49.484Z" }
+generated: { by: "claude-code", at: "2026-12-23T16:04:19.307Z" }
+verified:
+  - by: openwiki/0.11.0
+    at: 2026-12-23T16:04:19.307Z
 ---
 
 # Launcher and execution model
@@ -90,7 +92,10 @@ locates the runfiles library through a directory, a manifest, or a sibling
 It then resolves both paths with `rlocation` and fails with a specific message
 if either lookup comes back empty, rather than letting Node.js report a missing
 file. Because `rlocation` can return a path relative to the current directory,
-both results are made absolute before anything changes directories.
+both results are made absolute before anything changes directories. So are
+`RUNFILES_DIR` and `RUNFILES_MANIFEST_FILE`, which the launcher exports for an
+entry point that finds its own files in the runfiles, as an install's pin
+target does.
 
 Two environment variables are exported unconditionally, overriding whatever the
 caller set: `YARN_IGNORE_PATH=1`, so a project's `yarnPath` setting cannot
@@ -106,11 +111,39 @@ streams are the target's.
 
 ## Running package scripts
 
-`yarn_run` and `yarn_run_test` use the launcher to run package scripts with the workspace artifact layout and the declared inputs. `srcs` and `data` put an input at its own path in the project; `placed` puts a target's one file or directory at a path the rule names, from any package or repository. A path another input has, or one under `node_modules`, is refused at analysis, with names that differ only in the case of ASCII letters taken for one, and the driver refuses one the file system takes for a path already there, one inside a directory that is another input or a `node_modules`, or one that leads out of the project. Use `yarn_binary` for interactive commands that need a writable checkout.
+`yarn_run` runs one script of a workspace's `package.json` as a build action,
+and `yarn_run_test` runs one as a test. Both take a workspace's target from
+`yarn.install`, which needs `sources`. The test starts through the same
+launcher as `yarn_binary`; the action runs Node.js directly. Both then run the
+same driver, `yarn/private/run/driver.js`.
 
-## Compiling declarations
+The driver builds a project root in scratch space. It holds every workspace's
+`package.json`, the lockfile, writable copies of the files of the workspaces
+the run's workspace reaches, and the links Yarn wrote between them. The only
+link out of it is `node_modules/.store`, which leads to the installed
+packages. The driver then starts the install's Yarn with `rules-yarn-run
+<workspace> <script> <args>`, a command of the ruleset's own Yarn plugin. The
+plugin runs the script through Yarn's script API. It also registers a linker
+that reads the installed tree, so Yarn finds each package without an install
+state. The project's own Yarn plugins are not loaded.
 
-`yarn_declarations` runs no script and no Yarn. Its driver builds the same kind of scratch project, runs the `tsc` of the TypeScript the workspace resolves over a configuration that extends the consumer's, and copies out the declarations of `srcs`. A workspace it depends on is there as its declarations and a `package.json` whose entry points name them, never as sources, so an edit that leaves the declarations as they were compiles no dependent again. TypeScript writes to a directory apart; each output then goes to its place under `out_dir`, with the relative imports and references in it named from there.
+The script's environment is built from nothing. Yarn's own network is off,
+home, temporary and cache folders are in the scratch space, and `CI` is `true`
+unless the target says otherwise. `env` adds variables, but not one the run
+sets itself. A test's script also gets the variables of Bazel's test protocol
+that mean something in the project root.
+
+For `yarn_run`, each declared output is copied out after the script succeeds.
+A missing output, or a symbolic link in one, fails the action. The rule has to
+be in the workspace's own package, so that a declared output's path is its
+path in the project.
+
+Three things are not isolated:
+
+- `PATH` holds the host's `/usr/bin` and `/bin` after Node.js's directory.
+- The network is blocked only where Bazel's execution strategy can block it.
+- The scratch directory's path differs on every run, so an output that records
+  it differs too.
 
 ## Consequences
 
@@ -120,12 +153,18 @@ writes the project directory, its caches, and the network exactly as it would
 outside Bazel, and the rule's own documentation says so.
 
 That is also why the one `yarn_binary` the ruleset itself generates is a tool
-run by hand rather than part of a build: each install's pin repository
-declares `pin`, a `yarn_binary` whose entry point is the pin program, so that
-`bazel run @<name>_pin//:pin` runs it with the selected Yarn beside it, in the
-developer's checkout, with the developer's configuration — what refreshing a
-pin file needs. See [Installing a project's
+run by hand rather than part of a build. Each install's pin repository
+declares `pin`, a `yarn_binary` whose entry point starts the pin program with
+the selected Yarn beside it. `bazel run @<name>_pin//:pin` asks the registry
+with the developer's settings for the checkout, which refreshing a pin file
+needs. It runs Yarn in a scratch directory and writes only the pin file to the
+checkout. See [Installing a project's
 dependencies](dependency-installation.md).
+
+`yarn_run` and `yarn_run_test` make a stronger promise. The project a script
+runs in holds only the files of its workspace's target, the extra inputs the
+rule names, every workspace's `package.json` and the lockfile. What it writes in the scratch space outside its declared
+outputs is discarded.
 
 ## Tests that hold this
 
@@ -141,8 +180,14 @@ Execution tests run the launcher against a probe entry point that echoes what it
 received: argument fidelity for spaces, quotes, globs, semicolons, newlines and
 empty strings; that the forced environment overrides the caller's; exit-status
 propagation; the working-directory rules in both directions; survival of
-relative runfiles paths across the directory change; and a manifest-only
-runfiles lookup. A separate test drives the real Yarn distribution with fake
+relative runfiles paths across the directory change; a manifest-only
+runfiles lookup; and an entry point finding its own resource through a
+relative `RUNFILES_DIR` or `RUNFILES_MANIFEST_FILE`. A separate test drives the real Yarn distribution with fake
 `node`, `yarn` and `corepack` on `PATH` that record any use — the recorded
 marker never appears, the selected version is printed, a project `yarnPath`
 redirect is ignored, and the project files are unchanged.
+
+For package scripts, `tests/run/driver_test.js` covers the scratch project, the
+environment and the copying of outputs, `tests/run/plugin_test.js` compares the
+plugin with what the pinned Yarn does on its own, and
+`tests/integration/run_scripts_test.sh` runs both rules in a consumer.

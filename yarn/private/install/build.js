@@ -90,7 +90,11 @@ const fail = (message) => {
 };
 
 function build(config, scratch) {
-  if (process.platform !== "linux") fail("native Yarn builds require a Linux execution platform");
+  // node-gyp builds for the platform of the Node.js that runs it. The action's
+  // exec group sees to it; a strategy that runs the action elsewhere does not.
+  if (process.platform !== "linux" || process.arch !== config.arch) {
+    fail(`it is for linux-${config.arch}, and node-gyp, which builds for the platform it runs on, was run on ${process.platform}-${process.arch}`);
+  }
 
   // The headers and gyp settings node-gyp builds against: those of the
   // Node.js toolchain the module is for, at <toolchain>/include/node beside

@@ -3,9 +3,6 @@ type: workflow
 title: Development workflow
 description: The rules a change must satisfy, the OpenSpec planning cycle, and the automation that enforces each — pre-commit, the editor guard, the wiki staleness gate, and CI.
 tags: [workflow, agents, openspec, pre-commit, hooks, ci]
-verified:
-  - by: openwiki/0.11.0
-    at: 2026-12-23T08:54:40.747Z
 sources:
   - id: openwiki-source-1fe463fcf07912e5cdbb5a91
     resource: repo://.claude/settings.json
@@ -15,12 +12,16 @@ sources:
     resource: repo://.pre-commit-config.yaml
   - id: openwiki-source-8037e2358a2c4f9b2c722a11
     resource: repo://AGENTS.md
+  - id: openwiki-source-a2371d6362e5db4bc834ad03
+    resource: repo://CLAUDE.md
   - id: openwiki-source-805b0f293ac32600ebf6dbf0
     resource: repo://openspec/changes/archive/2026-10-19-require-completed-tasks/design.md
   - id: openwiki-source-8451e67edb1540b343fed3ed
     resource: repo://openspec/changes/archive/2026-10-20-correct-the-completion-gate-records/design.md
   - id: openwiki-source-38af7bdd34d817fbd3c29077
     resource: repo://openspec/config.yaml
+  - id: openwiki-source-dbc74d28193fcb310b3e1626
+    resource: repo://tests/integration/BUILD.bazel
   - id: openwiki-source-b556aad9e4bffdbb4dc7c367
     resource: repo://tools/hooks/fixtures/failing_tool.sh
   - id: openwiki-source-f62aa9ed7021af1727946d31
@@ -31,7 +32,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-1182253f19cc7fc5a1a4410d
     resource: repo://tools/hooks/protect_generated.sh
-generated: { by: "claude-code", at: "2026-12-23T08:33:35.510Z" }
+generated: { by: "claude-code", at: "2026-12-23T16:04:19.307Z" }
+verified:
+  - by: openwiki/0.11.0
+    at: 2026-12-23T17:43:20.770Z
 ---
 
 # Development workflow
@@ -62,10 +66,6 @@ of recording it as a known limit; applying a rule the change states to
 everything that change touches, with a verdict recorded for each — including
 what is left alone; and regenerating the wiki when the change touches anything
 the claims cite.
-
-Four of the five were added after they were broken. The reviewer clause names
-itself because a commit to this file went in without one, on the argument that
-the file was not code.
 
 ## Planning
 
@@ -121,27 +121,20 @@ variable still got through.
 
 It fails closed. A payload it cannot parse, a tool it needs that is absent, a
 path it cannot resolve — each is a refusal, not a pass, because a guard that
-answers nothing is a guard that permits. A refusal it phrases before it knows
-it has `jq`, or before the payload is read, is hand-written JSON. It needs GNU
-`realpath`, whose `-m` resolves a path that need not exist: it takes whichever
-of `realpath` and `grealpath` accepts that option, since macOS's own does not,
-and without one it refuses, naming Homebrew's `coreutils`.
+answers nothing is a guard that permits. The one refusal it has to phrase
+without `jq` is hand-written JSON.
 
 Paths are judged by what they name rather than how they are spelled: every path
 is resolved twice, following symlinks and not following them, and either
-spelling landing on a generated file is enough. In the second the repository
-is found among the path's ancestors by directory identity, not by name, so
-reaching it through a symlink, as under macOS's `/var`, changes nothing. Case
-is ignored, as macOS's file system ignores it. Bookkeeping is recognised by
+spelling landing on a generated file is enough. Bookkeeping is recognised by
 shape — a dot-named entry at any depth — so a file OpenWiki adds later is
 covered without the guard being edited.
 
 `tools/hooks/protect_generated_test.sh` is the guard's contract written out as
-a table: rows naming every generated path, the neighbouring paths that
-must stay editable, the spellings a path can arrive in, symlink
-constructions built in a throwaway repository, the payloads the guard has
-to answer without a usable path, and a host whose `realpath` lacks `-m`, with
-and without `grealpath`. It is a plain script, not a Bazel target, and
+a table: forty rows naming every generated path, the neighbouring paths that
+must stay editable, the spellings a path can arrive in, two symlink
+constructions built in a throwaway repository, and the payloads the guard has
+to answer without a usable path. It is a plain script, not a Bazel target, and
 CI runs it.
 
 ## The wiki staleness gate
@@ -215,10 +208,11 @@ so bypassing is a stated decision rather than a quiet one.
 
 `AGENTS.md` carries the matching obligation in `## Before commit`: regenerate
 the wiki when the change touches anything the claims cite, and commit it with
-the change. That rule also carries its own correction, because the `## OpenWiki`
-section below it points to the documented wiki maintenance process —
-a paragraph inside the marker block OpenWiki owns and restores on every run, so
-the repository cannot hold an edit to it.
+the change. The same rule says that nothing regenerates the wiki on a schedule:
+the workflow that did was removed, because it needed a model API key the
+repository does not hold. The `## OpenWiki` section below it is a marker block
+OpenWiki writes. It names no workflow, and tells the reader to check the
+repository's configuration before relying on automatic updates.
 
 ## CI
 

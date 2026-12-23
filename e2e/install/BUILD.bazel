@@ -252,12 +252,11 @@ genrule(
 
 yarn_production_archive(
     name = "offline_production",
-    architectures = {
-        "cpu": ["x64"],
-        "libc": ["glibc"],
-        "os": ["linux"],
-    },
     install = "@npm_offline//:production_inputs",
+    libc = select({
+        "@platforms//os:linux": "glibc",
+        "//conditions:default": "",
+    }),
     manifests = {":production_manifest_input": "package.json"},
     yarn = "@yarn",
 )

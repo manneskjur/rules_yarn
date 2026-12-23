@@ -64,6 +64,12 @@ record $? "Link inside a package: fetching fails and names the package and the l
 project '"left": "1.0.0", "@fx/scoped": "1.0.0", "tool": "1.0.0", "right": "2.0.0"'
 lock && pin && build || fail_with "$last_log" "restoring the project failed"
 
+yarnrc 'taskPoolConcurrency: "${YARN_TASKS:-2}"
+'
+build && log_has 'yarn.install(name = "npm"): .yarnrc.yml sets taskPoolConcurrency from an environment variable, which the install does not have, so Yarn runs with its default'
+record $? "A limit on Yarn's work set from an environment variable: the install runs, saying the limit is left out and why"
+yarnrc
+
 # Why packageExtensions is carried: the dependency an extension adds is
 # recorded as a lockfile entry but not as a dependency of the extended
 # package, and the immutable install refuses to lose the entry.

@@ -22,10 +22,18 @@ bazel_dep(name = "tar.bzl", version = "0.10.9")
 # What yarn_node_modules_built, used only when an install names packages for
 # building, needs: the C/C++ toolchain API and its toolchain type, rules_python's
 # exec-tools toolchain type (PyExecToolsInfo.exec_runtime, first in 1.9.0),
-# and the Linux constraint it checks. The consumer registers the C/C++ toolchain.
+# GNU make built from source, and the constraints of the platforms it builds on.
+# The consumer registers the C/C++ toolchain.
+bazel_dep(name = "make", version = "4.4.1.bcr.3")
 bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "rules_cc", version = "0.2.17")
 bazel_dep(name = "rules_python", version = "1.9.0")
+
+# Which platforms build a native module: each for itself.
+register_toolchains(
+    "//yarn/private/native:linux_arm64_toolchain",
+    "//yarn/private/native:linux_x64_toolchain",
+)
 
 bazel_dep(name = "rules_testing", version = "0.9.0", dev_dependency = True)
 
@@ -48,7 +56,6 @@ use_repo(
 tar_toolchains = use_extension("@tar.bzl//tar:extensions.bzl", "toolchains")
 use_repo(
     tar_toolchains,
-    "bsd_tar_toolchains",
     "bsd_tar_toolchains_darwin_amd64",
     "bsd_tar_toolchains_darwin_arm64",
     "bsd_tar_toolchains_linux_amd64",
@@ -151,23 +158,6 @@ exports_files(["package.json"])
         "linux-x64": "sha512-LSv/JtN5OWFCbptROBUlqgGaYF1f7oF8jDCvrZiGIUQJZZEfCWI6QPVzV3L/o8at0PavPSzrjVhfUPdpJvg0cg==",
     }.items()
 ]
-
-# Debian's GNU Make packages need glibc 2.27, below the Node.js toolchain's floor.
-# https://packages.debian.org/bookworm/amd64/make/download
-http_file(
-    name = "gnu_make_linux_amd64",
-    downloaded_file_path = "make.deb",
-    sha256 = "a1a83af8cbd854af887b72ad196b1f4af58387815e21ced1000253a116a46e2a",
-    urls = ["https://deb.debian.org/debian/pool/main/m/make-dfsg/make_4.3-4.1_amd64.deb"],
-)
-
-# https://packages.debian.org/bookworm/arm64/make/download
-http_file(
-    name = "gnu_make_linux_arm64",
-    downloaded_file_path = "make.deb",
-    sha256 = "7ef5f5c0e3f909c811f941598107119af0a0554641b5cc590f584cea6a55d204",
-    urls = ["https://deb.debian.org/debian/pool/main/m/make-dfsg/make_4.3-4.1_arm64.deb"],
-)
 
 http_file(
     name = "bazel_binary_darwin_arm64",

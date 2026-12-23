@@ -261,14 +261,14 @@ function recordingProject(entries) {
 
 // driver.js `record`, as the pin target calls it, with `transport` as the
 // developer's network settings.
-function recordIn(p, transport = {unsafeHttpWhitelist: ["127.0.0.1"]}, yarnrc = null) {
+function recordIn(p, transport = {unsafeHttpWhitelist: ["127.0.0.1"]}, yarnrc = null, yarn = YARN) {
   return record({
     out: scratch("record-out-"),
     project: p.project,
     yarnrc,
     jsYaml: process.env.JS_YAML,
     plugin: PLUGIN,
-    yarn: YARN,
+    yarn,
     projectPlugins: [".yarn/plugins/requests.cjs"],
     architectures: {},
     transport,
@@ -751,6 +751,18 @@ async function asDeveloper(home, run) {
     process.env.HOME = saved;
   }
 }
+
+test("a Yarn ended by a signal is reported with the signal, by the pin target's steps and as requests are recorded", async () => {
+  const dir = scratch("ended-");
+  const ended = path.join(dir, "ended.cjs");
+  fs.writeFileSync(ended, 'process.kill(process.pid, "SIGKILL");');
+  const c = developerCheckout("http://127.0.0.1:9", "");
+  await assert.rejects(asDeveloper(path.join(c.dir, "home"), async () => transportSettings(ended, PLUGIN, c.checkout)), /Yarn could not read the developer's network settings:\nYarn was ended by SIGKILL$/);
+  assert.match(recordIn(recordingProject([]), {}, null, ended).errors.join("\n"), /pin target:\nYarn was ended by SIGKILL$/);
+  const yarnrc = path.join(dir, "limits.yml");
+  fs.writeFileSync(yarnrc, "taskPoolConcurrency: ${TASKS:-2}\n");
+  assert.match(recordIn(recordingProject([]), {}, yarnrc, ended).errors.join("\n"), /pin target:\nYarn was ended by SIGKILL\n\.yarnrc\.yml sets taskPoolConcurrency from an environment variable, /);
+});
 
 test("the developer's transport settings are read for the checkout, from a Yarn run elsewhere, loading and downloading none of its plugins and writing nothing to it", async () => {
   const s = await server({"/external.cjs": "module.exports = {name: 'external', factory: () => ({})};"});

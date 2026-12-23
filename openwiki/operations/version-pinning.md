@@ -3,9 +3,6 @@ type: operations
 title: Version pinning and lockfiles
 description: Every pinned input in the repository, where each is declared, how a new Yarn version and its digest are added, and how lockfile enforcement differs between the root module and the consumer smoke module.
 tags: [pinning, lockfile, bzlmod, integrity, maintenance]
-verified:
-  - by: openwiki/0.11.0
-    at: 2026-12-21T11:40:37.946Z
 sources:
   - id: openwiki-source-61e437e4689f6b29dc54938b
     resource: repo://.bazelrc
@@ -15,6 +12,8 @@ sources:
     resource: repo://AGENTS.md
   - id: openwiki-source-5ddddec9b291e745b3647f27
     resource: repo://e2e/install/.bazelrc
+  - id: openwiki-source-bc52b7fdf1f189e434bbea21
+    resource: repo://e2e/smoke/.bazelrc
   - id: openwiki-source-549241bca0b004f1752341b2
     resource: repo://e2e/smoke/.bazelversion
   - id: openwiki-source-e27756e3a61ff66626b48e05
@@ -23,9 +22,28 @@ sources:
     resource: repo://MODULE.bazel
   - id: openwiki-source-01bd775b2b199eca72dcc70e
     resource: repo://tests/bcr/.bazelrc
+  - id: openwiki-source-cbb7c78690cd64711a0bd498
+    resource: repo://tests/fixture_registry/harness.sh
+  - id: openwiki-source-4d1c6b2c9f156f6176f800c9
+    resource: repo://tests/integration/bazel_binary_test.sh
+  - id: openwiki-source-dbc74d28193fcb310b3e1626
+    resource: repo://tests/integration/BUILD.bazel
+  - id: openwiki-source-6d6a780c5679ea526fd316e5
+    resource: repo://tests/integration/install_consumer/.bazelrc
+  - id: openwiki-source-bfe00a88896432bdfb87d372
+    resource: repo://tests/integration/install_consumer/MODULE.bazel
+  - id: openwiki-source-9e1e67b90ea3e259fedb1f39
+    resource: repo://yarn/private/install/node_modules.bzl
+  - id: openwiki-source-0d62f35222cb697418b5f7ff
+    resource: repo://yarn/private/install/offline_production.bzl
+  - id: openwiki-source-4a8aac35345f6fe313b4b1d6
+    resource: repo://yarn/private/native/BUILD.bazel
   - id: openwiki-source-847ceba95f7fcfa239c5f25b
     resource: repo://yarn/private/versions.bzl
-generated: { by: "codex", at: "2026-12-21T10:32:11.631Z" }
+generated: { by: "claude-code", at: "2026-12-23T16:41:50.557Z" }
+verified:
+  - by: openwiki/0.11.0
+    at: 2026-12-23T17:43:20.770Z
 ---
 
 # Version pinning and lockfiles
@@ -38,7 +56,7 @@ are few enough to list.
 
 | File | Pins |
 | --- | --- |
-| `MODULE.bazel` | Bazel module dependencies and their versions; js-yaml 4.3.0, by URL and the npm registry's integrity, which `yarn.install` reads YAML with; the Node.js version used for development and the Yarn version used by the ruleset's own tests; the Bazel 9.2.0 binary the nested-Bazel tests run, one per platform by SHA-256 |
+| `MODULE.bazel` | Bazel module dependencies and their versions; js-yaml 4.3.0, by URL and the npm registry's integrity, which `yarn.install` reads YAML with; the Node.js version used for development and the Yarn version used by the ruleset's own tests; the Bazel 9.2.0 and 8.3.0 binaries the nested-Bazel tests run, one per platform by SHA-256 |
 | `MODULE.bazel.lock` | the resolved graph and the registry file hashes behind it |
 | `.bazelversion` | the Bazel release |
 | `yarn/private/versions.bzl` | every Yarn version the ruleset can fetch, with its integrity digest |
@@ -69,9 +87,13 @@ checked against an upstream record — the `bin/yarn.js` file of the
 version in Corepack's configuration — because the bundle is served from the
 same location Corepack uses.
 
-js-yaml is pinned for a related reason. `yarn.install` reads `yarn.lock` and
-`.yarnrc.yml` with the parser Yarn uses, so the pin follows the Yarn version:
-4.3.0 is what Yarn's own lockfile resolves at the 4.18.0 tag. A new Yarn
+The digest is all the table records. An install also refuses a lockfile
+written for another cache format, but it asks the selected Yarn for the cache
+key it expects.
+
+js-yaml's pin follows the Yarn version. `yarn.install` reads `.yarnrc.yml`
+itself, with the parser Yarn uses: 4.3.0 is what Yarn's own lockfile resolves
+at the 4.18.0 tag. Yarn reads `yarn.lock` on its own. A new Yarn
 version whose lockfile resolves another js-yaml means changing this pin too.
 
 A version absent from this map cannot be requested: the module extension rejects
@@ -124,21 +146,34 @@ That Bazel is not Bazelisk's choice at run time: `MODULE.bazel` fetches the
 SHA-256 Bazel publishes beside the release, and an alias picks the host's.
 It must be the version in `.bazelversion`, and
 `//tests/integration:bazel_binary_test` runs the binary with `--version` and
-fails if it is not, so a change to one is a change to both. The alias and
-the test are `manual`, so a root `//...` does not fetch the binary.
+fails if it is not, so a change to one is a change to both.
+
+Bazel 8.3.0, the oldest version the module supports, is pinned the same way for
+the four tests that run under both. `//tests/integration:bazel_8_binary_test`
+holds it to the version in `tests/integration/bazel_8.version`. The aliases and
+the tests are `manual`, so a root `//...` does not fetch either binary.
 
 ## Development-only pins
 
 The Node.js toolchain registration, the test-only Yarn distribution, the
-platforms module, the testing framework and the Bazel binaries above are all
+testing framework and the Bazel binaries above are all
 declared as development dependencies of the root module: they are needed to build and test the ruleset,
 not to consume it. A consumer supplies its own Node.js toolchain and declares its
 own Yarn version.
 
-Three declarations are not development-only, because `yarn.install` needs them
-in a consumer's build: the four per-platform Node.js repositories of
+Some declarations are not development-only, because `yarn.install` needs them
+in a consumer's build. Every install needs three: the four per-platform Node.js repositories of
 `rules_nodejs`'s default toolchain, which the install repository runs Yarn on
 before any toolchain can be resolved; the js-yaml archive; and `tar.bzl`
 0.10.9, whose bsdtar extracts a package from its pinned tarball — through the
 registered toolchain in a build action, and through its four per-platform
 repositories in the install repository, where toolchains cannot be resolved.
+
+Four more modules serve native builds: `make`, `platforms`, `rules_cc` and
+`rules_python`. The C/C++ and Python toolchains and `make` are used only when an
+install names packages in `build`. Two of the modules are used without it: every install
+loads `.bzl` files of `rules_cc`, and `yarn_production_archive` reads its
+target's operating system and CPU from the constraints of `platforms`.
+`MODULE.bazel` also registers the two toolchains of `yarn/private/native`, which
+say where a native module can be built. That registration is not
+development-only either, so a consumer adds none for it.

@@ -3,16 +3,19 @@ type: testing
 title: Verification strategy
 description: The test layers that hold the ruleset's guarantees — Starlark unit tests over selection, analysis tests over the rule, shell tests that execute the launcher and the real Yarn CLI, Node.js tests of the install driver's programs, consumer modules that use only the public API, nested-Bazel tests that install from a local registry in a hostile host, and a test of the Yarn behavior the install's design rests on.
 tags: [testing, rules-testing, analysis-test, sh-test, e2e]
-verified:
-  - by: openwiki/0.11.0
-    at: 2026-12-23T15:38:49.484Z
 sources:
   - id: openwiki-source-a4bd6b79c62e34a3dbb09576
     resource: repo://.bazelignore
+  - id: openwiki-source-61e437e4689f6b29dc54938b
+    resource: repo://.bazelrc
   - id: openwiki-source-a996efa61d56b86aea305719
     resource: repo://.bcr/presubmit.yml
   - id: openwiki-source-164e2da859b5277df81c7d94
     resource: repo://.github/workflows/ci.yml
+  - id: openwiki-source-59d9ddc709e90a3c0e34a2d0
+    resource: repo://BUILD.bazel
+  - id: openwiki-source-6baa3bd517a8e6434ec03836
+    resource: repo://e2e/install/BUILD.bazel
   - id: openwiki-source-9166404a3cbd4408b80101ce
     resource: repo://e2e/smoke/BUILD.bazel
   - id: openwiki-source-bf3f205da02e00511cb718fc
@@ -31,18 +34,50 @@ sources:
     resource: repo://tests/bcr/BUILD.bazel
   - id: openwiki-source-9396675ac7636781156cad60
     resource: repo://tests/bcr/MODULE.bazel
+  - id: openwiki-source-a8aba4c9b8a07e5ed3cadfbc
+    resource: repo://tests/docs/docs_test.js
   - id: openwiki-source-42fff598a74b8a8cf6e6de47
     resource: repo://tests/extensions/extensions_tests.bzl
   - id: openwiki-source-cbb7c78690cd64711a0bd498
     resource: repo://tests/fixture_registry/harness.sh
+  - id: openwiki-source-225340f64cde50bf1db88e14
+    resource: repo://tests/install/BUILD.bazel
+  - id: openwiki-source-f45ade4089a2193f7ab45fab
+    resource: repo://tests/install/builds_test.js
+  - id: openwiki-source-186e1eeea778492c4f3de07f
+    resource: repo://tests/install/extract_test.js
+  - id: openwiki-source-9189a0ecf1f169f2a3556704
+    resource: repo://tests/install/hoisted_test.js
+  - id: openwiki-source-e2f407b8e02db47e00a29b1f
+    resource: repo://tests/install/layout_test.js
+  - id: openwiki-source-515ecb9fb76cac4da668ba48
+    resource: repo://tests/install/node_test.sh
   - id: openwiki-source-5acd8082cf092648ed8281d5
     resource: repo://tests/install/offline_production_test.js
+  - id: openwiki-source-35bcb6a38aebd8c48a15fbfe
+    resource: repo://tests/install/plugin_test.js
+  - id: openwiki-source-1340e180358c3a9c414f3567
+    resource: repo://tests/install/production_test.js
+  - id: openwiki-source-eaed2efce41053a555a6b9ea
+    resource: repo://tests/install/project_plugins_test.js
+  - id: openwiki-source-de9ac9bca103f5df1400a559
+    resource: repo://tests/install/watched_test.js
+  - id: openwiki-source-53b66d1561a1f14e64157673
+    resource: repo://tests/install/workspaces_test.js
+  - id: openwiki-source-6f81bc5575accb64cf886747
+    resource: repo://tests/install/yarn_behavior_test.sh
+  - id: openwiki-source-ca84f08526069556e5f272aa
+    resource: repo://tests/install/yarnrc_yarn_test.js
   - id: openwiki-source-dbc74d28193fcb310b3e1626
     resource: repo://tests/integration/BUILD.bazel
   - id: openwiki-source-93582a2f2259eee3ad262a36
     resource: repo://tests/integration/consumer.sh
   - id: openwiki-source-d38c9b970d1bda57d9bd1209
     resource: repo://tests/integration/fixtures/cycle_probe.js
+  - id: openwiki-source-bfe00a88896432bdfb87d372
+    resource: repo://tests/integration/install_consumer/MODULE.bazel
+  - id: openwiki-source-bbb5bcd1f33855c01068e6e3
+    resource: repo://tests/integration/install_refusals_test.sh
   - id: openwiki-source-0ecae0a713b810a3bd4ff8b3
     resource: repo://tests/integration/install_tarballs_test.sh
   - id: openwiki-source-24cd100d0b69e38c82893ab4
@@ -51,12 +86,18 @@ sources:
     resource: repo://tests/launcher/BUILD.bazel
   - id: openwiki-source-8de250de58da6ab4a8a00c9f
     resource: repo://tests/launcher/host_tool.sh
+  - id: openwiki-source-8a52f3cc97aa21919ea82129
+    resource: repo://tests/launcher/launcher_test.sh
   - id: openwiki-source-d066155d67929b81ea0f151f
     resource: repo://tests/launcher/yarn_cli_test.sh
   - id: openwiki-source-26c30b7d6e8e08696306b1d2
     resource: repo://tests/launcher/yarn_offline_test.sh
   - id: openwiki-source-ca621fdd9c1fe509f3bed92e
     resource: repo://tests/repositories/repositories_tests.bzl
+  - id: openwiki-source-8c5a4ac6ba56a45c4b4050fd
+    resource: repo://tests/run/driver_test.js
+  - id: openwiki-source-6ddb72d7945fe968c53adefe
+    resource: repo://tests/run/plugin_test.js
   - id: openwiki-source-8128c9332cc7d75bca4dc18e
     resource: repo://tests/yarn_binary/BUILD.bazel
   - id: openwiki-source-eb3dcfac0b874f311a6353ac
@@ -69,7 +110,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-23T08:33:35.510Z" }
+generated: { by: "claude-code", at: "2026-12-23T17:43:20.770Z" }
+verified:
+  - by: openwiki/0.11.0
+    at: 2026-12-23T17:43:20.770Z
 ---
 
 # Verification strategy
@@ -93,8 +137,8 @@ lets the suite cover orderings that would otherwise require building real module
 graphs: root versus dependency, near dependency versus far one, duplicate
 declarations, and declarations that lost and therefore escape validation. Install
 selection is tested the same way: a root install selected, and refused in a
-dependency, under a repeated name, under a distribution's name, or naming an
-unknown distribution.
+dependency, under a repeated name, under a distribution's name, naming an
+unknown distribution, or with its pin repository's name taken.
 
 The report the extension gives Bazel is tested the same way, with a fake
 `module_ctx` whose `is_dev_dependency` reads a flag off the tag: a regular
@@ -128,7 +172,8 @@ A probe entry point stands in for Yarn and reports what it received. Against it
 the suite checks argument fidelity for spaces, quotes, globs, semicolons,
 newlines and empty strings; that the launcher's forced environment overrides the
 caller's; exit-status propagation; the working-directory rule in both directions;
-that relative runfiles paths survive the directory change; and a manifest-only
+that relative runfiles paths survive the directory change, for the launcher and
+for an entry point that finds its own files; and a manifest-only
 runfiles lookup performed with the runfiles directory removed from the
 environment.
 
@@ -168,26 +213,39 @@ Yarn, or the host's bsdtar from `tar.bzl`.
 | Test | What it holds |
 | --- | --- |
 | `archive_test` | the archive format: round trips, byte-identical packing regardless of listing order, refused links, malformed archives, name collisions |
-| `lockfile_test` | the lockfile read as Yarn reads it, and its shape checks |
-| `check_test` | the project and pin checks, one refusal at a time, and the tarball paths Yarn requests |
-| `conditions_test` | condition evaluation and which tarballs a host fetches, including the patch-source case a large project found |
-| `layout_test` | links and `.bin` entries derived from Yarn's package map, compared with the links Yarn itself wrote for two captured projects; each direct dependency's store packages and `.bin` entries, through cycles, scopes and workspaces; a link a target name cannot hold refused |
-| `yarnrc_test` | which settings are carried, and the YAML cases reviews found, each stating what Yarn reads |
+| `check_test` | the lockfile, project and pin checks, one refusal at a time; which tarballs a host fetches, a patch's source included; and the tarball paths Yarn requests |
+| `plugin_test` | what rules_yarn's Yarn plugin reports of an install — packages, links, platforms, builds — and the link check, on and off |
+| `workspaces_test` | the workspaces Yarn finds in a checkout, read without its configuration, and the refusals |
+| `project_plugins_test` | which project plugins are loaded or refused, requests answered only from pinned files, and what the pin target records and redacts |
+| `builds_test` | which packages node-gyp may build, and each refusal; a build run on another platform than the one it is for refused before node-gyp runs |
+| `production_test` | a production closure derived from Yarn's records and matched to the install's packages, and each refusal |
+| `hoisted_test` | the hoisted layout, its refusals, its content digests and its listing |
+| `offline_production_test` | an archive's contents, its bytes being the same each time, no scripts run, and what fails it |
+| `layout_test` | links and `.bin` entries derived from what the plugin reports, compared with the links Yarn itself wrote for captured projects; each direct dependency's store packages and `.bin` entries, through cycles, scopes and workspaces; a link a target name cannot hold refused |
+| `yarnrc_test` | which settings are carried, a limit on Yarn's work left out when the environment sets it, and the YAML cases reviews found, each stating what Yarn reads |
 | `yarnrc_yarn_test` | the pinned Yarn's own effective configuration: the same carried values from the project's file and from the file the driver writes |
-| `driver_test` | the plan step reporting every unreadable input instead of throwing |
-| `sources_test` | the store path Yarn gives an `npm:` resolution, against the store paths Yarn wrote for two captured projects, and each store package's candidate tarball |
+| `driver_test` | errors reported instead of thrown, a Yarn ended by a signal reported with the signal, the settings the install fixes, the host an install is for and when it may be reused, and paths kept out of messages |
 | `extract_test` | extracting with the host's bsdtar, normalising, the manifest and its comparison, case and Unicode-normalisation collisions, and the build action's check failing on a manifest that is not the tarball's |
-| `watched_test` | the repository rule watching every module the driver loads |
+| `watched_test` | the repository rule watching every module the driver loads; the pin target and the archive action given every module their programs load |
 
-`yarnrc_yarn_test` is the one that asks Yarn rather than a port of it. Every
-other comparison with Yarn — the YAML reading, the condition grammar — rests on
-code read at the pinned tag; this one runs `yarn config get` for each carried
-setting and each of the install's own settings, with the driver's own files
+The lockfile and project checks run inside Yarn, so `check_test` runs the
+pinned Yarn. The driver, plugin, workspace, project plugin and offline archive
+tests run it too. `production_test`, `hoisted_test`, `layout_test` and
+`builds_test` do not: they work on trees and records the test makes or that were
+captured from Yarn. The ruleset
+reads the project's `.yarnrc.yml` on its own, through a port of Yarn's YAML
+reading, and `yarnrc_yarn_test` holds that to Yarn: it runs `yarn config get`
+for each carried setting and each of the install's own settings, with the driver's own files
 and environment, and compares what Yarn reports for the project's file with
 what it reports for the files the driver writes. A failing Yarn run never
 counts as agreement, and each case states what Yarn should make of it. For
 the documents Yarn fails on, it requires Yarn to fail on the carried part read
 alone, which is the check the driver makes at every install.
+
+`tests/run/` does the same for package scripts. `driver_test` covers the scratch
+project, the environment and the outputs. `plugin_test` runs scripts through the
+pinned Yarn, with and without the ruleset's plugin, and requires the same
+environment, binaries, arguments, output and status.
 
 `tests/install:yarn_behavior_test` measures Yarn rather than the ruleset: the
 seven things Yarn does on its own that the install's design rests on — the
@@ -202,12 +260,10 @@ project under the hostile host described below, and needs no Bazel of its own.
 `tests/docs:docs_test`, on the same runner, reads the text protos Bazel's
 `starlark_doc_extract` extracts from the three public `.bzl` files and requires
 a non-empty doc string on every rule, extension, tag class, provider,
-attribute and field, and the public names to be present, and fails on an
+attribute and field, and a list of names to be present, and fails on an
 entry of a kind it does not know; it compares nothing else, since the rule's
 output is not stable across Bazel versions. It failed with one field's doc
 string emptied.
-
-The offline archive fixture compares two production archives byte for byte and checks their workspace links. A development archive built from the same inputs includes the development-only workspace link.
 
 ## Layer 4 — the consumer modules
 
@@ -235,6 +291,12 @@ resolves a workspace's `is-number` through its target's root; they failed
 with the whole tree in place of the part, and with the install's root in
 place of the workspace's.
 
+Other tests there check that the targets of two workspaces hold exactly the
+packages and directories they reach, type-check the project with a root script
+through `yarn_run_test`, load a workspace's production dependencies from a copy
+of its closure, and, on Linux, load a native module Bazel built.
+`yarn_production_archive` is built there too.
+
 `tests/bcr` is what the Bazel Central Registry's presubmit runs. It keeps no
 lockfile, because that presubmit resolves it under several Bazel versions. It
 is deliberately minimal — build a Yarn target through the public API and run
@@ -254,7 +316,10 @@ from inside a module that has already fetched. The tests in
 `tests/integration/` each run a Bazel of their own, inside the test, on a
 fresh copy of a consumer, the child workspace `install_consumer/`. That
 Bazel is the 9.2.0 binary `MODULE.bazel` pins by digest, not one found on the
-host (see Version pinning). The layout follows `rules_bazel_integration_test`'s
+host (see Version pinning). Four tests — `install_builds`,
+`install_discovery`, `install_reproducible` and `production_archive` — run again under Bazel 8.3.0,
+because what they show rests on Bazel behavior that differs between versions,
+is experimental, or, for `install_builds`, is not documented. The layout follows `rules_bazel_integration_test`'s
 pattern without that module as a dependency:
 
 - the child is in `--deleted_packages`, so the root's `//...` does not load
@@ -265,11 +330,13 @@ pattern without that module as a dependency:
 - the tests are `exclusive`, `manual` and `requires-network`, and the
   `integration_tests` suite that lists them is `manual` too, so neither the
   root's `//...` nor the release workflow runs them. CI runs the suite;
-- `install_targets_test` is also `no-sandbox`, because one of its cases runs
-  an action in the nested Bazel's own sandbox, and on macOS a sandbox does not
-  nest: inside the outer `darwin-sandbox`, the nested Bazel registered no
-  `darwin-sandbox` strategy at all (CI run 44596357423). The other six keep
-  the outer sandbox.
+- five of them — `hoisted_test`, `install_targets_test`,
+  `production_archive_test`, `production_test` and `run_scripts_test` — are
+  also `no-sandbox`, because their cases run actions in the nested Bazel's own
+  sandbox, and on macOS a sandbox does not nest: inside the outer
+  `darwin-sandbox`, the nested Bazel registered no `darwin-sandbox` strategy at
+  all (CI run 44596357423). `production_archive_bazel_8_test`, the same test
+  under Bazel 8.3.0, is `no-sandbox` too. The others keep the outer sandbox.
 
 Each test copies the runfiles tree's `_main` into a `mktemp` directory under
 `/tmp` and works there, never in the runfiles, whose links lead into the
@@ -277,7 +344,7 @@ source tree. The scratch directory is under `/tmp` because Yarn run on its own
 reads a `.yarnrc.yml` in every directory above its project, and the test's own
 temporary directory sits under the user's home on Linux; before planting
 anything, `harness.sh` stops the test if any directory above the scratch
-directory holds one. The nested Bazel runs under `env -i`, with
+directory holds one, or a file under the install's former configuration name. The nested Bazel runs under `env -i`, with
 `--nosystem_rc --nohome_rc` and an output root in the scratch directory.
 
 `tests/fixture_registry/fixture_registry.js` serves fixture packages it builds
@@ -300,10 +367,19 @@ they wrote, so when a chain of them stops, the failing step's log is printed.
 | `install_fetching_test` | the first pin; the host's platform package only, under the planted configuration; a scoped package; nothing changed installs nothing; a lockfile change and a pin-only change install again; a new version is installed; named architectures |
 | `install_tarballs_test` | plain packages extracted at build time with no archive kept; nine tarballs shaped the way some registry tarballs are — directories without an execute bit, a mode-0000 file, a hard link, a contiguous file, an absolute path, a `./package/` prefix, a `..` entry, a FIFO, and, where the filesystem keeps case apart, names differing only by case — each installing Yarn's tree, the first two from their tarballs and the rest from archives |
 | `install_targets_test` | building one dependency's target builds only its package's directory; a cycle held whole by one package's target; a scope's target holding both its packages; a dependency cycle and a file named `col:on.js` used from an action in the host's own sandbox |
-| `install_refusals_test` | integrity, checksum, unreadable-configuration, out-of-date-lockfile and link refusals; no dependency's target after a failed install; `packageExtensions` and the immutable install; a changed checksum on a patched entry |
-| `install_pin_file_test` | a malformed and a missing pin file repaired through `:pin`; the lockfile's checksum being the digest of Yarn's cache archive, not of the tarball the pin records |
-| `install_host_test` | a poisoned `node`, `yarn` and `corepack` first on the `PATH` repository rules see; the host home, its Yarn global folder included, unchanged in content and metadata; a project plugin not loaded and a project proxy seeing nothing |
-| `install_downloader_test` | a cold fetch from the repository cache with the registry blocked; credentials from a credential helper |
+| `install_refusals_test` | integrity, checksum, unreadable-configuration, out-of-date-lockfile and link refusals; a limit on Yarn's work from an environment variable left out, and said so; no dependency's target after a failed install; `packageExtensions` and the immutable install; a changed checksum on a patched entry; a patch outside the project |
+| `install_pin_file_test` | a malformed and a missing pin file repaired through `:pin`; the lockfile's checksum being the digest of Yarn's cache archive, not of the tarball the pin records; the pin target run from a copy of its runfiles; a temporary directory inside the checkout, or below another configuration file, refused |
+| `install_host_test` | a poisoned `node`, `yarn` and `corepack` first on the `PATH` repository rules see; the host home, its Yarn global folder included, unchanged in content and metadata; a plugin outside the project refused and not loaded, and a project proxy seeing nothing |
+| `install_downloader_test` | a cold fetch from the repository cache with the registry blocked; credentials from a credential helper and from `.netrc` |
+| `install_discovery_test` | the workspaces found; which edits fetch again and which do not, across the forms of `workspaces` patterns; symbolic links and patterns outside the project refused |
+| `install_workspaces_test` | a workspace's target: what it holds, workspaces that depend on each other, an edit copying only that workspace again; refused sources |
+| `install_plugins_test` | project plugins off by default; local and external ones enabled; requests answered from pinned files; stale and missing pins |
+| `install_builds_test` | the refusals of `build`; where a build cannot run, each target that holds a named package failing with the reason and the others building, a Linux executor with no Python toolchain included, also after a macOS one that has it; node-gyp's action on a Linux execution platform registered after others; on Linux, native modules built with Bazel's Python, make and C/C++ toolchain |
+| `install_reproducible_test` | byte-identical install repositories in two output bases and at two project paths, naming no path; a successful install reused from the contents cache, a failed one not kept |
+| `production_test`, `production_refusals_test` | a closure compared with Yarn's own run; no install script run, a workspace's own or a package's; `production.bzl` agreeing with the provider; each refusal |
+| `production_archive_test` | one target built for three platforms; no source among its inputs; the same bytes in a second output base; the refusals |
+| `hoisted_test` | the hoisted layout compared with Yarn's own install; the same listing from two fetches; the refusals |
+| `run_scripts_test` | scripts run as actions and as tests: their environment, what they resolve, the test protocol, and the refusals |
 
 On a filesystem that folds case Yarn itself cannot lay out the case-differing
 package, so it is left out there. The cycle case names the host's sandbox —
@@ -312,8 +388,9 @@ processwrapper-sandbox where the real one cannot run; its program is the
 checked-in `tests/integration/fixtures/cycle_probe.js`. Executables the tests
 put in the host's way are checked-in fixtures, copied rather than written.
 
-These cases were once one script, `tools/ci/install_scenarios.sh`, whose
-thirty-nine cases ran in sequence on one consumer. They were split by concern so
+The first of these cases were once one script,
+`tools/ci/install_scenarios.sh`, whose thirty-nine cases ran in sequence on one
+consumer. They were split by concern so
 that each test starts from its own consumer and fails alone, and each test was
 shown to fail with one thing it checks broken in the ruleset or a fixture. The
 change's task list records each break and its output.
@@ -351,12 +428,11 @@ macOS:
 
 The two contract tables are the layer for code that has no Bazel target. Both
 hooks are shell scripts the harness runs, not things the build produces, so
-each has a plain test script naming every decision it is supposed to make, in
-both cases mostly refusals, because for a guard the dangerous mistake is
-clearing something it never checked. The guard's table runs it too against a
-`PATH` whose `realpath` lacks GNU's `-m`, as macOS's does, and in a repository
-reached through a symlink, so what only a Mac would show fails on every host.
-The staleness gate's table also injects failures into the commands the gate depends on, so a command that does its work and
+each has a plain test script naming every decision it is supposed to make —
+forty cases for the guard, fifty-six rows for the staleness gate, in both
+cases mostly refusals, because for a guard the dangerous mistake is clearing
+something it never checked. The staleness gate's table also injects failures
+into the commands the gate depends on, so a command that does its work and
 then fails is shown to be a refusal rather than a pass; the failing command
 is a checked-in wrapper, `tools/hooks/fixtures/failing_tool.sh`, told the
 real tool and one of four named moments to fail at.

@@ -156,9 +156,14 @@ What it guarantees:
   your own and Yarn's built-in ones — work as Yarn does them. Yarn sees none of
   the host's configuration, and nothing from your `.yarnrc.yml` but
   `packageExtensions`, `enableTransparentWorkspaces`, `defaultProtocol`,
-  `compressionLevel`, `pnpmInstallConcurrency`, `taskPoolConcurrency`, and enabled plugins (see
+  `compressionLevel`, `pnpmInstallConcurrency` and `taskPoolConcurrency`, and
+  the plugins it lists when you enable them (see
   [Project plugins](#project-plugins)): no proxy or network setting reaches
-  it, and a project that lists a plugin fails to fetch until you do. A
+  it, and a project that lists a plugin fails to fetch until you do.
+  The two concurrency settings hold for the install, and where the pin target
+  resolves the project to record plugins' requests, not for scripts or archives;
+  one set from an environment variable is left at Yarn's default, which the
+  fetch says. A
   plugin you enable is trusted code: the install gates only the network
   requests it makes through Yarn's own `httpUtils`.
 - **What is checked is what Yarn reads.** The lockfile, each resolution and
@@ -548,7 +553,7 @@ On Bazel 8, the `llvm` toolchain also needs `common
 Every installed version of each named package, patched or not, is built by
 running the package's own locked node-gyp — the one Yarn adds to its
 dependencies — as `node-gyp rebuild --release`, in an action whose Python is
-rules_python's, whose `make` comes from a pinned Debian binary, whose compiler,
+rules_python's, whose `make` is GNU make built from source, whose compiler,
 linker and archiver come from the registered C/C++ toolchain, and whose
 headers are the Node.js toolchain's. The package's own install scripts never
 run, so `prebuild-install` downloads nothing. The built package then takes
@@ -584,10 +589,39 @@ With no package named, the install uses no C/C++ or Python toolchain at all.
 
 Known limits:
 
-- Native packages require Linux target and execution platforms. On a non-Linux
-  target, requesting one fails with the package name. Other targets of the same
-  install that do not reach that native artifact can still build on macOS.
-  A non-Linux executor fails before invoking node-gyp.
+- Linux on x86_64 or aarch64 only, and only on an execution platform of the
+  target's operating system and CPU, since node-gyp builds for the Node.js that
+  runs it. Bazel takes such a platform when one is registered, wherever it is
+  in the list, and you register nothing else for it: on macOS, with a Linux
+  remote executor's platform registered and `--platforms` naming one like it,
+  the build runs there. That rests on how Bazel ranks execution platforms, by
+  how many of an action's optional toolchains each has
+  (`countToolchainsOnPlatform` in its `ToolchainResolutionFunction.java`, read
+  at 8.3.0 and 9.2.0), which its documentation does not promise; a test checks
+  it on both versions. When none is, or the target platform is not Linux, a
+  target that holds a package named for building fails when it is built, naming
+  the package, the target platform and what to do. So does a build for Linux
+  arm64 whose only Linux executors are x86_64. The others build, so work that
+  reaches no native module goes on.
+- That execution platform needs a registered C/C++ toolchain that runs on it
+  and builds for it. Where no registered one builds for it at all, every target
+  of the install fails, with Bazel's message that no matching toolchain was
+  found, since GNU make is built for it too.
+- Such a target is not skipped, so `bazel test //...` on macOS reports it as
+  failed. To have it skipped, say on each target of yours that reaches a native
+  package that it is for Linux:
+
+  ```starlark
+  yarn_run_test(
+      name = "test",
+      target_compatible_with = ["@platforms//os:linux"],
+      # ...
+  )
+  ```
+
+  A target for each native package, which would have Bazel skip these by
+  itself, is planned, and so are builds for another CPU. The OpenSpec change
+  `fail-native-builds-when-run` records both.
 - The module is built for the Node.js toolchain's ABI, and loads only in a
   Node.js with that ABI.
 - The Makefiles node-gyp writes run the host's shell and coreutils (`sh`,
@@ -606,23 +640,86 @@ Known limits:
 
 ### Offline production archives
 
-Set `production_cache = True` on `yarn.install` to expose the staged manifests,
-lockfile and the checked Yarn cache as `@<install>//:production_inputs`.
-Set the install's `supported_architectures` to include every platform the
-archive actions will prepare. Pass that target, the pinned Yarn bundle, and
-the target OS, CPU and (on Linux) libc to
-`yarn_production_archive` from `//yarn:defs.bzl`. Set `workspaces` to the
-packages to focus. An empty list focuses all workspaces. A consumer can
-supply projected workspace manifests for a deployable package graph.
-Set `production = False` for consumers that need the focused workspace's
-development dependencies in the same hoisted layout.
+`yarn_production_archive` gives a workspace's dependencies as one
+`.tar.gz`, laid out by Yarn's `node-modules` linker for the platform it is
+built for: what an image layer or a deployment unpacks beside the workspaces'
+own files.
 
-The gzip-compressed archive contains root and workspace-local `node_modules`, including
-Yarn's relative links and executable modes. The consumer places the workspace
-files at the linked locations. Bazel runs focus without network or lifecycle
-scripts and can reuse the archive across source edits.
+```starlark
+# MODULE.bazel
+yarn.install(
+    name = "npm",
+    production_cache = True,
+    supported_architectures = {"os": ["linux", "darwin"], "cpu": ["x64", "arm64"], "libc": ["glibc"]},
+    ...
+)
 
-## Production closures
+# BUILD.bazel
+yarn_production_archive(
+    name = "dependencies",
+    install = "@npm//:production_inputs",
+    libc = select({"@platforms//os:linux": "glibc", "//conditions:default": ""}),
+    workspaces = ["backend"],
+    yarn = "@yarn",
+)
+```
+
+The action runs `yarn workspaces focus` with the pinned Yarn on the project's
+manifests and lockfile and the packages the install fetched, without network
+or lifecycle scripts. The archive holds the root's and each workspace's
+`node_modules`, with Yarn's links and execute bits. A link to a workspace leads
+to where its directory is in the project; place the workspace's files there. No
+file of a workspace but its manifest is an input, so an edit of a source builds
+no archive.
+
+The operating system and CPU are those of the target platform, so a transition
+or `--platforms` gives each platform its own archive. Any system and CPU whose
+name Node.js documents will do; for another, the analysis fails. An archive for
+Windows has the packages for it, but links in `node_modules/.bin` as on Linux:
+Yarn writes the `.cmd` files Windows needs only when it runs there. No constraint of
+`@platforms` says which libc a Linux platform has, so `libc` must. The install's
+`supported_architectures` must include the platform. The action takes the
+packages of its platform alone, and what Yarn reads whatever the platform:
+the original of each package a `patch:` entry changes, and a package of another
+platform that is not an optional dependency, though it lays out neither.
+
+The archive fails to build when `yarn.lock` does not record what the project
+asks for, or not as Yarn resolves it. That includes, without development
+dependencies, a workspace whose dependency and dev dependency give one package
+different ranges. It fails when a cached package is not the one its lockfile
+checksum names, and when a project plugin makes a request the pin file does not
+record. An install with `production_cache` refuses a `.yarnrc.yml` that sets
+`nmHoistingLimits`, `nmSelfReferences` or `nmMode`.
+
+`yarn.lock` has no checksum for a package that only some platforms use. What
+holds those is the integrity Bazel checks each tarball against as it downloads
+it, from the pin file.
+
+`manifests` gives a manifest to use in place of a workspace's, to leave
+dependencies out of the archive. Any other difference from the project's own
+manifest fails the build.
+
+An archive or a [production closure](#production-closures)? Both are what
+`yarn workspaces focus --production` lays out.
+
+- An archive is one file, made when it is built. It takes several platforms,
+  each workspace set, development dependencies (`production = False`) and
+  manifests of your own without fetching the install again. Building one for a
+  changed dependency writes the whole of it again.
+- A closure is data over the install's package artifacts, for a rule that places
+  each package itself, such as one image layer per package. Changing
+  `production` runs the install again.
+
+Neither holds a package that `build` compiles as it was compiled: a closure
+refuses one, and an archive has it as it was published, unbuilt.
+
+Every configuration's action for one platform is the same but for the paths of
+its files. With Bazel's `--experimental_output_paths=strip`, which Bazel marks
+experimental, and a sandboxed or remote strategy, the paths are the same too,
+so what `-c opt` builds is found in the cache for a `fastbuild` build. The rule
+does not need the flag.
+
+### Production closures
 
 `production` names workspaces, by directory (`.` for the root), to give a
 production closure: exactly what `yarn workspaces focus <workspace>
@@ -1209,6 +1306,7 @@ Repository naming and version selection follow Bazel's
 | `supported_architectures` | host | Yarn's `supportedArchitectures`: lists under `os`, `cpu` and `libc`. |
 | `build` | `[]` | Packages whose native module node-gyp builds, on Linux; see [Native modules](#native-modules). |
 | `production` | `[]` | Workspace directories (`.` for the root) to give a production closure, which requires `supported_architectures` to name `os`, `cpu` and `libc`; see [Production closures](#production-closures). |
+| `production_cache` | `False` | Whether to give `:production_inputs`, what `yarn_production_archive` archives from, which requires `supported_architectures` to name `os`, `cpu` and `libc`; see [Offline production archives](#offline-production-archives). |
 | `hoisted` | `False` | Whether to give `:hoisted`, the whole project's hoisted layout as data over the install's package artifacts, which requires `supported_architectures` to name exactly one `os`, `cpu` and `libc` and refuses `build`; see [Hoisted layout](#hoisted-layout). |
 | `verify_links` | `True` | Whether to hold every dependency link the install wrote to the one Yarn's model of the project gives it; turn it off only when a Yarn release places links differently from what the check expects; see [Link check](#link-check). |
 | `distribution` | `yarn` | The `yarn.distribution` repository whose Yarn lays the packages out. |
@@ -1295,6 +1393,19 @@ and adds `--test_arg`s after them. The test's status is the script's.
 
 It provides `YarnDeclarationsInfo`, and its default output is the directory of
 declarations.
+
+### `yarn_production_archive` (rule)
+
+| Attribute | Default | Description |
+| --- | --- | --- |
+| `install` | required | `@<install>//:production_inputs`, of an install with `production_cache = True`. |
+| `yarn` | required | The Yarn JavaScript entry point, such as `@yarn`. |
+| `workspaces` | `[]` | Workspaces to archive the dependencies of, by package name. Empty, all of them. |
+| `libc` | none | `glibc` or `musl`, required for a Linux target platform and refused for any other. |
+| `production` | `True` | Whether development dependencies are left out. |
+| `manifests` | `{}` | Manifests to use in place of the project's: a map from a target giving one file to the path of the `package.json` it replaces. One may only leave dependencies out. |
+
+It gives one file, `<name>.tar.gz`.
 
 ### `yarn_binary` (rule)
 

@@ -19,8 +19,9 @@
 //   node driver.js plan <config.json>
 //     Reads and checks the project, and writes <out>/plan.json:
 //     {"errors": [...]} or {"errors": [], "tarballs": [<resolution>, ...],
-//     "paths": {<resolution>: [<path>, ...]}}, the npm: entries to fetch for
-//     the declared architectures and the paths Yarn requests each at. Yarn
+//     "paths": {<resolution>: [<path>, ...]}, "notices": [...]}, the npm:
+//     entries to fetch for the declared architectures, the paths Yarn requests
+//     each at, and what to tell of the settings (yarnrc.js). Yarn
 //     itself reads the project, through rules_yarn's plugin (plugin.cjs,
 //     `rules-yarn-plan`), offline.
 //
@@ -60,7 +61,8 @@ const extract = require("./extract.js");
 const {deriveLayout} = require("./layout.js");
 const {buildErrors} = require("./builds.js");
 const {OUTPUT_VERSION, redacted, redactMessage} = require("./plugin.cjs");
-const {byBytes, deriveHoisted, deriveProduction, hoistedListing, hoistedRefusals, productionRefusals} = require("./production.js");
+const {archiveRefusals, byBytes, deriveHoisted, deriveProduction, hoistedListing, hoistedRefusals, productionRefusals} = require("./production.js");
+const {withoutInstallScripts} = require("./scripts.js");
 const {CARRIED, carriedFiles} = require("./yarnrc.js");
 
 const crypto = require("node:crypto");
@@ -219,6 +221,16 @@ function load(config) {
   }
   errors.push(...production.errors);
   try {
+    errors.push(...archiveRefusals({
+      productionCache: config.productionCache === true,
+      architectures: config.architectures,
+      yarnrc: config.yarnrc ? fs.readFileSync(config.yarnrc, "utf8") : null,
+      yaml,
+    }));
+  } catch (e) {
+    return {errors: [`\`production_cache\` could not be checked: ${e.message}`]};
+  }
+  try {
     errors.push(...hoistedRefusals({
       hoisted,
       build: config.build,
@@ -292,7 +304,7 @@ function plan(config) {
     encoding: "utf8",
     maxBuffer: 1 << 30,
   });
-  const yarnOutput = `${result.stdout ?? ""}${result.stderr ?? ""}${result.error ? result.error.message : ""}`;
+  const yarnOutput = outputOf(result, loaded.carried);
   let planned;
   try {
     const refused = requests && requests.refused();
@@ -306,7 +318,7 @@ function plan(config) {
   }
   const errors = [...loaded.errors, ...planned.errors];
   if (errors.length > 0) return {errors};
-  return {errors: [], tarballs: planned.tarballs, paths: planned.paths};
+  return {errors: [], notices: loaded.carried?.notices ?? [], tarballs: planned.tarballs, paths: planned.paths};
 }
 
 // The project's workspaces, which Yarn discovers in its checkout
@@ -329,7 +341,7 @@ function workspaces(config) {
     encoding: "utf8",
     maxBuffer: 1 << 30,
   });
-  const yarnOutput = `${result.stdout ?? ""}${result.stderr ?? ""}${result.error ? result.error.message : ""}`;
+  const yarnOutput = outputOf(result, null);
   try {
     if (result.status !== 0) throw new Error(`Yarn could not read the project's workspaces:\n${yarnOutput}`);
     const discovered = pluginOutput(output, "list of workspaces", yarnOutput);
@@ -369,7 +381,7 @@ function plugins(config) {
     encoding: "utf8",
     maxBuffer: 1 << 30,
   });
-  const yarnOutput = `${result.stdout ?? ""}${result.stderr ?? ""}${result.error ? result.error.message : ""}`;
+  const yarnOutput = outputOf(result, null);
   try {
     if (result.status !== 0) throw new Error(`Yarn could not read the project's plugins:\n${yarnOutput}`);
     const read = pluginOutput(output, "list of plugins", yarnOutput);
@@ -497,7 +509,7 @@ function record(config) {
         args.push("--input", path.join(dir, "input.json"));
       }
       const result = cp.spawnSync(process.execPath, args, {cwd: project, env: yarnEnvironment(dir, rcName), encoding: "utf8", maxBuffer: 1 << 30});
-      const yarnOutput = `${result.stdout ?? ""}${result.stderr ?? ""}${result.error ? result.error.message : ""}`;
+      const yarnOutput = outputOf(result, carried);
       if (result.status !== 0) throw new Error(`Yarn could not resolve the project from its lockfile for the pin target:\n${yarnOutput}`);
       return pluginOutput(output, `${command} output`, yarnOutput);
     };
@@ -588,6 +600,8 @@ function serve(tarballs, paths) {
 // - verifyLinks: with `layout`, whether the hook holds every link on disk to
 //   Yarn's model of the project (the install's `verify_links`), true or
 //   false and always written; without it, null;
+// - archives: with `layout`, whether the hook also reports what archives need
+//   (the install's `production_cache`);
 // - projectPlugins: the project's own plugins, by their paths, listed after
 //   rules_yarn's, so that Yarn loads them in the order `.yarnrc.yml` gives
 //   and rules_yarn's `wrapNetworkRequest` is the innermost (Configuration
@@ -596,7 +610,7 @@ function serve(tarballs, paths) {
 // - requests: with project plugins, the file that says how rules_yarn's
 //   hook handles their requests: answered (servedRequests) or, for the pin
 //   target, recorded (record); it needs `plugin`. Without, null.
-function installSettings({loopback, architectures, plugin, layout, verifyLinks, projectPlugins, requests}) {
+function installSettings({loopback, architectures, plugin, layout, verifyLinks, archives = false, projectPlugins, requests}) {
   if (!Array.isArray(projectPlugins)) throw new Error("installSettings needs `projectPlugins` as a list");
   if (requests !== null && typeof requests !== "string") throw new Error("installSettings needs `requests` as a string or null");
   if ((projectPlugins.length > 0) !== (requests !== null)) throw new Error("installSettings needs `requests` exactly when it loads project plugins");
@@ -625,8 +639,21 @@ function installSettings({loopback, architectures, plugin, layout, verifyLinks, 
   if (layout !== null) {
     rc.rulesYarnLayoutPath = layout;
     rc.rulesYarnVerifyLinks = verifyLinks;
+    if (archives) rc.rulesYarnArchives = true;
   }
   return rc;
+}
+
+// What a run of Yarn printed, and what ended it when Yarn did not: a system
+// out of memory kills Yarn with a signal, and Yarn then says nothing. A limit
+// left out of the carried settings (yarnrc.js) may be why, so it is told again.
+// `carried` is those settings, or null where none are carried; every caller
+// says which, so that none leaves the notice out by forgetting it.
+function outputOf({stdout, stderr, error, signal}, carried) {
+  if (carried === undefined) throw new Error("outputOf needs `carried`, the carried settings or null");
+  const printed = `${stdout ?? ""}${stderr ?? ""}${error ? error.message : ""}`;
+  if (!signal) return printed;
+  return `${printed}${printed === "" || printed.endsWith("\n") ? "" : "\n"}${[`Yarn was ended by ${signal}`, ...(carried?.notices ?? [])].join("\n")}`;
 }
 
 // The whole environment Yarn runs in, under `work`.
@@ -686,6 +713,7 @@ async function install(config) {
       plugin: layout === null && requests === null ? null : config.plugin,
       layout,
       verifyLinks: layout === null ? null : config.verifyLinks,
+      archives: config.productionCache === true,
       ...projectPluginSettings(config, dir, requests),
     });
     // The requests the project's plugins made that the install refused.
@@ -697,11 +725,7 @@ async function install(config) {
       child.stdout.on("data", (d) => { stdout += d; output += d; });
       child.stderr.on("data", (d) => (output += d));
       child.on("error", (e) => resolve({code: -1, stdout, output: `${output}\n${e.message}`}));
-      child.on("close", (code, signal) => resolve({
-        code,
-        stdout,
-        output: signal ? `${output}\nYarn terminated by ${signal}` : output,
-      }));
+      child.on("close", (code, signal) => resolve({code, stdout, output: outputOf({stdout: output, signal}, loaded.carried)}));
     });
     const env = yarnEnvironment(work, rcName);
     const yarn = (args) => run(project, env, args);
@@ -769,6 +793,7 @@ async function install(config) {
     for (const [index, entry] of (config.production || []).entries()) {
       const dir = path.join(work, `production-${index}`);
       copyProject(config.project, dir);
+      for (const workspace of [".", ...config.workspaces]) withoutInstallScripts(path.join(dir, workspace, "package.json"));
       fs.writeFileSync(path.join(dir, rcName), JSON.stringify(settings(dir, null), null, 1));
       const before = refused.length;
       const focus = await run(dir, {...env, YARN_NODE_LINKER: "node-modules"}, ["workspaces", "focus", loaded.focusNames[entry], "--production"]);
@@ -893,7 +918,7 @@ async function install(config) {
   // run's rules check at analysis. The run finds the installed packages in
   // the tree itself (yarn/private/run/plugin.cjs), so Yarn's install state
   // is not kept.
-  fs.writeFileSync(path.join(config.out, "yarnrc_carried.yml"), loaded.carried ? loaded.carried.layered : "");
+  fs.writeFileSync(path.join(config.out, "yarnrc_carried.yml"), loaded.carried ? loaded.carried.shaping : "");
 
   let production;
   try {
@@ -936,8 +961,12 @@ async function install(config) {
       }
     }
     copy("");
-    writeJson(path.join(config.out, "production_project.json"), paths);
-
+    writeJson(path.join(config.out, "production_project.json"), {
+      files: paths,
+      manifests: [".", ...config.workspaces].map((workspace) => path.posix.join(workspace, "package.json")),
+      architectures: installed.declared,
+      conditional: installed.conditional,
+    });
   }
   fs.rmSync(work, {recursive: true, force: true});
   return {
@@ -1109,4 +1138,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = {workspaces, plugins, plan, record, install, servedRequests, refusedRequests, pluginOutput, hostOf, caseSensitive, reproducibility, withoutPaths, installSettings, yarnEnvironment};
+module.exports = {workspaces, plugins, outputOf, plan, record, install, servedRequests, refusedRequests, pluginOutput, hostOf, caseSensitive, reproducibility, withoutPaths, installSettings, yarnEnvironment};

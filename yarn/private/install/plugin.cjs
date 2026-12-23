@@ -85,7 +85,11 @@
 //   reads them (`Package.bin`), each workspace's scripts, and the dependency
 //   links the pnpm linker wrote, read from disk, which is the tree Node.js
 //   resolves through, each held to the link Yarn's model of the project
-//   gives it unless the configuration sets `rulesYarnVerifyLinks` to false.
+//   gives it unless the configuration sets `rulesYarnVerifyLinks` to false,
+//   and, when the configuration sets `rulesYarnArchives`, the architectures
+//   each conditional package's cache file is for. When
+//   the configuration sets `rulesYarnLockfile`, it refuses a resolution that
+//   lockfile does not record.
 //
 // Every output is written to a file the driver names and has removed first,
 // and carries OUTPUT_VERSION, so that the driver can tell an output of this
@@ -892,7 +896,7 @@ module.exports = {
     // `node_modules`. A package Yarn resolved but did not install, the
     // non-virtual original of a package with peer dependencies, is not in
     // `Project.accessibleLocators` and has no location.
-    async function layoutOf(project) {
+    async function layoutOf(project, cache) {
       const configuration = project.configuration;
       const verifyLinks = configuration.get("rulesYarnVerifyLinks");
       if (typeof verifyLinks !== "boolean") throw new Error(`rulesYarnVerifyLinks is ${JSON.stringify(verifyLinks)}, neither true nor false`);
@@ -1034,7 +1038,53 @@ module.exports = {
         packages,
         links,
         scripts,
+        ...(configuration.get("rulesYarnArchives") ? {
+          declared: declaredArchitectures(configuration).map((a) => a.name),
+          conditional: conditionalFiles(project, cache),
+        } : {}),
       };
+    }
+
+    // The declared architectures of each package only some have, by its file in
+    // the cache, so that an archive for one platform takes no other's. They are
+    // those Yarn fetches for no other platform: with an `os`, `cpu` or `libc`
+    // condition, and optional for each dependent (Yarn 4.18.0, Project.ts,
+    // `conditionalLocators`). The package a patch was applied to is not among
+    // them, being a resolution that no package installs.
+    function conditionalFiles(project, cache) {
+      const declared = declaredArchitectures(project.configuration);
+      const files = {};
+      for (const hash of project.accessibleLocators) {
+        const stored = project.storedPackages.get(hash);
+        const locator = structUtils.ensureDevirtualizedLocator(stored);
+        if (!project.conditionalLocators.has(locator.locatorHash)) continue;
+        const file = cache.getLocatorPath(locator, project.storedChecksums.get(locator.locatorHash) ?? null);
+        files[path.basename(npath.fromPortablePath(file))] = declared.filter((a) => structUtils.isPackageCompatible(stored, a.set)).map((a) => a.name).sort();
+      }
+      return files;
+    }
+
+    // Refuses a resolution yarn.lock, the text at `file`, does not record.
+    // `yarn workspaces focus` has no `--immutable`: it takes a dependency the
+    // lockfile leaves out without a word when it needs no network for it, as
+    // for `portal:` and `link:`.
+    function heldToLockfile(project, file) {
+      const locked = new Map();
+      for (const [key, entry] of Object.entries(parseSyml(fs.readFileSync(file, "utf8")))) {
+        for (const descriptor of key.split(/ *, */)) locked.set(descriptor, entry.resolution);
+      }
+      const added = [];
+      for (const [hash, locatorHash] of project.storedResolutions) {
+        const descriptor = project.storedDescriptors.get(hash);
+        const locator = project.storedPackages.get(locatorHash);
+        if (descriptor === undefined || locator === undefined || structUtils.isVirtualDescriptor(descriptor)) continue;
+        // A workspace is what the manifests given say it is.
+        if (project.tryWorkspaceByLocator(locator) !== null) continue;
+        const name = structUtils.stringifyDescriptor(descriptor);
+        const resolution = structUtils.stringifyLocator(locator);
+        if (locked.get(name) !== resolution) added.push(`${name} resolves to ${resolution}, but yarn.lock ${locked.has(name) ? `has ${locked.get(name)}` : "does not record it"}`);
+      }
+      if (added.length > 0) throw new Error(`rules_yarn holds the archive to yarn.lock:\n${added.sort().join("\n")}`);
     }
 
     return {
@@ -1044,10 +1094,20 @@ module.exports = {
           type: SettingsType.ABSOLUTE_PATH,
           default: null,
         },
+        rulesYarnLockfile: {
+          description: "The yarn.lock rules_yarn's afterAllInstalled hook holds every resolution to; unset, nothing is held",
+          type: SettingsType.ABSOLUTE_PATH,
+          default: null,
+        },
         rulesYarnRequests: {
           description: "A file saying how rules_yarn's wrapNetworkRequest hook handles the requests of a configuration that loads the project's plugins: recorded, for the pin target, or answered from the file pinned for each URL, passed on to the loopback registry, or refused, each answer and refusal written down; unset, where no project plugin is loaded, the hook passes every request on",
           type: SettingsType.ABSOLUTE_PATH,
           default: null,
+        },
+        rulesYarnArchives: {
+          description: "Whether rules_yarn's afterAllInstalled hook also reports the declared architectures and those each conditional package's cache file is for, which yarn_production_archive reads",
+          type: SettingsType.BOOLEAN,
+          default: false,
         },
         rulesYarnVerifyLinks: {
           description: "Whether rules_yarn's afterAllInstalled hook holds every dependency link on disk to the link Yarn's model of the project gives it, refusing a tree that differs",
@@ -1079,6 +1139,8 @@ module.exports = {
         // Runs after the linkers, with the project as installed; Yarn does not
         // run it when the install fails.
         async afterAllInstalled(project, options) {
+          const lockfile = project.configuration.get("rulesYarnLockfile");
+          if (lockfile !== null) heldToLockfile(project, npath.fromPortablePath(lockfile));
           const file = project.configuration.get("rulesYarnLayoutPath");
           if (file === null) return;
           // Only an install that links reports a layout: the default mode,
@@ -1089,7 +1151,7 @@ module.exports = {
           if (mode !== undefined && mode !== null && mode !== InstallMode.SkipBuild) {
             throw new Error(`rules_yarn's layout is taken only from an install that links, not one in mode ${mode}`);
           }
-          writeOutput(npath.fromPortablePath(file), await layoutOf(project));
+          writeOutput(npath.fromPortablePath(file), await layoutOf(project, options.cache));
         },
       },
       commands: [WorkspacesCommand, PlanCommand, LockfileCommand, PluginsCommand, RecordCommand, ResolveCommand, TransportCommand, NpmInfoCommand, SecretsCommand, DownloadCommand],
