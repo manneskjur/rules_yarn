@@ -14,10 +14,9 @@ const path = require("node:path");
 const {execFileSync, spawnSync} = require("node:child_process");
 const {isDeepStrictEqual} = require("node:util");
 
-const DEPENDENCY_FIELDS = new Set(["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]);
+const {readManifest, withoutInstallScripts} = require("./scripts.js");
 
-// With the byte-order mark Yarn takes, too.
-const readManifest = (file) => JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
+const DEPENDENCY_FIELDS = new Set(["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]);
 
 function checkProjection(original, projection, relative) {
   for (const key of new Set([...Object.keys(original), ...Object.keys(projection)])) {
@@ -121,19 +120,7 @@ function prepare({output, yarn, tar, plugin, settings, os, cpu, libc, production
       fs.copyFileSync(given ?? source, target);
       fs.chmodSync(target, 0o644);
     }
-    // `enableScripts: false` stops neither a workspace's own install scripts
-    // (Yarn 4.18.0, Project.ts, `linkEverything`), and `yarn workspaces focus`
-    // has no `--mode=skip-build`, nor a package's that
-    // `dependenciesMeta.<package>.built: true` names in the root's manifest.
-    for (const relative of workspaceManifests) {
-      const file = path.join(project, relative);
-      const manifest = readManifest(file);
-      for (const script of ["preinstall", "install", "postinstall"]) delete manifest.scripts?.[script];
-      for (const entry of Object.values(manifest.dependenciesMeta ?? {})) {
-        if (entry.built === true) entry.built = false;
-      }
-      fs.writeFileSync(file, JSON.stringify(manifest));
-    }
+    for (const relative of workspaceManifests) withoutInstallScripts(path.join(project, relative));
 
     // The lockfile as given, for the plugin to hold every resolution to: Yarn
     // may write the project's own.

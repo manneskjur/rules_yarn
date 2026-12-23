@@ -26,3 +26,19 @@ test("the repository rule watches driver.js and every module it loads", () => {
   const watched = new Set([...list.matchAll(/:([\w.]+\.c?js)"\)/g)].map((m) => m[1]));
   assert.deepEqual([...watched].sort(), [...loaded("driver.js")].sort());
 });
+
+// Runfiles are links into the source tree, where Node.js finds a module that a
+// list leaves out, so nothing else notices.
+test("the pin target and the archive action are given every module their programs load", () => {
+  const between = (file, start, end) => {
+    const text = fs.readFileSync(path.join(dir, file), "utf8");
+    const from = text.indexOf(start);
+    assert.notEqual(from, -1, start);
+    return [...text.slice(from, text.indexOf(end, from)).matchAll(/"(?::?)([\w.]+\.c?js)"/g)].map((m) => m[1]);
+  };
+  const given = (files) => [...new Set(files)].sort();
+  // Both have Yarn load the plugin.
+  const needed = (program) => given([...loaded(program), ...loaded("plugin.cjs")]);
+  assert.deepEqual(given(between("BUILD.bazel", 'name = "pin_program"', "]")), needed("pin.cjs"));
+  assert.deepEqual(given([...between("offline_production.bzl", '"_modules"', "]"), "offline_production.js", "plugin.cjs"]), needed("offline_production.js"));
+});

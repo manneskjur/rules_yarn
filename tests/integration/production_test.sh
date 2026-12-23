@@ -438,6 +438,27 @@ b run //:yarn -- --cwd "$p" install --mode=update-lockfile >"$last_log" 2>&1 && 
 [ "$(at stable node_modules/peerer label)" = "$(at main node_modules/peerer label)" ]
 record $? "Stable labels: a dev dependency that moves peerer's artifact to another of the install's virtual instances leaves peerer's label unchanged"
 
+# Yarn runs a workspace's own install scripts whatever `enableScripts` says, and
+# `yarn workspaces focus` has no `--mode=skip-build`.
+set_script() { edit "$1" "(s) => JSON.stringify({...JSON.parse(s), scripts: $2}) + '\n'"; }
+built_closure() { b build @npm//:packages/app/production >"$work/build.log" 2>&1; }
+set_script "$p/package.json" "{postinstall: 'node setup.js'}"
+edit "$ws/MODULE.bazel" "(s) => s.replace('production = [\"packages/app\"]', 'production = [\".\", \"packages/app\"]')"
+grep -qF 'production = [".", ' "$ws/MODULE.bazel" || die "naming the root for production failed"
+built_closure && b build @npm//:production >"$work/build.log" 2>&1
+record $? "The root's own postinstall, whose file the install does not have: its closure does not run it"
+edit "$ws/MODULE.bazel" "(s) => s.replace('production = [\".\", \"packages/app\"]', 'production = [\"packages/app\"]')"
+set_script "$p/package.json" 'undefined'
+set_script "$p/packages/app/package.json" "{postinstall: 'node -e \"require(\\'fs\\').writeFileSync(process.env.PROJECT_CWD + \\'/node_modules/marker\\', \\'\\')\"'}"
+built_closure
+record $? "The workspace's own postinstall, which writes into node_modules: the closure does not run it"
+set_script "$p/packages/app/package.json" "undefined"
+edit "$p/package.json" "(s) => JSON.stringify({...JSON.parse(s), dependenciesMeta: {scripted: {built: true}, left: null}}) + '\n'"
+last_log="$work/lock.log"
+b run //:yarn -- --cwd "$p" install --mode=update-lockfile >"$last_log" 2>&1 && pin || fail_with "$last_log" "relocking with dependenciesMeta failed"
+built_closure
+record $? "A package dependenciesMeta asks to build: the closure does not run its postinstall"
+
 edit "$ws/MODULE.bazel" "(s) => s.replace('\n    production = [\"packages/app\"],', '')"
 b build @npm//:node_modules >"$work/build.log" 2>&1 \
   && grep -qx 'PRODUCTION = {}' "$output_base/external/$npm_repo/production.bzl" \

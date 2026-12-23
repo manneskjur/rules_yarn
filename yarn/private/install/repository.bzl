@@ -21,6 +21,7 @@ _PROGRAMS = [
     Label("//yarn/private/install:layout.js"),
     Label("//yarn/private/install:plugin.cjs"),
     Label("//yarn/private/install:production.js"),
+    Label("//yarn/private/install:scripts.js"),
     Label("//yarn/private/install:syml.js"),
     Label("//yarn/private/install:yarnrc.js"),
 ]
