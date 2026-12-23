@@ -97,6 +97,11 @@ test("an archive holds the focused workspace's dependencies as Yarn lays them ou
   assert.doesNotMatch(listing, /\.yarn-state|\.package-map/);
 });
 
+test("a Yarn ended by a signal is reported with the signal", () => {
+  const yarn = write(path.join(root, "ended.cjs"), 'process.kill(process.pid, "SIGKILL");');
+  assert.throws(() => archive({yarn}), /Yarn could not lay out the dependencies:\n\nYarn was ended by SIGKILL$/);
+});
+
 test("its bytes are the same each time, with no time in them, nor the umask", () => {
   const first = fs.readFileSync(archive().output);
   const umask = process.umask(0o077);

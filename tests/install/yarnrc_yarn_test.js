@@ -61,10 +61,18 @@ const INSTALL = {
 };
 
 // Yarn prints an empty map setting as `undefined`.
-const DEFAULTS = {compressionLevel: 0, enableTransparentWorkspaces: true, defaultProtocol: "npm:", packageExtensions: "<undefined>"};
+const DEFAULTS = {
+  compressionLevel: 0,
+  enableTransparentWorkspaces: true,
+  defaultProtocol: "npm:",
+  packageExtensions: "<undefined>",
+  pnpmInstallConcurrency: 10,
+  taskPoolConcurrency: os.availableParallelism(),
+};
 
 for (const [what, text, expected] of [
   ["plain settings", 'compressionLevel: mixed\nenableTransparentWorkspaces: false\ndefaultProtocol: "npm:"\npackageExtensions:\n  "debug@*":\n    dependencies:\n      ms: "*"\n', {compressionLevel: "mixed", enableTransparentWorkspaces: false, packageExtensions: {"debug@*": {dependencies: {ms: "*"}}}}],
+  ["how much Yarn does at once", "pnpmInstallConcurrency: 2\ntaskPoolConcurrency: 3\n", {pnpmInstallConcurrency: 2, taskPoolConcurrency: 3}],
   ["a wrapper around the whole file, with a value", 'onConflict: reset\nvalue:\n  enableTransparentWorkspaces: false\n  compressionLevel: "3"\n', {compressionLevel: 3, enableTransparentWorkspaces: false}],
   ["a wrapper around the whole file, without a value", 'onConflict: extend\nenableTransparentWorkspaces: false\ndefaultProtocol: "npm:"\n', {enableTransparentWorkspaces: false}],
   ["a hard reset around the whole file", "onConflict: hardReset\nvalue:\n  enableTransparentWorkspaces: false\n  packageExtensions:\n    debug@*:\n      dependencies:\n        ms: \"*\"\n", DEFAULTS],

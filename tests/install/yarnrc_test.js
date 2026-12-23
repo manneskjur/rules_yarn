@@ -6,6 +6,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const {parseSyml} = require("../../yarn/private/install/syml.js");
 const yarnrc = require("../../yarn/private/install/yarnrc.js");
 
 const yaml = require(process.env.JS_YAML);
@@ -78,6 +79,13 @@ test("a file that is not YAML, or not a mapping, is refused as Yarn refuses it",
 
 test("a file in the Yarn 1 format is refused", () => {
   assert.throws(() => yarnrc.carriedFiles("# yarn lockfile v1\nregistry \"x\"\n", yaml), /Yarn 1 format/);
+});
+
+test("a limit on Yarn's work is the install's alone, and is left out where an environment variable sets it", () => {
+  const {alone, layered, shaping} = yarnrc.carriedFiles('taskPoolConcurrency: "${TASKS:-4}"\npnpmInstallConcurrency: 2\ndefaultProtocol: npm\n', yaml);
+  const read = (text) => parseSyml(text, yaml, "the test's");
+  assert.deepEqual([alone, layered, shaping].map(read), [{pnpmInstallConcurrency: "2", defaultProtocol: "npm"}, {pnpmInstallConcurrency: "2", defaultProtocol: "npm"}, {defaultProtocol: "npm"}]);
+  assert.deepEqual(read(yarnrc.carriedFiles("onConflict: reset\nvalue:\n  taskPoolConcurrency: 2\n  compressionLevel: 0\n", yaml).shaping), {onConflict: "reset", value: {compressionLevel: "0"}});
 });
 
 test("a carried setting that depends on an environment variable is refused, since the install runs without the developer's environment", () => {
