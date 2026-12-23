@@ -60,9 +60,10 @@ path=$(jq -r '.tool_input.file_path // .tool_input.notebook_path // empty' <<<"$
 
 # Names a repository-relative path that a generator owns, or nothing. Case is
 # ignored, on every host: macOS's file system ignores it, so openwiki/INDEX.md
-# is the generated index there, and nowhere is it a file anyone needs.
-shopt -s nocasematch
-reason_for() {
+# is the generated index there, and nowhere is it a file anyone needs. The body
+# is a subshell, so that no other match in this script ignores case.
+reason_for() (
+  shopt -s nocasematch
   case "$1" in
     .. | ../*) return ;;
     openspec/specs | openspec/specs/*)
@@ -78,7 +79,7 @@ reason_for() {
       printf '%s' "OpenWiki owns this file. Regenerate it with \`openwiki --update\` instead of editing it."
       ;;
   esac
-}
+)
 
 case "$path" in
   /*) ;;
