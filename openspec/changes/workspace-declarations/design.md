@@ -11,17 +11,17 @@ same tree to resolve as Node.js does, less Yarn: `tsc` is a Node.js program.
 A script would need a configuration file of the consumer's for each workspace,
 and could not be told where to emit. The API is not the same across
 TypeScript's major versions; the command line and tsconfig are. The binary is
-the one `package.json` of the `typescript` package names, found as Node.js
-finds a package: up from the workspace's directory.
+the one `package.json` of the `typescript` package names, from the workspace's
+own `node_modules` or else the root's, which is to say that one of them declares
+it.
 
 ### A generated tsconfig that extends the consumer's
 
-`compilerOptions` are the consumer's, but for what is emitted, where, and
-state: `declaration`, `emitDeclarationOnly`, `noEmitOnError`, `outDir`,
-`rootDir`; `incremental`, `composite` and `declarationMap` off; and `null` for
+`compilerOptions` are the consumer's, but for what is checked and emitted,
+where, and state: `skipLibCheck` off (below); `declaration`,
+`emitDeclarationOnly`, `noEmitOnError`, `outDir`, `rootDir`; `incremental`, `composite` and `declarationMap` off; and `null` for
 `tsBuildInfoFile`, `declarationDir`, `mapRoot`, `outFile` and, without
-JavaScript, `sourceRoot`, which removes the option (verified on TypeScript
-4.9.5 to 7.1.2). `files` names each TypeScript file and `include` each
+JavaScript, `sourceRoot`, which removes the option. `files` names each TypeScript file and `include` each
 JavaScript one, which TypeScript passes over without `allowJs`; `exclude` and
 `references` are empty. So what is compiled is what Bazel was told, not what a
 glob finds. The file is in the workspace's directory, where `typeRoots` and
@@ -59,11 +59,59 @@ TypeScript says: every compilation runs with `--traceResolution`, and the driver
 reads that account. Deciding it in the driver meant repeating the rules of every
 module mode, and three reviews each found cases it had wrong. The account costs
 no measurable time (1,500 sources with 18,000 imports: 2.6 to 2.7 s without it,
-2.2 to 3.2 s with it). The lines read are the same in TypeScript 4.9.5, 5.6.3,
-5.9.3 and 7. A name TypeScript wrote itself, for a type it inferred, is not in
-the account; the driver finds that one by another source's import of the same
-name, or in `paths`, `baseUrl` and `imports`. `customConditions` is such an
-option too: a dependent without the condition is led elsewhere.
+2.2 to 3.2 s with it). A name TypeScript wrote itself, for a type it inferred,
+is not in the account; the driver finds that one in `paths`, `baseUrl` and
+`imports`. `customConditions` is such an option too: a dependent without the
+condition is led elsewhere. A relative path without its extension, or to a
+directory's index, is written out, since not every module mode adds them.
+
+### A dependent checks the declarations it is given
+
+Under `skipLibCheck`, which most projects set, TypeScript gives a declaration
+that names what is not there the type `any`, and says nothing. That is how a
+fault of the driver, a change in the wording of TypeScript's account, a global
+nobody named, or two workspaces whose configurations disagree would show: not at
+all. So every compilation runs with `skipLibCheck` off. Where the tsconfig has
+it on, the driver drops the errors in declarations that are not the workspaces'
+own: those of npm packages, `globals`, `data` and `test_srcs`. An error in the
+workspace's own declarations, or in a dependency's, fails the build.
+
+Three things need more than that. A syntax error is one `skipLibCheck` does not
+skip, wherever it is, and TypeScript numbers it among others it does; so when
+what was dropped may be one, TypeScript is run again with `skipLibCheck` on to
+say. An import of a package that has no types is an error only under
+`noImplicitAny`; a dependent without it, whose account shows a dependency's
+declarations led to JavaScript, is run again with it. Neither run happens in a
+project that is `strict` and whose packages parse. And an import for its effects
+that leads nowhere (TS2882, from TypeScript 6 on) gives no type, so it is
+dropped in any declaration.
+
+`preserveSymlinks` is off, since the install is links: with it a package's own
+dependencies are not found, and a workspace's declarations are taken for a
+package's.
+
+This is one check in the place of two that were considered: failing when the
+account shows an import from a dependency's declarations unresolved, and
+checking each workspace's declarations alone after emitting them. The first
+cannot tell an import that a `declare module` answers from one that nothing
+does, and sees no missing global. The second sees every file of the workspace at
+once, an ambient one that no dependent loads among them, and the workspace's own
+`lib` and `types`, not the dependent's. The dependent's own program is the exact
+one, and needs no second compilation. What it costs is the check of library
+declarations: with 1,300 files of them (Material UI, RxJS, Zod, Node.js), 2 s on
+TypeScript 5.9.3 and 6.0.3, 0.2 s on 7.1.2.
+
+What is not checked is a workspace no other depends on: nothing sees its
+declarations.
+
+### Tested with each TypeScript, not one
+
+The driver rests on what `tsc` prints and on its module modes, which its versions
+do not share. `//tests/declarations:compile_<version>_test` runs the driver with
+the published 4.9.5, 5.6.3, 5.9.3, 6.0.3 and 7.1.2, npm's latest, each workspace
+mode against each dependent's, and asks that a wrong use of each name fails
+as such, with no other error. One case rewords each line the driver reads, and
+asks that the build fails.
 
 TypeScript writes nothing for a hand-written declaration, or for JSON in a
 program of declarations. Each is given once, where a declaration of its
@@ -107,11 +155,22 @@ this one, `deps` would be a cycle; a second target of the same workspace takes
 the tests, and that dependency's transitive entry for this workspace is dropped
 in favour of the sources present, which this workspace's `package.json` names.
 Both targets have one `root_dir` and `out_dir`: the second takes them from the
-first, or is refused if it gives others. A program that emits takes no source
-outside `root_dir`, and holds every source to what a declaration can describe.
-When one that emits and holds the tests too fails, or a test is outside, `srcs`
-are compiled alone and a second program, which emits nothing, checks the tests:
-only a build that fails, or such tests, costs a second compilation.
+first, or is refused if it gives others.
+
+A program that emits takes no source outside its `rootDir`, so when a test is
+outside `root_dir` the program's is the workspace, and the driver itself refuses
+a source given from outside. Such a program also holds every source to what a
+declaration can describe, which a test need not be. TypeScript does not say
+which errors are of that kind, so when there are errors and all are in tests, a
+second program, which emits nothing, says what is wrong with them. Only that
+costs a second compilation.
+
+### One action for every configuration
+
+Both actions take each file as an argument of its own and declare
+`supports-path-mapping`, so that under `--experimental_output_paths=strip` a
+compilation has one key in every configuration. The flag is Bazel's experiment;
+nothing here needs it.
 
 ### `root_dir` and `out_dir`
 
@@ -130,8 +189,8 @@ refused.
 
 - A global that a hand-written declaration of one workspace declares is not
   seen by another, as with a published package. Before, one project-wide
-  tsconfig may have put it in every program. A dependent names the file in
-  `globals`. Adding every dependency's would fail projects whose workspaces
+  tsconfig may have put it in every program. A dependent whose dependency's
+  declarations use it fails, naming it, until it names the file in `globals`. Adding every dependency's would fail projects whose workspaces
   each carry a copy of one ambient module.
 - Workspaces that import each other's sources in a cycle cannot each have a
   target: Bazel refuses the cycle.

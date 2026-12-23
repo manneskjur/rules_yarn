@@ -24,3 +24,62 @@ load("@rules_shell//shell:sh_test.bzl", "sh_test")
         "manifest_test",
     ]
 ]
+
+# TypeScript 7's compiler is a program for each platform.
+alias(
+    name = "typescript_7_1_2_native",
+    actual = select(
+        {
+            "//tests/integration:darwin_arm64": "@typescript_7_1_2_darwin_arm64//:typescript",
+            "//tests/integration:darwin_x86_64": "@typescript_7_1_2_darwin_x64//:typescript",
+            "//tests/integration:linux_arm64": "@typescript_7_1_2_linux_arm64//:typescript",
+            "//tests/integration:linux_x86_64": "@typescript_7_1_2_linux_x64//:typescript",
+        },
+        no_match_error = "TypeScript 7's compiler is fetched for Linux and macOS, on x86_64 or arm64",
+    ),
+)
+
+alias(
+    name = "typescript_7_1_2_native_manifest",
+    actual = select({
+        "//tests/integration:darwin_arm64": "@typescript_7_1_2_darwin_arm64//:package.json",
+        "//tests/integration:darwin_x86_64": "@typescript_7_1_2_darwin_x64//:package.json",
+        "//tests/integration:linux_arm64": "@typescript_7_1_2_linux_arm64//:package.json",
+        "//tests/integration:linux_x86_64": "@typescript_7_1_2_linux_x64//:package.json",
+    }),
+)
+
+# The driver with each TypeScript of MODULE.bazel, in every module mode it has.
+[
+    sh_test(
+        name = "compile_{}_test".format(version),
+        size = "medium",
+        srcs = ["//tests/install:node_test.sh"],
+        args = [
+            "$(rlocationpath @nodejs//:node_bin)",
+            "$(rlocationpath compile_test.js)",
+            "TYPESCRIPT=$(rlocationpath @typescript_{}//:package.json)".format(version),
+        ] + ["TYPESCRIPT_NATIVE=$(rlocationpath {})".format(manifest) for manifest in native[1:]],
+        data = [
+            "compile_test.js",
+            "//yarn/private/declarations:declarations.js",
+            "//yarn/private/declarations:manifest.js",
+            "//yarn/private/run:driver.js",
+            "//yarn/private/run:plugin.cjs",
+            "@nodejs//:node_bin",
+            "@typescript_{}//:package.json".format(version),
+            "@typescript_{}//:typescript".format(version),
+        ] + native,
+        deps = ["@bazel_tools//tools/bash/runfiles"],
+    )
+    for version, native in {
+        "4_9_5": [],
+        "5_6_3": [],
+        "5_9_3": [],
+        "6_0_3": [],
+        "7_1_2": [
+            ":typescript_7_1_2_native",
+            ":typescript_7_1_2_native_manifest",
+        ],
+    }.items()
+]

@@ -17,8 +17,6 @@ YarnRunWorkspaceInfo = provider(
         "files": "depset of what the workspace's target holds: the copied files and project links of every workspace it reaches, and the installed packages they reach.",
         "installed": "The part of `files` that is not a copied file: the project links and installed packages of every workspace it reaches.",
         "prefix": "The short path of the install repository's root, followed by `/`: each of `files` is at its project path under it.",
-        "store": "Execution path of the install's `node_modules/.store`, or `None` when nothing is installed.",
-        "store_rlocation": "Runfiles path of the install's `node_modules/.store`, or `None` when nothing is installed.",
         "sources": "The project path of every copied file `files` holds.",
         "manifests": "dict from the project path of every workspace's `package.json`, the root's included, to the file.",
         "lockfile": "The project's `yarn.lock`, as the install read it, from which the run resolves the project.",

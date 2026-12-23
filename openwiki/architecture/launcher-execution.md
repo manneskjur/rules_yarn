@@ -5,7 +5,7 @@ description: How the yarn_binary rule resolves toolchains, expands a shell launc
 tags: [rule, toolchain, runfiles, launcher, bazel-run]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T13:28:20.629Z
+    at: 2026-12-23T15:16:36.225Z
 sources:
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
@@ -29,7 +29,7 @@ sources:
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-c20b05d8b903795173b9a3b2
     resource: repo://yarn/private/yarn_binary.sh.tpl
-generated: { by: "claude-code", at: "2026-12-23T13:28:20.629Z" }
+generated: { by: "claude-code", at: "2026-12-23T15:16:36.225Z" }
 ---
 
 # Launcher and execution model

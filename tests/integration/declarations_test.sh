@@ -282,6 +282,11 @@ other build -c opt //packages/top:types >"$work/build.log" 2>&1 \
 record $? "Another output base and compilation mode: every file the same"
 other shutdown >/dev/null 2>&1
 
+first=$(mapped YarnDeclarations //packages/top:types) && [ "$first" = "ran ran ran ran" ] \
+  && [ "$(mapped YarnDeclarations -c opt //packages/top:types)" = "cached cached cached cached" ] \
+  && [ "$(mapped YarnDeclarationsManifest -c dbg //packages/top:types)" = "cached cached cached cached" ]
+record $? "Another compilation mode, under --experimental_output_paths=strip: every compilation comes from the cache"
+
 echo
 echo "# refused"
 

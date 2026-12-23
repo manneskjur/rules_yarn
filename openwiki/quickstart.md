@@ -5,7 +5,7 @@ description: What rules_yarn is and is not, and which page answers each common t
 tags: [quickstart, navigation, bazel, yarn]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T13:28:20.629Z
+    at: 2026-12-23T15:16:36.225Z
 sources:
   - id: openwiki-source-8037e2358a2c4f9b2c722a11
     resource: repo://AGENTS.md

@@ -20,6 +20,22 @@ The ruleset SHALL type-check a workspace with the TypeScript that workspace reso
 - **WHEN** a declaration names a file by a `/// <reference path>`, by an alias of `imports` or of the tsconfig's `paths`, or its `package.json` exports a JSON file, and a dependent skips checking declarations
 - **THEN** each has its type for the dependent, whose wrong use of it fails; and a reference to, or an import of, a file the dependent would not get fails the workspace's own build
 
+#### Scenario: A declaration that does not hold for its dependent
+- **WHEN** a dependency's declarations name a module, a global or a library type that is not there for the dependent, whose tsconfig sets `skipLibCheck`
+- **THEN** the dependent's build fails, naming the declaration, and does not take the type for `any`; an error in an npm package's declarations does not fail it
+
+#### Scenario: What skipLibCheck does not cover
+- **WHEN** a declaration of an npm package has a syntax error, or a dependency's names a type from a package that has none and the dependent sets `strict: false`
+- **THEN** the build fails, naming the declaration
+
+#### Scenario: Options from a package
+- **WHEN** a tsconfig extends one that a package gives by the `tsconfig` field or the `exports` of its package.json
+- **THEN** its options hold as if the file were named by its path
+
+#### Scenario: Workspaces of different module modes
+- **WHEN** a workspace compiled under one of TypeScript's module modes, whose sources name files as it allows, is imported by one compiled under another, with any TypeScript from 4.9.5 to 7.1.2
+- **THEN** each export has its type there
+
 #### Scenario: A source named by its path
 - **WHEN** the tsconfig's `paths` names a dependency's source
 - **THEN** the dependency's declaration is found
@@ -48,6 +64,18 @@ The ruleset SHALL type-check a workspace with the TypeScript that workspace reso
 - **WHEN** a test source exports what TypeScript can emit no declaration for
 - **THEN** the target builds
 
+#### Scenario: Tests cost nothing more
+- **WHEN** a workspace has tests, inside `root_dir` or outside
+- **THEN** they are checked by the compilation that emits its declarations
+
+#### Scenario: What only tests reach
+- **WHEN** a test outside `root_dir` imports a file of `data` that is outside it too
+- **THEN** the build succeeds; and it fails when a source imports that file, naming it, whatever the tests
+
+#### Scenario: Another configuration
+- **WHEN** the same target is built in another compilation mode under `--experimental_output_paths=strip`
+- **THEN** every compilation is taken from the cache
+
 #### Scenario: Tests that import a dependent
 - **WHEN** a workspace's tests import a workspace that imports it, and a second target of the workspace takes the tests
 - **THEN** both compile, also where the declarations are not beside the sources and the tests are outside `root_dir`, and a wrong use of the dependent fails
@@ -65,5 +93,17 @@ The ruleset SHALL type-check a workspace with the TypeScript that workspace reso
 - **THEN** the declaration names the file where the directory given has it
 
 #### Scenario: Refused
-- **WHEN** a source is outside the workspace, a file is both source and test, two dependencies give one workspace's declarations, two targets of one workspace put its declarations at different places, two files of `srcs` give one module's declaration or one place, as a build's output among them does, the workspace resolves no TypeScript, or the host has a `node_modules` above the compilation
+- **WHEN** a source is outside the workspace, a file is both source and test, two dependencies give one workspace's declarations, two targets of one workspace put its declarations at different places, two files of `srcs` give one module's declaration or one place, as a build's output among them does, neither the workspace nor the root declares TypeScript, a source that is no test is outside `root_dir`, or the host has a `node_modules` above the compilation
 - **THEN** the build fails, naming which
+
+### Requirement: One action for every configuration
+
+An action that runs a package script or compiles declarations SHALL differ from one configuration to another in nothing but the output directory its paths name, and SHALL let Bazel take that out of them
+
+#### Scenario: A script in two configurations
+- **WHEN** a script's action, with inputs placed from other actions, is built and then built again with `-c opt`, both under `--experimental_output_paths=strip` with a disk cache
+- **THEN** the second comes from the cache, its files and directories whole
+
+#### Scenario: One file from two configurations
+- **WHEN** a script takes one target built in two configurations, under the same flag
+- **THEN** it finds each at its own place

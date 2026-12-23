@@ -99,6 +99,59 @@ http_file(
     urls = ["https://registry.npmjs.org/typescript/-/typescript-5.6.3.tgz"],
 )
 
+# The TypeScript //tests/declarations/... compiles with, a version for each time
+# its command line's account of imports, its module modes or its implementation
+# changed, up to npm's latest. https://registry.npmjs.org/typescript/<version>
+# publishes each integrity; 5.6.3's is the one above.
+TYPESCRIPT_VERSIONS = {
+    "4_9_5": "sha512-1FXk9E2Hm+QzZQ7z+McJiHL4NW1F2EzMu9Nq9i3zAaGqibafqYwCVU6WyWAuyQRRzOlxou8xZSyXLEN8oKj24g==",
+    "5_6_3": "sha512-hjcS1mhfuyi4WW8IWtjP7brDrG2cuDZukyrYrSauoXGNgx0S7zceP07adYkJycEr56BOUTNPzbInooiN3fn1qw==",
+    "5_9_3": "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==",
+    "6_0_3": "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw==",
+    "7_1_2": "sha512-cdQgy9zeZD9/O33DgeCRmRCC2Krndfwy28I/iE3smiIe94nXIxVHOHTWDa/uVFOXVjsUlc6IWAgtn7cGAVIEog==",
+}
+
+TYPESCRIPT_BUILD = """
+filegroup(
+    name = "typescript",
+    srcs = glob(["**"]),
+    visibility = ["//visibility:public"],
+)
+
+exports_files(["package.json"])
+"""
+
+[
+    http_archive(
+        name = "typescript_" + version,
+        dev_dependency = True,
+        build_file_content = TYPESCRIPT_BUILD,
+        integrity = integrity,
+        strip_prefix = "package",
+        urls = ["https://registry.npmjs.org/typescript/-/typescript-{}.tgz".format(version.replace("_", "."))],
+    )
+    for version, integrity in TYPESCRIPT_VERSIONS.items()
+]
+
+# TypeScript 7's compiler, a package for each platform that
+# https://registry.npmjs.org/typescript/7.1.2 names in optionalDependencies.
+[
+    http_archive(
+        name = "typescript_7_1_2_" + platform.replace("-", "_"),
+        dev_dependency = True,
+        build_file_content = TYPESCRIPT_BUILD,
+        integrity = integrity,
+        strip_prefix = "package",
+        urls = ["https://registry.npmjs.org/@typescript/typescript-{0}/-/typescript-{0}-7.1.2.tgz".format(platform)],
+    )
+    for platform, integrity in {
+        "darwin-arm64": "sha512-ROVgh8dtipoZEPF/9iT0KXjmSYYqEvJkE0lZ04hCOXuJM7aaZk/cqorkjTTxTg5flNNmgTkinIMKLso7xsqQAA==",
+        "darwin-x64": "sha512-M6lYqP/RRk/R7qhC1/1w529Ta9j+xPmPC07VVqJffPRDcSeV6gapFu3z6kpjv8pt5D3ukjjonG7OZ+6laa4A9Q==",
+        "linux-arm64": "sha512-zq0kYEeJC23DfgGqh8muxOJEAhNxbWpsHpjz1iSex7sO7mX5tGZsLPmIGQO7IkJPQYNLxSQRX4FHpvH094uT1w==",
+        "linux-x64": "sha512-LSv/JtN5OWFCbptROBUlqgGaYF1f7oF8jDCvrZiGIUQJZZEfCWI6QPVzV3L/o8at0PavPSzrjVhfUPdpJvg0cg==",
+    }.items()
+]
+
 # Debian's GNU Make packages need glibc 2.27, below the Node.js toolchain's floor.
 # https://packages.debian.org/bookworm/amd64/make/download
 http_file(

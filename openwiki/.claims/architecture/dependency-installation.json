@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:5039765b4a1adbfa249c6e3ddd146d7ea779b556e8325451a824d8b6202669b7",
+  "pageVersion": "sha256:7efc5a678a297ab07d543f97511588d078ceb022f4b6ec79306a6a213e360903",
   "claims": [
     {
       "id": "claim_74d13eaef1554fd38d95617e4fd2dbb1",
@@ -85,7 +85,7 @@
       "statement": "Install targets expose the whole pnpm layout and individual direct dependencies with the package artifacts each reaches.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1215-L1225",
+          "resource": "repo://README.md#L1238-L1248",
           "version": "repo-lines-v1:sha256:60b834c7e7ceea253b460f341db2517b75a804fbc0a3ab9857b4f5dd2d18dde1:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhODcyMDBjNDZiMzBmZTRlODI5MTA4MzBjZGNkYTI4NjIyNTcxNGUxNGE5Mjk2MDdjZThjZmQzMTUxMjRjOTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkN2QzOWQ2YzczZDkwNDIyOTE0NTc4ZmZhNzQ0YTAwMzRjNjA1MDZmMDAwMDUwZTMxYjA4MjIyNTM1ZmU2NDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUwODAxYWQyZTE3MDY3NjRkZWI3ZjEyNzBlMDIwYjllZjBhNmU3OGYwOTc3YzhiNzFkYzJkNWQ3ZGExNWM1NzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIxMGExZTQ3MjkwYzYyZDY0YzNhYTZjNTFmMTk2N2UyYjk2MThlMzU5YjEwZGMxNTVhYzFhNjczMjZlYzQzNzMifQ"
         }
       ]
@@ -95,7 +95,7 @@
       "statement": "A workspace target includes its declared project sources and the dependency parts and local links it reaches.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1200-L1215",
+          "resource": "repo://README.md#L1223-L1238",
           "version": "repo-lines-v1:sha256:54a67b77bf310e8394b30bee31220c980f4d58ebf49b0c17689145276fc8dea6:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM3MGJlNTE5NDE2MWM1MjdkNTM5OTFkOTU3NTc4ZjgwZDI5YTk4ZDk0NzEwZTk1NTBjMDVjZWY3YTMyN2NiMTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhODcyMDBjNDZiMzBmZTRlODI5MTA4MzBjZGNkYTI4NjIyNTcxNGUxNGE5Mjk2MDdjZThjZmQzMTUxMjRjOTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgzNDJkNTA3MjZlOWJiOWU3MDExYmRkYTA5YWEyNWRjODI5YjI1OTA1NDEwNDkxMTMxMzU5OWM2ZmRjMGMxZjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk3N2NlMjJjYzI2MzY4NGUzOWQ3NzIwZjEzNGU0M2E4MGUwMWNjZjg3NTkzYTdkZTBjMzMyNmM0M2Y0NTZiYzUifQ"
         }
       ]
@@ -153,7 +153,7 @@
       "statement": "The native addon build uses GNU Make extracted from a pinned Debian binary package.",
       "evidence": [
         {
-          "resource": "repo://MODULE.bazel#L105-L120",
+          "resource": "repo://MODULE.bazel#L158-L173",
           "version": "repo-lines-v1:sha256:bfe26aa0976972a69e1c35d25c560a40e58d1f91231b8ab656bac1d24a6f0cf3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRlYzkxMjMwYTc3NGNkNDNmYmNjYWVlYzMyNzZmOTFmZTdhMTc0Y2ZkMjc0NmJmYjc1MTk5YjA4MzMzNTRkN2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY0OWEwMzkxY2ZlMDRmYTY5MzMxOGEwOTJjNmYxOTQ1Y2Y2MDc4NzUwZDYyODhiZDllMDkwNDZkZDIwY2IxYWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkwYzMxZWFhYzc4MGEyYzE0MDEwMTA4NDBlNTM1NmU1Nzc2ZjFlN2EwMzIzNzU5YTliOGRiMTMxNWE2MmRkNzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQyNjcxYTU5Y2YxNDI2YTA0ODE4OTNiMDc0MGE4ZjUwMWVkOTQ4ODUxZTdmNDljY2Q2NThmYzdkOGU4M2U4OWMifQ"
         },
         {
@@ -175,6 +175,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-23T13:28:20.629Z"
+    "at": "2026-12-23T15:16:36.225Z"
   }
 }

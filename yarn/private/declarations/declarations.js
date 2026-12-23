@@ -1,9 +1,10 @@
 "use strict";
 // Compiles a workspace's TypeScript to declarations, for yarn_declarations:
 //
-//   node declarations.js <config.json>
+//   node declarations.js @<arguments> --listing=<listing>
 //
-// Every path of the configuration is an execution path. The driver builds a
+// The arguments are ../run/driver.js's (readArguments), and every path in them is
+// an execution path. The driver builds a
 // project root in scratch space as a package-script run does (../run/driver.js,
 // buildProject): the workspace's own sources, the installed packages and
 // Yarn's links between workspaces, and, for each workspace it depends on, that
@@ -20,7 +21,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const {buildProject, copyExtra, copyWritable, readListing, removeTree, RunError} = require("../run/driver.js");
+const {buildProject, copyExtra, copyWritable, readArguments, readListing, removeTree, RunError, storeOf} = require("../run/driver.js");
 const {declarationPath, moved, published} = require("./manifest.js");
 
 const DECLARATION = /\.d\.([^./]+\.)?[cm]?ts$/;
@@ -29,17 +30,18 @@ const JAVASCRIPT = /\.([cm]?js|jsx)$/;
 // Beside the sources, under names no source has.
 const RESERVED = ".rules-yarn-";
 
-// The TypeScript the workspace resolves: Node.js's walk up through each
-// node_modules from the workspace's directory to the project's root.
+// The TypeScript the workspace declares, or else the root's. Yarn's pnpm linker,
+// which lays the install out, links into a workspace's node_modules what that
+// workspace declares and nothing else (PnpmLinker.ts, Yarn 4.18.0), so a link
+// there is a declaration. One of a workspace between the two, inside whose
+// directory this one is, Node.js would find too; it is no choice of this one's.
 function findTypeScript(project, workspace) {
-  for (let dir = path.join(project, workspace); ; dir = path.dirname(dir)) {
+  for (const dir of new Set([path.join(project, workspace), project])) {
     const manifest = path.join(dir, "node_modules", "typescript", "package.json");
-    if (fs.existsSync(manifest)) {
-      const {bin} = JSON.parse(fs.readFileSync(manifest, "utf8"));
-      if (!bin || typeof bin.tsc !== "string") throw new RunError("the typescript package this workspace resolves has no `tsc` binary");
-      return path.join(path.dirname(manifest), bin.tsc);
-    }
-    if (dir === project) break;
+    if (!fs.existsSync(manifest)) continue;
+    const {bin} = JSON.parse(fs.readFileSync(manifest, "utf8"));
+    if (!bin || typeof bin.tsc !== "string") throw new RunError("the typescript package this workspace resolves has no `tsc` binary");
+    return path.join(path.dirname(manifest), bin.tsc);
   }
   throw new RunError(`${workspace === "." ? "the root workspace" : `workspace ${workspace}`} resolves no typescript package; add it to that workspace's dependencies or the root's`);
 }
@@ -49,13 +51,21 @@ function findTypeScript(project, workspace) {
 // run. `null` unsets an option the extended configuration sets, which would
 // otherwise be refused beside these (TypeScript 5.6.3, tsconfig `extends`).
 // Without output nothing is held to the rules of declarations.
-function compilerOptions({outDir, rootDir, javascript, emit, isolatedDeclarations}) {
+function compilerOptions({outDir, rootDir, javascript, emit, isolatedDeclarations, skipLibCheck}) {
   return {
     noEmit: !emit,
     declaration: emit,
     ...(isolatedDeclarations && !emit ? {isolatedDeclarations: false} : {}),
     emitDeclarationOnly: emit && !javascript,
-    noEmitOnError: true,
+    // The driver decides which errors count (`counts`), and gives nothing
+    // when one does.
+    noEmitOnError: false,
+    skipLibCheck: false,
+    // Which saves the time of checking TypeScript's own.
+    ...(skipLibCheck ? {skipDefaultLibCheck: true} : {}),
+    // The install is links, and what a package depends on is found from where
+    // its link leads.
+    preserveSymlinks: false,
     composite: false,
     incremental: false,
     tsBuildInfoFile: null,
@@ -80,19 +90,25 @@ function parseConfig(text) {
 
 const isFile = (file) => fs.statSync(file, {throwIfNoEntry: false})?.isFile() ?? false;
 
-// The file an `extends` names, or null: by path, or in a package above.
+// The file an `extends` names, or null: by path, or in a package above where
+// the configuration is, as `require` finds one.
 function extended(from, specifier) {
   const named = (file) => [file, `${file}.json`, path.join(file, "tsconfig.json")].find(isFile) ?? null;
   if (/^\.{0,2}\//.test(specifier) || specifier === "." || specifier === "..") return named(path.resolve(path.dirname(from), specifier));
-  for (let dir = path.dirname(from); ; dir = path.dirname(dir)) {
-    const found = named(path.join(dir, "node_modules", specifier));
+  const [name, subpath] = /^(@[^/]*\/[^/]*|[^/]*)(.*)$/.exec(specifier).slice(1);
+  for (let dir = path.dirname(fs.realpathSync(from)); ; dir = path.dirname(dir)) {
+    const root = path.join(dir, "node_modules", name);
+    const manifest = manifestOf(root);
+    const found = (manifest.exports === undefined ? null : matching(`.${subpath}`, entriesOf(manifest.exports, ["import"]), root, root))
+      ?? (subpath === "" && typeof manifest.tsconfig === "string" ? named(path.join(root, manifest.tsconfig)) : null)
+      ?? named(path.join(root, subpath));
     if (found !== null || dir === path.dirname(dir)) return found;
   }
 }
 
 // The `paths` in force and the directory they are relative to, with `baseUrl`,
-// `customConditions` and `isolatedDeclarations`, by `extends`' rules: a later
-// configuration's replace an earlier's.
+// `customConditions`, `isolatedDeclarations`, `noImplicitAny`, `skipLibCheck` and
+// `strict`, by `extends`' rules: a later configuration's replace an earlier's.
 // What cannot be read is left for TypeScript to report.
 function pathsOf(file, above = []) {
   if (above.includes(file)) return {};
@@ -107,8 +123,8 @@ function pathsOf(file, above = []) {
     const base = typeof specifier === "string" ? extended(file, specifier) : null;
     if (base !== null) Object.assign(result, pathsOf(base, [...above, file]));
   }
-  const {baseUrl, customConditions, isolatedDeclarations, paths} = config?.compilerOptions ?? {};
-  if (isolatedDeclarations !== undefined) result.isolatedDeclarations = isolatedDeclarations;
+  const {baseUrl, customConditions, paths, ...rest} = config?.compilerOptions ?? {};
+  for (const option of ["isolatedDeclarations", "noImplicitAny", "skipLibCheck", "strict"]) if (rest[option] !== undefined) result[option] = rest[option];
   if (customConditions !== undefined) result.customConditions = [customConditions ?? []].flat();
   if (typeof baseUrl === "string") result.baseUrl = path.resolve(path.dirname(file), baseUrl);
   if (paths !== null && typeof paths === "object") Object.assign(result, {paths, from: path.dirname(file)});
@@ -269,11 +285,27 @@ function resolutionsOf(trace, resolutions, {customConditions = []} = {}) {
   }
 }
 
-// What tsc reports besides that account: a diagnostic's first line, and the
-// indented ones that continue it.
+// What tsc reports besides that account: each diagnostic, the lines that
+// continue it among its text, its code, and the file it names, or null.
 function diagnosticsOf(output) {
-  let reporting = false;
-  return output.split("\n").filter((line) => (reporting = /^(?:\S.*\(\d+,\d+\): )?(?:error|warning) TS\d+: /.test(line) || (reporting && /^\s+\S/.test(line)))).map((line) => `${line}\n`).join("");
+  const diagnostics = [];
+  let last = null;
+  for (const line of output.split("\n")) {
+    const first = /^(?:(\S.*?)\(\d+,\d+\): )?(?:error|warning) TS(\d+): /.exec(line);
+    if (first !== null) diagnostics.push((last = {file: first[1] ?? null, code: Number(first[2]), text: `${line}\n`}));
+    else if (last !== null && /^\s+\S/.test(line)) last.text += `${line}\n`;
+    else last = null;
+  }
+  return diagnostics;
+}
+
+// The files a source's `/// <reference path>`s name, which TypeScript reads
+// only among the comments before any code.
+function referencesOf(file) {
+  if (!(TYPESCRIPT.test(file) || JAVASCRIPT.test(file)) || !isFile(file)) return [];
+  const [head] = /^(?:\s|\/\/.*|\/\*[\s\S]*?\*\/)*/.exec(fs.readFileSync(file, "utf8"));
+  const lines = head.replace(/^(\s*\/\/.*)|\/\*[\s\S]*?\*\//gm, "$1");
+  return [...lines.matchAll(/^\s*\/\/\/\s*<reference\s+path\s*=\s*["']([^"']+)["']/gm)].map(([, to]) => path.resolve(path.dirname(file), to));
 }
 
 // The nearest workspace above a file, or null; a package installed in one is
@@ -348,9 +380,12 @@ function run(config) {
   try {
     refuseHostPackages(scratch);
     const project = path.join(scratch, "project");
+    const entries = readListing(fs.readFileSync(locate(config.listing), "utf8"), config.prefix);
+    const installed = entries.find(({kind}) => kind === "store");
+    const store = installed === undefined ? null : fs.realpathSync(storeOf(installed, locate(installed.execPath)));
     buildProject({
       project,
-      entries: readListing(fs.readFileSync(locate(config.listing), "utf8"), config.prefix),
+      entries,
       manifests: config.manifests,
       lockfile: null,
       extras: [...config.srcs, ...config.testSrcs, ...config.globals, ...config.data].map(([relative, file]) => [relative, locate(file)]),
@@ -368,7 +403,13 @@ function run(config) {
     nameSources({directory, rootDir: config.rootDir, outDir: config.outDir});
     for (const {workspace} of config.dependencies) pointAtSources(path.join(project, workspace), {directory, rootDir: config.rootDir, outDir: config.outDir});
     const rootDir = path.join(directory, config.rootDir);
-    const outDir = path.join(directory, `${RESERVED}out`);
+    // TypeScript emits no program that has a source outside its `rootDir`, and
+    // a test may be, as `test/` beside `src/`: then that is the workspace.
+    const compiled = (relative) => !DECLARATION.test(relative) && (TYPESCRIPT.test(relative) || JAVASCRIPT.test(relative));
+    const outside = (relative) => !inside(path.relative(rootDir, path.join(project, relative)));
+    const emitRoot = config.testSrcs.some(([relative]) => compiled(relative) && outside(relative)) ? directory : rootDir;
+    const written = path.join(directory, `${RESERVED}out`);
+    const outDir = path.join(written, path.relative(emitRoot, rootDir));
     const layout = {config, project, directory, rootDir, outDir, locate};
     const sources = compiledSources(layout);
 
@@ -381,7 +422,22 @@ function run(config) {
     const paths = pathsOverride(configured, {project, directory, dependencies: config.dependencies});
     const resolutions = new Map();
     const tsc = findTypeScript(project, config.workspace);
-    const compile = (files, {emit, quiet = false}) => {
+    // Under `skipLibCheck` TypeScript gives what a declaration names and
+    // cannot find the type `any`, and says nothing. So declarations are
+    // checked whatever the tsconfig says, and where it skips them the errors
+    // dropped are those in a file that is no workspace's own source or
+    // declaration, as an npm package's: a dependency's are seen here as this
+    // workspace has them, with its options and its globals.
+    const theirs = new Set([...config.globals, ...config.data, ...config.testSrcs].map(([relative]) => relative).filter((f) => DECLARATION.test(f)));
+    const counts = ({file, code}) => {
+      if (file === null || configured.skipLibCheck !== true || !DECLARATION.test(file)) return true;
+      // An import for its effects, as of a style sheet, gives no type
+      // ("Cannot find module or type declarations for side-effect import").
+      if (code === 2882) return false;
+      // An npm package's is where its link leads, outside the project.
+      return !file.startsWith("../") && !path.isAbsolute(file) && !theirs.has(file);
+    };
+    const compile = (files, {emit, counted = counts, options = {}}) => {
       const named = files.map(([relative]) => toDirectory(relative));
       fs.writeFileSync(tsconfig, JSON.stringify({
         extends: given,
@@ -392,7 +448,7 @@ function run(config) {
         include: named.filter((f) => JAVASCRIPT.test(f)),
         exclude: [],
         references: [],
-        compilerOptions: {...compilerOptions({outDir, rootDir, javascript: config.javascript !== null, emit, isolatedDeclarations: configured.isolatedDeclarations}), ...paths},
+        compilerOptions: {...compilerOptions({outDir: written, rootDir: emitRoot, javascript: config.javascript !== null, emit, ...configured}), ...paths, ...options},
       }));
       const result = cp.spawnSync(process.execPath, [tsc, "--project", tsconfig, "--pretty", "false", "--traceResolution"], {
         cwd: project,
@@ -401,32 +457,63 @@ function run(config) {
         maxBuffer: 1 << 30,
       });
       if (result.error) throw new RunError(`tsc could not be started: ${result.error.message}`);
-      if (result.status === 0) resolutionsOf(result.stdout, resolutions, configured);
-      // Diagnostics name the project's own paths, not this run's; a position
-      // in the generated configuration is none in the consumer's.
+      if (result.signal !== null) throw new RunError(`tsc was killed by ${result.signal}`);
+      // A failure counts whole unless TypeScript says what each error is.
+      const all = diagnosticsOf(result.stdout);
+      const explained = [0, 1, 2].includes(result.status) && result.stderr === "" && (result.status === 0 || all.length > 0);
+      const errors = explained ? all.filter(counted) : [{file: null, code: null, text: all.map(({text}) => text).join("") || result.stdout.slice(-4000)}];
+      if (errors.length === 0) resolutionsOf(result.stdout, resolutions, configured);
+      return {errors, dropped: explained ? all.filter((d) => !errors.includes(d)) : [], stderr: result.stderr};
+    };
+    // Diagnostics name the project's own paths, not this run's; a position in
+    // the generated configuration is none in the consumer's.
+    const report = ({errors, stderr}) => {
       const generated = path.basename(tsconfig).replaceAll(".", "\\.");
-      const reported = diagnosticsOf(result.stdout) || (result.status === 0 ? "" : result.stdout.slice(-4000));
-      const output = `${reported}${result.stderr}`.replaceAll(`${project}/`, "").replaceAll(`${RESERVED}out/`, config.outDir === "" ? "" : `${config.outDir}/`).replace(new RegExp(`[^\\s'"]*${generated}(\\(\\d+,\\d+\\))?`, "g"), config.tsconfig);
-      if (output && !(quiet && result.status !== 0)) process.stderr.write(output);
-      if (result.status === null) process.stderr.write(`rules_yarn: tsc was killed by ${result.signal}\n`);
-      return result.status ?? 1;
+      process.stderr.write(`${errors.map(({text}) => text).join("")}${stderr}`.replaceAll(`${project}/`, "").replaceAll(`${path.relative(directory, outDir)}/`, config.outDir === "" ? "" : `${config.outDir}/`).replace(new RegExp(`[^\\s'"]*${generated}(\\(\\d+,\\d+\\))?`, "g"), config.tsconfig));
+      return 1;
     };
 
-    // One program checks and emits everything, but for tests it cannot take:
-    // TypeScript emits no program that has a source outside `rootDir` (`test/`
-    // beside `src/`), and holds every source of one that emits to the rules of
-    // declarations, which a test need not meet. Those are checked by a second
-    // program, which emits nothing.
-    const outside = config.testSrcs.some(([relative]) => !DECLARATION.test(relative) && !inside(path.relative(rootDir, path.join(project, relative))));
-    const compiled = [...config.srcs, ...config.globals];
-    const all = [...compiled, ...config.testSrcs];
-    const apart = config.testSrcs.length > 0;
-    let status = outside ? 1 : compile(all, {emit: true, quiet: apart});
-    if (status !== 0 && apart) status = compile(compiled, {emit: true}) || compile(all, {emit: false});
-    if (status !== 0) return status;
+    // One program checks and emits everything. TypeScript holds every source of
+    // one that emits to the rules of declarations, which a test need not meet
+    // and which no code tells from its other errors: so when only tests
+    // have errors, a second program, which emits nothing, says what they are.
+    const all = [...config.srcs, ...config.globals, ...config.testSrcs];
+    const tests = new Set(config.testSrcs.map(([relative]) => relative));
+    const first = compile(all, {emit: true});
+    if (first.errors.length > 0) {
+      if (!first.errors.every(({file}) => tests.has(file))) return report(first);
+      const second = compile(all, {emit: false});
+      if (second.errors.length > 0) return report(second);
+    }
+    // No option skips a syntax error, and TypeScript reports those of a program
+    // alone when it has any. The ones a declaration may have are numbered from
+    // 1000, 6000 and 17000 on, but so are some it does skip: where none of what
+    // was dropped is surely that, TypeScript says, skipping them itself.
+    if (first.dropped.length > 0 && first.dropped.every(({code}) => /^(?:1|6|17|18)\d{3}$/.test(code))) {
+      const syntax = compile(all, {emit: false, counted: ({file}) => file === null || DECLARATION.test(file), options: {skipLibCheck: true}});
+      if (syntax.errors.length > 0) return report(syntax);
+    }
+    // An import of a package that has no types gives `any`, an error only
+    // under `noImplicitAny`. A dependent that does without is told of one in a
+    // dependency's declarations, unless it declares the module itself.
+    const untyped = (configured.noImplicitAny ?? configured.strict) !== true && [...resolutions].some(([importer, names]) => DECLARATION.test(importer) && ![directory, null].includes(workspaceOf(importer, workspaces)) && [...names.values()].flat().some(({file}) => JAVASCRIPT.test(file)));
+    if (untyped) {
+      const implicit = compile(all, {emit: false, counted: ({file, code}) => code === 7016 && DECLARATION.test(file) && ![directory, null].includes(workspaceOf(path.join(project, file), workspaces)), options: {noImplicitAny: true}});
+      if (implicit.errors.length > 0) return report(implicit);
+    }
+    if (emitRoot !== rootDir) {
+      // What TypeScript would say of a source that is no test, or that one
+      // reaches. JSON it takes from anywhere.
+      const reached = new Set(config.srcs.map(([relative]) => path.join(project, relative)));
+      for (const file of reached) {
+        for (const found of resolutions.get(file)?.values() ?? []) for (const to of found) reached.add(to.file);
+        for (const to of referencesOf(file)) reached.add(importedFile(to) ?? to);
+      }
+      const strays = [...config.srcs, ...config.testSrcs, ...config.data].map(([relative]) => relative).filter((relative) => compiled(relative) && outside(relative) && inside(path.relative(directory, path.join(project, relative))) && reached.has(path.join(project, relative)));
+      if (strays.length > 0) throw new RunError(`${strays.join(" and ")} would be given from outside \`root_dir\`, ${config.rootDir}; only a test may be there`);
+    }
     refuseUndeclared({resolutions, sources: all, config, project, workspaces});
-    const resolvedAnywhere = new Map([...resolutions.values()].flatMap((names) => [...names].filter(([, found]) => found.length > 0)));
-    copyOut({...layout, sources, configured: {...configured, ...paths}, resolutions, resolvedAnywhere, workspaces, scratch, store: config.store === null ? null : fs.realpathSync(locate(config.store))});
+    copyOut({...layout, sources, configured: {...configured, ...paths}, resolutions, workspaces, scratch, store});
     return 0;
   } finally {
     removeTree(scratch);
@@ -470,15 +557,19 @@ function importedFile(base) {
   return [...(stem === undefined ? [] : beside(stem, module)), ...(/\.(?:json|[cm]?[jt]sx?)$/.test(base) ? [base] : []), ...beside(base), base.replace(/\.([^./]+)$/, ".d.$1.ts"), `${base}.js`, `${base}.jsx`, ...beside(path.join(base, "index")), path.join(base, "index.js")].find(isFile) ?? null;
 }
 
+// Whether a path names the file as every mode has it, with its extension.
+const named = (at, file) => {
+  const stem = (f) => f.replace(/(?:\.d)?\.[cm]?[jt]sx?$/, "");
+  return at === file || (JAVASCRIPT.test(at) && stem(at) === stem(file)) || file === at.replace(/\.([^./]+)$/, ".d.$1.ts");
+};
+
 // Whether what `exports` gives a name leads there for every dependent, whatever
 // its conditions are but for those `without`. A target there gets no extension
 // and no index; `types` and `default` hold for each dependent, so what follows
 // them does not count.
 function leadsTo(target, file, at, without) {
   if (typeof target === "string") {
-    const stem = (f) => f.replace(/(?:\.d)?\.[cm]?[jt]sx?$/, "");
-    const named = at(target);
-    return importedFile(named) === file && (named === file || (JAVASCRIPT.test(named) && stem(named) === stem(file)));
+    return importedFile(at(target)) === file && named(at(target), file);
   }
   if (target === null || typeof target !== "object" || Array.isArray(target)) return false;
   for (const [condition, value] of Object.entries(target)) {
@@ -502,7 +593,7 @@ function leadsTo(target, file, at, without) {
 // `from` is the file as this run has it, `importer` the source it stands for,
 // and `to` its place in the workspace.
 function declarationText({text, from, importer, to, layout, given, inputs, globals, errors}) {
-  const {config, project, directory, configured, resolutions, resolvedAnywhere, workspaces} = layout;
+  const {config, project, directory, configured, resolutions, workspaces} = layout;
   const relativeTo = (file) => path.relative(directory, file);
   // Of a package, or of another workspace, whose declarations each dependent
   // has too.
@@ -550,10 +641,10 @@ function declarationText({text, from, importer, to, layout, given, inputs, globa
     const {name, exports: entries} = manifestOf(directory);
     return entries === undefined && specifier.startsWith(`${name}/`) && workspaceOf(file, workspaces) === directory && place(relativeTo(file), config) !== relativeTo(file);
   };
-  const named = (specifier) => {
+  const rename = (specifier) => {
     const relative = /^\.{1,2}(\/|$)/.test(specifier);
     const base = path.resolve(path.dirname(importer), specifier);
-    let found = resolutions.get(importer)?.get(specifier) ?? (relative ? undefined : resolvedAnywhere.get(specifier));
+    let found = resolutions.get(importer)?.get(specifier);
     if (found === undefined) {
       // TypeScript wrote it, for a type it inferred.
       const file = relative ? importedFile(base) : byOption(specifier, configured, directory);
@@ -573,7 +664,8 @@ function declarationText({text, from, importer, to, layout, given, inputs, globa
       // The same way from the declaration as from the source, and by the rules
       // every configuration has.
       const same = path.relative(path.dirname(importer), file) === path.relative(path.dirname(to), place(relativeTo(file), config));
-      if (same && importedFile(base) === file && !isFile(path.join(base, "package.json"))) return specifier;
+      // Not every mode adds an extension, or an index.
+      if (same && importedFile(base) === file && named(base, file)) return specifier;
     } else if (!found.some((f) => f.byOption || left(specifier, f.file))) {
       return specifier;
     } else if (file.includes("/node_modules/") || !file.startsWith(`${project}/`)) {
@@ -586,7 +678,7 @@ function declarationText({text, from, importer, to, layout, given, inputs, globa
     }
     return pathTo(file);
   };
-  return withNames(text, named, (reference) => {
+  return withNames(text, rename, (reference) => {
     const file = path.resolve(path.dirname(from), reference);
     if (!isFile(file)) return reference;
     // A dependent that needs a global names its file itself.
@@ -718,10 +810,16 @@ function copyOut(layout) {
   if (errors.length > 0) throw new RunError(`the declarations cannot be used:\n  - ${errors.join("\n  - ")}`);
 }
 
-function main([file]) {
+// What run() takes, from the rule's arguments: a key with no file has none.
+function configOf({dependencies, dependencyDeclarations = [], ...given}) {
+  const declarations = new Map(dependencyDeclarations);
+  return {data: [], globals: [], javascript: null, srcs: [], testSrcs: [], ...given, dependencies: dependencies.map((d) => ({...d, declarations: declarations.get(d.workspace)}))};
+}
+
+function main(argv) {
   let status;
   try {
-    status = run(JSON.parse(fs.readFileSync(file, "utf8")));
+    status = run(configOf(readArguments(argv)));
   } catch (e) {
     process.stderr.write(`rules_yarn: ${e instanceof RunError ? e.message : e.stack}\n`);
     status = 1;

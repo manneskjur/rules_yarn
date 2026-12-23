@@ -2,7 +2,7 @@
 
 load("//yarn:providers.bzl", "YarnDeclarationsInfo")
 load("//yarn/private/run:info.bzl", "YarnRunWorkspaceInfo")
-load("//yarn/private/run:run.bzl", "NODE_TOOLCHAIN_TYPE", "extra_path", "owner", "owners", "write_listing")
+load("//yarn/private/run:run.bzl", "NODE_TOOLCHAIN_TYPE", "driver_arguments", "extra_path", "owner", "owners")
 
 visibility(["//yarn/..."])
 
@@ -107,44 +107,43 @@ def _yarn_declarations_impl(ctx):
         outputs = [own, published],
         mnemonic = "YarnDeclarationsManifest",
         progress_message = "Reading the entry points of {} for %{{label}}".format(workspace),
+        execution_requirements = {"supports-path-mapping": ""},
         toolchain = NODE_TOOLCHAIN_TYPE,
     )
 
     declarations = ctx.actions.declare_directory(ctx.label.name)
     javascript = ctx.actions.declare_directory(ctx.label.name + "_javascript") if ctx.attr.javascript else None
-    listing = write_listing(ctx, scratch + "listing.jsonl", info.installed)
-    config = ctx.actions.declare_file(scratch + "config.json")
-    placed = lambda pairs: [[relative, file.path] for relative, file in pairs]
-    ctx.actions.write(config, json.encode({
-        "data": placed(data),
-        "declarations": declarations.path,
-        "dependencies": [
-            {"declarations": d.declarations.path, "outDir": d.out_dir, "rootDir": d.root_dir, "workspace": d.workspace}
-            for d in dependencies.values()
-        ],
+    config = {
+        "dependencies": [{"outDir": d.out_dir, "rootDir": d.root_dir, "workspace": d.workspace} for d in dependencies.values()],
         "direct": [d[YarnDeclarationsInfo].workspace for d in ctx.attr.deps],
-        "globals": placed(global_files),
-        "javascript": javascript.path if javascript else None,
-        "listing": listing.path,
         "manifestGiven": whole == "both",
-        "manifests": [[manifest_path, own.path]] + [
-            [("" if d.workspace == "." else d.workspace + "/") + "package.json", d.manifest.path]
-            for d in dependencies.values()
-        ],
         "outDir": out_dir,
         "prefix": info.prefix,
         "rootDir": root_dir,
-        "srcs": placed(srcs),
-        "store": info.store,
-        "testSrcs": placed(test_srcs),
         "tsconfig": tsconfig,
         "workspace": workspace,
-    }))
+    }
     ctx.actions.run(
         executable = nodeinfo.node,
-        arguments = [ctx.file._driver.path, config.path],
+        arguments = [ctx.file._driver.path] + driver_arguments(
+            ctx,
+            config,
+            info.installed,
+            {"declarations": declarations} | ({"javascript": javascript} if javascript else {}),
+            {
+                "data": data,
+                "dependencyDeclarations": [[d.workspace, d.declarations] for d in dependencies.values()],
+                "globals": global_files,
+                "manifests": [[manifest_path, own]] + [
+                    [("" if d.workspace == "." else d.workspace + "/") + "package.json", d.manifest]
+                    for d in dependencies.values()
+                ],
+                "srcs": srcs,
+                "testSrcs": test_srcs,
+            },
+        ),
         inputs = depset(
-            [ctx.file._driver, ctx.file._manifest, ctx.file._run_driver, ctx.file._run_plugin, config, listing, own] +
+            [ctx.file._driver, ctx.file._manifest, ctx.file._run_driver, ctx.file._run_plugin, own] +
             [file for _, file in srcs + test_srcs + global_files + data] +
             [f for d in dependencies.values() for f in [d.declarations, d.manifest]],
             transitive = [info.installed],
@@ -155,7 +154,7 @@ def _yarn_declarations_impl(ctx):
         env = {},
         mnemonic = "YarnDeclarations",
         progress_message = "Compiling the declarations of {} for %{{label}}".format(workspace),
-        execution_requirements = {"block-network": ""},
+        execution_requirements = {"block-network": "", "supports-path-mapping": ""},
         toolchain = NODE_TOOLCHAIN_TYPE,
     )
     this = struct(

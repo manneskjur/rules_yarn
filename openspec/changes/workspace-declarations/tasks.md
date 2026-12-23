@@ -57,3 +57,28 @@
     fixed. A dependency's own name was kept when only one condition of its
     `exports` led to the file, which not every dependent has.
 - [x] 1.7 Wiki regenerated; `tools/hooks/openwiki_staleness.sh` passes.
+
+## 2. Declarations that do not hold for a dependent
+
+- [x] 2.1 `//tests/declarations:compile_<version>_test`: the driver with the
+  published TypeScript 4.9.5, 5.6.3, 5.9.3, 6.0.3 and 7.1.2, in each module mode.
+  - 2026-12-23, seen to fail first, on 5.6.3 and 7.1.2: a `bundler` or `node10`
+    workspace's extensionless paths, a missing global and a missing `lib` type
+    were `any` to a dependent, a reworded account of imports shipped an alias
+    with a zero status, and tests outside `root_dir` compiled twice.
+- [x] 2.2 Declarations checked in each dependent's own compilation; paths
+  written with their extension; one program for sources and tests.
+- [x] 2.3 Each step of the driver that the stand-in `tsc` alone had covered
+  removed in turn, on 5.6.3 and 7.1.2. `paths` naming a source, entry points
+  naming outputs, a dependency's declarations naming them, names TypeScript
+  writes and one alias in two files each fail a case without it. Taking a name
+  from another source's import failed none, with the shapes it was written for,
+  and is removed.
+- [x] 2.4 Only a `typescript` that the workspace or the root declares.
+- [x] 2.5 `yarn_run` and `yarn_declarations` take their paths as arguments and
+  support path mapping; a case in `run_scripts_test` and `declarations_test`
+  builds in a second configuration from the cache.
+- [x] 2.6 Independent review; findings checked against a failing test.
+  - 2026-12-23, a ninth: twelve findings. Fixed, each with a case that failed on real compilers first: syntax errors dropped with `skipLibCheck`'s; options missed in a configuration a package gives; files only tests reach refused outside `root_dir`; TS2882 in a dependency's declarations; `any` from an untyped package to a dependent that is not strict; `preserveSymlinks`. Cases added for what `data` and `test_srcs` declarations are forgiven; a check that another made idle deleted; README and design.md corrected.
+  - The same day, a tenth and eleventh on those fixes: a configuration that a package extends from another package; a source that imports a test outside `root_dir`, by an import or a reference; and the condition of an `exports` that `extends` goes by. Fixed, with cases. A dependent of declarations that name an untyped package needs a `declare module` even where neither is strict; the README says so.
+- [x] 2.7 Wiki regenerated; `tools/hooks/openwiki_staleness.sh` passes.

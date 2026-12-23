@@ -5,7 +5,7 @@ description: What consumers of rules_yarn may depend on — the yarn_binary rule
 tags: [public-api, starlark, visibility, bzl-library, consumer-contract]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T13:28:20.629Z
+    at: 2026-12-23T15:16:36.225Z
 sources:
   - id: openwiki-source-e27756e3a61ff66626b48e05
     resource: repo://e2e/smoke/MODULE.bazel
@@ -27,7 +27,7 @@ sources:
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-23T13:28:20.629Z" }
+generated: { by: "claude-code", at: "2026-12-23T15:16:36.225Z" }
 ---
 
 # Public API surface

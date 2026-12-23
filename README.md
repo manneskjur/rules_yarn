@@ -1023,6 +1023,12 @@ What a run does:
   alike, keeping their modes. A declared output the script did not write, or
   a symbolic link in one, fails the action.
 - Actions and tests are tagged `block-network`.
+- **One action for every configuration.** Under Bazel's
+  `--experimental_output_paths=strip`, which Bazel marks experimental, and a
+  sandboxed or remote strategy, an action's paths no longer hold the
+  configuration's name, so what a `fastbuild` build ran is found in the cache
+  for `-c opt` and for a tool, when its inputs are the same. `yarn_declarations`
+  is the same. Neither needs the flag, and it changes nothing for a test.
 
 Refused at analysis, naming what is wrong: a script the workspace's
 `package.json` does not have, or a name Yarn would resolve elsewhere (a
@@ -1108,11 +1114,25 @@ yarn_declarations(
   resolves by is an input, unless the file is in `srcs` or `data`: list it when
   a source imports it, and then every edit of it compiles again.
 - **What is compiled** is `srcs`, `test_srcs` and `globals`, whatever the
-  tsconfig includes or excludes. Tests may be outside `root_dir`, and need not
-  be what a declaration can describe; a second compilation, which emits
-  nothing, then checks them. The rule sets where and
-  what TypeScript emits and turns off `incremental`, `composite` and
-  `declarationMap`; every other option is the tsconfig's.
+  tsconfig includes or excludes, with the `typescript` the workspace declares,
+  or else the root's. Tests may be outside `root_dir`, and need not be what a
+  declaration can describe; one that is not costs a second compilation. The
+  rule sets where and what TypeScript emits and turns off `incremental`,
+  `composite`, `declarationMap` and `preserveSymlinks`, since the install is
+  links; every other option but `skipLibCheck` is the tsconfig's.
+- **What is checked.** Under `skipLibCheck` TypeScript takes a type it cannot
+  find for `any` and says nothing. A workspace's own declarations and its
+  dependencies' are checked all the same, so a dependency whose declarations
+  need a module, a global or a `lib` that this workspace does not have fails the
+  build, naming the declaration. So does one that does not hold under this
+  workspace's options, as may be where the two differ in
+  `exactOptionalPropertyTypes` or `esModuleInterop`: give both the same.
+  A dependency's declarations that name a package without types need a
+  `declare module` for it in this workspace's `globals`, strict or not.
+  `skipLibCheck` still passes over npm packages'
+  declarations, `globals`, `data` and `test_srcs`; checking them to do so adds
+  about 2 s to a compilation that reaches 1,300 of their files, or 0.2 s with
+  TypeScript 7.
 - **What is given** is each source's declaration at its path in the workspace,
   and the hand-written declarations and JSON of `srcs`; JSON that dependents
   need not see belongs in `data`. A workspace whose `package.json` names
@@ -1124,11 +1144,14 @@ yarn_declarations(
   directory above the one the build runs in.
 - **Globals.** A global that one workspace's hand-written declaration declares
   is not seen by its dependents, as with a published package. Each that needs
-  it names the file in `globals`.
+  it, if only through a dependency's declarations, names the file in `globals`.
 - **Tests that import a dependent.** When a workspace's tests use a workspace
   that depends on it, `deps` would be a cycle. Give the tests a target of their
   own, with the same `srcs`, the tests as `test_srcs`, and that workspace in
   `deps`; it takes `root_dir` and `out_dir` from the first target.
+
+Tested with TypeScript 4.9.5, 5.6.3, 5.9.3, 6.0.3 and 7.1.2, in each module mode
+a version has.
 
 To put the declarations where another tool expects them, give the target to
 `placed` of `yarn_run`: `{"//packages/app:declarations":

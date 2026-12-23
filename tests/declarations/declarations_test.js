@@ -48,7 +48,7 @@ function compile(body, extra = {}, typescript = {bin: {tsc: "tsc.js"}}) {
     manifests: [["packages/a/package.json", write(path.join(root, "in/package.json"), "{}")]],
     outDir: "", prefix, rootDir: "",
     srcs: [["packages/a/src/i.ts", write(path.join(root, "in/i.ts"), "")]],
-    store: typescript ? store : null, testSrcs: [], tsconfig: "tsconfig.json", workspace: "packages/a",
+    testSrcs: [], tsconfig: "tsconfig.json", workspace: "packages/a",
     ...extra,
   };
   for (const attribute of ["srcs", "testSrcs"]) if (extra[attribute]) config[attribute] = put(extra[attribute]);
@@ -82,14 +82,29 @@ test("tsc is told what is compiled and emitted, over the consumer's configuratio
   assert.equal(seen.extends, "../../tsconfig.json");
   assert.deepEqual([seen.include, seen.exclude, seen.files], [[], [], ["src/i.ts"]]);
   assert.equal(seen.options.rootDir, "packages/a");
-  for (const [option, value] of Object.entries({noEmit: false, declaration: true, emitDeclarationOnly: true, noEmitOnError: true, incremental: false, composite: false, declarationMap: false, tsBuildInfoFile: null, sourceRoot: null})) assert.equal(seen.options[option], value, option);
+  for (const [option, value] of Object.entries({noEmit: false, declaration: true, emitDeclarationOnly: true, noEmitOnError: false, skipLibCheck: false, incremental: false, composite: false, declarationMap: false, tsBuildInfoFile: null, sourceRoot: null})) assert.equal(seen.options[option], value, option);
   assert.deepEqual(seen.env, ["HOME", "LANG", "PATH", "TMPDIR", "TZ"]);
 });
 
-test("a failing tsc's status is the driver's, and nothing is given", () => {
-  const {status, names} = compile('({emit}) => { emit("src/i.d.ts", ""); process.exit(2); }');
-  assert.equal(status, 2);
-  assert.throws(names, /ENOENT/);
+test("a tsc that fails gives nothing, and one that does not say why is not forgiven what else it says", () => {
+  const skips = [["tsconfig.json", write(path.join(fs.mkdtempSync(path.join(process.env.TEST_TMPDIR || os.tmpdir(), "skips-")), "x"), '{"compilerOptions": {"skipLibCheck": true}}')]];
+  const library = 'console.log("../store/x/i.d.ts(1,1): error TS2304: No.");';
+  const exits = (body) => {
+    const before = process.stderr.write;
+    process.stderr.write = () => true;
+    try {
+      return compile(`({emit}) => { emit("src/i.d.ts", ""); ${body} }`, {data: skips});
+    } finally {
+      process.stderr.write = before;
+    }
+  };
+  assert.equal(exits(`${library} process.exitCode = 2;`).status, 0);
+  for (const body of ["process.exitCode = 2;", `${library} process.exitCode = 3;`, `${library} process.exitCode = 2; console.error("panic");`]) {
+    const {status, names} = exits(body);
+    assert.equal(status, 1, body);
+    assert.throws(names, /ENOENT/);
+  }
+  assert.throws(() => exits('process.kill(process.pid, "SIGKILL");'), /tsc was killed by SIGKILL/);
 });
 
 test("a workspace that resolves no TypeScript, or one without tsc, is refused, naming it", () => {
@@ -180,7 +195,7 @@ test("a declaration names the file TypeScript resolved, by its path where the na
     [byOption("@/sub"), "packages/a/src/sub/m.ts", "./sub/m.js"],
     ["./sub", "packages/a/src/sub/m.ts", "./sub/m.js"],
     [byOption("#/j"), "packages/a/src/j.js", "./j.js"],
-    [".", "packages/a/src/index.ts", "."],
+    [".", "packages/a/src/index.ts", "./index.js"],
     // As rootDirs leads elsewhere.
     ["./m", "packages/a/src/sub/m.ts", "./sub/m.js"],
     [byOption("@lib/i"), "packages/b/i.d.ts", "../../b/i.js"],
@@ -279,16 +294,6 @@ test("a declaration may name the workspace's package.json when srcs holds it", (
   const body = '({emit}) => emit("i.d.ts", `import p from "./package.json";`)';
   assert.throws(() => compile(body, {srcs: [["packages/a/i.ts", ""]], outDir: "dist"}), /imports \.\/package\.json/);
   assert.equal(compile(body, {srcs: [["packages/a/i.ts", ""]], outDir: "dist", manifestGiven: true}).read("dist/i.d.ts"), 'import p from "../package.json";');
-});
-
-test("tests that no program emitting declarations can take are checked by one that emits nothing", () => {
-  const body = `({config, options, emit}) => {
-    if (options.declaration && config.files.includes("src/i.test.ts")) { console.log("TS4094"); process.exit(1); }
-    if (options.declaration) emit("src/i.d.ts", ""); else if (!options.noEmit || !config.files.includes("src/i.test.ts") || options.isolatedDeclarations !== false) process.exit(3); }`;
-  const data = [["tsconfig.json", write(path.join(fs.mkdtempSync(path.join(process.env.TEST_TMPDIR || os.tmpdir(), "isolated-")), "x"), '{"compilerOptions": {"isolatedDeclarations": true}}')]];
-  const {status, names} = compile(body, {data, testSrcs: [["packages/a/src/i.test.ts", ""]]});
-  assert.equal(status, 0);
-  assert.deepEqual(names(), ["src", "src/i.d.ts"]);
 });
 
 test("a source whose declaration is among the inputs is refused, naming both", () => {

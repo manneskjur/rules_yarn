@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:ef40e9d4e767dc31e42401262efe89de6bdf709066cec2b41ce2ac28bd09e182",
+  "pageVersion": "sha256:8683c443a9a40d979fcb057237d762f9732dfb2772a1cde129ba7f6139dd99df",
   "claims": [
     {
       "id": "claim_1d0ab9af655c484f9776c3946e287216",
@@ -49,7 +49,7 @@
       "statement": "A consumer needs Bazel 8.3.0 or newer, which the ruleset declares so that an older Bazel is turned away while the module graph resolves rather than failing inside the ruleset.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1355-L1358",
+          "resource": "repo://README.md#L1378-L1381",
           "version": "repo-lines-v1:sha256:78328f97d53b620f8b9812ebcb7282e6a1a55befe087d39e22ae05563d0dc0cd:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzYyZGZjYWM1ZWU0OTUwZmJjN2RhYzM3ODlkZjcyNjc4OTg5ODJhMzQzMTY2OWM2NDI4MzczOWIxNGFkMTMxOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTY4M2IyNGRhNDU3MDRkNzI5NzFjZGMyY2VjOTM5M2M2ZTM1YTE5OTE5OWFmODcxOWYxZjI0MThjMmEzY2VlMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmJiYTE0YWUxMjViMmQ3M2UyODUzZDU5ZDA0MzZmODZlYzY0N2RmMjk1NDc0MDcyZmJkMTFlNTdkNTYwNDI0MSJ9"
         },
         {
@@ -109,6 +109,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-23T13:28:20.629Z"
+    "at": "2026-12-23T15:16:36.225Z"
   }
 }

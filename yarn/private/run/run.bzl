@@ -371,21 +371,6 @@ def _listing(ctx, files):
     args.add_all(files, map_each = _listing_entry, expand_directories = False, allow_closure = False)
     return args
 
-def write_listing(ctx, name, files):
-    """Declares a file listing part of an install's tree, as driver.js reads it.
-
-    Args:
-      ctx: the rule's context.
-      name: the listing's path in the rule's package.
-      files: a depset of the files listed.
-
-    Returns:
-      The listing, a `File`.
-    """
-    listing = ctx.actions.declare_file(name)
-    ctx.actions.write(listing, _listing(ctx, files))
-    return listing
-
 def driver_arguments(ctx, config, installed, files, placed):
     """An action's arguments, as driver.js's `readArguments` reads them.
 
