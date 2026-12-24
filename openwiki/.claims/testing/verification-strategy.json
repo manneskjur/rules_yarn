@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:3a12a5d10262fb0c093ee41997b889e316a06f13151b58b42718e812fc946120",
+  "pageVersion": "sha256:f65efadc2609467340badd2d63b62c9a56e013d3649876207dd5526b18624c78",
   "claims": [
     {
       "id": "claim_80120293013247f8b2a4c96dba175e61",
@@ -426,14 +426,14 @@
     },
     {
       "id": "claim_d302563ab49d44189f2012adc0378fa1",
-      "statement": "Each nested-Bazel test copies the runfiles tree's _main into a mktemp directory under TEST_TMPDIR, stops if any directory above it holds a .yarnrc.yml or a file under the install's former configuration name, and runs the pinned Bazel under env -i with --nosystem_rc, --nohome_rc and an output root in that directory.",
+      "statement": "Each nested-Bazel test copies the runfiles tree's _main into a mktemp directory under TMPDIR, stops if any directory above it holds a .yarnrc.yml or a file under the install's former configuration name, and runs the pinned Bazel under env -i with --nosystem_rc, --nohome_rc and an output root in that directory.",
       "evidence": [
         {
-          "resource": "repo://tests/fixture_registry/harness.sh#L58-L78",
-          "version": "repo-lines-v1:sha256:e37f1edab2fe944513662d7feb8d0cd0b040b4ca00a87121d5a0c3a1ad60609b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ1ZTAzODdlYjcwYTJmYjNlNDRlMmM4YzU3NDFjNTNkMDkyZjkwMWJkODhkZDcxOWZjY2FmNjNkZWQwYWNiNzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk1Y2YyMzg5ZmYyNjBiYzQzMjZkNjRhNjcwNmJiYjA4ZGFkZTI4MmJmMzBmZjFiOTRmYWQzMDA3ZjAzMTg5OGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhkZjc2ZDgyZjI0MzU2NDBmM2I3MjY3MDBkMTE3ZWQ2M2E5MDY2MWExYzg4ODYwZjYwODdhYWEyN2ZlMjM2YTAifQ"
+          "resource": "repo://tests/fixture_registry/harness.sh#L58-L83",
+          "version": "repo-lines-v1:sha256:a3836415770ee26d99496c8d1374ce73470f4d2554da2d5255bf91bb825320b2:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ1ZTAzODdlYjcwYTJmYjNlNDRlMmM4YzU3NDFjNTNkMDkyZjkwMWJkODhkZDcxOWZjY2FmNjNkZWQwYWNiNzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk1Y2YyMzg5ZmYyNjBiYzQzMjZkNjRhNjcwNmJiYjA4ZGFkZTI4MmJmMzBmZjFiOTRmYWQzMDA3ZjAzMTg5OGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhkZjc2ZDgyZjI0MzU2NDBmM2I3MjY3MDBkMTE3ZWQ2M2E5MDY2MWExYzg4ODYwZjYwODdhYWEyN2ZlMjM2YTAifQ"
         },
         {
-          "resource": "repo://tests/fixture_registry/harness.sh#L80-L96",
+          "resource": "repo://tests/fixture_registry/harness.sh#L85-L101",
           "version": "repo-lines-v1:sha256:ea58aa2425ce01822e8b8706947cd4418c2256811c2133cb4863032f81c223d9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk1MmViMGMxNjNjMmM5MjI3NDA0YTk1NzM1YjUxMTY4YWU1MjEzZTA1ODAzMjU5YzU3ZjM3NDU4NDg2Nzc0OGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBjOTdhMWI4ZDVlZDg2MTljNDAzMDg3NzlkMjU0NDViNjAzNGI2MWJiMjQyM2NhNGJmNTAzOTA4NjYxMWM0OWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU5ODQzZDlmYjI4OTQ2YzFkMDJiYTc1OWQ1MGY3NWM2YTM0N2U1OGNkMjFhMDA2YjFhMmMyNTUxMWEyYzViNWIifQ"
         },
         {
@@ -451,12 +451,12 @@
       "statement": "The hostile host plants, in the nested Bazel's home, above its output root and in it, a .yarnrc.yml pointing the registry at a closed port and a file under the install's former configuration name loading a marker plugin, and every nested-Bazel test ends by requiring the marker was never left.",
       "evidence": [
         {
-          "resource": "repo://tests/fixture_registry/harness.sh#L104-L114",
-          "version": "repo-lines-v1:sha256:50df3b738ddfc999a69436e188dd14f8d4480520c7075a51a2cfafbdd278a7f7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkwZjRkOGFiZTM5NDZmMTYwMjA0MzQyNTc3NDM2Njg5NzdmMTVkY2M5NWJlYmEzZjhhYTEyYTk0YjMzZDVkYzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk1ODYzNGU2MWI1MTBkZDU1MTdlZDZjOTFkZDllYjZhNGY0ZDYxNmFlNjdlODBiOTkzZGI4YzcxMDZlNWUwZGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM3ZWRiODFlYjZiYWYzNTI2MGEzODZjNGI1MGY2NjZhMGZjNWM0ZTU1NzI4MDZkOTJkYjcwMDFhMDc1YWQ5MjAifQ"
+          "resource": "repo://tests/fixture_registry/harness.sh#L103-L108",
+          "version": "repo-lines-v1:sha256:bb5d816729ee95872ef19de8f1f8b02f7632e275abf3c0d38d2618b36fb5d83f:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2Y4NmFjMWQ3MGUzNDljZWRjZjkxZDIyNjYzMTgyNmE0YTExZGM3ZTY0MDhhOGYzZGM2ZTYyYWY1MDc0YmJkNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzQ4OWQ3N2YyODkxMjY4YWM1YjA5MmZjN2Q4NmQwYzg3ZGJhZDE1OTZhMGU2NGJkZWZjYTg3NDIzNjFkZGUwYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTUyZTY1NDk4ZDA3ODBhOWViNGFiODg4MTVjODAyYzhhZTk2MGM3NWExNDBiOTcwN2Y4NzdjNTY4YWY3NDg4ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWJkOTEwMjEwOTUwN2U1N2I4YWEyMDBiMTAxYjM3OTBjOWMxYTE1OTQzODIwZjdiNDFkNzUzMzFiZmRiM2MyOCJ9"
         },
         {
-          "resource": "repo://tests/fixture_registry/harness.sh#L98-L103",
-          "version": "repo-lines-v1:sha256:bb5d816729ee95872ef19de8f1f8b02f7632e275abf3c0d38d2618b36fb5d83f:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2Y4NmFjMWQ3MGUzNDljZWRjZjkxZDIyNjYzMTgyNmE0YTExZGM3ZTY0MDhhOGYzZGM2ZTYyYWY1MDc0YmJkNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzQ4OWQ3N2YyODkxMjY4YWM1YjA5MmZjN2Q4NmQwYzg3ZGJhZDE1OTZhMGU2NGJkZWZjYTg3NDIzNjFkZGUwYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTUyZTY1NDk4ZDA3ODBhOWViNGFiODg4MTVjODAyYzhhZTk2MGM3NWExNDBiOTcwN2Y4NzdjNTY4YWY3NDg4ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWJkOTEwMjEwOTUwN2U1N2I4YWEyMDBiMTAxYjM3OTBjOWMxYTE1OTQzODIwZjdiNDFkNzUzMzFiZmRiM2MyOCJ9"
+          "resource": "repo://tests/fixture_registry/harness.sh#L109-L119",
+          "version": "repo-lines-v1:sha256:50df3b738ddfc999a69436e188dd14f8d4480520c7075a51a2cfafbdd278a7f7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkwZjRkOGFiZTM5NDZmMTYwMjA0MzQyNTc3NDM2Njg5NzdmMTVkY2M5NWJlYmEzZjhhYTEyYTk0YjMzZDVkYzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk1ODYzNGU2MWI1MTBkZDU1MTdlZDZjOTFkZDllYjZhNGY0ZDYxNmFlNjdlODBiOTkzZGI4YzcxMDZlNWUwZGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM3ZWRiODFlYjZiYWYzNTI2MGEzODZjNGI1MGY2NjZhMGZjNWM0ZTU1NzI4MDZkOTJkYjcwMDFhMDc1YWQ5MjAifQ"
         },
         {
           "resource": "repo://tests/integration/consumer.sh#L123-L129",
@@ -647,6 +647,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-24T16:41:14.403Z"
+    "at": "2026-12-24T16:43:45.389Z"
   }
 }
