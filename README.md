@@ -196,6 +196,10 @@ What it guarantees:
   tarball gives exactly the files Yarn laid out is extracted from that
   tarball at build time, as `rules_js` does, and checked against Yarn's
   layout; only the others are kept as an archive of Yarn's tree.
+- **The log says what an install took**: one line, `yarn.install(name = "npm")
+  took …`, with the time of each phase and of each step Yarn times. It starts
+  once the tarballs are fetched, and a failed install has none. No file of the
+  install repository holds a time.
 - **An unchanged install runs Yarn once.** The install repository is kept in
   Bazel's repository contents cache (under `--repository_cache`, on by
   default), so another output base, or a checkout at another path, sharing

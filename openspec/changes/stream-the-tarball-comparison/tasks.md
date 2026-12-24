@@ -1,0 +1,19 @@
+## 1. Deciding without extracting
+
+- [x] 1.1 Measure the parts of the comparison on the consumer's tarballs.
+- [x] 1.2 `extract_test`: a plain tarball accepted with no bsdtar to run, and each shape that must be left to it; failing first.
+- [x] 1.3 `plainlyGives` in `extract.js`.
+
+## 2. Times
+
+- [x] 2.1 `driver_test` and `install_tarballs_test`: the time by phase, in the log alone; failing first.
+- [x] 2.2 The driver's phases and the rule's line.
+
+## 3. Record
+
+- [x] 3.1 The consumer's install before and after: time, and every file the same.
+- [x] 3.2 README and this change's spec.
+- [x] 3.3 Independent review; findings checked against a failing test.
+  - 2026-12-24: four kinds of tarball were accepted that bsdtar extracts otherwise or refuses: a drive letter, numbers that are not octal, GNU headers, and a prefix under another magic. Each has a case that failed first. Fuzzed against bsdtar after the fixes on macOS, 59,818 tarballs, 19,154 of them accepted, with no difference.
+- [ ] 3.4 Wiki.
+- [ ] 3.5 Targeted tests, and the full run in CI.
