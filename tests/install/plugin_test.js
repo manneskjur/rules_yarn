@@ -360,7 +360,8 @@ test("the hook reports the platforms of each package only some have for an insta
 // are made of, with `plugin` listed before rules_yarn's and settings of its
 // `own`. Workspace `x` has the same dependencies. `field` is the manifest's that
 // holds the hidden one, and `name` what both are called, if not `right`.
-function installHiding(hidden, plugin = null, own = {}, field = "dependencies", name = "right") {
+// `resolvers` are the plugin's.
+function installHiding(hidden, plugin = null, own = {}, field = "dependencies", name = "right", resolvers = "") {
   const {dir, root} = registryProject();
   const manifest = path.join(root, "packages/w/package.json");
   const both = {version: "1.0.0", dependencies: {left: "1.0.0"}, devDependencies: {[name]: "npm:right@1.0.0", tagged: "1.0.0"}};
@@ -374,7 +375,7 @@ function installHiding(hidden, plugin = null, own = {}, field = "dependencies", 
   const plugins = [PLUGIN];
   if (plugin !== null) {
     plugins.unshift(path.join(dir, "first.cjs"));
-    fs.writeFileSync(plugins[0], `module.exports = {name: "first", factory: (require) => ({hooks: {${plugin}}})};`);
+    fs.writeFileSync(plugins[0], `module.exports = {name: "first", factory: (require) => ({hooks: {${plugin}}, resolvers: [${resolvers}]})};`);
   }
   const result = installFrom(dir, {...registrySettings(file, plugins), rulesYarnArchives: true, ...own}, true);
   return {result, output: result.stdout + result.stderr, file};
@@ -423,6 +424,16 @@ test("what is refused of the dependencies `packageExtensions` gives is told from
 
 test("a plugin that fails, and does not refuse, on such a dependency fails the install with its own error", () => {
   const {result, output} = installHiding("crash:1", `async reduceDependency(d) { if (d.range === "crash:1") return d.no.such; return d; }`);
+  assert.notEqual(result.status, 0, output);
+  assert.match(output, /Cannot read properties of undefined \(reading 'such'\)/);
+});
+
+test("a resolver that fails, and does not refuse, on such a dependency fails the install with its own error", () => {
+  const {result, output} = installHiding("crash:1", "", {}, "dependencies", "right", `class {
+    supportsDescriptor(d) { return d.range === "crash:1"; }
+    supportsLocator() { return false; }
+    bindDescriptor(d) { return d.no.such; }
+  }`);
   assert.notEqual(result.status, 0, output);
   assert.match(output, /Cannot read properties of undefined \(reading 'such'\)/);
 });

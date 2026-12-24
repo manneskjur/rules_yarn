@@ -139,8 +139,7 @@ def _needed(graph, workspaces, production, overridden):
       production: whether the workspaces' development dependencies are left out.
       overridden: the paths of the manifests the archive replaces. One may leave
         out the entry that makes a dependency optional, so none of its workspace
-        is taken for one, nor, with any replaced, what `packageExtensions` gives
-        those the archive does not keep: the graph does not say which has it.
+        is taken for one.
 
     Returns:
       The names of all, and of those Yarn may take whatever the platform, which
@@ -165,10 +164,17 @@ def _needed(graph, workspaces, production, overridden):
     packages = graph["packages"]
     named = _named(graph, workspaces)
     kept = _reach(packages, named, lambda package: _kept(package, production))
-    always_required = [p for p in graph["always"] if overridden or p not in graph["optionalAlways"]]
+
+    # What `packageExtensions` gives each workspace, kept or not.
+    emptied = []
+    emptied_required = []
+    for position in graph["workspaces"].values():
+        package = packages[position]
+        emptied.extend(package["emptied"])
+        emptied_required.extend([p for p in package["emptied"] if package["manifest"] in overridden or p not in package["optionalEmptied"]])
     return struct(
-        all = {packages[position]["file"]: True for position in _reach(packages, graph["always"] + named, following)},
-        whatever_platform = {packages[position]["file"]: True for position in _reach(packages, always_required + kept.keys(), required)},
+        all = {packages[position]["file"]: True for position in _reach(packages, emptied + named, following)},
+        whatever_platform = {packages[position]["file"]: True for position in _reach(packages, emptied_required + kept.keys(), required)},
     )
 
 def _archive_impl(ctx):
