@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts â
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-24T09:02:08.652Z
+    at: 2026-12-24T10:10:57.747Z
 sources:
   - id: openwiki-source-6baa3bd517a8e6434ec03836
     resource: repo://e2e/install/BUILD.bazel
@@ -135,7 +135,7 @@ sources:
     resource: repo://yarn/private/native/native.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-24T07:20:51.743Z" }
+generated: { by: "claude-code", at: "2026-12-24T10:10:57.747Z" }
 ---
 
 # Installing a project's dependencies
@@ -802,19 +802,26 @@ runs node-gyp, because an execution strategy could still run the action
 elsewhere.
 
 A package that cannot be built fails in an action of its own,
-`YarnRefuseNativeBuild`, and not in analysis. That is so when the target
-platform is not Linux, when no execution platform of its CPU is registered, and
-when that platform has no C/C++ or Python toolchain. The message names the
-package and the target platform. For a Linux target it also says which toolchains
-are missing or needed. When Bazel takes a platform that is not the target's own,
+`YarnRefuseNativeBuild`, and not in analysis. That is so when no execution
+platform of the target's CPU is registered, and when that platform has no C/C++
+or Python toolchain. The message names the package, the target platform and
+which toolchains are missing or needed. When Bazel takes a platform that is not the target's own,
 the message asks for a Linux platform of that CPU with C/C++ and Python
 toolchains. That covers a Linux platform without Python registered after a macOS
 one that has it. When Bazel takes the target's own platform, the message names
 the toolchain that is missing. One target has every package
 of the install, so a failed analysis would stop work that needs no native
 module. This way each target that holds such a package fails when it is built,
-and the others build. Bazel does not skip the failing ones: a consumer marks its
-own targets with `target_compatible_with` for that.
+and the others build.
+
+For a platform other than Linux on x86_64 or aarch64, Bazel skips each target
+that reaches such a package, and whatever depends on it. The generated
+`BUILD.bazel` gives those targets a `target_compatible_with`: a direct
+dependency's, a scope's, a workspace's and `:node_modules`. The tree itself is an
+internal target without one, so the parts that reach no native package still
+build. A workspace's target also holds what the root depends on, so a native
+package of the root's has every workspace skipped. Production closures and the
+hoisted layout need no mark, because the install refuses such a package there.
 
 For this the action's exec group takes the platform, C/C++ and Python
 toolchains as optional. Two kinds of fault still fail the analysis of every

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:cb7ea54c646e400c98b107421ab1669ca73f44c2de9c98cde32e107755c60106",
+  "pageVersion": "sha256:8ac59f9e56241d7a3da03a30249a9ac694cb7c14f62f528f4a07271ab31461c6",
   "claims": [
     {
       "id": "claim_4937ff2c7dfc4c0bb7a1f0824afbd578",
@@ -167,7 +167,7 @@
       "statement": "Only the root module may declare yarn.install, which is where the ruleset's dependency-installation guarantees come from.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1647-L1649",
+          "resource": "repo://README.md#L1640-L1642",
           "version": "repo-lines-v1:sha256:6546fc6c9f9e6103973acb8a4e5677392d8fe9e249cbdb530e4e322a4bbbbc42:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjZkNjFkNmRjOTQyOGM5NTA0Y2U3NGZiNTQ0YjUxNmQ5ZmM0NmZlMmNmYTY4NTAyOTg1MTQ3ZDdhZTBiZTM2NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjRlMjI5OWY3NjUyYTBhNGY0YzBjNzVlNmY0MmEyMzU2MDQwYmNjYmU1MTJiMzQxMTYzYTdhMTA5ZjNiMGZlYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTQ1NmNlMGQwNjBhMjA5MmM1OWVmZTg0Njk4ZjE4NjFhZmJkNjhhYTg3MTBhY2ZlMDMxYzIyMDQ0ODZmYmQ5OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjg5ZjY4NjU5YzEyMTg5NmMxZmM1MDkyNWZiOTk2MTliZmEwMzljMjI3YWVlYjM5NzE5ZTAyYmU1MDIwNmU2YyJ9"
         },
         {
@@ -305,6 +305,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-24T08:26:31.038Z"
+    "at": "2026-12-24T10:10:57.747Z"
   }
 }

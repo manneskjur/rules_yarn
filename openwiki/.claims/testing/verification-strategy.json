@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:931eb309c8e845015e8f2500ebcb34f5e1e264816d2a262f0d4784644e6d1afc",
+  "pageVersion": "sha256:fc49886c7ed58605afa71b1f54bc33e25a259d4f1a0bdce508960056166e7ef2",
   "claims": [
     {
       "id": "claim_80120293013247f8b2a4c96dba175e61",
@@ -257,11 +257,11 @@
       "statement": "e2e/install checks its installed tree from runfiles, again in a network-blocking sandbox, and through an action reading the provider's root, checks three direct dependencies' own targets, two workspaces' targets, five script tests, one with a placed input and two that need every workspace, a copied production closure and, on Linux, a native module, and builds one workspace's declarations from another's.",
       "evidence": [
         {
-          "resource": "repo://e2e/install/BUILD.bazel#L16-L243",
-          "version": "repo-lines-v1:sha256:22972fef89fc32528d266e25a8f9a1125934ac9c570918eaf2c60dc41d163420:eyJzZWxlY3RlZExpbmVDb3VudCI6MjI4LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjNWQwYjM1YjZjMzAyOTgwZmYyYWFlZDllNGRiODJkM2M2NzM1NTU1NDc3Njk5Yzc5ODE4NzgxMGU0NTA1ODc5IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI3Y2Q1YTAyYTkxMDg2NzZiNTVkZTU5NTliNmEwMDhmMzc0MWNjOTExMjZhMDU0MGIxN2MyODNmMTA4ZjEwNTNmIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJhMmQ5ZDgwM2U1MDJlMDE5YTM1NzZjY2MzZDMzNjU1MDM0NTgzZGExNDQzOWQwNmQ4NzdmYjA2YmIwMjAyMWE5IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIyNTU4MmFjMWQ5ZWI3MjFmZmYyZTAyMDY1ZmUzYjliMTBmNmJjZmM0NmNjOWRiZjVjYzdlZGMyM2FiZjgyYzY5In0"
+          "resource": "repo://e2e/install/BUILD.bazel#L16-L242",
+          "version": "repo-lines-v1:sha256:70cac64b2aea8d9765e0ab0eb88723e08e313baa4c3edd6018e6b612bfd3298a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjI3LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjNWQwYjM1YjZjMzAyOTgwZmYyYWFlZDllNGRiODJkM2M2NzM1NTU1NDc3Njk5Yzc5ODE4NzgxMGU0NTA1ODc5IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI3Y2Q1YTAyYTkxMDg2NzZiNTVkZTU5NTliNmEwMDhmMzc0MWNjOTExMjZhMDU0MGIxN2MyODNmMTA4ZjEwNTNmIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJhMmQ5ZDgwM2U1MDJlMDE5YTM1NzZjY2MzZDMzNjU1MDM0NTgzZGExNDQzOWQwNmQ4NzdmYjA2YmIwMjAyMWE5IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIyNTU4MmFjMWQ5ZWI3MjFmZmYyZTAyMDY1ZmUzYjliMTBmNmJjZmM0NmNjOWRiZjVjYzdlZGMyM2FiZjgyYzY5In0"
         },
         {
-          "resource": "repo://e2e/install/BUILD.bazel#L274-L289",
+          "resource": "repo://e2e/install/BUILD.bazel#L273-L288",
           "version": "repo-lines-v1:sha256:a5c126211738b3736db122218145448f2e946589965ae6d748ac5510f0a6420e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE0NjNiNzdlNTYwMjI4NDJkNWRhZTZjY2UzNWNkMDgyODBhZmZkZjU5MmM2MmE3NGMzYzEwMDg3OWI4NGQ2MzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI5Y2IxY2UzODQ1NGRkMjJmNjg2NDA2N2JiMjMwMTc5YmNiMmZkOTcyYWQ4YzZhOTRhNzc0YTU1ODhmNTAyOGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMxZGE4Njk0OWRkNjg5NjQxYzlmYWE4OWY5OWFjN2M3Y2IyYjMxMjZkNDllYjAyZmI0MWVhNTBmZjFiZTc0OWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgifQ"
         },
         {
@@ -647,6 +647,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-24T08:26:31.038Z"
+    "at": "2026-12-24T10:10:57.747Z"
   }
 }
