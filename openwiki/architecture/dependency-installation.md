@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts �
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-24T09:02:08.652Z
+    at: 2026-12-24T10:21:35.962Z
 sources:
   - id: openwiki-source-6baa3bd517a8e6434ec03836
     resource: repo://e2e/install/BUILD.bazel
@@ -73,6 +73,8 @@ sources:
     resource: repo://tests/integration/install_refusals_test.sh
   - id: openwiki-source-922de84fd4dc63d2d7137214
     resource: repo://tests/integration/install_reproducible_test.sh
+  - id: openwiki-source-0ecae0a713b810a3bd4ff8b3
+    resource: repo://tests/integration/install_tarballs_test.sh
   - id: openwiki-source-4c430b26de6651bd42871913
     resource: repo://tests/integration/install_workspaces_test.sh
   - id: openwiki-source-d7c777912a102c1d37cede94
@@ -135,7 +137,7 @@ sources:
     resource: repo://yarn/private/native/native.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-24T07:20:51.743Z" }
+generated: { by: "claude-code", at: "2026-12-24T10:21:35.962Z" }
 ---
 
 # Installing a project's dependencies
@@ -513,7 +515,16 @@ The install does the same where it can show it is safe.
 
 For each store package the driver takes a candidate tarball: the fetched one
 of the package's locator, without the virtual part a peer-dependency instance
-adds. It then does what the build will do: it extracts the
+adds. It first reads that tarball from memory. When the tarball holds only plain
+files and directories, in headers and names that Yarn and bsdtar read alike, and
+they are exactly Yarn's tree, the package is built from it and no program runs.
+Anything else goes to bsdtar: a link, a special file, an extended or GNU header,
+a name twice, a name outside printable ASCII or with a part bsdtar treats
+specially, a file its group or others may execute and its owner may not, a
+damaged archive, or one that unpacks to more than 256 MiB. A tarball
+whose files are not Yarn's goes there too.
+
+For those the driver does what the build will do: it extracts the
 tarball with the host's bsdtar from `tar.bzl`, with the same flags and locale,
 makes every directory traversable and every file readable as Yarn's own
 extraction leaves them, and compares the result with Yarn's tree, path by path
@@ -528,6 +539,13 @@ module, `extract.js`, which the build action runs too. `layout.json`, version
 6, records each package's source, the links, the `.bin` entries, each direct
 dependency's reach and each scope, the workspaces each workspace reaches, the
 architecture set and the Yarn and Node.js versions.
+
+### How long an install took
+
+A successful install prints one line, `yarn.install(name = "npm") took …`, with
+the time of each phase and of each step Yarn times. It starts once the tarballs
+are fetched. The rule deletes the file it reads this from, so that no file of the
+repository differs from one install to the next.
 
 ### When an install is reused
 
@@ -868,7 +886,7 @@ Limits of the approach: for a 717-entry project, the install repository keeps
 53 MB of archives — the patched packages and the stubs — and 4.8 MB of
 manifests, beside the 501 MB tree; before packages were built from their
 tarballs it kept 409 MB of archives. Deciding and extracting cost time
-instead: fetching took 19.0 s rather than 11.7 s, and a cold build of the tree
+instead. When every tarball was still extracted to decide, fetching took 19.0 s rather than 11.7 s, and a cold build of the tree
 8.1 s rather than 2.0 s. A package holding two names that differ only by
 case cannot be installed on a filesystem that folds case: Yarn itself cannot
 lay it out there, and the install reports Yarn's error.

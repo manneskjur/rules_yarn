@@ -274,6 +274,21 @@ test("whatever the install step throws is written as an error, and the driver ex
 // everything `current` resolves to.
 const {hostOf, reproducibility, caseSensitive} = require("../../yarn/private/install/driver.js");
 
+const {phaseClock, yarnSteps} = require("../../yarn/private/install/driver.js");
+
+test("the time an install took is told by phase, with the time Yarn says each of its steps took", () => {
+  const output = ["➤ YN0000: · Yarn 4.18.0", "➤ YN0000: ┌ Resolution step", "➤ YN0000: └ Completed", "➤ YN0000: ┌ Fetch step", "➤ YN0013: │ 3 packages were added", "➤ YN0000: └ Completed in 1m 2s", "➤ YN0000: ┌ Link step", "➤ YN0000: └ Completed in 3s 40ms", "➤ YN0000: · Done in 1m 6s"].join("\n");
+  assert.equal(yarnSteps(output), "Fetch step 1m 2s, Link step 3s 40ms");
+  assert.equal(yarnSteps("anything else"), "");
+  let now = 1000;
+  const phases = phaseClock(() => now);
+  now += 1234;
+  phases.end("configuration");
+  now += 66000;
+  phases.end("Yarn's install", yarnSteps(output));
+  assert.equal(phases.report(), "67.2 s: configuration 1.2 s, Yarn's install 66.0 s (Fetch step 1m 2s, Link step 3s 40ms)");
+});
+
 test("a host is named by its system and CPU, on Linux its libc, unknown when Yarn's ldd step cannot tell, and whether its file system tells names apart by case", () => {
   assert.equal(hostOf({platform: "darwin", arch: "arm64", libc: null, caseSensitive: false}), "darwin_arm64_ci");
   assert.equal(hostOf({platform: "darwin", arch: "x64", libc: null, caseSensitive: true}), "darwin_amd64_cs");
