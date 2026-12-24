@@ -49,7 +49,7 @@ sources:
 generated: { by: "claude-code", at: "2026-12-24T15:55:46.294Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-24T15:55:46.294Z
+    at: 2026-12-24T17:11:03.290Z
 ---
 
 # Version pinning and lockfiles
