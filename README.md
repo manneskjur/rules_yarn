@@ -739,16 +739,22 @@ Yarn writes the `.cmd` files Windows needs only when it runs there. No constrain
 packages that the archive's workspaces need on its platform alone, those of
 development dependencies only with `production = False`, and what Yarn reads
 whatever the archive is: the original of each package a `patch:` entry changes,
-a package of another platform that is not an optional dependency, and what
-`packageExtensions` gives any workspace, though it lays out none of them unless
-the archive needs it.
+each package of another platform that a workspace in the archive reaches without
+passing an optional dependency, even one that is optional everywhere else, and
+what `packageExtensions` gives any workspace, though it lays out none of them
+unless the archive needs it. For a workspace whose `package.json` `manifests`
+replaces, its optional dependencies count as not optional here, since the given
+file may leave out the entry that makes them so.
 
 The archive fails to build when `yarn.lock` does not record what the project
 asks for, or not as Yarn resolves it. That includes, without development
 dependencies, a workspace whose dependency and dev dependency give one package
 different ranges. It fails when a cached package is not the one its lockfile
 checksum names, and when a project plugin makes a request the pin file does not
-record.
+record. It fails with `Cache entry required but missing` when it needs a package
+that the install took for an optional dependency and that is for none of its
+`supported_architectures`, which a hidden dependency (below) can be: add one of
+the package's platforms there.
 
 A development dependency hides a dependency of the same name from the install,
 which so never resolves that one. Where Yarn refuses it (its `catalog:` has no
