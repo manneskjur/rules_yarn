@@ -45,7 +45,7 @@ sources:
 generated: { by: "claude-code", at: "2026-12-23T21:29:07.771Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-24T11:25:13.578Z
+    at: 2026-12-24T16:41:14.403Z
 ---
 
 # Version pinning and lockfiles
