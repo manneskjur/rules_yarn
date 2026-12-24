@@ -151,7 +151,7 @@ record $? "Dependency range overridden by a dev dependency: the install's Yarn r
 restore
 
 printf '{"name": "a", "version": "1.0.0", "dependencies": {"b": "workspace:^", "left": "1.0.0", "tagged": "1.0.0"}}\n' >"$p/packages/a/package.json"
-! production && log_has 'GET /tagged' && log_has 'lockfile would have to be modified' && ! b query '@npm//:packages/a/production' --output=build 2>/dev/null | grep -q '^yarn_production('
+! production && log_has 'GET /tagged' && log_has 'lockfile would have to be modified' && piped=$(b query '@npm//:packages/a/production' --output=build 2>/dev/null) && ! grep -q '^yarn_production(' <<<"$piped"
 record $? "Unlocked dependency: fetching fails with the lockfile's error, and no production target is created"
 restore
 

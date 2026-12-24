@@ -128,8 +128,8 @@ record $? "The whole tree is unchanged: :node_modules and a direct dependency's 
 b build @npm//:packages/a/workspace @npm//:packages/b/workspace >"$work/build.log" 2>&1 \
   && [ "$("$node" -p 'const a = require(process.argv[1]); a.name + a.other()' "$(in_tree packages/a/index.js)")" = "ab" ] \
   && [ "$("$node" -p 'const b = require(process.argv[1]); b.name + b.other()' "$(in_tree packages/b/index.js)")" = "ba" ] \
-  && files_of @npm//:packages/a/workspace | grep -q '/packages/b/node_modules/a$' \
-  && files_of @npm//:packages/b/workspace | grep -q '/packages/a/node_modules/b$'
+  && piped=$(files_of @npm//:packages/a/workspace) && grep -q '/packages/b/node_modules/a$' <<<"$piped" \
+  && piped=$(files_of @npm//:packages/b/workspace) && grep -q '/packages/a/node_modules/b$' <<<"$piped"
 record $? "Workspace cycle: each workspace's target holds both workspaces, and requiring either from the other succeeds"
 [ "$("$node" -p 'require(process.argv[1]).greeting()' "$(in_tree packages/a/index.js)" 2>/dev/null)" = "hello" ]
 record $? "Linked directory: a workspace requires the link: directory it declares"
@@ -138,28 +138,28 @@ b clean >"$work/clean.log" 2>&1
 b build @npm//:packages/c/workspace >"$work/build.log" 2>&1 \
   && [ -e "$(in_tree packages/c/index.js)" ] \
   && [ ! -e "$(in_tree packages/a/index.js)" ] \
-  && ls "$(built)/.store" | grep -q '^right-' \
-  && ! ls "$(built)/.store" | grep -q '^left-'
+  && piped=$(ls "$(built)/.store") && grep -q '^right-' <<<"$piped" \
+  && piped=$(ls "$(built)/.store") && ! grep -q '^left-' <<<"$piped"
 record $? "Only what the workspace reaches is built: from an empty output base, c's target builds the root's right and no copy or package only a reaches (a link: directory that is not a workspace is the root's, so every workspace holds it)"
-files_of @npm//:packages/c/workspace | grep -q '/node_modules/right$' \
-  && files_of @npm//:packages/c/workspace | sed 's#.*/external/[^/]*/##' | grep -qx package.json
+piped=$(files_of @npm//:packages/c/workspace) && grep -q '/node_modules/right$' <<<"$piped" \
+  && piped=$(files_of @npm//:packages/c/workspace | sed 's#.*/external/[^/]*/##') && grep -qx package.json <<<"$piped"
 record $? "Root files: a workspace's target holds the root's files and dependencies"
 
 b clean >"$work/clean.log" 2>&1
 b build @npm//:packages/c/inner/workspace >"$work/build.log" 2>&1 \
   && [ "$("$node" -p 'require(process.argv[1])' "$(in_tree packages/c/inner/index.js)" 2>/dev/null)" = "right 2" ] \
-  && files_of @npm//:packages/c/inner/workspace | sed 's#.*/external/[^/]*/##' | grep -qx packages/c/node_modules/right
+  && piped=$(files_of @npm//:packages/c/inner/workspace | sed 's#.*/external/[^/]*/##') && grep -qx packages/c/node_modules/right <<<"$piped"
 record $? "Nested workspace: a workspace's target holds the workspace enclosing it, whose dependency it finds by walking up"
 
 b clean >"$work/clean.log" 2>&1
 b build @npm//:packages/d/workspace >"$work/build.log" 2>&1 \
   && [ "$("$node" -p 'require(process.argv[1])' "$(in_tree packages/d/index.js)" 2>/dev/null)" = "a" ] \
-  && files_of @npm//:packages/d/workspace | sed 's#.*/external/[^/]*/##' | grep -qx packages/b/node_modules/a
+  && piped=$(files_of @npm//:packages/d/workspace | sed 's#.*/external/[^/]*/##') && grep -qx packages/b/node_modules/a <<<"$piped"
 record $? "Link into another workspace's directory: the target holds that workspace's part, so the directory's own requires resolve"
 
 b clean >"$work/clean.log" 2>&1
 b build @npm//:packages/c/workspace @npm//:packages/e/workspace >"$work/build.log" 2>&1 \
-  && files_of @npm//:packages/c/workspace | sed 's#.*/external/[^/]*/##' | grep -qx packages/c/node_modules/right \
+  && piped=$(files_of @npm//:packages/c/workspace | sed 's#.*/external/[^/]*/##') && grep -qx packages/c/node_modules/right <<<"$piped" \
   && [ "$("$node" -p 'require(require.resolve("right", {paths: [process.argv[1]]}))' "$(in_tree packages/c)" 2>/dev/null)" = "right 2" ] \
   && [ "$("$node" -p 'require(process.argv[1])' "$(in_tree packages/e/index.js)" 2>/dev/null)" = "c" ]
 record $? "Workspace a link: also names: c keeps its own dependency right 2, and e requires c through its link"

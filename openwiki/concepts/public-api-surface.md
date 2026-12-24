@@ -58,10 +58,10 @@ sources:
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-24T11:25:13.578Z" }
+generated: { by: "claude-code", at: "2026-12-24T15:55:46.294Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-24T13:18:25.382Z
+    at: 2026-12-24T15:55:46.294Z
 ---
 
 # Public API surface
@@ -162,7 +162,7 @@ layers:
   private to `//yarn/private`. A few private targets are visible to everyone,
   because rules used in the generated repositories name them:
   the toolchain type in `yarn/private/native`, and `archive.js`, `build.js`,
-  `copy.js` and `extract.js` in `yarn/private/install`, which each install
+  `copy.js` and `unpack.js` in `yarn/private/install`, which each install
   repository's copy of `node_modules.bzl` names, and the `pin_program`
   filegroup, which each pin repository's copy of `pin_entry.bzl` names. So is
   `project.js`, which `yarn_production_archive` uses. Each ruleset package also has an
@@ -229,8 +229,8 @@ A Node.js runtime toolchain, from `rules_nodejs`, has to be registered. The
 rule takes the runtime from `@rules_nodejs//nodejs:runtime_toolchain_type` and
 fails analysis if the resolved toolchain carries only a host path. An install
 unpacks its packages with actions on `@rules_nodejs//nodejs:toolchain_type`,
-the exec toolchain, and refuses a host-path toolchain the same way; a package
-built from its tarball is extracted with `tar.bzl`'s bsdtar toolchain, the
+the exec toolchain, and refuses a host-path toolchain the same way.
+`yarn_production_archive` also takes `tar.bzl`'s bsdtar toolchain, the
 `@tar.bzl//tar/toolchain:type` toolchain type, for which `rules_yarn`
 registers nothing of its own. A C/C++ toolchain is needed only by an install
 that names packages in `build`. It has to run on an execution platform of the

@@ -526,6 +526,7 @@ function planWith(urls, requests, rc = "", unfetchedRequests = {}) {
     workspaces: ["packages/a"],
     patches: [],
     build: [],
+    production: [],
     hoisted: false,
     verifyLinks: true,
     projectPlugins: [".yarn/plugins/requests.cjs"],

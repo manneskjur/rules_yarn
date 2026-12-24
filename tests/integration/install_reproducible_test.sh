@@ -164,7 +164,7 @@ tree2="$base2/external/$npm_repo"
 
 "$node" "$work/tree.js" compare "$tree1" "$tree2" >"$work/build.log" 2>&1
 record $? "Two output bases and two project paths: the install repositories are byte-identical, links compared by target"
-"$node" "$work/tree.js" scan "$tree1" "$base1" "$base2" "$work/obase" "$repository_cache" "$install_base" "$work" "$ws" "$ws2" -- "${words[@]}" >"$work/build.log" 2>&1
+"$node" "$work/tree.js" scan "$tree1" "$base1" "$base2" "$work/obase" "$repository_cache" "$install_base" "$work" "$tmp" "$ws" "$ws2" -- "${words[@]}" >"$work/build.log" 2>&1
 record $? "No absolute path: no file or link of the install repository names an output base, the output user root, the repository cache, the install base, the test's directory or a project path, or the real path of any, nor, where a path starts, /tmp or the user's home"
 shutdown_all "$ws" "$ws2"
 
@@ -210,9 +210,9 @@ record $? "Fresh output base at another path: the install repository is the cach
 one=$(readlink "$work/c1/external/${npm_repo}___project")
 [ -n "$one" ] && [ "$(readlink "$work/c2/external/${npm_repo}___project")" = "$one" ]
 record $? "... and so is the project repository"
-echo "$first" | grep -qvE '^([0-9]+ (internal|disk cache hit)(, )?)*$' \
-  && echo "$second" | grep -qE 'disk cache hit' \
-  && echo "$second" | grep -qE '^([0-9]+ (internal|disk cache hit)(, )?)+$'
+grep -qvE '^([0-9]+ (internal|disk cache hit)(, )?)*$' <<<"$first" \
+  && grep -qE 'disk cache hit' <<<"$second" \
+  && grep -qE '^([0-9]+ (internal|disk cache hit)(, )?)+$' <<<"$second"
 record $? "Built from the disk cache: the first build ran spawns ($first), the second's are all disk-cache hits ($second)"
 at "$ws2" "$work/c2" shutdown >/dev/null 2>&1
 

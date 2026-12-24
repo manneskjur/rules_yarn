@@ -1,5 +1,6 @@
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("//yarn:defs.bzl", "yarn_binary")
+load("//yarn/private:versions.bzl", "YARN_VERSIONS")
 load(":refused_dependencies_test.bzl", "refused_dependencies_test_suite")
 
 # The Node test runner, which tests/docs uses too.
@@ -42,13 +43,14 @@ sh_test(
         "//yarn/private/install:builds.js",
         "//yarn/private/install:check.js",
         "//yarn/private/install:driver.js",
-        "//yarn/private/install:extract.js",
         "//yarn/private/install:layout.js",
         "//yarn/private/install:plugin.cjs",
         "//yarn/private/install:production.js",
         "//yarn/private/install:project.js",
         "//yarn/private/install:scripts.js",
+        "//yarn/private/install:standins.js",
         "//yarn/private/install:syml.js",
+        "//yarn/private/install:unpack.js",
         "//yarn/private/install:yarnrc.js",
         "@js_yaml",
         "@js_yaml//:index.js",
@@ -167,9 +169,9 @@ sh_test(
         "//yarn/private/install:BUILD.bazel",
         "//yarn/private/install:archive.js",
         "//yarn/private/install:builds.js",
+        "//yarn/private/install:cache.js",
         "//yarn/private/install:check.js",
         "//yarn/private/install:driver.js",
-        "//yarn/private/install:extract.js",
         "//yarn/private/install:layout.js",
         "//yarn/private/install:offline_production.bzl",
         "//yarn/private/install:offline_production.js",
@@ -179,7 +181,9 @@ sh_test(
         "//yarn/private/install:project.js",
         "//yarn/private/install:repository.bzl",
         "//yarn/private/install:scripts.js",
+        "//yarn/private/install:standins.js",
         "//yarn/private/install:syml.js",
+        "//yarn/private/install:unpack.js",
         "//yarn/private/install:yarnrc.js",
         "@nodejs//:node_bin",
     ],
@@ -195,6 +199,7 @@ sh_test(
         "$(rlocationpath driver_test.js)",
         "JS_YAML=$(rlocationpath @js_yaml//:index.js)",
         "YARN_JS=$(rlocationpath @yarn)",
+        "ZIP_WORKER=$(rlocationpath @yarn_bundles//:zip_worker_4.18.0)",
     ],
     data = [
         "driver_test.js",
@@ -202,18 +207,54 @@ sh_test(
         "//yarn/private/install:builds.js",
         "//yarn/private/install:check.js",
         "//yarn/private/install:driver.js",
-        "//yarn/private/install:extract.js",
         "//yarn/private/install:layout.js",
         "//yarn/private/install:plugin.cjs",
         "//yarn/private/install:production.js",
         "//yarn/private/install:project.js",
         "//yarn/private/install:scripts.js",
+        "//yarn/private/install:standins.js",
         "//yarn/private/install:syml.js",
+        "//yarn/private/install:unpack.js",
         "//yarn/private/install:yarnrc.js",
         "@js_yaml",
         "@js_yaml//:index.js",
         "@nodejs//:node_bin",
         "@yarn",
+        "@yarn_bundles//:zip_worker_4.18.0",
+    ],
+    deps = ["@bazel_tools//tools/bash/runfiles"],
+)
+
+sh_test(
+    name = "standins_test",
+    size = "small",
+    srcs = ["node_test.sh"],
+    args = [
+        "$(rlocationpath @nodejs//:node_bin)",
+        "$(rlocationpath standins_test.js)",
+        "JS_YAML=$(rlocationpath @js_yaml//:index.js)",
+        "ZIP_WORKER=$(rlocationpath @yarn_bundles//:zip_worker_4.18.0)",
+    ],
+    data = [
+        "standins_test.js",
+        "tarballs.js",
+        "//yarn/private/install:archive.js",
+        "//yarn/private/install:builds.js",
+        "//yarn/private/install:check.js",
+        "//yarn/private/install:driver.js",
+        "//yarn/private/install:layout.js",
+        "//yarn/private/install:plugin.cjs",
+        "//yarn/private/install:production.js",
+        "//yarn/private/install:project.js",
+        "//yarn/private/install:scripts.js",
+        "//yarn/private/install:standins.js",
+        "//yarn/private/install:syml.js",
+        "//yarn/private/install:unpack.js",
+        "//yarn/private/install:yarnrc.js",
+        "@js_yaml",
+        "@js_yaml//:index.js",
+        "@nodejs//:node_bin",
+        "@yarn_bundles//:zip_worker_4.18.0",
     ],
     deps = ["@bazel_tools//tools/bash/runfiles"],
 )
@@ -234,13 +275,14 @@ sh_test(
         "//yarn/private/install:builds.js",
         "//yarn/private/install:check.js",
         "//yarn/private/install:driver.js",
-        "//yarn/private/install:extract.js",
         "//yarn/private/install:layout.js",
         "//yarn/private/install:plugin.cjs",
         "//yarn/private/install:production.js",
         "//yarn/private/install:project.js",
         "//yarn/private/install:scripts.js",
+        "//yarn/private/install:standins.js",
         "//yarn/private/install:syml.js",
+        "//yarn/private/install:unpack.js",
         "//yarn/private/install:yarnrc.js",
         "@js_yaml",
         "@js_yaml//:index.js",
@@ -266,13 +308,14 @@ sh_test(
         "//yarn/private/install:builds.js",
         "//yarn/private/install:check.js",
         "//yarn/private/install:driver.js",
-        "//yarn/private/install:extract.js",
         "//yarn/private/install:layout.js",
         "//yarn/private/install:plugin.cjs",
         "//yarn/private/install:production.js",
         "//yarn/private/install:project.js",
         "//yarn/private/install:scripts.js",
+        "//yarn/private/install:standins.js",
         "//yarn/private/install:syml.js",
+        "//yarn/private/install:unpack.js",
         "//yarn/private/install:yarnrc.js",
         "@js_yaml",
         "@js_yaml//:index.js",
@@ -314,7 +357,7 @@ config_setting(
     ],
 )
 
-# The host's bsdtar from tar.bzl, the binary the driver runs for the decision.
+# The host's bsdtar from tar.bzl, with which an archive is made.
 alias(
     name = "bsdtar",
     actual = select({
@@ -323,24 +366,6 @@ alias(
         ":linux_amd64": "@bsd_tar_toolchains_linux_amd64//:tar",
         ":linux_arm64": "@bsd_tar_toolchains_linux_arm64//:tar",
     }),
-)
-
-sh_test(
-    name = "extract_test",
-    size = "small",
-    srcs = ["node_test.sh"],
-    args = [
-        "$(rlocationpath @nodejs//:node_bin)",
-        "$(rlocationpath extract_test.js)",
-        "BSDTAR=$(rlocationpath :bsdtar)",
-    ],
-    data = [
-        "extract_test.js",
-        ":bsdtar",
-        "//yarn/private/install:extract.js",
-        "@nodejs//:node_bin",
-    ],
-    deps = ["@bazel_tools//tools/bash/runfiles"],
 )
 
 yarn_binary(
@@ -403,14 +428,15 @@ sh_test(
         "//yarn/private/install:builds.js",
         "//yarn/private/install:check.js",
         "//yarn/private/install:driver.js",
-        "//yarn/private/install:extract.js",
         "//yarn/private/install:layout.js",
         "//yarn/private/install:pin.cjs",
         "//yarn/private/install:plugin.cjs",
         "//yarn/private/install:production.js",
         "//yarn/private/install:project.js",
         "//yarn/private/install:scripts.js",
+        "//yarn/private/install:standins.js",
         "//yarn/private/install:syml.js",
+        "//yarn/private/install:unpack.js",
         "//yarn/private/install:yarnrc.js",
         "@js_yaml",
         "@js_yaml//:index.js",
@@ -437,13 +463,14 @@ sh_test(
         "//yarn/private/install:builds.js",
         "//yarn/private/install:check.js",
         "//yarn/private/install:driver.js",
-        "//yarn/private/install:extract.js",
         "//yarn/private/install:layout.js",
         "//yarn/private/install:plugin.cjs",
         "//yarn/private/install:production.js",
         "//yarn/private/install:project.js",
         "//yarn/private/install:scripts.js",
+        "//yarn/private/install:standins.js",
         "//yarn/private/install:syml.js",
+        "//yarn/private/install:unpack.js",
         "//yarn/private/install:yarnrc.js",
         "@js_yaml",
         "@js_yaml//:index.js",
@@ -463,18 +490,116 @@ sh_test(
         "BSDTAR=$(rlocationpath :bsdtar)",
         "FIXTURE_REGISTRY=$(rlocationpath //tests/fixture_registry:fixture_registry.js)",
         "YARN_JS=$(rlocationpath @yarn)",
+        "ZIP_WORKER=$(rlocationpath @yarn_bundles//:zip_worker_4.18.0)",
     ],
     data = [
         "offline_production_test.js",
         ":bsdtar",
         "//tests/fixture_registry:fixture_registry.js",
         "//tests/fixture_registry:harness",
+        "//yarn/private/install:cache.js",
         "//yarn/private/install:check.js",
         "//yarn/private/install:offline_production.js",
         "//yarn/private/install:plugin.cjs",
         "//yarn/private/install:scripts.js",
+        "//yarn/private/install:unpack.js",
         "@nodejs//:node_bin",
         "@yarn",
+        "@yarn_bundles//:zip_worker_4.18.0",
     ],
     deps = ["@bazel_tools//tools/bash/runfiles"],
 )
+
+# These run for every supported Yarn: what they hold is that Yarn's.
+[
+    sh_test(
+        name = "unpack_test_" + version,
+        size = "medium",
+        srcs = ["node_test.sh"],
+        args = [
+            "$(rlocationpath @nodejs//:node_bin)",
+            "$(rlocationpath unpack_test.js)",
+            "ZIP_WORKER=$(rlocationpath @yarn_bundles//:zip_worker_{})".format(version),
+        ],
+        data = [
+            "tarballs.js",
+            "unpack_test.js",
+            "//yarn/private/install:unpack.js",
+            "@nodejs//:node_bin",
+            "@yarn_bundles//:zip_worker_" + version,
+        ],
+        deps = ["@bazel_tools//tools/bash/runfiles"],
+    )
+    for version in YARN_VERSIONS
+]
+
+[
+    sh_test(
+        name = "tar_reader_test_" + version,
+        size = "medium",
+        srcs = ["node_test.sh"],
+        args = [
+            "$(rlocationpath @nodejs//:node_bin)",
+            "$(rlocationpath tar_reader_test.js)",
+            "ZIP_WORKER=$(rlocationpath @yarn_bundles//:zip_worker_{})".format(version),
+        ],
+        data = [
+            "tar_reader_test.js",
+            "tarballs.js",
+            "//yarn/private/install:unpack.js",
+            "@nodejs//:node_bin",
+            "@yarn_bundles//:zip_worker_" + version,
+        ],
+        deps = ["@bazel_tools//tools/bash/runfiles"],
+    )
+    for version in YARN_VERSIONS
+]
+
+[
+    sh_test(
+        name = "unpack_yarn_test_" + version,
+        size = "medium",
+        srcs = ["node_test.sh"],
+        args = [
+            "$(rlocationpath @nodejs//:node_bin)",
+            "$(rlocationpath unpack_yarn_test.js)",
+            "FIXTURE_REGISTRY=$(rlocationpath //tests/fixture_registry:fixture_registry.js)",
+            "YARN_JS=$(rlocationpath @yarn_bundles//:yarn_{})".format(version),
+            "ZIP_WORKER=$(rlocationpath @yarn_bundles//:zip_worker_{})".format(version),
+        ],
+        data = [
+            "tarballs.js",
+            "unpack_yarn_test.js",
+            "//tests/fixture_registry:fixture_registry.js",
+            "//tests/fixture_registry:harness",
+            "//yarn/private/install:unpack.js",
+            "@nodejs//:node_bin",
+            "@yarn_bundles//:yarn_" + version,
+            "@yarn_bundles//:zip_worker_" + version,
+        ],
+        deps = ["@bazel_tools//tools/bash/runfiles"],
+    )
+    for version in YARN_VERSIONS
+]
+
+[
+    sh_test(
+        name = "zip_worker_test_" + version,
+        size = "small",
+        srcs = ["node_test.sh"],
+        args = [
+            "$(rlocationpath @nodejs//:node_bin)",
+            "$(rlocationpath zip_worker_test.js)",
+            "YARN_JS=$(rlocationpath @yarn_bundles//:yarn_{})".format(version),
+            "ZIP_WORKER=$(rlocationpath @yarn_bundles//:zip_worker_{})".format(version),
+        ],
+        data = [
+            "zip_worker_test.js",
+            "@nodejs//:node_bin",
+            "@yarn_bundles//:yarn_" + version,
+            "@yarn_bundles//:zip_worker_" + version,
+        ],
+        deps = ["@bazel_tools//tools/bash/runfiles"],
+    )
+    for version in YARN_VERSIONS
+]

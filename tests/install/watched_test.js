@@ -40,5 +40,6 @@ test("the pin target and the archive action are given every module their program
   // Both have Yarn load the plugin.
   const needed = (program) => given([...loaded(program), ...loaded("plugin.cjs")]);
   assert.deepEqual(given(between("BUILD.bazel", 'name = "pin_program"', "]")), needed("pin.cjs"));
-  assert.deepEqual(given([...between("offline_production.bzl", '"_modules"', "]"), "offline_production.js", "plugin.cjs"]), needed("offline_production.js"));
+  // It runs cache.js as a program of its own.
+  assert.deepEqual(given([...between("offline_production.bzl", '"_modules"', "]"), "offline_production.js", "plugin.cjs"]), given([...needed("offline_production.js"), ...loaded("cache.js")]));
 });

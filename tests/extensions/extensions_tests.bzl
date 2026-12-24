@@ -328,6 +328,16 @@ def _test_install_whose_pin_repository_is_taken_fails(env):
         ])
         env.expect.that_bool(result.installs == None).equals(True)
 
+def _test_install_whose_converter_repository_is_taken_fails(env):
+    for name in ["yarn_zip_worker", "other"]:
+        distributions = [_distribution("1.0.0")] + ([_distribution("1.0.0", name = "yarn_zip_worker")] if name == "other" else [])
+        result = _installs({d.name: "1.0.0" for d in distributions}, _module(is_root = True, name = "", distributions = distributions, installs = [_install(name)]))
+
+        env.expect.that_collection(result.errors).contains_exactly([
+            "yarn.install(name = \"{}\") in the root module: the converter of its distribution is in the repository \"yarn_zip_worker\", which is already the name of another repository the yarn extension creates. Give that repository another name.".format(name),
+        ])
+        env.expect.that_bool(result.installs == None).equals(True)
+
 def _test_pinned_files_names_a_repository_for_each_well_formed_pin(env):
     errors = []
     files = pinned_files("npm", "request", {
@@ -386,6 +396,7 @@ def extensions_test_suite(name):
         "test_conflict_in_deciding_module_fails": _test_conflict_in_deciding_module_fails,
         "test_dependency_custom_name_fails": _test_dependency_custom_name_fails,
         "test_dependency_declaration_is_not_reported": _test_dependency_declaration_is_not_reported,
+        "test_install_whose_converter_repository_is_taken_fails": _test_install_whose_converter_repository_is_taken_fails,
         "test_duplicate_install_name_fails": _test_duplicate_install_name_fails,
         "test_install_in_a_dependency_fails": _test_install_in_a_dependency_fails,
         "test_install_is_reported_like_a_distribution": _test_install_is_reported_like_a_distribution,

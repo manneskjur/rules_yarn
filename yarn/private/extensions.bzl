@@ -5,12 +5,16 @@ load("//yarn/private/install:pinned_file.bzl", "yarn_pinned_file")
 load("//yarn/private/install:project_repository.bzl", "project_repository_name", "yarn_project_repository")
 load("//yarn/private/install:repository.bzl", "yarn_install_repository")
 load("//yarn/private/install:tarball.bzl", "yarn_tarball")
-load(":repositories.bzl", "yarn_distribution")
-load(":versions.bzl", "YARN_URL_TEMPLATE", "YARN_VERSIONS")
+load(":repositories.bzl", "yarn_distribution", "yarn_zip_worker")
+load(":versions.bzl", "YARN_CORE_URL_TEMPLATE", "YARN_URL_TEMPLATE", "YARN_VERSIONS")
 
 visibility(["//tests/...", "//yarn/..."])
 
 DEFAULT_REPOSITORY_NAME = "yarn"
+
+def zip_worker_repository_name(distribution):
+    """The name of the repository holding the converter of the distribution named `distribution`."""
+    return distribution + "_zip_worker"
 
 def _describe_module(module):
     if module.is_root:
@@ -147,6 +151,16 @@ def select_installs(module_ctx, *, distributions, _fail = fail):
                 "\"{pin}\", which is already the name of another repository the yarn extension creates. " +
                 "Give the install, or the other repository, another name."
             ).format(name = name, pin = pin))
+            return None
+    for name, tag in installs.items():
+        converter = zip_worker_repository_name(tag.distribution)
+        taken = installs.keys() + [pin_repository_name(n) for n in installs] + distributions.keys()
+        if converter in taken:
+            _fail((
+                "yarn.install(name = \"{name}\") in the root module: the converter of its distribution is in " +
+                "the repository \"{converter}\", which is already the name of another repository the yarn " +
+                "extension creates. Give that repository another name."
+            ).format(name = name, converter = converter))
             return None
     return installs
 
@@ -410,6 +424,7 @@ def _create_install(module_ctx, name, tag, version, host):
         yarn = "@{}//:yarn.js".format(tag.distribution),
         yarn_version = version,
         yarnrc = tag.yarnrc,
+        zip_worker = "@{}//:zip_worker.js".format(zip_worker_repository_name(tag.distribution)),
     )
 
 def _yarn_impl(module_ctx):
@@ -418,10 +433,17 @@ def _yarn_impl(module_ctx):
         yarn_distribution(
             name = name,
             urls = [YARN_URL_TEMPLATE.format(version = version)],
-            integrity = YARN_VERSIONS[version],
+            integrity = YARN_VERSIONS[version].integrity,
         )
     installs = select_installs(module_ctx, distributions = distributions)
     host = _host(module_ctx) if installs else None
+    for name in {tag.distribution: True for tag in installs.values()}:
+        pinned = YARN_VERSIONS[distributions[name]]
+        yarn_zip_worker(
+            name = zip_worker_repository_name(name),
+            urls = [YARN_CORE_URL_TEMPLATE.format(version = pinned.core_version)],
+            integrity = pinned.core_integrity,
+        )
     for name, tag in installs.items():
         _create_install(module_ctx, name, tag, distributions[tag.distribution], host)
     direct, dev = root_repositories(module_ctx, dict(distributions, **installs))

@@ -38,8 +38,8 @@ cp "$work/pins.good" "$ws/pins.json"
 
 cp "$ws/yarn.lock" "$work/lock.good"
 edit "$ws/yarn.lock" "(s) => s.replace(/(\"left@npm:1.0.0\":[\\s\\S]*?checksum: 10c0\\/)(.)/, (m, a, c) => a + (c === '0' ? '1' : '0'))"
-! build && log_has "YN0018" && log_has "left@npm:1.0.0"
-record $? "Checksum mismatch: fetching fails and names the package"
+! build && log_has "left@npm:1.0.0: the package does not match yarn.lock"
+record $? "Checksum mismatch: the build fails and names the package"
 cp "$work/lock.good" "$ws/yarn.lock"
 
 # A whole-document marker whose value Yarn cannot read: Yarn fails on the
@@ -59,8 +59,8 @@ project '"left": "1.0.0", "@fx/scoped": "1.0.0", "tool": "1.0.0", "right": "2.0.
 record $? "Lockfile out of date: fetching fails, saying the lockfile would have to change"
 
 lock && pin || fail_with "$last_log" "locking and pinning the project with linky failed"
-! build && log_has "linky" && log_has "alias.js is a link"
-record $? "Link inside a package: fetching fails and names the package and the link"
+! build && log_has "linky@npm:1.0.0: alias.js is a link"
+record $? "Link inside a package: the build fails and names the package and the link"
 project '"left": "1.0.0", "@fx/scoped": "1.0.0", "tool": "1.0.0", "right": "2.0.0"'
 lock && pin && build || fail_with "$last_log" "restoring the project failed"
 

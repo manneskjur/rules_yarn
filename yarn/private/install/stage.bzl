@@ -39,12 +39,10 @@ def refusal(install_name, errors):
     return "yarn.install(name = \"{}\") cannot install the project:\n  - {}".format(install_name, "\n  - ".join(errors))
 
 def host(repository_ctx):
-    """The host's platform, as the Node.js and bsdtar repositories name it.
+    """The host's platform, as the Node.js repositories name it.
 
-    Repository rules cannot resolve toolchains, so the host's Node.js, and
-    bsdtar from tar.bzl, which the driver runs to decide whether a package
-    can be built from its tarball, are reached by name, as rules_js reaches
-    them (npm/private/npm_import.bzl).
+    Repository rules cannot resolve toolchains, so the host's Node.js is
+    reached by name, as rules_js reaches it (npm/private/npm_import.bzl).
 
     Args:
         repository_ctx: the repository rule's context.

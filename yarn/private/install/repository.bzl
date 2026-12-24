@@ -1,29 +1,23 @@
 """Repository rule that installs a Yarn project's locked dependencies."""
 
 load(":pin_repository.bzl", "pin_label")
-load(":stage.bzl", "host", "project_stage", "refusal", "run", host_node = "node")
+load(":stage.bzl", "project_stage", "refusal", "run", host_node = "node")
 
 visibility(["//yarn/..."])
-
-_BSDTAR = {
-    "darwin_amd64": Label("@bsd_tar_toolchains_darwin_amd64//:tar"),
-    "darwin_arm64": Label("@bsd_tar_toolchains_darwin_arm64//:tar"),
-    "linux_amd64": Label("@bsd_tar_toolchains_linux_amd64//:tar"),
-    "linux_arm64": Label("@bsd_tar_toolchains_linux_arm64//:tar"),
-}
 
 _PROGRAMS = [
     Label("//yarn/private/install:archive.js"),
     Label("//yarn/private/install:builds.js"),
     Label("//yarn/private/install:check.js"),
     Label("//yarn/private/install:driver.js"),
-    Label("//yarn/private/install:extract.js"),
     Label("//yarn/private/install:layout.js"),
     Label("//yarn/private/install:plugin.cjs"),
     Label("//yarn/private/install:production.js"),
     Label("//yarn/private/install:project.js"),
     Label("//yarn/private/install:scripts.js"),
+    Label("//yarn/private/install:standins.js"),
     Label("//yarn/private/install:syml.js"),
+    Label("//yarn/private/install:unpack.js"),
     Label("//yarn/private/install:yarnrc.js"),
 ]
 
@@ -171,7 +165,6 @@ load(":node_modules.bzl", "NATIVE", "yarn_hoisted", "yarn_install_error", "yarn_
 def _yarn_install_repository_impl(repository_ctx):
     attr = repository_ctx.attr
     node_path = host_node(repository_ctx)
-    bsdtar = repository_ctx.path(_BSDTAR[host(repository_ctx)])
     driver = repository_ctx.path(Label("//yarn/private/install:driver.js"))
 
     # rules_yarn's Yarn plugin, which the driver lists in the configuration it
@@ -193,11 +186,12 @@ def _yarn_install_repository_impl(repository_ctx):
 
     # `path(label)` watches nothing unless --incompatible_no_implicit_watch_label
     # is turned off (StarlarkBaseExternalContext.getPathFromLabel, 8.3.0 and
-    # 9.2.0), so Node.js, bsdtar and the Yarn bundle, which decide the
+    # 9.2.0), so Node.js, the Yarn bundle and its converter, which decide the
     # installed tree, are watched here: another of any installs again, an
     # `override_repo` of the distribution whose bundle changes included.
     yarn = repository_ctx.path(attr.yarn)
-    for program in [bsdtar, yarn]:
+    zip_worker = repository_ctx.path(attr.zip_worker)
+    for program in [yarn, zip_worker]:
         repository_ctx.watch(program)
     root = attr.package_json
 
@@ -274,7 +268,6 @@ def _yarn_install_repository_impl(repository_ctx):
     config = {
         "architectures": attr.supported_architectures,
         "build": attr.build,
-        "bsdtar": str(bsdtar),
         "hoisted": attr.hoisted,
         "host": attr.host,
         "installName": attr.install_name,
@@ -288,11 +281,11 @@ def _yarn_install_repository_impl(repository_ctx):
             [str(repository_ctx.path(".")), "<install repository>"],
             [str(repository_ctx.workspace_root), "<workspace>"],
             [str(node_path), "<Node.js>"],
-            [str(bsdtar), "<bsdtar>"],
             [str(js_yaml), "<js-yaml>"],
             [str(plugin), "<rules_yarn plugin>"],
             [str(pins), "<pins file>"],
             [str(yarn), "<Yarn bundle>"],
+            [str(zip_worker), "<Yarn's converter>"],
         ],
         "pins": str(pins),
         "plugin": str(plugin),
@@ -311,6 +304,7 @@ def _yarn_install_repository_impl(repository_ctx):
         "yarnVersion": attr.yarn_version,
         "verifyLinks": attr.verify_links,
         "yarnrc": yarnrc,
+        "zipWorker": str(zip_worker),
     }
     reproducible = None
     errors = plugin_errors
@@ -330,13 +324,23 @@ def _yarn_install_repository_impl(repository_ctx):
             if resolution not in by_resolution:
                 errors.append("yarn.lock entry {} has no fetched tarball; run `bazel run {}`".format(resolution, pin_label(attr.install_name)))
                 continue
-            tarballs[resolution] = str(repository_ctx.path(by_resolution[resolution]))
+
+            # Only the packages whose files the install needs are fetched here:
+            # `path` of a label fetches its repository. The others' actions
+            # take theirs.
+            if resolution not in plan["standIns"]:
+                tarballs[resolution] = str(repository_ctx.path(by_resolution[resolution]))
     if not errors:
         config["tarballs"] = tarballs
 
         # The paths Yarn requests each tarball at, which Yarn computed in the
         # plan step.
-        config["tarballPaths"] = {resolution: plan["paths"][resolution] for resolution in tarballs}
+        config["tarballPaths"] = {resolution: plan["paths"][resolution] for resolution in plan["tarballs"]}
+
+        # What yarn.lock records of each package, the packages Yarn is given
+        # stand-ins for, and the key of the cache their checksums are of.
+        for field in ["cacheKey", "checksums", "standIns"]:
+            config[field] = plan[field]
         repository_ctx.file("install_config.json", json.encode(config))
         run(repository_ctx, node_path, [driver, "install", "install_config.json"], timeout = 3600)
         if repository_ctx.path("errors.json").exists:
@@ -347,7 +351,13 @@ def _yarn_install_repository_impl(repository_ctx):
             # Only the log says how long the install took: a file would differ
             # from one fetch to another.
             # buildifier: disable=print
-            print("yarn.install(name = \"{}\") took {}".format(attr.install_name, json.decode(repository_ctx.read("took.json"))))
+            print("yarn.install(name = \"{}\") downloaded {} of {} packages{}, and took {}".format(
+                attr.install_name,
+                len(tarballs),
+                len(plan["tarballs"]),
+                ", since " + plan["whole"] if plan["whole"] else "",
+                json.decode(repository_ctx.read("took.json")),
+            ))
 
     # The driver's configuration, which names paths of this output base, and
     # what it wrote for this rule alone are not part of the repository.
@@ -405,8 +415,8 @@ def _yarn_install_repository_impl(repository_ctx):
         stores[target] = directory
 
     # A package is built from its tarball, named by the tarball repository's
-    # label, with the manifest of Yarn's tree it must match, or from an archive.
-    tarballs = []
+    # label, with the checksum it must give, or from an archive.
+    tarballs = {}
     extracted = {}
     archives = {}
 
@@ -419,9 +429,8 @@ def _yarn_install_repository_impl(repository_ctx):
             builds[package["path"]] = package["build"]
         if "tarball" in package:
             label = str(by_resolution[package["tarball"]])
-            if label not in tarballs:
-                tarballs.append(label)
-            extracted[package["manifest"]] = "{}:{}".format(tarballs.index(label), package["path"])
+            tarballs.setdefault(label, len(tarballs))
+            extracted[package["path"]] = [str(tarballs[label]), package["tarball"], package["checksum"]]
         else:
             archives[package["archive"]] = package["path"]
 
@@ -443,7 +452,8 @@ def _yarn_install_repository_impl(repository_ctx):
     scopes = {scopes},
     tarballs = {tarballs},
     workspace_links = {workspace_links},
-    yarn_version = {yarn},{tree_access}
+    yarn_version = {yarn},
+    zip_worker = {zip_worker},{tree_access}
 )
 {whole}
 # A target per direct dependency of the root and of each workspace, named after
@@ -522,7 +532,8 @@ yarn_project(
         extracted = repr(extracted),
         links = repr({link["path"]: link["target"] for link in layout["links"]}),
         node = repr(layout["node"]),
-        tarballs = repr(tarballs),
+        tarballs = repr(tarballs.keys()),
+        zip_worker = repr(str(attr.zip_worker)),
         workspace_links = repr({link["path"]: link["directory"] for link in layout["projectLinks"]}),
         yarn = repr(layout["yarn"]),
         project = repr(root.package),
@@ -556,6 +567,7 @@ offline_production_inputs(
     architectures = {architectures},
     conditional = {conditional},
     graph = {graph},
+    made = {made},
     manifest_fields = {manifest_fields},
     manifests = {offline_manifests},
     whole_manifests = {whole_manifests},
@@ -563,12 +575,17 @@ offline_production_inputs(
     project = {project},
     requests = {requests},
     settings = "yarnrc_carried.yml",
+    tarballs = {offline_tarballs},
+    zip_worker = {zip_worker},
     visibility = ["//visibility:public"],
 )
 """.format(
             architectures = repr(offline["architectures"]),
             conditional = repr(offline["conditional"]),
             graph = repr(json.encode(offline["graph"])),
+            made = repr({file: [one["tarball"], one["checksum"]] for file, one in offline["cache"].items()}),
+            offline_tarballs = repr({str(by_resolution[one["tarball"]]): file for file, one in offline["cache"].items()}),
+            zip_worker = repr(str(attr.zip_worker)),
             manifest_fields = repr(attr.manifest_fields),
             offline_manifests = repr(offline["manifests"]),
             whole_manifests = repr([path for path in offline["manifests"] if path in whole_manifests]),
@@ -768,5 +785,6 @@ yarn_install_repository = repository_rule(
         "yarn": attr.label(mandatory = True, allow_single_file = True),
         "yarn_version": attr.string(mandatory = True),
         "yarnrc": attr.label(allow_single_file = True),
+        "zip_worker": attr.label(mandatory = True, allow_single_file = True, doc = "The file of `@yarnpkg/core` with which the distribution's Yarn makes a package's zip."),
     },
 )
