@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts â
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-24T03:34:44.577Z
+    at: 2026-12-24T05:34:34.164Z
 sources:
   - id: openwiki-source-6baa3bd517a8e6434ec03836
     resource: repo://e2e/install/BUILD.bazel
@@ -45,6 +45,8 @@ sources:
     resource: repo://tests/install/production_test.js
   - id: openwiki-source-eaed2efce41053a555a6b9ea
     resource: repo://tests/install/project_plugins_test.js
+  - id: openwiki-source-98c4bda972869144ad90424d
+    resource: repo://tests/install/refused_dependencies_test.bzl
   - id: openwiki-source-de9ac9bca103f5df1400a559
     resource: repo://tests/install/watched_test.js
   - id: openwiki-source-53b66d1561a1f14e64157673
@@ -133,7 +135,7 @@ sources:
     resource: repo://yarn/private/native/native.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-24T03:34:44.577Z" }
+generated: { by: "claude-code", at: "2026-12-24T05:34:34.164Z" }
 ---
 
 # Installing a project's dependencies
@@ -732,6 +734,13 @@ projects the given file first, so an edit of any other field makes no archive
 again. Where the install reads the workspace's `package.json` whole, the given
 file is used whole, and a difference in any field but a dependency left out
 fails the build.
+
+A development dependency hides a dependency of the same name from the install.
+If Yarn or the install refuses the hidden one, the install succeeds and records
+why. An archive whose workspaces need it fails when Bazel analyses it, with the
+reason, unless `manifests` replaces a manifest that may leave it out. Any other
+error a plugin throws for it fails the install, as does a package that should
+have a file in Yarn's cache and has none.
 
 A closure suits a rule that places each package itself, such as one image
 layer per package. An archive is one file, rewritten whole when a dependency
