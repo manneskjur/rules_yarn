@@ -112,8 +112,8 @@ sh_test(
     deps = ["@rules_shell//shell/runfiles"],
 )
 
-# The native module node-gyp built in an action loads and runs. Linux only:
-# elsewhere, naming a package for building is refused.
+# The native module node-gyp built in an action loads and runs. Elsewhere than
+# on Linux, Bazel skips this for the package it reaches.
 sh_test(
     name = "native_test",
     size = "small",
@@ -126,7 +126,6 @@ sh_test(
         "@nodejs//:node_bin",
         "@npm_native//:node_modules/better-sqlite3",
     ],
-    target_compatible_with = ["@platforms//os:linux"],
     deps = ["@rules_shell//shell/runfiles"],
 )
 

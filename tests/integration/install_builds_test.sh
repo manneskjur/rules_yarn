@@ -5,9 +5,10 @@
 # was given and writes what a gyp build leaves; the real one runs in
 # e2e/install. The consumer registers the `llvm` C/C++ toolchain, which builds
 # for Linux from macOS too, so that only the ruleset keeps node-gyp on the
-# platform it builds for. Where no such platform can run it, what needs a
-# package named for building fails, and nothing else does. Run under 9.2.0 and,
-# as install_builds_bazel_8_test, under 8.3.0.
+# platform it builds for. Where a package named for building is not built for
+# the target platform, Bazel skips what needs it; where nothing registered can
+# run the build, what needs it fails. What needs none builds in both cases. Run
+# under 9.2.0 and, as install_builds_bazel_8_test, under 8.3.0.
 #
 # Usage: install_builds_test.sh <rlocation of the Bazel binary> <of Node.js>
 #          <of install_consumer/MODULE.bazel>
@@ -67,6 +68,14 @@ cat >>"$ws/BUILD.bazel" <<'BUILD'
     for cpu in ["aarch64", "x86_64"]
 ]
 
+platform(
+    name = "linux_riscv64",
+    constraint_values = [
+        "@platforms//cpu:riscv64",
+        "@platforms//os:linux",
+    ],
+)
+
 load(":stub_toolchain.bzl", "stub_toolchain")
 
 # A Python toolchain that runs on macOS alone, for --extra_toolchains.
@@ -90,13 +99,14 @@ printf '\nexports_files(["patches/native.patch"])\n' >>"$ws/BUILD.bazel"
 edit "$ws/MODULE.bazel" "(s) => s.replace('    yarnrc = \"//:.yarnrc.yml\",\n', '    yarnrc = \"//:.yarnrc.yml\",\n    patches = [\"//:patches/native.patch\"],\n')"
 project '"native": "patch:native@npm%3A1.0.0#~/patches/native.patch", "native-user": "1.0.0", "left": "1.0.0", "native-broken": "1.0.0", "native-unbound": "1.0.0", "native-aix-user": "1.0.0"'
 # Workspace w depends on native-user too, so that its own target is one that
-# holds a built package.
-edit "$ws/package.json" "(s) => s.replace('\"dependencies\"', '\"workspaces\": [\"packages/w\"],\n  \"dependencies\"')"
-mkdir -p "$ws/packages/w" || die "creating workspace w failed"
-printf '{"name": "w", "version": "1.0.0", "dependencies": {"native-user": "1.0.0"}}\n' >"$ws/packages/w/package.json"
-printf '\nexports_files(["packages/w/package.json"])\n\nfilegroup(\n    name = "sources",\n    srcs = ["package.json"] + glob(["packages/**"]),\n    visibility = ["//visibility:public"],\n)\n' >>"$ws/BUILD.bazel"
+# holds a built package; workspace plain reaches one only through the root.
+edit "$ws/package.json" "(s) => s.replace('\"dependencies\"', '\"workspaces\": [\"packages/w\", \"packages/plain\"],\n  \"dependencies\"')"
+mkdir -p "$ws/packages/w" "$ws/packages/plain" || die "creating the workspaces failed"
+printf '{"name": "plain", "version": "1.0.0", "dependencies": {"left": "1.0.0"}}\n' >"$ws/packages/plain/package.json"
+printf '{"name": "w", "version": "1.0.0", "dependencies": {"@my/native": "npm:native@2.0.0", "native-user": "1.0.0"}}\n' >"$ws/packages/w/package.json"
+printf '\nexports_files(["packages/w/package.json", "packages/plain/package.json"])\n\nfilegroup(\n    name = "sources",\n    srcs = ["package.json"] + glob(["packages/**"]),\n    visibility = ["//visibility:public"],\n)\n' >>"$ws/BUILD.bazel"
 edit "$ws/MODULE.bazel" "(s) => s.replace('    yarnrc = \"//:.yarnrc.yml\",\n', '    yarnrc = \"//:.yarnrc.yml\",\n    sources = \"//:sources\",\n')"
-grep -qF '"workspaces": ["packages/w"]' "$ws/package.json" && grep -qF 'sources = "//:sources",' "$ws/MODULE.bazel" || die "adding workspace w failed"
+grep -qF '"workspaces": ["packages/w", "packages/plain"]' "$ws/package.json" && grep -qF 'sources = "//:sources",' "$ws/MODULE.bazel" || die "adding workspace w failed"
 lock && pin || fail_with "$last_log" "locking and pinning the project failed"
 
 echo "# nothing named"
@@ -174,7 +184,52 @@ refused() {
   done
   record "$status" "$what: each target that holds a package named for building fails, naming the package, the platform and what to do"
 }
-$linux || refused "A target that is not Linux" "which rules_yarn does for Linux alone, and the target platform, @@(platforms//host:host|bazel_tools//tools:host_platform), is not Linux\. Build it for a Linux platform"
+
+# Targets of the consumer's, one for each kind of target the install can have
+# that reaches a package named for building, and others. A
+# workspace's holds the root's dependencies too, so while the root has a native
+# package each workspace reaches it.
+mkdir -p "$ws/reaches"
+cat >"$ws/reaches/BUILD.bazel" <<'BUILD'
+[
+    filegroup(
+        name = name,
+        srcs = ["@npm//:" + target],
+    )
+    for name, target in {
+        "dependency": "node_modules/native",
+        "dependent": "node_modules/native-user",
+        "everything": "node_modules",
+        "other": "node_modules/left",
+        "other_workspace": "packages/plain/workspace",
+        "scope": "packages/w/node_modules/@my",
+        "workspace": "packages/w/workspace",
+    }.items()
+]
+BUILD
+# skips <what> <the targets that reach a native package> <those that do not>
+# <flag>...: a wildcard builds the second and skips the first; one asked for by
+# name is refused.
+skips() {
+  local what=$1 reaching=$2 others=$3 target status=0
+  shift 3
+  # One line for each target, which Bazel otherwise leaves out of more than one.
+  b build --show_result=100 "$@" //reaches/... >"$work/build.log" 2>&1 || { cat "$work/build.log"; status=1; }
+  for target in $reaching; do
+    grep -q "^Target //reaches:$target was skipped\$" "$work/build.log" || { echo "//reaches:$target was not skipped"; status=1; }
+  done
+  for target in $others; do
+    ! grep -q "^Target //reaches:$target was skipped\$" "$work/build.log" || { echo "//reaches:$target was skipped"; status=1; }
+  done
+  record "$status" "$what: a wildcard skips each target that reaches a package named for building, and builds the others"
+  ! b build "$@" //reaches:workspace >"$work/build.log" 2>&1 \
+    && log_has "Target //reaches:workspace is incompatible and cannot be built, but was explicitly requested" \
+    && log_has "@@$npm_repo//:packages/w/workspace"
+  record $? "$what: one asked for by name is refused, naming the install's target that is for Linux alone"
+}
+reaching="dependency dependent everything other_workspace scope workspace"
+skips "A target that is not Linux" "$reaching" other "--platforms=//:macos_$cpu"
+skips "A Linux target of a CPU no package is built for" "$reaching" other "--platforms=//:linux_riscv64"
 refused "A Linux target of another CPU than the host's" "which is done on the operating system and CPU it is for, and for the target platform, @@//:linux_$other, no registered execution platform is .*\. Build it on a Linux host" "--platforms=//:linux_$other"
 $linux || refused "A Linux target whose only Linux executor has another CPU" "which is done on the operating system and CPU it is for, and for the target platform, @@//:linux_$cpu, no registered execution platform is .*\. Build it on a Linux host" "--platforms=//:linux_$cpu" "--extra_execution_platforms=@platforms//host,//:linux_$other"
 refused "A Linux executor with no Python toolchain" "and no Python toolchain is registered that runs on Linux on the CPU of the target platform, @@//:linux_$cpu, and builds for it" "--platforms=//:linux_$cpu" "--extra_execution_platforms=@platforms//host,//:linux_$cpu" "--@@rules_python+//python/config_settings:exec_tools_toolchain=disabled"
@@ -183,10 +238,18 @@ $linux || refused "A Linux executor with no Python toolchain, after a macOS one 
 # The other platforms come first, as a macOS host with a Linux remote executor
 # may have them, and the toolchain builds for Linux on each.
 case "$cpu" in x86_64) node_cpu=amd64 ;; *) node_cpu=arm64 ;; esac
-b aquery "--platforms=//:linux_$cpu" "--extra_execution_platforms=//:macos_$cpu,//:linux_$other,//:linux_$cpu" 'mnemonic("Yarn(NodeGyp|RefuseNativeBuild)", @npm//:node_modules)' >"$work/build.log" 2>&1
+b aquery "--platforms=//:linux_$cpu" "--extra_execution_platforms=//:macos_$cpu,//:linux_$other,//:linux_$cpu" 'mnemonic("Yarn(NodeGyp|RefuseNativeBuild)", deps(@npm//:node_modules))' >"$work/build.log" 2>&1
 [ "$(grep -c '^  Mnemonic: YarnNodeGyp$' "$work/build.log")" = 2 ] && [ "$(grep -c "^  Execution platform: //:linux_$cpu\$" "$work/build.log")" = 2 ] \
   && [ "$(grep -cE "^  Command Line: \(exec [^ ]*nodejs_linux_$node_cpu/" "$work/build.log")" = 2 ]
 record $? "A Linux executor registered after others: node-gyp runs on it, with its Node.js"
+
+# The root without its native packages: those of one workspace skip no other.
+cp "$ws/package.json" "$work/package.saved" && cp "$ws/yarn.lock" "$work/lock.saved" && cp "$ws/pins.json" "$work/pins.saved" || die "saving the project failed"
+edit "$ws/package.json" "(s) => { const m = JSON.parse(s); m.dependencies = {left: '1.0.0'}; delete m.resolutions; return JSON.stringify(m, null, 2) + '\\n'; }"
+edit "$ws/reaches/BUILD.bazel" "(s) => s.replace(/.*\"(dependency|dependent)\": .*\\n/g, '')"
+lock && pin || fail_with "$last_log" "locking and pinning the project without the root's native packages failed"
+skips "A native package of one workspace alone, for a target that is not Linux" "everything scope workspace" "other other_workspace" "--platforms=//:macos_$cpu"
+cp "$work/package.saved" "$ws/package.json" && cp "$work/lock.saved" "$ws/yarn.lock" && cp "$work/pins.saved" "$ws/pins.json" || die "restoring the project failed"
 
 if ! $linux; then
   builds
