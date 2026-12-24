@@ -58,10 +58,10 @@ sources:
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-23T21:29:07.771Z" }
+generated: { by: "claude-code", at: "2026-12-24T08:08:27.328Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-24T07:20:51.743Z
+    at: 2026-12-24T08:08:27.328Z
 ---
 
 # Public API surface
@@ -119,6 +119,10 @@ as `rules_js` names its `node_modules/<package>` targets. Its
 `root` is the `node_modules` directory the link is in, a workspace's for a
 workspace's dependency, so a rule that takes `files` as inputs and resolves a
 package from `root` works on every target.
+
+When the install names packages in `build`, a target that reaches one is for
+Linux on x86_64 or aarch64 alone, and Bazel skips it elsewhere. A consumer's
+target that depends on it is skipped too, and needs no mark of its own.
 
 `defs.bzl` and `extensions.bzl` are thin: each loads the private
 implementation and rebinds it under a public name. That indirection is the seam — the implementation can
