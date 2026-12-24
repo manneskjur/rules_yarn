@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts �
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-24T10:10:57.747Z
+    at: 2026-12-24T10:21:35.962Z
 sources:
   - id: openwiki-source-6baa3bd517a8e6434ec03836
     resource: repo://e2e/install/BUILD.bazel
@@ -73,6 +73,8 @@ sources:
     resource: repo://tests/integration/install_refusals_test.sh
   - id: openwiki-source-922de84fd4dc63d2d7137214
     resource: repo://tests/integration/install_reproducible_test.sh
+  - id: openwiki-source-0ecae0a713b810a3bd4ff8b3
+    resource: repo://tests/integration/install_tarballs_test.sh
   - id: openwiki-source-4c430b26de6651bd42871913
     resource: repo://tests/integration/install_workspaces_test.sh
   - id: openwiki-source-d7c777912a102c1d37cede94
@@ -135,7 +137,7 @@ sources:
     resource: repo://yarn/private/native/native.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-24T10:10:57.747Z" }
+generated: { by: "claude-code", at: "2026-12-24T10:21:35.962Z" }
 ---
 
 # Installing a project's dependencies
@@ -513,7 +515,16 @@ The install does the same where it can show it is safe.
 
 For each store package the driver takes a candidate tarball: the fetched one
 of the package's locator, without the virtual part a peer-dependency instance
-adds. It then does what the build will do: it extracts the
+adds. It first reads that tarball from memory. When the tarball holds only plain
+files and directories, in headers and names that Yarn and bsdtar read alike, and
+they are exactly Yarn's tree, the package is built from it and no program runs.
+Anything else goes to bsdtar: a link, a special file, an extended or GNU header,
+a name twice, a name outside printable ASCII or with a part bsdtar treats
+specially, a file its group or others may execute and its owner may not, a
+damaged archive, or one that unpacks to more than 256 MiB. A tarball
+whose files are not Yarn's goes there too.
+
+For those the driver does what the build will do: it extracts the
 tarball with the host's bsdtar from `tar.bzl`, with the same flags and locale,
 makes every directory traversable and every file readable as Yarn's own
 extraction leaves them, and compares the result with Yarn's tree, path by path
@@ -528,6 +539,13 @@ module, `extract.js`, which the build action runs too. `layout.json`, version
 6, records each package's source, the links, the `.bin` entries, each direct
 dependency's reach and each scope, the workspaces each workspace reaches, the
 architecture set and the Yarn and Node.js versions.
+
+### How long an install took
+
+A successful install prints one line, `yarn.install(name = "npm") took …`, with
+the time of each phase and of each step Yarn times. It starts once the tarballs
+are fetched. The rule deletes the file it reads this from, so that no file of the
+repository differs from one install to the next.
 
 ### When an install is reused
 
@@ -802,26 +820,19 @@ runs node-gyp, because an execution strategy could still run the action
 elsewhere.
 
 A package that cannot be built fails in an action of its own,
-`YarnRefuseNativeBuild`, and not in analysis. That is so when no execution
-platform of the target's CPU is registered, and when that platform has no C/C++
-or Python toolchain. The message names the package, the target platform and
-which toolchains are missing or needed. When Bazel takes a platform that is not the target's own,
+`YarnRefuseNativeBuild`, and not in analysis. That is so when the target
+platform is not Linux, when no execution platform of its CPU is registered, and
+when that platform has no C/C++ or Python toolchain. The message names the
+package and the target platform. For a Linux target it also says which toolchains
+are missing or needed. When Bazel takes a platform that is not the target's own,
 the message asks for a Linux platform of that CPU with C/C++ and Python
 toolchains. That covers a Linux platform without Python registered after a macOS
 one that has it. When Bazel takes the target's own platform, the message names
 the toolchain that is missing. One target has every package
 of the install, so a failed analysis would stop work that needs no native
 module. This way each target that holds such a package fails when it is built,
-and the others build.
-
-For a platform other than Linux on x86_64 or aarch64, Bazel skips each target
-that reaches such a package, and whatever depends on it. The generated
-`BUILD.bazel` gives those targets a `target_compatible_with`: a direct
-dependency's, a scope's, a workspace's and `:node_modules`. The tree itself is an
-internal target without one, so the parts that reach no native package still
-build. A workspace's target also holds what the root depends on, so a native
-package of the root's has every workspace skipped. Production closures and the
-hoisted layout need no mark, because the install refuses such a package there.
+and the others build. Bazel does not skip the failing ones: a consumer marks its
+own targets with `target_compatible_with` for that.
 
 For this the action's exec group takes the platform, C/C++ and Python
 toolchains as optional. Two kinds of fault still fail the analysis of every
@@ -875,7 +886,7 @@ Limits of the approach: for a 717-entry project, the install repository keeps
 53 MB of archives — the patched packages and the stubs — and 4.8 MB of
 manifests, beside the 501 MB tree; before packages were built from their
 tarballs it kept 409 MB of archives. Deciding and extracting cost time
-instead: fetching took 19.0 s rather than 11.7 s, and a cold build of the tree
+instead. When every tarball was still extracted to decide, fetching took 19.0 s rather than 11.7 s, and a cold build of the tree
 8.1 s rather than 2.0 s. A package holding two names that differ only by
 case cannot be installed on a filesystem that folds case: Yarn itself cannot
 lay it out there, and the install reports Yarn's error.

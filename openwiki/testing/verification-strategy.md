@@ -120,10 +120,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-24T10:10:57.747Z" }
+generated: { by: "claude-code", at: "2026-12-24T09:21:16.289Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-24T10:10:57.747Z
+    at: 2026-12-24T10:21:35.962Z
 ---
 
 # Verification strategy
@@ -235,8 +235,8 @@ Yarn, or the host's bsdtar from `tar.bzl`.
 | `layout_test` | links and `.bin` entries derived from what the plugin reports, compared with the links Yarn itself wrote for captured projects; each direct dependency's store packages and `.bin` entries, through cycles, scopes and workspaces; a link a target name cannot hold refused |
 | `yarnrc_test` | which settings are carried, a limit on Yarn's work left out when the environment sets it, and the YAML cases reviews found, each stating what Yarn reads |
 | `yarnrc_yarn_test` | the pinned Yarn's own effective configuration: the same carried values from the project's file and from the file the driver writes |
-| `driver_test` | errors reported instead of thrown, a Yarn ended by a signal reported with the signal, the settings the install fixes, the host an install is for and when it may be reused, and paths kept out of messages |
-| `extract_test` | extracting with the host's bsdtar, normalising, the manifest and its comparison, case and Unicode-normalisation collisions, and the build action's check failing on a manifest that is not the tarball's |
+| `driver_test` | errors reported instead of thrown, a Yarn ended by a signal reported with the signal, the settings the install fixes, the host an install is for and when it may be reused, the time an install took by phase, and paths kept out of messages |
+| `extract_test` | a plain tarball accepted with no bsdtar to run, and each kind that is not plain left to bsdtar; extracting with the host's bsdtar, normalising, the manifest and its comparison, case and Unicode-normalisation collisions, and the build action's check failing on a manifest that is not the tarball's |
 | `watched_test` | the repository rule watching every module the driver loads; the pin target and the archive action given every module their programs load |
 
 The lockfile and project checks run inside Yarn, so `check_test` runs the
@@ -392,7 +392,7 @@ they wrote, so when a chain of them stops, the failing step's log is printed.
 | Test | Cases |
 | --- | --- |
 | `install_fetching_test` | the first pin; the host's platform package only, under the planted configuration; a scoped package; nothing changed installs nothing; a lockfile change and a pin-only change install again; a new version is installed; named architectures |
-| `install_tarballs_test` | plain packages extracted at build time with no archive kept; nine tarballs shaped the way some registry tarballs are — directories without an execute bit, a mode-0000 file, a hard link, a contiguous file, an absolute path, a `./package/` prefix, a `..` entry, a FIFO, and, where the filesystem keeps case apart, names differing only by case — each installing Yarn's tree, the first two from their tarballs and the rest from archives |
+| `install_tarballs_test` | plain packages extracted at build time with no archive kept; nine tarballs shaped the way some registry tarballs are — directories without an execute bit, a mode-0000 file, a hard link, a contiguous file, an absolute path, a `./package/` prefix, a `..` entry, a FIFO, and, where the filesystem keeps case apart, names differing only by case — each installing Yarn's tree, the first two from their tarballs and the rest from archives; the time the install took, in the log and in no file |
 | `install_targets_test` | building one dependency's target builds only its package's directory; a cycle held whole by one package's target; a scope's target holding both its packages; a dependency cycle and a file named `col:on.js` used from an action in the host's own sandbox |
 | `install_refusals_test` | integrity, checksum, unreadable-configuration, out-of-date-lockfile and link refusals; a limit on Yarn's work from an environment variable left out, and said so; no dependency's target after a failed install; `packageExtensions` and the immutable install; a changed checksum on a patched entry; a patch outside the project |
 | `install_pin_file_test` | a malformed and a missing pin file repaired through `:pin`; the lockfile's checksum being the digest of Yarn's cache archive, not of the tarball the pin records; the pin target run from a copy of its runfiles; a temporary directory inside the checkout, or below another configuration file, refused |
@@ -402,7 +402,7 @@ they wrote, so when a chain of them stops, the failing step's log is printed.
 | `install_projection_test` | what an edit of a `package.json` runs again: a script its own run alone, a field that decides the install the install and every archive; `manifest_fields`, and a `package.json` in `plugin_inputs`; a plugin reading a field in the install, the pin target and the archives, by default and with `project_manifests` |
 | `install_workspaces_test` | a workspace's target: what it holds, workspaces that depend on each other, an edit copying only that workspace again; refused sources |
 | `install_plugins_test` | project plugins off by default; local and external ones enabled; requests answered from pinned files; stale and missing pins |
-| `install_builds_test` | the refusals of `build`; for a platform no package is built for, each target that reaches a named package skipped and the others built; where a build cannot run, each target that holds a named package failing with the reason and the others building, a Linux executor with no Python toolchain included, also after a macOS one that has it; node-gyp's action on a Linux execution platform registered after others; on Linux, native modules built with Bazel's Python, make and C/C++ toolchain |
+| `install_builds_test` | the refusals of `build`; where a build cannot run, each target that holds a named package failing with the reason and the others building, a Linux executor with no Python toolchain included, also after a macOS one that has it; node-gyp's action on a Linux execution platform registered after others; on Linux, native modules built with Bazel's Python, make and C/C++ toolchain |
 | `install_reproducible_test` | byte-identical install repositories in two output bases and at two project paths, naming no path; a successful install reused from the contents cache, a failed one not kept |
 | `production_test`, `production_refusals_test` | a closure compared with Yarn's own run; no install script run, a workspace's own or a package's; `production.bzl` agreeing with the provider; each refusal |
 | `production_archive_test` | one target built for three platforms; no source among its inputs; the same bytes in a second output base; the refusals |

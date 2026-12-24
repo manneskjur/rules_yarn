@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:fc49886c7ed58605afa71b1f54bc33e25a259d4f1a0bdce508960056166e7ef2",
+  "pageVersion": "sha256:cb891d3300e00ef8f7f41721e48d14da50736b79d7dbbd9a6e01520e27e22fca",
   "claims": [
     {
       "id": "claim_80120293013247f8b2a4c96dba175e61",
@@ -257,11 +257,11 @@
       "statement": "e2e/install checks its installed tree from runfiles, again in a network-blocking sandbox, and through an action reading the provider's root, checks three direct dependencies' own targets, two workspaces' targets, five script tests, one with a placed input and two that need every workspace, a copied production closure and, on Linux, a native module, and builds one workspace's declarations from another's.",
       "evidence": [
         {
-          "resource": "repo://e2e/install/BUILD.bazel#L16-L242",
-          "version": "repo-lines-v1:sha256:70cac64b2aea8d9765e0ab0eb88723e08e313baa4c3edd6018e6b612bfd3298a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjI3LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjNWQwYjM1YjZjMzAyOTgwZmYyYWFlZDllNGRiODJkM2M2NzM1NTU1NDc3Njk5Yzc5ODE4NzgxMGU0NTA1ODc5IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI3Y2Q1YTAyYTkxMDg2NzZiNTVkZTU5NTliNmEwMDhmMzc0MWNjOTExMjZhMDU0MGIxN2MyODNmMTA4ZjEwNTNmIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJhMmQ5ZDgwM2U1MDJlMDE5YTM1NzZjY2MzZDMzNjU1MDM0NTgzZGExNDQzOWQwNmQ4NzdmYjA2YmIwMjAyMWE5IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIyNTU4MmFjMWQ5ZWI3MjFmZmYyZTAyMDY1ZmUzYjliMTBmNmJjZmM0NmNjOWRiZjVjYzdlZGMyM2FiZjgyYzY5In0"
+          "resource": "repo://e2e/install/BUILD.bazel#L16-L243",
+          "version": "repo-lines-v1:sha256:22972fef89fc32528d266e25a8f9a1125934ac9c570918eaf2c60dc41d163420:eyJzZWxlY3RlZExpbmVDb3VudCI6MjI4LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjNWQwYjM1YjZjMzAyOTgwZmYyYWFlZDllNGRiODJkM2M2NzM1NTU1NDc3Njk5Yzc5ODE4NzgxMGU0NTA1ODc5IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI3Y2Q1YTAyYTkxMDg2NzZiNTVkZTU5NTliNmEwMDhmMzc0MWNjOTExMjZhMDU0MGIxN2MyODNmMTA4ZjEwNTNmIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJhMmQ5ZDgwM2U1MDJlMDE5YTM1NzZjY2MzZDMzNjU1MDM0NTgzZGExNDQzOWQwNmQ4NzdmYjA2YmIwMjAyMWE5IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIyNTU4MmFjMWQ5ZWI3MjFmZmYyZTAyMDY1ZmUzYjliMTBmNmJjZmM0NmNjOWRiZjVjYzdlZGMyM2FiZjgyYzY5In0"
         },
         {
-          "resource": "repo://e2e/install/BUILD.bazel#L273-L288",
+          "resource": "repo://e2e/install/BUILD.bazel#L274-L289",
           "version": "repo-lines-v1:sha256:a5c126211738b3736db122218145448f2e946589965ae6d748ac5510f0a6420e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE0NjNiNzdlNTYwMjI4NDJkNWRhZTZjY2UzNWNkMDgyODBhZmZkZjU5MmM2MmE3NGMzYzEwMDg3OWI4NGQ2MzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI5Y2IxY2UzODQ1NGRkMjJmNjg2NDA2N2JiMjMwMTc5YmNiMmZkOTcyYWQ4YzZhOTRhNzc0YTU1ODhmNTAyOGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMxZGE4Njk0OWRkNjg5NjQxYzlmYWE4OWY5OWFjN2M3Y2IyYjMxMjZkNDllYjAyZmI0MWVhNTBmZjFiZTc0OWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgifQ"
         },
         {
@@ -300,11 +300,11 @@
     },
     {
       "id": "claim_e98507baa91e4dc3a78f5d2cb23d9cac",
-      "statement": "extract_test checks extraction, normalisation, manifests, collisions and the build action's check with the host's bsdtar.",
+      "statement": "extract_test checks which tarballs are accepted without running bsdtar and which are left to it, and extraction, normalisation, manifests, collisions and the build action's check with the host's bsdtar.",
       "evidence": [
         {
-          "resource": "repo://tests/install/extract_test.js#L66-L121",
-          "version": "repo-lines-v1:sha256:c626e2d1a8871390fb168b543ab5d023d53463313c24ae1fa73c44e6d966cd8d:eyJzZWxlY3RlZExpbmVDb3VudCI6NTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlmNTRkYzFjN2M0MGY1YmU5ODFmMDIzYzhhOGYyYTIyODU3ODcxYjBhMWIxNTBkM2NlYTZlYjVjYzZmZDM2ZDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM1ODY0ODA4ZWJhOWM4NmM4OWIwMWNiZTdjMDVmZmQwZjQ0NTJjODhlMzUwNzZlMTIxNjMyZTdiMzhiMzY0OTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYxMmUyMWI4NjY2OWI0ZmVlYTkwYjg0ZWZiZmVjYzgzZDY5NWZiMzY5ODlkZjFhMzMyNjU1ZGJmY2JkZmVhYjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg5MTFkNWFmYmU1MmY4NmEwMWZhMWVhODgwMzAxMThiMDI2N2Q5ZTM4NjE0NjhjYWI4MGIwNzQyZGU1M2JlMTkifQ"
+          "resource": "repo://tests/install/extract_test.js#L80-L210",
+          "version": "repo-lines-v1:sha256:2ac25122b22b5f92af939efb82dff385cb6e3c7382ee936e354d07577a030ef1:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMxLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI5ZjU0ZGMxYzdjNDBmNWJlOTgxZjAyM2M4YThmMmEyMjg1Nzg3MWIwYTFiMTUwZDNjZWE2ZWI1Y2M2ZmQzNmQ2IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIzNTg2NDgwOGViYTljODZjODliMDFjYmU3YzA1ZmZkMGY0NDUyYzg4ZTM1MDc2ZTEyMTYzMmU3YjM4YjM2NDk2IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJmMTJlMjFiODY2NjliNGZlZWE5MGI4NGVmYmZlY2M4M2Q2OTVmYjM2OTg5ZGYxYTMzMjY1NWRiZmNiZGZlYWI5IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI4OTExZDVhZmJlNTJmODZhMDFmYTFlYTg4MDMwMTE4YjAyNjdkOWUzODYxNDY4Y2FiODBiMDc0MmRlNTNiZTE5In0"
         }
       ]
     },
@@ -313,12 +313,12 @@
       "statement": "The tarball-shapes case adds the tarball holding names that differ only by case only where the work filesystem keeps case apart, because on a case-folding filesystem Yarn itself cannot lay that package out.",
       "evidence": [
         {
-          "resource": "repo://openspec/changes/archive/2026-10-05-extract-packages-from-tarballs/tasks.md",
-          "version": "repo-file-v1:sha256:0f506e3b03f46f01a6eb61e08acff81271b6ea82ba21ea2e113f1e3c4311a13a"
+          "resource": "repo://openspec/changes/archive/2026-10-05-extract-packages-from-tarballs/tasks.md#L125-L134",
+          "version": "repo-lines-v1:sha256:623ef3fbf47e2fa4b82126d4223a0e026f4d1cc44f799169086a391f9bb68475:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUzYmVhOTExNDgyZTU5ZGZkZTEyZjIxYWIyOGI0YjM4YmEyOGNiYmI3NDc0Zjg2NmVlNWFmY2EyMGMzY2RkODUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlMjYyNGY2OTEyMmU2NDZiYjY2ZmY1NjJhMzk4MGFkMTUxMDkxMjVjZmFjZmZhMTdhNzFmNjU3NzkwNzMwYzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI2NGM2OTI1MjIyZTZlNmViYzVlNjNmMDIxZWM1NjhjZGVlNDNjYzdhM2ExOWQ3NDAxNTNlOWNjNGM4MjU5NWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQwYWY5ZjMxNTAxNjRmYzVjYTFhZDk2OTFmNDc0M2ZmZGZhMWEwNmM4NTNmZjM0YTk5YWNjZDY1ZmMwYmVkYjcifQ"
         },
         {
-          "resource": "repo://tests/integration/install_tarballs_test.sh#L41-L52",
-          "version": "repo-lines-v1:sha256:917dddb97fc52732c596c2ca80f80b37f89d0813dae0d636f8eaf6c17dea861d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5NDRhOWJiOTkxYjIzODdiOTk1ZDVjOWNmODExNDg4NTQ1MDY3YWNiZDJhZGY3OTdkMTgxNjZkYzdiOGMzOTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUyMzRlN2Y4YzFkYjM4MjkxOGUzNDUzZGQ2N2Y1NGFhZjc5MWZlZjRhY2Q0NThkOTIyN2UyNzYzY2NiMzY5OGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNhYzM0MzJhOTZhYmQ2ZWYyMjE0MzU4Nzc2NjE2NTE2MTRkYjg5ZjM4MWYyYmEzY2Q0YmQwMTU1ZThkNjVkMzIifQ"
+          "resource": "repo://tests/integration/install_tarballs_test.sh#L46-L57",
+          "version": "repo-lines-v1:sha256:917dddb97fc52732c596c2ca80f80b37f89d0813dae0d636f8eaf6c17dea861d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5NDRhOWJiOTkxYjIzODdiOTk1ZDVjOWNmODExNDg4NTQ1MDY3YWNiZDJhZGY3OTdkMTgxNjZkYzdiOGMzOTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImViNzA3NGU3OGM5YTA2ZGM1NzQwZWZlMTNhMzkzYjViNzQyOGQyZjFlMmE2YWJlMjdiM2Y0YzViY2M0MmQ3MzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNhYzM0MzJhOTZhYmQ2ZWYyMjE0MzU4Nzc2NjE2NTE2MTRkYjg5ZjM4MWYyYmEzY2Q0YmQwMTU1ZThkNjVkMzIifQ"
         }
       ]
     },
@@ -647,6 +647,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-24T10:10:57.747Z"
+    "at": "2026-12-24T10:21:35.962Z"
   }
 }

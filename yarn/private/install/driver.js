@@ -706,7 +706,38 @@ function copyProject(from, to) {
   fs.cpSync(from, to, {recursive: true, dereference: true});
 }
 
+// How long each of Yarn's steps took, as it prints them (`└ Completed in 3s
+// 40ms` after `┌ Link step`), or "" for none: for the log alone, so that an
+// output of another form loses only that. Yarn gives no time for a short one.
+function yarnSteps(output) {
+  const steps = [];
+  let step = null;
+  for (const line of output.split("\n")) {
+    const begun = /┌ (.+?)\s*$/.exec(line), ended = /└ Completed in (.+?)\s*$/.exec(line);
+    if (begun) step = begun[1];
+    else if (ended && step !== null) steps.push(`${step} ${ended[1]}`);
+  }
+  return steps.join(", ");
+}
+
+// Tells how long each phase took, from the clock's making or the last one's end.
+function phaseClock(now = () => performance.now()) {
+  const begun = now();
+  let last = begun;
+  const phases = [];
+  const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`;
+  return {
+    end(name, detail = "") {
+      const at = now();
+      phases.push(`${name} ${seconds(at - last)}${detail === "" ? "" : ` (${detail})`}`);
+      last = at;
+    },
+    report: () => `${seconds(last - begun)}: ${phases.join(", ")}`,
+  };
+}
+
 async function install(config) {
+  const phases = phaseClock();
   // Yarn's linkers give files and directories the modes the umask lets
   // through, so a production tree's modes, which its target reports, would
   // otherwise follow the host's (design.md, Evidence). Every Yarn run here
@@ -793,7 +824,9 @@ async function install(config) {
     }
 
     fs.rmSync(layoutFile, {force: true});
+    phases.end("configuration");
     const result = await yarn(["install", "--immutable", "--mode=skip-build", "--check-cache"]);
+    phases.end("Yarn's install", yarnSteps(result.output));
     installOutput = result.output;
     if (refusedByHook().length > 0) return {errors: [refusedRequests(refusedByHook(), config), result.output]};
     if (refused.length > 0) {
@@ -833,6 +866,7 @@ async function install(config) {
         return {errors: [`\`production\` entry ${entry}: Yarn could not focus ${loaded.focusNames[entry]} for production:\n${focus.output}`]};
       }
     }
+    if (config.production?.length > 0) phases.end("Yarn's production installs");
 
     // The hoisted layout: Yarn's install of the whole project, dev
     // dependencies included, with the node-modules linker, on a fresh copy of
@@ -854,6 +888,7 @@ async function install(config) {
       if (hoisted.code !== 0) {
         return {errors: [`\`hoisted\`: Yarn could not lay the project out with the node-modules linker:\n${hoisted.output}`]};
       }
+      phases.end("Yarn's hoisted install");
     }
   } finally {
     server.close();
@@ -912,6 +947,7 @@ async function install(config) {
     fs.rmSync(path.join(config.out, dir), {recursive: true, force: true});
     fs.mkdirSync(path.join(config.out, dir));
   }
+  phases.end("reading the layout");
   const packages = [];
   for (const dir of layout.packages) {
     // By the package's own directory in the store, so that its action's
@@ -940,6 +976,7 @@ async function install(config) {
     packages.push({path: dir, archive: file, ...(toBuild.has(dir) ? {build: toBuild.get(dir)} : {})});
   }
   fs.rmSync(path.join(config.out, "scratch"), {recursive: true, force: true});
+  phases.end("each package's files", `${packages.length} packages, ${packages.filter((p) => p.archive).length} archived`);
 
   // What a package-script run needs from this install besides the tree and
   // the lockfile: the settings carried from .yarnrc.yml, which the run gives
@@ -995,9 +1032,12 @@ async function install(config) {
       graph: withoutHost(installed.graph, [[loopback, "<the install's registry>"], [work, "<install>"], ...(config.paths ?? [])]),
     });
   }
+  phases.end("what the targets are made of");
   fs.rmSync(work, {recursive: true, force: true});
+  phases.end("deleting Yarn's files");
   return {
     errors: [],
+    took: phases.report(),
     layout: {
       version: LAYOUT_VERSION,
       packages,
@@ -1159,6 +1199,7 @@ async function main() {
         actual: {platform: process.platform, arch: process.arch, libc: result.libc, caseSensitive: caseSensitive(config.out)},
         architectures: config.architectures,
       }));
+      writeJson(path.join(config.out, "took.json"), result.took);
       writeJson(path.join(config.out, "production.json"), result.production);
       if (config.hoisted) writeJson(path.join(config.out, "hoisted.json"), result.hoisted);
       writeJson(path.join(config.out, "layout.json"), result.layout);
@@ -1175,4 +1216,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = {workspaces, plugins, outputOf, plan, record, install, servedRequests, refusedRequests, pluginOutput, hostOf, caseSensitive, reproducibility, withoutPaths, installSettings, yarnEnvironment};
+module.exports = {workspaces, plugins, outputOf, plan, record, install, yarnSteps, phaseClock, servedRequests, refusedRequests, pluginOutput, hostOf, caseSensitive, reproducibility, withoutPaths, installSettings, yarnEnvironment};

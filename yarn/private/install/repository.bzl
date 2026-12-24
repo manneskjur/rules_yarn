@@ -344,9 +344,14 @@ def _yarn_install_repository_impl(repository_ctx):
         else:
             reproducible = json.decode(repository_ctx.read("reproducible.json"))
 
+            # Only the log says how long the install took: a file would differ
+            # from one fetch to another.
+            # buildifier: disable=print
+            print("yarn.install(name = \"{}\") took {}".format(attr.install_name, json.decode(repository_ctx.read("took.json"))))
+
     # The driver's configuration, which names paths of this output base, and
     # what it wrote for this rule alone are not part of the repository.
-    for name in ["plan_config.json", "plan.json", "install_config.json", "errors.json", "reproducible.json"]:
+    for name in ["plan_config.json", "plan.json", "install_config.json", "errors.json", "reproducible.json", "took.json"]:
         repository_ctx.delete(name)
 
     if errors:

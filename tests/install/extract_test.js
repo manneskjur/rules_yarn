@@ -6,6 +6,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const cp = require("node:child_process");
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -19,7 +20,8 @@ const env = extract.localeEnv(process.platform);
 let n = 0;
 const scratch = () => fs.mkdtempSync(path.join(process.env.TEST_TMPDIR || os.tmpdir(), `extract-${n++}-`));
 
-// A gzipped ustar archive of entries {name, type, data, mode, link}.
+// A gzipped ustar archive of entries {name, type, data, mode, link, prefix},
+// `raw` being bytes to write into the header last: [offset, text] each.
 function tgz(entries) {
   const blocks = [];
   for (const raw of entries) {
@@ -37,6 +39,8 @@ function tgz(entries) {
     h.write(e.link ?? "", 157, 100);
     h.write("ustar\0", 257);
     h.write("00", 263);
+    h.write(e.prefix ?? "", 345, 155);
+    for (const [at, bytes] of e.raw ?? []) h.write(bytes, at, "latin1");
     let sum = 0;
     for (const b of h) sum += b;
     h.write(sum.toString(8).padStart(6, "0") + "\0 ", 148);
@@ -47,6 +51,16 @@ function tgz(entries) {
   const file = path.join(scratch(), "package.tgz");
   fs.writeFileSync(file, zlib.gzipSync(Buffer.concat(blocks)));
   return file;
+}
+
+const sha = (text) => crypto.createHash("sha256").update(text).digest("hex");
+
+// A tarball with its bytes changed: `change` may write to them or return others.
+function altered(tarball, change, pack = zlib.gzipSync) {
+  const bytes = zlib.gunzipSync(fs.readFileSync(tarball));
+  const other = change(bytes);
+  fs.writeFileSync(tarball, pack(Buffer.isBuffer(other) ? other : bytes));
+  return tarball;
 }
 
 // A tree like the one Yarn lays out: directories 0755, files 0644.
@@ -102,6 +116,81 @@ test("a tarball that gives Yarn's tree is accepted, its scratch tree gone", () =
   const expected = extract.manifest(yarnTree({"index.js": "i", "lib/a.js": "a"}));
   assert.equal(extract.decide({bsdtar: BSDTAR, env, tarball, expected, scratch: s}), true);
   assert.equal(fs.existsSync(s), false);
+});
+
+test("a plain tarball that gives Yarn's tree is accepted without extracting it", () => {
+  const tarball = tgz([{name: "package/", type: "5"}, {name: "package/index.js", data: "i"}, {name: "package/lib/a.js", data: "a".repeat(600)}, {name: "package/empty/", type: "5"}]);
+  const expected = extract.manifest(yarnTree({"index.js": "i", "lib/a.js": "a".repeat(600), "empty": null}));
+  const s = path.join(scratch(), "work");
+  assert.equal(extract.decide({bsdtar: "/nonexistent", env, tarball, expected, scratch: s}), true);
+});
+
+test("a name in two parts, as one over 100 bytes is written, is read whole", () => {
+  const long = "d".repeat(90);
+  const tarball = tgz([{prefix: `package/${long}`, name: `${long}/a.js`, data: "a"}]);
+  const s = path.join(scratch(), "work");
+  assert.equal(extract.decide({bsdtar: "/nonexistent", env, tarball, expected: extract.manifest(yarnTree({[`${long}/${long}/a.js`]: "a"})), scratch: s}), true);
+});
+
+// What reading a tarball without extracting it may not settle: each would, or
+// might, come out of bsdtar as something else than its headers say.
+test("a tarball that is not plain is left for bsdtar to extract", () => {
+  // A bsdtar that only says it was run, for whether `decide` came to it.
+  const dir = scratch();
+  const ran = path.join(dir, "ran");
+  const bsdtar = path.join(dir, "bsdtar");
+  fs.writeFileSync(bsdtar, `#!/bin/sh\necho "$1" >>'${ran}'\nexit 1\n`, {mode: 0o755});
+  const a = {name: "package/a.js", data: "a"};
+  for (const [what, tarball, files = {"a.js": "a"}] of [
+    ["other contents", tgz([{name: "package/a.js", data: "b"}])],
+    ["a file more", tgz([a, {name: "package/b.js", data: "b"}])],
+    ["a file less", tgz([a]), {"a.js": "a", "b.js": "b"}],
+    ["a hard link", tgz([a, {name: "package/b.js", type: "1", link: "package/a.js"}])],
+    ["a symbolic link", tgz([a, {name: "package/b.js", type: "2", link: "a.js"}])],
+    ["a contiguous file", tgz([a, {name: "package/b.js", type: "7", data: "b"}]), {"a.js": "a", "b.js": "b"}],
+    ["a pax header", tgz([{name: "pax", type: "x"}, a])],
+    ["a ./ prefix", tgz([{name: "./package/a.js", data: "a"}]), {"package/a.js": "a"}],
+    ["a . part", tgz([{name: "package/./a.js", data: "a"}])],
+    ["an empty part", tgz([{name: "package//a.js", data: "a"}])],
+    ["a name with a backslash", tgz([{name: "package/lib\\a.js", data: "a"}]), {"lib\\a.js": "a"}],
+    ["an absolute path", tgz([{name: "/package/a.js", data: "a"}]), {"package/a.js": "a"}],
+    ["a .. entry", tgz([{name: "package/lib/../a.js", data: "a"}]), {"lib/../a.js": "a"}],
+    ["a file outside the top directory", tgz([a, {name: "b.js", data: "b"}])],
+    ["a name twice", tgz([a, a])],
+    ["a file where a directory is", tgz([a, {name: "package/a.js/b", data: "b"}])],
+    ["macOS metadata, which bsdtar takes for the next file's on macOS", tgz([{name: "package/._a.js", data: "m"}, a]), {"._a.js": "m", "a.js": "a"}],
+    ["names differing only by case", tgz([{name: "package/lib/README", data: "r"}, {name: "package/lib/readme", data: "r"}]), null],
+    ["directories differing only by case, that only files name", tgz([{name: "package/Lib/a", data: "a"}, {name: "package/lib/b", data: "b"}]), "directories"],
+    ["a name that is not ASCII", tgz([{name: "package/\u00e9.js", data: "e"}]), {"\u00e9.js": "e"}],
+    ["a name bsdtar takes a drive letter from", tgz([{name: "package/c:foo.js", data: "a"}]), {"c:foo.js": "a"}],
+    ["a directory named as a drive", tgz([{name: "package/c:/x.js", data: "a"}]), {"c:/x.js": "a"}],
+    ["a user that is not a number", tgz([{...a, raw: [[108, "garbage"]]}])],
+    ["a group that is not a number", tgz([{...a, raw: [[116, "garbage"]]}])],
+    ["a device that is not a number", tgz([{...a, raw: [[329, "garbage"]]}])],
+    ["a device's second number that is not one", tgz([{...a, raw: [[337, "garbage"]]}])],
+    ["a file its group may execute and its owner may not", tgz([{...a, mode: 0o654}])],
+    ["a file others may execute and its owner may not", tgz([{...a, mode: 0o645}])],
+    ["a negative time", tgz([{...a, raw: [[136, "-1\0"]]}])],
+    ["a mode after a line break", tgz([{...a, raw: [[100, "\n000644\0"]]}])],
+    ["a size after a line break", tgz([a, {name: "package/b.js", data: "abcd", raw: [[124, "\n0000000004\0"]]}]), {"a.js": "a", "b.js": "abcd"}],
+    ["a GNU header, which may give another size", tgz([{name: "package/a.js", data: "abcd", raw: [[257, "ustar  \0"], [483, "00000000002\0"]]}]), {"a.js": "abcd"}],
+    ["a prefix under a magic Yarn and bsdtar read differently", tgz([{name: "package/b.js", data: "b", prefix: "p/lib", raw: [[257, "ustar 00"]]}]), {"b.js": "b"}],
+    // Skipped as the directory's data, `b.js` would go unseen.
+    ["a directory with a size", tgz([{name: "package/lib/", type: "5", raw: [[124, "00000001000\0"]]}, {name: "package/b.js", data: ""}, a]), {"a.js": "a", "lib": null}],
+    ["a directory where a file is", tgz([a, {name: "package/a.js/", type: "5"}])],
+    ["a file cut short", altered(tgz([{name: "package/a.js", data: "a".repeat(5000)}]), (b) => b.subarray(0, 2048)), {"a.js": "a".repeat(5000)}],
+    ["a header whose checksum is wrong", altered(tgz([a]), (b) => b.write("7", 100))],
+    ["data after its end", altered(tgz([a]), (b) => Buffer.concat([b, Buffer.from("x")]))],
+    ["no end", altered(tgz([a]), (b) => b.subarray(0, 1024))],
+    ["more than is read from memory", altered(tgz([a]), (b) => Buffer.concat([b, Buffer.alloc(1 << 28)]))],
+    ["no gzip", altered(tgz([a]), (b) => b, (b) => b)],
+  ]) {
+    const expected = files === "directories" ? [["Lib", "d", ""], ["Lib/a", "f", sha("a")], ["lib", "d", ""], ["lib/b", "f", sha("b")]] : files === null ? [["lib", "d", ""], ["lib/README", "f", sha("r")], ["lib/readme", "f", sha("r")]] : extract.manifest(yarnTree(files));
+    assert.equal(extract.plainlyGives(tarball, expected), false, what);
+    fs.rmSync(ran, {force: true});
+    assert.equal(extract.decide({bsdtar, env, tarball, expected, scratch: path.join(dir, "work")}), false, what);
+    assert.equal(fs.existsSync(ran), true, `bsdtar was not asked about ${what}`);
+  }
 });
 
 for (const [what, entries, files] of [

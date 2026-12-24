@@ -36,8 +36,13 @@ installed_files() { (cd "$(store "$1-npm")" && find . | LC_ALL=C sort | tr '\n' 
 
 build
 plain=$?
+cp "$work/build.log" "$work/first.log"
 [ "$plain" = 0 ] && [ "$(source_of left)" = tarball ] && [ "$(source_of right)" = tarball ] && [ "$(source_of @fx-scoped)" = tarball ]
 record $? "Package built from its tarball: plain packages are extracted at build time, and the install keeps no archive of them"
+grep -qE 'yarn\.install\(name = "npm"\) took [0-9.]+ s: configuration [0-9.]+ s, Yarn.s install [0-9.]+ s.*, each package.s files [0-9.]+ s \([0-9]+ packages, [0-9]+ archived\), ' "$work/first.log" \
+  && [ ! -e "$output_base/external/$npm_repo/took.json" ]
+timed=$?; [ "$timed" = 0 ] || grep -F ' took ' "$work/first.log"
+record "$timed" "How long the install took: the log says it by phase, and no file of the install repository does"
 
 # On a filesystem that folds case — macOS's APFS by default — Yarn itself
 # cannot lay out a package holding both README and readme (its link step fails
