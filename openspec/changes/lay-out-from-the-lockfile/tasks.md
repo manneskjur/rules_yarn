@@ -32,7 +32,7 @@
 
 - [x] 6.1 The consumer's project before and after: every package's tree, and the time.
   - 2026-12-24, on a 16-core Mac, tarballs in the repository cache: fetching the install 152.2 s before and 14.2 s after, 12 of 3,030 packages downloaded. The same 3,200 trees (196,636 files, 14,569 links), 79 lockfiles of runs, and bytes of both archives. Making every package once takes 26.9 s before and 44.8 s after. Peak memory of the development archive's action 1.30 GB before and 1.27 GB after, of the production one 0.68 GB and 0.78 GB.
-- [ ] 6.2 README, wiki.
+- [x] 6.2 README, wiki.
 - [x] 6.3 Independent review; findings checked against a failing test.
   - 2026-12-24: three reviews. The checker of a whole tarball differed from Yarn's reader, and is now compared with it. A checksum Yarn leaves beside `conditions` went unchecked for a patched package and failed an install that reads every package; both are cases of `install_checksums_test`.
 - [ ] 6.4 The four roots, the integration tests and CI.
