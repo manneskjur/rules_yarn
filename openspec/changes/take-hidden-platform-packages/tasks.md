@@ -8,5 +8,5 @@
 
 - [x] 2.1 README and this change's spec.
 - [x] 2.2 Independent review; findings checked against a failing test.
-- [ ] 2.3 Wiki.
-- [ ] 2.4 Full gate.
+- [x] 2.3 Wiki.
+- [x] 2.4 Full gate.
