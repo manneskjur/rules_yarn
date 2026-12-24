@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts â
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-24T09:21:16.289Z
+    at: 2026-12-24T10:21:35.962Z
 sources:
   - id: openwiki-source-6baa3bd517a8e6434ec03836
     resource: repo://e2e/install/BUILD.bazel
@@ -137,7 +137,7 @@ sources:
     resource: repo://yarn/private/native/native.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-24T09:21:16.289Z" }
+generated: { by: "claude-code", at: "2026-12-24T10:21:35.962Z" }
 ---
 
 # Installing a project's dependencies
@@ -520,7 +520,8 @@ files and directories, in headers and names that Yarn and bsdtar read alike, and
 they are exactly Yarn's tree, the package is built from it and no program runs.
 Anything else goes to bsdtar: a link, a special file, an extended or GNU header,
 a name twice, a name outside printable ASCII or with a part bsdtar treats
-specially, a damaged archive, or one that unpacks to more than 256 MiB. A tarball
+specially, a file its group or others may execute and its owner may not, a
+damaged archive, or one that unpacks to more than 256 MiB. A tarball
 whose files are not Yarn's goes there too.
 
 For those the driver does what the build will do: it extracts the

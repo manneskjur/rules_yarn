@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:73e387555840c7e96dd0e076359e293161a2319bbf4484a5b5e60a672dde732c",
+  "pageVersion": "sha256:cb891d3300e00ef8f7f41721e48d14da50736b79d7dbbd9a6e01520e27e22fca",
   "claims": [
     {
       "id": "claim_80120293013247f8b2a4c96dba175e61",
@@ -303,8 +303,8 @@
       "statement": "extract_test checks which tarballs are accepted without running bsdtar and which are left to it, and extraction, normalisation, manifests, collisions and the build action's check with the host's bsdtar.",
       "evidence": [
         {
-          "resource": "repo://tests/install/extract_test.js#L80-L208",
-          "version": "repo-lines-v1:sha256:022bc01facf1497ef25a14afca43c52374976bc2237e6ef1b9067b5919c92702:eyJzZWxlY3RlZExpbmVDb3VudCI6MTI5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI5ZjU0ZGMxYzdjNDBmNWJlOTgxZjAyM2M4YThmMmEyMjg1Nzg3MWIwYTFiMTUwZDNjZWE2ZWI1Y2M2ZmQzNmQ2IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIzNTg2NDgwOGViYTljODZjODliMDFjYmU3YzA1ZmZkMGY0NDUyYzg4ZTM1MDc2ZTEyMTYzMmU3YjM4YjM2NDk2IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJmMTJlMjFiODY2NjliNGZlZWE5MGI4NGVmYmZlY2M4M2Q2OTVmYjM2OTg5ZGYxYTMzMjY1NWRiZmNiZGZlYWI5IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI4OTExZDVhZmJlNTJmODZhMDFmYTFlYTg4MDMwMTE4YjAyNjdkOWUzODYxNDY4Y2FiODBiMDc0MmRlNTNiZTE5In0"
+          "resource": "repo://tests/install/extract_test.js#L80-L210",
+          "version": "repo-lines-v1:sha256:2ac25122b22b5f92af939efb82dff385cb6e3c7382ee936e354d07577a030ef1:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMxLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI5ZjU0ZGMxYzdjNDBmNWJlOTgxZjAyM2M4YThmMmEyMjg1Nzg3MWIwYTFiMTUwZDNjZWE2ZWI1Y2M2ZmQzNmQ2IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIzNTg2NDgwOGViYTljODZjODliMDFjYmU3YzA1ZmZkMGY0NDUyYzg4ZTM1MDc2ZTEyMTYzMmU3YjM4YjM2NDk2IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJmMTJlMjFiODY2NjliNGZlZWE5MGI4NGVmYmZlY2M4M2Q2OTVmYjM2OTg5ZGYxYTMzMjY1NWRiZmNiZGZlYWI5IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI4OTExZDVhZmJlNTJmODZhMDFmYTFlYTg4MDMwMTE4YjAyNjdkOWUzODYxNDY4Y2FiODBiMDc0MmRlNTNiZTE5In0"
         }
       ]
     },
@@ -647,6 +647,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-24T09:21:16.289Z"
+    "at": "2026-12-24T10:21:35.962Z"
   }
 }
