@@ -100,7 +100,7 @@ next_lockfile 'mkdir -p libraries/extra && printf "{\"name\": \"extra\", \"versi
 ! build && log_has "yarn.lock resolves workspace \"libraries/extra\""
 stale=$?
 manifest libraries/extra '{"name": "extra", "version": "1.0.0"}'
-build && workspace_targets | grep -qx '@npm//:libraries/extra/workspace'
+build && piped=$(workspace_targets) && grep -qx '@npm//:libraries/extra/workspace' <<<"$piped"
 now=$?
 [ "$stale" = 0 ] && [ "$now" = 0 ]
 record $? "A workspace added under a one-level glob: the next build fetches again and gives its target"
@@ -109,7 +109,7 @@ next_lockfile 'mkdir -p plugins/catalog/common && printf "{\"name\": \"catalog-c
 ! build && log_has "yarn.lock resolves workspace \"plugins/catalog/common\""
 stale=$?
 manifest plugins/catalog/common '{"name": "catalog-common", "version": "1.0.0"}'
-build && workspace_targets | grep -qx '@npm//:plugins/catalog/common/workspace'
+build && piped=$(workspace_targets) && grep -qx '@npm//:plugins/catalog/common/workspace' <<<"$piped"
 now=$?
 [ "$stale" = 0 ] && [ "$now" = 0 ]
 record $? "A workspace added beside others two levels deep: the next build fetches again and gives its target"
@@ -118,7 +118,7 @@ next_lockfile 'printf "{\"name\": \"catalog-notes\", \"version\": \"1.0.0\"}\n" 
 ! build && log_has "yarn.lock resolves workspace \"plugins/catalog/notes\""
 stale=$?
 manifest plugins/catalog/notes '{"name": "catalog-notes", "version": "1.0.0"}'
-build && workspace_targets | grep -qx '@npm//:plugins/catalog/notes/workspace'
+build && piped=$(workspace_targets) && grep -qx '@npm//:plugins/catalog/notes/workspace' <<<"$piped"
 now=$?
 [ "$stale" = 0 ] && [ "$now" = 0 ]
 record $? "A manifest added to a directory a glob already matched: the next build fetches again and gives its target"
@@ -127,7 +127,7 @@ next_lockfile 'mkdir -p libraries/core/sub/second && printf "{\"name\": \"second
 ! build && log_has "yarn.lock resolves workspace \"libraries/core/sub/second\""
 stale=$?
 manifest libraries/core/sub/second '{"name": "second", "version": "1.0.0"}'
-build && workspace_targets | grep -qx '@npm//:libraries/core/sub/second/workspace'
+build && piped=$(workspace_targets) && grep -qx '@npm//:libraries/core/sub/second/workspace' <<<"$piped"
 now=$?
 [ "$stale" = 0 ] && [ "$now" = 0 ]
 record $? "A workspace added under a workspace's own glob: the next build fetches again and gives its target"
@@ -136,7 +136,7 @@ next_lockfile 'mkdir -p tools/lint && printf "{\"name\": \"lint\", \"version\": 
 ! build && log_has "yarn.lock resolves workspace \"tools/lint\""
 stale=$?
 manifest tools/lint '{"name": "lint", "version": "1.0.0"}'
-build && workspace_targets | grep -qx '@npm//:tools/lint/workspace'
+build && piped=$(workspace_targets) && grep -qx '@npm//:tools/lint/workspace' <<<"$piped"
 now=$?
 [ "$stale" = 0 ] && [ "$now" = 0 ]
 record $? "A workspace added under a glob whose directory did not exist: the next build fetches again and gives its target"
@@ -148,7 +148,7 @@ next_lockfile 'rm -rf libraries/extra'
 ! build && log_has "extra@workspace:libraries/extra: This package doesn't seem to be present in your lockfile"
 stale=$?
 rm -rf "$p/libraries/extra"
-build && ! workspace_targets | grep -q 'libraries/extra/workspace'
+build && piped=$(workspace_targets) && ! grep -q 'libraries/extra/workspace' <<<"$piped"
 now=$?
 [ "$stale" = 0 ] && [ "$now" = 0 ]
 record $? "A workspace removed: the next build fetches again and its target is gone"
@@ -191,7 +191,7 @@ printf '{"name": "core",\n' >"$p/libraries/core/package.json"
   && grep -qF "when parsing <project>/libraries/core/package.json" "$work/message.txt" && ! grep -qE "[ ('\"]/[A-Za-z]" "$work/message.txt"
 broken=$?
 cp "$work/core.saved" "$p/libraries/core/package.json"
-build && workspace_targets | grep -qx '@npm//:libraries/core/workspace'
+build && piped=$(workspace_targets) && grep -qx '@npm//:libraries/core/workspace' <<<"$piped"
 fixed=$?
 [ "$broken" = 0 ] && [ "$fixed" = 0 ]
 record $? "A nested manifest Yarn cannot read fails the fetch, naming Yarn's reason and no path of the host, and once fixed the next build succeeds without --force"
@@ -225,9 +225,9 @@ b run //:yarn -- --cwd "$p" install --mode=update-lockfile >"$last_log" 2>&1 || 
 has_targets() {
   local targets t
   targets=$(workspace_targets)
-  for t in "$@"; do echo "$targets" | grep -qx "@npm//:$t/workspace" || return 1; done
+  for t in "$@"; do grep -qx "@npm//:$t/workspace" <<<"$targets" || return 1; done
 }
-build && has_targets deep/a/b services/api extras/one eg eg/keep/one .hidden/node_modules/inner qb/qa/one && ! workspace_targets | grep -q 'eg/skip/two'
+build && has_targets deep/a/b services/api extras/one eg eg/keep/one .hidden/node_modules/inner qb/qa/one && piped=$(workspace_targets) && ! grep -q 'eg/skip/two' <<<"$piped"
 record $? "Patterns with \`**\`, braces (a quoted alternative among them, which micromatch unquotes), \`./\` and \`//\`, a \`node_modules\` below a segment starting with \`.\`, which Yarn's glob enters, and an extended glob that starts with \`!(\`: each workspace Yarn takes has its target, and the extended glob is no negation"
 
 t0=$(layout_time)
@@ -240,7 +240,7 @@ next_lockfile 'mkdir -p deep/x/y/z && printf "{\"name\": \"deep-z\", \"version\"
 ! build && log_has "yarn.lock resolves workspace \"deep/x/y/z\""
 stale=$?
 manifest deep/x/y/z '{"name": "deep-z", "version": "1.0.0"}'
-build && workspace_targets | grep -qx '@npm//:deep/x/y/z/workspace'
+build && piped=$(workspace_targets) && grep -qx '@npm//:deep/x/y/z/workspace' <<<"$piped"
 now=$?
 [ "$stale" = 0 ] && [ "$now" = 0 ]
 record $? "A workspace added three levels under a \`**\` pattern: the next build fetches again and gives its target"
@@ -253,7 +253,7 @@ next_lockfile 'rm deep/a/b/notes && mkdir -p deep/a/b/notes/w && printf "{\"name
 ! build && log_has "yarn.lock resolves workspace \"deep/a/b/notes/w\""
 stale=$?
 rm "$p/deep/a/b/notes" && manifest deep/a/b/notes/w '{"name": "notes-w", "version": "1.0.0"}'
-build && workspace_targets | grep -qx '@npm//:deep/a/b/notes/w/workspace'
+build && piped=$(workspace_targets) && grep -qx '@npm//:deep/a/b/notes/w/workspace' <<<"$piped"
 now=$?
 [ "$stale" = 0 ] && [ "$now" = 0 ]
 record $? "A file under a \`**\` tree becomes a directory holding a workspace: the next build fetches again and gives its target"
@@ -262,7 +262,7 @@ next_lockfile 'rm services/README && mkdir -p services/README && printf "{\"name
 ! build && log_has "yarn.lock resolves workspace \"services/README\""
 stale=$?
 rm "$p/services/README" && manifest services/README '{"name": "services-readme", "version": "1.0.0"}'
-build && workspace_targets | grep -qx '@npm//:services/README/workspace'
+build && piped=$(workspace_targets) && grep -qx '@npm//:services/README/workspace' <<<"$piped"
 now=$?
 [ "$stale" = 0 ] && [ "$now" = 0 ]
 record $? "A file a one-level glob lists becomes a workspace's directory: the next build fetches again and gives its target"
@@ -271,7 +271,7 @@ next_lockfile 'mkdir -p apps/web && printf "{\"name\": \"apps-web\", \"version\"
 ! build && log_has "yarn.lock resolves workspace \"apps/web\""
 stale=$?
 manifest apps/web '{"name": "apps-web", "version": "1.0.0"}'
-build && workspace_targets | grep -qx '@npm//:apps/web/workspace'
+build && piped=$(workspace_targets) && grep -qx '@npm//:apps/web/workspace' <<<"$piped"
 now=$?
 [ "$stale" = 0 ] && [ "$now" = 0 ]
 record $? "A workspace added under a brace alternative whose directory did not exist: the next build fetches again and gives its target"
@@ -280,7 +280,7 @@ next_lockfile 'mkdir -p extras/two && printf "{\"name\": \"extras-two\", \"versi
 ! build && log_has "yarn.lock resolves workspace \"extras/two\""
 stale=$?
 manifest extras/two '{"name": "extras-two", "version": "1.0.0"}'
-build && workspace_targets | grep -qx '@npm//:extras/two/workspace'
+build && piped=$(workspace_targets) && grep -qx '@npm//:extras/two/workspace' <<<"$piped"
 now=$?
 [ "$stale" = 0 ] && [ "$now" = 0 ]
 record $? "A workspace added under a pattern written with \`./\` and \`//\`: the next build fetches again and gives its target"
@@ -293,7 +293,7 @@ printf 'a file where a pattern expects a directory\n' >"$p/filebase"
 ! build && log_has "ENOTDIR: not a directory, scandir '<project>/filebase'"
 stale=$?
 rm "$p/filebase" && manifest filebase/one '{"name": "filebase-one", "version": "1.0.0"}'
-build && workspace_targets | grep -qx '@npm//:filebase/one/workspace'
+build && piped=$(workspace_targets) && grep -qx '@npm//:filebase/one/workspace' <<<"$piped"
 now=$?
 [ "$stale" = 0 ] && [ "$now" = 0 ]
 record $? "A pattern's base that is a file: fetching fails with Yarn's reason, and once it becomes a directory holding a workspace the next build succeeds and gives its target"

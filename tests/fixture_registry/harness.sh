@@ -63,17 +63,20 @@ harness_setup() {
   [ -f "$registry" ] || die "cannot find the fixture registry"
   marker_plugin=$(rlocation _main/tests/fixture_registry/fixtures/marker_plugin.cjs)
   [ -f "$marker_plugin" ] || die "cannot find the marker plugin"
-  # Under /tmp, not the test's TEST_TMPDIR, which on Linux sits under the user's
-  # own home, where a ~/.yarnrc.yml would reach Yarn run on its own (see
-  # check_ancestors). linux-sandbox gives each test a /tmp of its own, and
-  # darwin-sandbox lets a test write to /tmp. A no-sandbox test uses the host's
-  # /tmp, which the EXIT trap cleans unless the test is killed outright.
-  work=$(mktemp -d /tmp/rules_yarn_test.XXXXXX) || die "cannot make a scratch directory under /tmp"
+  # Under TMPDIR, which Bazel gives a test from its own environment: on macOS the
+  # user's own, under /var/folders. Not /tmp, which a Mac may empty while a test
+  # runs, nor TEST_TMPDIR, by default under the user's home, where a
+  # ~/.yarnrc.yml would reach Yarn run on its own (see check_ancestors). Where
+  # TMPDIR is not set Bazel gives /tmp, as on Linux, whose sandbox has its own.
+  # The EXIT trap cleans both unless the test is killed outright.
+  local base=${TMPDIR:-$TEST_TMPDIR}
+  base=${base%/}
+  work=$(mktemp -d "$base/rules_yarn_test.XXXXXX") || die "cannot make a scratch directory under $base"
   # The temporary directory the developer's commands are given, beside $work
   # rather than in it: plant_host puts rc files in $work, and the pin target
   # refuses to start the developer's Yarn below any rc file but the home one,
   # as a developer's own temporary directory has none above it.
-  tmp=$(mktemp -d /tmp/rules_yarn_tmp.XXXXXX) || die "cannot make a temporary directory under /tmp"
+  tmp=$(mktemp -d "$base/rules_yarn_tmp.XXXXXX") || die "cannot make a temporary directory under $base"
   check_ancestors "$tmp" "the pin target would refuse to start the developer's Yarn in this temporary directory, which the tests give it as TMPDIR"
   trap harness_cleanup EXIT
   mkdir -p "$work/tmp" "$work/home" "$work/ancestor" || die "mkdir $work failed"

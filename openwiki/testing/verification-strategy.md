@@ -120,10 +120,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-24T11:25:13.578Z" }
+generated: { by: "claude-code", at: "2026-12-24T16:43:45.389Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-24T11:25:13.578Z
+    at: 2026-12-24T16:43:45.389Z
 ---
 
 # Verification strategy
@@ -364,12 +364,14 @@ pattern without that module as a dependency:
   too. The others keep the outer sandbox.
 
 Each test copies the runfiles tree's `_main` into a `mktemp` directory under
-`/tmp` and works there, never in the runfiles, whose links lead into the
-source tree. The scratch directory is under `/tmp` because Yarn run on its own
-reads a `.yarnrc.yml` in every directory above its project, and the test's own
-temporary directory sits under the user's home on Linux; before planting
+`$TMPDIR` and works there, never in the runfiles, whose links lead into the
+source tree. Bazel gives a test its own `$TMPDIR`: on macOS the user's, under
+`/var/folders`, and `/tmp` where none is set, as on Linux. The directory is not
+under `/tmp` on macOS, which a Mac may empty while a test runs, nor under
+`$TEST_TMPDIR`, by default under the user's home: Yarn run on its own
+reads a `.yarnrc.yml` in every directory above its project. Before planting
 anything, `harness.sh` stops the test if any directory above the scratch
-directory holds one, or a file under the install's former configuration name. The nested Bazel runs under `env -i`, with
+directory still holds one, or a file under the install's former configuration name. The nested Bazel runs under `env -i`, with
 `--nosystem_rc --nohome_rc` and an output root in the scratch directory.
 
 `tests/fixture_registry/fixture_registry.js` serves fixture packages it builds
