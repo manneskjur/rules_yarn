@@ -1,7 +1,7 @@
 """Unit tests of which refused dependencies an offline archive needs."""
 
 load("@bazel_skylib//lib:unittest.bzl", "asserts", "unittest")
-load("//yarn/private/install:offline_production.bzl", "refused_dependencies")
+load("//yarn/private/install:offline_production.bzl", "refused_dependencies")  # buildifier: disable=bzl-visibility
 
 def _workspace(name, kept = [], kept_development = []):
     return {
