@@ -49,11 +49,10 @@ use_repo(
     "nodejs_linux_arm64",
 )
 
-# yarn.install builds a package from its pinned tarball with tar.bzl's bsdtar,
-# as rules_js does: its build actions take the registered toolchain, and its
-# repository rule, where toolchains cannot be resolved, the host's binary from
-# these repositories (tar/extensions.bzl at v0.10.9, create_repositories).
-tar_toolchains = use_extension("@tar.bzl//tar:extensions.bzl", "toolchains")
+# The tests of yarn_production_archive's program run the host's bsdtar from these
+# repositories (tar/extensions.bzl at v0.10.9, create_repositories); the rule
+# takes the registered toolchain.
+tar_toolchains = use_extension("@tar.bzl//tar:extensions.bzl", "toolchains", dev_dependency = True)
 use_repo(
     tar_toolchains,
     "bsd_tar_toolchains_darwin_amd64",
@@ -252,3 +251,8 @@ register_toolchains(
 yarn = use_extension("//yarn:extensions.bzl", "yarn", dev_dependency = True)
 yarn.distribution(version = "4.18.0")
 use_repo(yarn, "yarn")
+
+# Every supported Yarn version with its converter, for the tests that hold for
+# each of them.
+yarn_bundles = use_extension("//tests/install:yarn_bundles.bzl", "yarn_bundles", dev_dependency = True)
+use_repo(yarn_bundles, "yarn_bundles")

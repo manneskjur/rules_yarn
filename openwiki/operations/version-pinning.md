@@ -10,6 +10,8 @@ sources:
     resource: repo://.bcr/presubmit.yml
   - id: openwiki-source-8037e2358a2c4f9b2c722a11
     resource: repo://AGENTS.md
+  - id: openwiki-source-f317ee207e1653d2033c81a4
+    resource: repo://CONTRIBUTING.md
   - id: openwiki-source-5ddddec9b291e745b3647f27
     resource: repo://e2e/install/.bazelrc
   - id: openwiki-source-bc52b7fdf1f189e434bbea21
@@ -24,6 +26,8 @@ sources:
     resource: repo://tests/bcr/.bazelrc
   - id: openwiki-source-cbb7c78690cd64711a0bd498
     resource: repo://tests/fixture_registry/harness.sh
+  - id: openwiki-source-7a36e9ae4f91db8a758dff60
+    resource: repo://tests/install/zip_worker_test.js
   - id: openwiki-source-4d1c6b2c9f156f6176f800c9
     resource: repo://tests/integration/bazel_binary_test.sh
   - id: openwiki-source-dbc74d28193fcb310b3e1626
@@ -42,10 +46,10 @@ sources:
     resource: repo://yarn/private/run/plugin.cjs
   - id: openwiki-source-847ceba95f7fcfa239c5f25b
     resource: repo://yarn/private/versions.bzl
-generated: { by: "claude-code", at: "2026-12-23T21:29:07.771Z" }
+generated: { by: "claude-code", at: "2026-12-24T15:55:46.294Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-24T16:43:45.389Z
+    at: 2026-12-24T17:11:03.290Z
 ---
 
 # Version pinning and lockfiles
@@ -61,7 +65,7 @@ are few enough to list.
 | `MODULE.bazel` | Bazel module dependencies and their versions; js-yaml 4.3.0, by URL and the npm registry's integrity, which `yarn.install` reads YAML with; the Node.js version used for development and the Yarn version used by the ruleset's own tests; the Bazel 9.2.0 and 8.3.0 binaries the nested-Bazel tests run, one per platform by SHA-256; the TypeScript releases the declarations tests compile with, by the npm registry's integrity |
 | `MODULE.bazel.lock` | the resolved graph and the registry file hashes behind it |
 | `.bazelversion` | the Bazel release |
-| `yarn/private/versions.bzl` | every Yarn version the ruleset can fetch, with its integrity digest |
+| `yarn/private/versions.bzl` | every Yarn version the ruleset can fetch, with its integrity digest, and the version and digest of the `@yarnpkg/core` it is built from |
 | `e2e/smoke/MODULE.bazel`, `e2e/smoke/MODULE.bazel.lock`, `e2e/smoke/.bazelversion` | the same, for the CLI consumer module |
 | `e2e/install/MODULE.bazel`, `e2e/install/MODULE.bazel.lock`, `e2e/install/.bazelversion` | the same, for the `yarn.install` consumer module |
 | `e2e/install/yarn.lock`, `e2e/install/yarn_pins.json` | the npm packages that module installs, and each tarball's URL and SHA-512 integrity |
@@ -82,14 +86,21 @@ participating in the root module's resolution.
 ## The Yarn digest table
 
 `versions.bzl` holds two things: a URL template parameterized by version, and a
-map from version to Subresource Integrity digest. Adding a version means adding
+map from version to a record holding the Subresource Integrity digest. Adding a version means adding
 one entry to that map. The file's own comment records where a digest may be
 checked against an upstream record — the `bin/yarn.js` file of the
 `@yarnpkg/cli-dist` package on the npm registry, or the hash recorded for that
 version in Corepack's configuration — because the bundle is served from the
 same location Corepack uses.
 
-The digest is all the table records. An install also refuses a lockfile
+The record also holds the version and digest of the `@yarnpkg/core` that Yarn is
+built from. An install runs one file of it, Yarn's own program for making a
+package's zip. The version is in `packages/yarnpkg-core/package.json` at Yarn's
+tag, and the npm registry publishes the digest. `zip_worker_test`, run for each version, requires
+that file to be the program inside `yarn.js`, so a pair that does not belong
+together fails.
+
+The table records no cache key. An install also refuses a lockfile
 written for another cache format, but it asks the selected Yarn for the cache
 key it expects.
 
@@ -157,7 +168,7 @@ It must be the version in `.bazelversion`, and
 fails if it is not, so a change to one is a change to both.
 
 Bazel 8.3.0, the oldest version the module supports, is pinned the same way for
-the six tests that run under both. `//tests/integration:bazel_8_binary_test`
+the eight tests that run under both. `//tests/integration:bazel_8_binary_test`
 holds it to the version in `tests/integration/bazel_8.version`. The aliases and
 the tests are `manual`, so a root `//...` does not fetch either binary.
 
@@ -178,10 +189,10 @@ declarations are compiled with the TypeScript of its own lockfile.
 Some declarations are not development-only, because `yarn.install` needs them
 in a consumer's build. Every install needs three: the four per-platform Node.js repositories of
 `rules_nodejs`'s default toolchain, which the install repository runs Yarn on
-before any toolchain can be resolved; the js-yaml archive; and `tar.bzl`
-0.10.9, whose bsdtar extracts a package from its pinned tarball — through the
-registered toolchain in a build action, and through its four per-platform
-repositories in the install repository, where toolchains cannot be resolved.
+before any toolchain can be resolved; the js-yaml archive; and the pinned
+`@yarnpkg/core`, which the module extension downloads. `yarn_production_archive`
+also needs `tar.bzl` 0.10.9, whose registered bsdtar toolchain writes the archive.
+The four per-platform repositories of that bsdtar are development-only: a test uses them.
 
 Four more modules serve native builds: `make`, `platforms`, `rules_cc` and
 `rules_python`. The C/C++ and Python toolchains and `make` are used only when an

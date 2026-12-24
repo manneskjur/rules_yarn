@@ -32,7 +32,11 @@ them before writing anything.
 Add the version and its digest to `yarn/private/versions.bzl`. The digest must
 be checked against an upstream record — `bin/yarn.js` in the
 `@yarnpkg/cli-dist` npm tarball, or the hash for that version in Corepack's
-`config.json` — and the check recorded in the change.
+`config.json` — and the check recorded in the change. Beside it goes the
+version and digest of the `@yarnpkg/core` that Yarn is built from, whose version
+is in `packages/yarnpkg-core/package.json` at Yarn's tag `@yarnpkg/cli/<version>`
+and whose digest the npm registry publishes. `//tests/install:zip_worker_test_<version>`
+checks that the two belong together.
 
 ## Setup
 

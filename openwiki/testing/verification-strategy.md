@@ -26,8 +26,6 @@ sources:
     resource: repo://e2e/smoke/host_tool.sh
   - id: openwiki-source-30a0b6b2b81e4795cac4f928
     resource: repo://e2e/smoke/yarn_version_test.sh
-  - id: openwiki-source-73fd324955f975c877a99db0
-    resource: repo://openspec/changes/archive/2026-10-05-extract-packages-from-tarballs/tasks.md
   - id: openwiki-source-60333732fb171617af73e98d
     resource: repo://openspec/changes/archive/2026-10-05-install-yarn-dependencies/design.md
   - id: openwiki-source-8fb8a65196be59b25e803b94
@@ -50,8 +48,6 @@ sources:
     resource: repo://tests/install/BUILD.bazel
   - id: openwiki-source-f45ade4089a2193f7ab45fab
     resource: repo://tests/install/builds_test.js
-  - id: openwiki-source-186e1eeea778492c4f3de07f
-    resource: repo://tests/install/extract_test.js
   - id: openwiki-source-9189a0ecf1f169f2a3556704
     resource: repo://tests/install/hoisted_test.js
   - id: openwiki-source-e2f407b8e02db47e00a29b1f
@@ -68,6 +64,10 @@ sources:
     resource: repo://tests/install/project_plugins_test.js
   - id: openwiki-source-9ea1fb1e42e83add0e03a255
     resource: repo://tests/install/project_test.js
+  - id: openwiki-source-26a30fe0485aa854da9234af
+    resource: repo://tests/install/tar_reader_test.js
+  - id: openwiki-source-877345eba14b0e69dd891fa0
+    resource: repo://tests/install/unpack_yarn_test.js
   - id: openwiki-source-de9ac9bca103f5df1400a559
     resource: repo://tests/install/watched_test.js
   - id: openwiki-source-53b66d1561a1f14e64157673
@@ -76,6 +76,8 @@ sources:
     resource: repo://tests/install/yarn_behavior_test.sh
   - id: openwiki-source-ca84f08526069556e5f272aa
     resource: repo://tests/install/yarnrc_yarn_test.js
+  - id: openwiki-source-7a36e9ae4f91db8a758dff60
+    resource: repo://tests/install/zip_worker_test.js
   - id: openwiki-source-dbc74d28193fcb310b3e1626
     resource: repo://tests/integration/BUILD.bazel
   - id: openwiki-source-93582a2f2259eee3ad262a36
@@ -120,10 +122,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-24T16:43:45.389Z" }
+generated: { by: "claude-code", at: "2026-12-24T17:11:03.290Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-24T16:43:45.389Z
+    at: 2026-12-24T17:11:03.290Z
 ---
 
 # Verification strategy
@@ -218,12 +220,12 @@ runs, which no Starlark test can execute. Each has a test file under
 `tests/install/`, run by `node_test.sh` with Node's built-in runner on the
 Bazel-managed Node.js, and given what it needs as `NAME=<runfiles path>`
 arguments: js-yaml, fetched by integrity as the driver gets it, the pinned
-Yarn, or the host's bsdtar from `tar.bzl`.
+Yarn, its converter, or the host's bsdtar from `tar.bzl`.
 
 | Test | What it holds |
 | --- | --- |
 | `archive_test` | the archive format: round trips, byte-identical packing regardless of listing order, refused links, malformed archives, name collisions |
-| `check_test` | the lockfile, project and pin checks, one refusal at a time; which tarballs a host fetches, a patch's source included; and the tarball paths Yarn requests |
+| `check_test` | the lockfile, project and pin checks, one refusal at a time; which packages a host installs, a patch's source included; which of them get a stand-in, and why an install reads them all; checksums of another cache key; and the tarball paths Yarn requests |
 | `plugin_test` | what rules_yarn's Yarn plugin reports of an install — packages, links, platforms, builds — and the link check, on and off; the workspaces each workspace reaches, and the lockfile written for its runs, which Yarn takes unchanged |
 | `workspaces_test` | the workspaces Yarn finds in a checkout, read without its configuration, and the refusals |
 | `project_test` | the fields an install keeps of a `package.json`, and the same bytes after an edit of any other |
@@ -236,7 +238,11 @@ Yarn, or the host's bsdtar from `tar.bzl`.
 | `yarnrc_test` | which settings are carried, a limit on Yarn's work left out when the environment sets it, and the YAML cases reviews found, each stating what Yarn reads |
 | `yarnrc_yarn_test` | the pinned Yarn's own effective configuration: the same carried values from the project's file and from the file the driver writes |
 | `driver_test` | errors reported instead of thrown, a Yarn ended by a signal reported with the signal, the settings the install fixes, the host an install is for and when it may be reused, the time an install took by phase, and paths kept out of messages |
-| `extract_test` | a plain tarball accepted with no bsdtar to run, and each kind that is not plain left to bsdtar; extracting with the host's bsdtar, normalising, the manifest and its comparison, case and Unicode-normalisation collisions, and the build action's check failing on a manifest that is not the tarball's |
+| `unpack_test` | a package written from the zip its checksum names, at each compression level; one that does not match writing nothing; without a checksum, each way a tarball can be cut short or broken refused; a converter that does not answer; links, colliding names, paths outside the package and a zip that does not account for every entry refused |
+| `unpack_yarn_test` | a corpus of tarballs, some of odd shapes, that the pinned Yarn installs: each checksum holds and each tree is Yarn's; and those neither installs |
+| `tar_reader_test` | the check that a tarball is whole against Yarn's own tar reader, on odd headers and on generated archives |
+| `zip_worker_test` | the converter from `@yarnpkg/core` being the program inside `yarn.js` |
+| `standins_test` | a stand-in's bytes the same each time; Yarn's `yarn.lock` differing from the project's in their checksums alone; a stand-in's checksum found in what is handed on; the checksum each package is given; a link step that failed on colliding names explained |
 | `watched_test` | the repository rule watching every module the driver loads; the pin target and the archive action given every module their programs load |
 
 The lockfile and project checks run inside Yarn, so `check_test` runs the
@@ -338,11 +344,13 @@ from inside a module that has already fetched. The tests in
 `tests/integration/` each run a Bazel of their own, inside the test, on a
 fresh copy of a consumer, the child workspace `install_consumer/`. That
 Bazel is the 9.2.0 binary `MODULE.bazel` pins by digest, not one found on the
-host (see Version pinning). Six tests — `install_builds`,
-`install_discovery`, `install_projection`, `install_reproducible`, `production_archive` and
+host (see Version pinning). Eight tests — `install_builds`, `install_checksums`,
+`install_discovery`, `install_projection`, `install_reproducible`, `install_standins`,
+`production_archive` and
 `run_inputs` — run again under Bazel 8.3.0,
 because what they show rests on Bazel behavior that differs between versions,
-is experimental, or, for `install_builds`, is not documented. The layout follows `rules_bazel_integration_test`'s
+is experimental, or, for `install_builds`, is not documented, and because nothing
+but what `install_checksums` tests checks most packages. The layout follows `rules_bazel_integration_test`'s
 pattern without that module as a dependency:
 
 - the child is in `--deleted_packages`, so the root's `//...` does not load
@@ -353,13 +361,13 @@ pattern without that module as a dependency:
 - the tests are `exclusive`, `manual` and `requires-network`, and the
   `integration_tests` suite that lists them is `manual` too, so neither the
   root's `//...` nor the release workflow runs them. CI runs the suite;
-- eight of them — `declarations_test`, `hoisted_test`, `install_projection_test`, `install_targets_test`,
+- nine of them — `declarations_test`, `hoisted_test`, `install_checksums_test`, `install_projection_test`, `install_targets_test`,
   `production_archive_test`, `production_test`, `run_inputs_test` and
   `run_scripts_test` — are
   also `no-sandbox`, because their cases run actions in the nested Bazel's own
   sandbox, and on macOS a sandbox does not nest: inside the outer
   `darwin-sandbox`, the nested Bazel registered no `darwin-sandbox` strategy at
-  all (CI run 44596357423). `install_projection_bazel_8_test`,
+  all (CI run 44596357423). `install_checksums_bazel_8_test`, `install_projection_bazel_8_test`,
   `production_archive_bazel_8_test` and `run_inputs_bazel_8_test`, the same tests under Bazel 8.3.0, are `no-sandbox`
   too. The others keep the outer sandbox.
 
@@ -394,7 +402,9 @@ they wrote, so when a chain of them stops, the failing step's log is printed.
 | Test | Cases |
 | --- | --- |
 | `install_fetching_test` | the first pin; the host's platform package only, under the planted configuration; a scoped package; nothing changed installs nothing; a lockfile change and a pin-only change install again; a new version is installed; named architectures |
-| `install_tarballs_test` | plain packages extracted at build time with no archive kept; nine tarballs shaped the way some registry tarballs are — directories without an execute bit, a mode-0000 file, a hard link, a contiguous file, an absolute path, a `./package/` prefix, a `..` entry, a FIFO, and, where the filesystem keeps case apart, names differing only by case — each installing Yarn's tree, the first two from their tarballs and the rest from archives; the time the install took, in the log and in no file |
+| `install_checksums_test` | one digit of a checksum in `yarn.lock` changed, for each way a package is used: plain, with a peer, used for its `.bin` link alone, in an archive, patched, named in `build`, and for one platform; checksums of another cache key and another compression level; one that is missing, and one Yarn leaves behind |
+| `install_standins_test` | the same install repository, file for file, from stand-ins and from every package's own files; what each install downloads, and why one downloads everything |
+| `install_tarballs_test` | plain packages unpacked at build time with no archive kept; eight tarballs shaped the way some registry tarballs are — directories without an execute bit, a mode-0000 file, a hard link, a contiguous file, an absolute path, a `./package/` prefix, a `..` entry, a FIFO — each giving Yarn's tree; names differing only by case refused on every file system, and a patch that deletes one; what the install downloaded and the time it took, in the log and in no file |
 | `install_targets_test` | building one dependency's target builds only its package's directory; a cycle held whole by one package's target; a scope's target holding both its packages; a dependency cycle and a file named `col:on.js` used from an action in the host's own sandbox |
 | `install_refusals_test` | integrity, checksum, unreadable-configuration, out-of-date-lockfile and link refusals; a limit on Yarn's work from an environment variable left out, and said so; no dependency's target after a failed install; `packageExtensions` and the immutable install; a changed checksum on a patched entry; a patch outside the project |
 | `install_pin_file_test` | a malformed and a missing pin file repaired through `:pin`; the lockfile's checksum being the digest of Yarn's cache archive, not of the tarball the pin records; the pin target run from a copy of its runfiles; a temporary directory inside the checkout, or below another configuration file, refused |
@@ -413,8 +423,7 @@ they wrote, so when a chain of them stops, the failing step's log is printed.
 | `run_inputs_test` | which workspaces and lockfile entries a run's project holds, with and without `reached_workspaces_only` and for a workspace that holds others; that Yarn's whole-project commands see every workspace by default and are refused with it; which actions a change to another workspace, to a dependency or to the set of workspaces executes again; the refusal of an input at the `package.json` of a workspace the run leaves out |
 | `declarations_test` | a chain of workspaces compiled each from its dependencies' declarations; which edits compile a dependent again; the same bytes in another output base and compilation mode; imports that must not resolve — a workspace `deps` leaves out, an npm package only another workspace names, and a workspace the importer's `package.json` does not name, in `deps` or not — and one the root names, which does; the refusals |
 
-On a filesystem that folds case Yarn itself cannot lay out the case-differing
-package, so it is left out there. The cycle case names the host's sandbox —
+The cycle case names the host's sandbox —
 `linux-sandbox` or `darwin-sandbox` — because `sandboxed` would fall back to
 processwrapper-sandbox where the real one cannot run; its program is the
 checked-in `tests/integration/fixtures/cycle_probe.js`. Executables the tests

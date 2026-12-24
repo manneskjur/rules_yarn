@@ -1,6 +1,6 @@
 load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
 
-# The Node.js programs. archive.js, build.js, copy.js and extract.js are also
+# The Node.js programs. archive.js, build.js, copy.js and unpack.js are also
 # defaults of attributes of the rule each install repository instantiates, so
 # they are visible to them.
 exports_files(
@@ -8,8 +8,8 @@ exports_files(
         "archive.js",
         "build.js",
         "copy.js",
-        "extract.js",
         "project.js",
+        "unpack.js",
     ],
     visibility = ["//visibility:public"],
 )
@@ -18,6 +18,7 @@ exports_files(
     [
         "BUILD.bazel",
         "builds.js",
+        "cache.js",
         "check.js",
         "driver.js",
         "layout.js",
@@ -29,6 +30,7 @@ exports_files(
         "production.js",
         "repository.bzl",
         "scripts.js",
+        "standins.js",
         "syml.js",
         "yarnrc.js",
     ],
@@ -99,14 +101,15 @@ filegroup(
         "builds.js",
         "check.js",
         "driver.js",
-        "extract.js",
         "layout.js",
         "pin.cjs",
         "plugin.cjs",
         "production.js",
         "project.js",
         "scripts.js",
+        "standins.js",
         "syml.js",
+        "unpack.js",
         "yarnrc.js",
     ],
     visibility = ["//visibility:public"],

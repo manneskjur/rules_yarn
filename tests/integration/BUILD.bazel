@@ -117,9 +117,9 @@ sh_library(
 #   exclusive  a nested Bazel is heavy, so each runs alone;
 #   manual     `//...` leaves them out; integration_tests runs them;
 #   requires-network  the nested Bazel fetches modules and Node.js.
-# hoisted_test, install_projection_test, install_targets_test,
-# production_archive_test, production_test, run_inputs_test and run_scripts_test
-# are also no-sandbox: their cases run actions in the nested Bazel's own
+# hoisted_test, install_checksums_test, install_projection_test,
+# install_targets_test, production_archive_test, production_test,
+# run_inputs_test and run_scripts_test are also no-sandbox: their cases run actions in the nested Bazel's own
 # sandbox, and on macOS a sandbox does not nest: inside the outer darwin-sandbox
 # the nested Bazel registers no such strategy (CI run 44596357423).
 [
@@ -146,6 +146,7 @@ sh_library(
             "requires-network",
         ] + (["no-sandbox"] if name in [
             "hoisted_test",
+            "install_checksums_test",
             "install_projection_test",
             "install_targets_test",
             "production_archive_test",
@@ -161,6 +162,7 @@ sh_library(
     for name in [
         "hoisted_test",
         "install_builds_test",
+        "install_checksums_test",
         "install_discovery_test",
         "install_downloader_test",
         "install_fetching_test",
@@ -170,6 +172,7 @@ sh_library(
         "install_projection_test",
         "install_refusals_test",
         "install_reproducible_test",
+        "install_standins_test",
         "install_tarballs_test",
         "install_targets_test",
         "install_workspaces_test",
@@ -189,6 +192,9 @@ sh_library(
 # install_builds_test, since where node-gyp runs rests on how Bazel ranks
 # platforms by their optional toolchains, which it does not document, so this one
 # stays whatever the other version is,
+# install_checksums_test, since nothing else checks most packages,
+# install_standins_test, since what is downloaded rests on when Bazel fetches a
+# repository a rule names,
 # production_archive_test, since what configurations share rests on path
 # mapping, which is experimental, and run_inputs_test, since what runs again
 # rests on Bazel's action cache.
@@ -215,6 +221,7 @@ sh_library(
             "manual",
             "requires-network",
         ] + (["no-sandbox"] if name in [
+            "install_checksums",
             "install_projection",
             "production_archive",
             "run_inputs",
@@ -226,9 +233,11 @@ sh_library(
     )
     for name in [
         "install_builds",
+        "install_checksums",
         "install_discovery",
         "install_projection",
         "install_reproducible",
+        "install_standins",
         "production_archive",
         "run_inputs",
     ]
@@ -279,6 +288,8 @@ test_suite(
         ":hoisted_test",
         ":install_builds_bazel_8_test",
         ":install_builds_test",
+        ":install_checksums_bazel_8_test",
+        ":install_checksums_test",
         ":install_discovery_bazel_8_test",
         ":install_discovery_test",
         ":install_downloader_test",
@@ -291,6 +302,8 @@ test_suite(
         ":install_refusals_test",
         ":install_reproducible_bazel_8_test",
         ":install_reproducible_test",
+        ":install_standins_bazel_8_test",
+        ":install_standins_test",
         ":install_tarballs_test",
         ":install_targets_test",
         ":install_workspaces_test",

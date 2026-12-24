@@ -85,6 +85,15 @@ so do the runfiles and output paths built from them.
 - An install that loads Yarn plugins of the project reads each `package.json`
   whole, so any edit of one installs again, until you set `project_manifests`;
   see [What installs again](#what-installs-again).
+- A checksum in `yarn.lock` that does not match its package, or a link inside a
+  package, now fails the build of what uses the package, and no longer the fetch
+  of the install. A checksum still fails the fetch for a patched package, its
+  source, one named in `build`, and any package of an install that reads them all
+  (with `production`, `hoisted` or a plugin of the project's); a link does for a
+  patched package.
+- A package holding two names that differ only by case or Unicode normalisation
+  is refused on every platform. Delete one of them with a patch, as described
+  under [Installing a project's dependencies](#installing-a-projects-dependencies).
 
 ## Usage
 
@@ -151,11 +160,15 @@ What it guarantees:
   or through `.netrc` (`$NETRC`, or `~/.netrc`), which each download reads
   as `http_archive` does.
 - **The installed versions are exactly the lockfile's.** A lockfile that would
-  have to change, a checksum it records that does not match, or a pin file
-  that does not match it, fails the fetch with what to do.
+  have to change, or a pin file that does not match it, fails the fetch with
+  what to do. A package that does not match the checksum `yarn.lock` records
+  fails the action that builds it, and an archive that holds it, naming the
+  package and both checksums; a patched one, its source, one named in
+  `build`, or any in an install that reads every package (see below) fails the
+  fetch.
 - **Yarn lays the packages out, offline.** The selected Yarn runs on the
-  Bazel-managed Node.js against a loopback server that serves only the
-  verified tarballs, so peer dependencies, `packageExtensions` and patches —
+  Bazel-managed Node.js against a loopback server that serves only
+  verified tarballs and stand-ins for the rest (see below), so peer dependencies, `packageExtensions` and patches —
   your own and Yarn's built-in ones — work as Yarn does them. Yarn sees none of
   the host's configuration, and nothing from your `.yarnrc.yml` but
   `packageExtensions`, `enableTransparentWorkspaces`, `defaultProtocol`,
@@ -192,14 +205,22 @@ What it guarantees:
   action instead; see [Native modules](#native-modules).
 - **Each package is its own artifact**, and each link between packages a
   symlink artifact, in Yarn's isolated `pnpm` layout, so the tree is cached
-  package by package and needs no network to use. A package whose pinned
-  tarball gives exactly the files Yarn laid out is extracted from that
-  tarball at build time, as `rules_js` does, and checked against Yarn's
-  layout; only the others are kept as an archive of Yarn's tree.
-- **The log says what an install took**: one line, `yarn.install(name = "npm")
-  took …`, with the time of each phase and of each step Yarn times. It starts
-  once the tarballs are fetched, and a failed install has none. No file of the
-  install repository holds a time.
+  package by package and needs no network to use. A package is built from its
+  pinned tarball by an action of its own, with the program Yarn itself makes a
+  package's files with, and only a patched package is kept as an archive of
+  the tree Yarn made of it.
+- **Fetching an install downloads little.** `yarn.lock` says where Yarn puts
+  each package, so Yarn is given a stand-in for most: a tarball with a
+  `package.json` of the name and version alone. The install itself downloads
+  the sources of patched packages, those named in `build`, and any package
+  `yarn.lock` should have a checksum for and has none. It downloads every
+  package where Yarn reads them all: with `production` or `hoisted`, and with a
+  plugin of the project's, whose code may read any file.
+- **The log says what an install downloaded and took**: one line,
+  `yarn.install(name = "npm") downloaded … of … packages, and took …`, with
+  why, where that is every package, and the time of each phase and of each step
+  Yarn times. The time starts once the tarballs are fetched, and a failed
+  install has no such line. No file of the install repository holds a time.
 - **An unchanged install runs Yarn once.** The install repository is kept in
   Bazel's repository contents cache (under `--repository_cache`, on by
   default), so another output base, or a checkout at another path, sharing
@@ -208,7 +229,7 @@ What it guarantees:
   directory listings and paths a workspace could appear through (see
   [Workspaces](#workspaces)), the project plugins' files and paths, the
   pins file and the tarballs and files it pins,
-  the Yarn bundle, Node.js, bsdtar, js-yaml and the ruleset's own programs.
+  the Yarn bundle, Node.js, js-yaml and the ruleset's own programs.
   Its key holds the host's system and CPU, on Linux its libc, and whether the
   output base's file system tells names apart by case, so another host
   installs its own, and `supported_architectures` keeps its meaning and its
@@ -225,8 +246,12 @@ Not supported yet, each refused with its reason: dependency resolution through
 `git:`, `exec:`, `file:`, `portal:` or tarball URLs, or through `link:` to a
 directory outside the project or to the declaring workspace or one of its
 ancestors; registries whose
-tarballs are not at the conventional path; packages containing symbolic links;
-and Yarn 1 lockfiles. The project's `nodeLinker` is not carried: the packages
+tarballs are not at the conventional path; packages containing symbolic links,
+or two names that differ only by case or Unicode normalisation, which a file
+system may take for one; and Yarn 1 lockfiles. Where only a file stands in the
+way, delete it with a patch: `yarn patch <package>`, remove the file from the
+directory that names, and `yarn patch-commit -s` that directory, then name the
+patch in `patches`. The project's `nodeLinker` is not carried: the packages
 are always laid out with Yarn's isolated `pnpm` linker, whatever the project
 uses locally, so a project that relies on Plug'n'Play's resolution gets a
 `node_modules` tree instead. A workspace's own `package.json` scripts run as
@@ -769,7 +794,8 @@ An install with `production_cache` refuses a `.yarnrc.yml` that sets
 
 `yarn.lock` has no checksum for a package that only some platforms use. What
 holds those is the integrity Bazel checks each tarball against as it downloads
-it, from the pin file.
+it, from the pin file. The action checks the others against `yarn.lock` before
+Yarn reads any.
 
 `manifests` gives a manifest to use in place of a workspace's, to leave
 dependencies out of the archive. Any other difference from the project's own
@@ -1433,7 +1459,10 @@ extension, tag, provider, attribute and field there to be documented.
 The extension downloads the standalone Yarn bundle from `repo.yarnpkg.com`, the
 same source [Corepack](https://github.com/nodejs/corepack) uses for Yarn 2 and
 later, and checks it against the digest recorded in
-[`yarn/private/versions.bzl`](yarn/private/versions.bzl).
+[`yarn/private/versions.bzl`](yarn/private/versions.bzl). For an install it also
+downloads, from `registry.npmjs.org` and by a digest recorded there, the version
+of `@yarnpkg/core` that Yarn is built from, for the program with which Yarn
+makes a package's files; `--downloader_config` can point it at a mirror.
 
 Repository naming and version selection follow Bazel's
 [module extension guidance](https://bazel.build/external/extension#best-practices):
