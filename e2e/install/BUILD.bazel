@@ -251,11 +251,13 @@ sh_test(
     deps = ["@rules_shell//shell/runfiles"],
 )
 
+# A manifest that also differs in a field no install reads, which an archive
+# takes as no difference.
 genrule(
     name = "production_manifest_input",
     srcs = ["package.json"],
     outs = ["production-manifest.json"],
-    cmd = "cp $(location package.json) $@",
+    cmd = "sed 's/\"scripts\": {/&\"archived\": \"true\",/' $(location package.json) >$@ && grep -q archived $@",
 )
 
 yarn_production_archive(

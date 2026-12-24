@@ -4,8 +4,9 @@
 
 const fs = require("node:fs");
 
-// A package.json, with the byte-order mark Yarn takes, too.
-const readManifest = (file) => JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
+// A package.json as Yarn takes it (`Manifest.loadFile`): with a byte-order mark,
+// too, and an empty file for an empty manifest.
+const readManifest = (file) => JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "") || "{}");
 
 // Takes out of a copy of a workspace's manifest what Yarn runs whatever
 // `enableScripts: false` says: the workspace's own install scripts (Yarn 4.18.0,

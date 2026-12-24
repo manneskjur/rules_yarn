@@ -10,14 +10,16 @@ sources:
     resource: repo://tests/repositories/repositories_tests.bzl
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
+  - id: openwiki-source-632a20b96f86d64d1e5767a5
+    resource: repo://yarn/private/install/project_repository.bzl
   - id: openwiki-source-77af9b38275467de97821b41
     resource: repo://yarn/private/repositories.bzl
   - id: openwiki-source-847ceba95f7fcfa239c5f25b
     resource: repo://yarn/private/versions.bzl
-generated: { by: "claude-code", at: "2026-12-23T16:04:19.307Z" }
+generated: { by: "claude-code", at: "2026-12-23T21:29:07.771Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T16:04:19.307Z
+    at: 2026-12-23T21:29:07.771Z
 ---
 
 # Yarn distribution pipeline
@@ -106,7 +108,9 @@ dependencies](dependency-installation.md) covers it. Its part here is small.
 `select_installs` accepts install tags only from the root module, requires
 their names to be distinct and different from every distribution's, and
 requires the distribution each names to exist. An install creates a second
-repository for its pin target, `<name>_pin`, so that name must be free too.
+repository for its pin target, `<name>_pin`, so that name must be free too. A
+third, `<name>___project`, holds the project's manifests for the install;
+consumers do not name it.
 Each selected install names the Yarn it runs by repository.
 
 ## What the extension tells Bazel about itself

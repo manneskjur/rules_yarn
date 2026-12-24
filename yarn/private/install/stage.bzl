@@ -1,6 +1,7 @@
 """How a project is staged, shared by the install and its pin target.
 
-The install repository stages the project into itself to install it; the pin
+The project repository (project_repository.bzl) finds the workspaces in the
+checkout, and the install repository stages what it wrote of them; the pin
 repository writes the same list into `pin_config.json`, and the pin target
 stages exactly that list from the checkout to record the project's plugins'
 requests as the install makes them. Both refuse the same things with the
@@ -15,6 +16,27 @@ NODE = {
     "linux_amd64": Label("@nodejs_linux_amd64//:bin/nodejs/bin/node"),
     "linux_arm64": Label("@nodejs_linux_arm64//:bin/nodejs/bin/node"),
 }
+
+# What decides the workspaces and the projected manifests of a project, watched
+# by each repository that asks for them.
+DISCOVERY_PROGRAMS = [
+    Label("//yarn/private/install:check.js"),
+    Label("//yarn/private/install:driver.js"),
+    Label("//yarn/private/install:plugin.cjs"),
+    Label("//yarn/private/install:project.js"),
+]
+
+def refusal(install_name, errors):
+    """The message of an install that cannot be made.
+
+    Args:
+        install_name: the install's name.
+        errors: why, one string each.
+
+    Returns:
+        The message.
+    """
+    return "yarn.install(name = \"{}\") cannot install the project:\n  - {}".format(install_name, "\n  - ".join(errors))
 
 def host(repository_ctx):
     """The host's platform, as the Node.js and bsdtar repositories name it.
@@ -417,7 +439,7 @@ def _walk_alternative(repository_ctx, source, source_real, workspace, pattern, a
                 return stop, []
     fail("rules_yarn: the walk of the workspaces pattern {} of {} did not finish".format(named, _declarer(workspace)))
 
-def discover_workspaces(repository_ctx, node, driver, plugin, yarn, source, paths):
+def discover_workspaces(repository_ctx, node, driver, plugin, yarn, source, paths, fields = None):
     """The project's workspaces, from Yarn, each watched where it could change.
 
     Yarn discovers them in the checkout (driver.js, `workspaces`). Each
@@ -434,10 +456,14 @@ def discover_workspaces(repository_ctx, node, driver, plugin, yarn, source, path
         source: the path of the project in the checkout.
         paths: absolute paths a message may name, each with what it says
             instead.
+        fields: when given, each workspace's package.json is also written to
+            the repository, whole and with only the fields an install reads
+            and these further ones (driver.js, `writeManifests`).
 
     Returns:
-        A tuple of why the workspaces cannot be staged, and the workspace
-        directories other than the root, sorted.
+        A tuple of why the workspaces cannot be staged, the workspace
+        directories other than the root, sorted, and each workspace's script
+        names, by its directory.
     """
     repository_ctx.file("workspaces_config.json", json.encode({
         "out": str(repository_ctx.path(".")),
@@ -445,7 +471,7 @@ def discover_workspaces(repository_ctx, node, driver, plugin, yarn, source, path
         "plugin": str(plugin),
         "project": str(source),
         "yarn": str(yarn),
-    }))
+    } | ({"fields": fields} if fields != None else {})))
     run(repository_ctx, node, [driver, "workspaces", "workspaces_config.json"], timeout = 600)
     discovered = json.decode(repository_ctx.read("workspaces.json"))
     repository_ctx.delete("workspaces_config.json")
@@ -469,15 +495,15 @@ def discover_workspaces(repository_ctx, node, driver, plugin, yarn, source, path
                 errors.append("Yarn takes {} as a workspace, but the install cannot watch the directories it was found through (a pattern form the install does not follow), so it would not see it change".format(directory))
                 continue
             workspaces.append(directory)
-    return errors, sorted(workspaces)
+    return errors, sorted(workspaces), {w["path"]: w["scripts"] for w in discovered.get("workspaces", [])}
 
-def project_stage(repository_ctx, *, root, lockfile, patches, plugin_inputs, driver, plugin, yarn, paths):
+def project_stage(repository_ctx, *, root, lockfile, patches, plugin_inputs, workspaces, manifests, projected):
     """What is staged in the project, and what is refused.
 
-    The root manifest, the lockfile, each workspace's manifest Yarn finds in
-    the checkout (`discover_workspaces`, which watches where each could
-    appear), the patches and the files the project's plugins read
-    (`plugin_inputs`), each a source file of the project by its own label.
+    The root manifest, the lockfile, each workspace's manifest, the patches
+    and the files the project's plugins read (`plugin_inputs`), each a source
+    file of the project by its own label. A package.json among
+    `plugin_inputs` comes after the workspaces' and is staged whole.
 
     Args:
         repository_ctx: The repository context.
@@ -485,29 +511,26 @@ def project_stage(repository_ctx, *, root, lockfile, patches, plugin_inputs, dri
         lockfile: Its yarn.lock.
         patches: The `patches` labels.
         plugin_inputs: The `plugin_inputs` labels.
-        driver: driver.js.
-        plugin: rules_yarn's Yarn plugin.
-        yarn: The Yarn bundle.
-        paths: Absolute paths a message may name, each with what it says
-            instead.
+        workspaces: The workspace directories but the root's.
+        manifests: The path of the directory holding every workspace's
+            package.json at its path in the project.
+        projected: Whether those are staged with only the fields an install
+            reads.
 
     Returns:
         A struct: `files`, each a struct of `source` (its path), `workspace`
-        (relative to the workspace root) and `project` (relative to the
-        project); `workspaces`, the workspace directories but the root;
-        `patches`, their paths in the project; `refusals`, what the project
-        cannot be staged for (its workspaces and patches); and
-        `input_refusals`, the `plugin_inputs` refused.
+        (relative to the workspace root), `project` (relative to the
+        project) and `manifest`, whether it is a workspace's to stage projected;
+        `patches`, their paths in the project; `refusals`, the patches
+        refused; and `input_refusals`, the `plugin_inputs` refused.
     """
-    source = repository_ctx.path(root).dirname
     prefix = (root.package + "/") if root.package else ""
     files = [
-        struct(source = repository_ctx.path(root), workspace = workspace_path(root), project = "package.json"),
-        struct(source = repository_ctx.path(lockfile), workspace = workspace_path(lockfile), project = "yarn.lock"),
+        struct(source = manifests.get_child(path), workspace = prefix + path, project = path, manifest = projected)
+        for path in ["package.json"] + [w + "/package.json" for w in workspaces]
     ]
-    refusals, workspaces = discover_workspaces(repository_ctx, node(repository_ctx), driver, plugin, yarn, source, paths)
-    for workspace in workspaces:
-        files.append(struct(source = source.get_child(workspace).get_child("package.json"), workspace = prefix + workspace + "/package.json", project = workspace + "/package.json"))
+    files.append(struct(source = repository_ctx.path(lockfile), workspace = workspace_path(lockfile), project = "yarn.lock", manifest = False))
+    refusals = []
     staged_patches = []
     for label in patches:
         relative, error = project_path(label, root, "patches")
@@ -515,7 +538,7 @@ def project_stage(repository_ctx, *, root, lockfile, patches, plugin_inputs, dri
             refusals.append(error)
             continue
         staged_patches.append(relative)
-        files.append(struct(source = repository_ctx.path(label), workspace = workspace_path(label), project = relative))
+        files.append(struct(source = repository_ctx.path(label), workspace = workspace_path(label), project = relative, manifest = False))
     input_refusals = []
     for label in plugin_inputs:
         relative, error = project_path(label, root, "plugin_inputs")
@@ -530,5 +553,5 @@ def project_stage(repository_ctx, *, root, lockfile, patches, plugin_inputs, dri
         if not path.exists or path.is_dir:
             input_refusals.append("`plugin_inputs` names {}, which is not a source file; name each file the project's plugins read, not a directory, a filegroup or another rule, which a repository rule cannot read".format(label))
             continue
-        files.append(struct(source = path, workspace = workspace_path(label), project = relative))
-    return struct(files = files, workspaces = workspaces, patches = staged_patches, refusals = refusals, input_refusals = input_refusals)
+        files.append(struct(source = path, workspace = workspace_path(label), project = relative, manifest = False))
+    return struct(files = files, patches = staged_patches, refusals = refusals, input_refusals = input_refusals)

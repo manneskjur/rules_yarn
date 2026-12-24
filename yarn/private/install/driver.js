@@ -5,8 +5,10 @@
 //     Asks Yarn which workspaces the project in its checkout has, through
 //     rules_yarn's plugin (plugin.cjs, `rules-yarn-workspaces`), run in a
 //     scratch directory, and writes <out>/workspaces.json: {"errors": [...]}
-//     or {"errors": [], "workspaces": [{"path": <dir>, "patterns": [...]},
-//     ...]}, the root's included, sorted by directory.
+//     or {"errors": [], "workspaces": [{"path": <dir>, "patterns": [...],
+//     "scripts": [...]}, ...]}, the root's included, sorted by directory.
+//     Given `fields`, it also writes each workspace's package.json, whole and
+//     projected (project.js), under <out>/whole and <out>/projected.
 //
 //   node driver.js plugins <config.json>
 //     Asks Yarn which plugins the project's `.yarnrc.yml` has it load, local
@@ -62,7 +64,8 @@ const {deriveLayout} = require("./layout.js");
 const {buildErrors} = require("./builds.js");
 const {OUTPUT_VERSION, redacted, redactMessage} = require("./plugin.cjs");
 const {archiveRefusals, byBytes, deriveHoisted, deriveProduction, hoistedListing, hoistedRefusals, productionRefusals} = require("./production.js");
-const {withoutInstallScripts} = require("./scripts.js");
+const {projected} = require("./project.js");
+const {readManifest, withoutInstallScripts} = require("./scripts.js");
 const {CARRIED, carriedFiles} = require("./yarnrc.js");
 
 const crypto = require("node:crypto");
@@ -134,9 +137,9 @@ function reproducibility({host, actual, architectures}) {
   return {reproducible: true, reason: null};
 }
 
-function readJson(file, what) {
+function readJson(file, what, read = (f) => JSON.parse(fs.readFileSync(f, "utf8"))) {
   try {
-    return JSON.parse(fs.readFileSync(file, "utf8"));
+    return read(file);
   } catch (e) {
     throw new Error(`${what} cannot be read as JSON: ${e.message}`);
   }
@@ -157,7 +160,7 @@ function load(config) {
   // repository fetch, and with it the pin target that repairs a bad pin file.
   let packageJson;
   try {
-    packageJson = readJson(path.join(project, "package.json"), "package.json");
+    packageJson = readJson(path.join(project, "package.json"), "package.json", readManifest);
   } catch (e) {
     return {errors: [e.message]};
   }
@@ -205,7 +208,7 @@ function load(config) {
   const manifests = {".": packageJson};
   for (const workspace of (config.production || []).length > 0 || hoisted ? config.workspaces : []) {
     try {
-      manifests[workspace] = readJson(path.join(project, workspace, "package.json"), `${workspace}/package.json`);
+      manifests[workspace] = readJson(path.join(project, workspace, "package.json"), `${workspace}/package.json`, readManifest);
     } catch (e) {
       errors.push(e.message);
     }
@@ -350,11 +353,25 @@ function workspaces(config) {
     if (result.status !== 0) throw new Error(`Yarn could not read the project's workspaces:\n${yarnOutput}`);
     const discovered = pluginOutput(output, "list of workspaces", yarnOutput);
     if (discovered.errors.length > 0) return {errors: discovered.errors};
+    if (config.fields !== undefined) writeManifests(config, discovered.workspaces);
     return {errors: [], workspaces: discovered.workspaces};
   } catch (e) {
     return {errors: [e.message]};
   } finally {
     fs.rmSync(work, {recursive: true, force: true});
+  }
+}
+
+// Each workspace's package.json as it is, for a run of its scripts, and as an
+// install reads it.
+function writeManifests({project, out, fields}, workspaces) {
+  for (const {path: workspace} of workspaces) {
+    const text = fs.readFileSync(path.join(project, workspace, "package.json"), "utf8");
+    for (const [kind, content] of [["whole", text], ["projected", projected(text, fields)]]) {
+      const file = path.join(out, kind, workspace, "package.json");
+      fs.mkdirSync(path.dirname(file), {recursive: true});
+      fs.writeFileSync(file, content);
+    }
   }
 }
 
@@ -946,13 +963,10 @@ async function install(config) {
     return {errors: [`\`hoisted\` could not be derived: ${e.message}`]};
   }
   if (hoisted.errors.length > 0) return {errors: hoisted.errors};
-  // The script names of each listed workspace, as Yarn read its manifest.
-  const scripts = {};
   for (const workspace of [".", ...config.workspaces]) {
-    if (!Object.hasOwn(installed.scripts, workspace)) {
+    if (!installed.workspaces.includes(workspace)) {
       return {errors: [`${workspace} is listed as a workspace, but Yarn did not install it as one`]};
     }
-    scripts[workspace] = installed.scripts[workspace];
   }
   if (config.productionCache) {
     fs.renameSync(path.join(work, "cache"), path.join(config.out, "production_cache"));
@@ -994,7 +1008,6 @@ async function install(config) {
       architectures: installed.architectures,
       yarn: config.yarnVersion,
       node: process.version,
-      scripts,
       reached: installed.reached ?? {},
     },
     production: production.production,

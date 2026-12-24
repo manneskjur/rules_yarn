@@ -10,6 +10,8 @@ sources:
     resource: repo://tests/declarations/declarations_test.js
   - id: openwiki-source-25f63b030c3f0e2fac6bb9a3
     resource: repo://tests/integration/declarations_test.sh
+  - id: openwiki-source-6584b7cfe049162746e781bb
+    resource: repo://tests/integration/install_projection_test.sh
   - id: openwiki-source-9a6b944b8db33142d18aee3f
     resource: repo://tests/integration/run_inputs_test.sh
   - id: openwiki-source-6bc84226c884c8e0b732d8ea
@@ -38,6 +40,8 @@ sources:
     resource: repo://yarn/private/install/pin_entry.bzl
   - id: openwiki-source-65e4c1ca2c8f7cc751e096c7
     resource: repo://yarn/private/install/pin_repository.bzl
+  - id: openwiki-source-6da6376cacb3a4c5f3725a78
+    resource: repo://yarn/private/install/repository.bzl
   - id: openwiki-source-54e97e2384da1dd9104dfb0e
     resource: repo://yarn/private/run/driver.js
   - id: openwiki-source-53f43c678872a0db985db4a0
@@ -48,10 +52,10 @@ sources:
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-c20b05d8b903795173b9a3b2
     resource: repo://yarn/private/yarn_binary.sh.tpl
-generated: { by: "claude-code", at: "2026-12-23T20:47:58.587Z" }
+generated: { by: "claude-code", at: "2026-12-23T21:29:07.771Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T21:32:25.653Z
+    at: 2026-12-23T21:32:52.126Z
 ---
 
 # Launcher and execution model
@@ -222,6 +226,13 @@ refuses it, and it can pass having checked less.
 
 In no case does a run have the files or the installed packages of a workspace
 its own does not reach.
+
+A run has each `package.json` whole, as it is in the checkout, though the install
+may read only some of its fields. So where the install projects its manifests,
+editing a script runs it again and installs nothing. A new script can be named
+by the next build. A name the workspace
+does not have is refused at analysis. See [What installs
+again](dependency-installation.md#what-installs-again).
 
 An extra input at the path of the `package.json` of a workspace the run does not
 have is refused at analysis, naming `reached_workspaces_only`, whether it is there

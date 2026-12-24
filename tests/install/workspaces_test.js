@@ -72,12 +72,12 @@ const PROJECT = {
 };
 
 const EXPECTED = [
-  {path: ".", patterns: ["plugins/*/*", "libraries/*"]},
-  {path: "libraries/core", patterns: ["sub/*"]},
-  {path: "libraries/core/sub/inner", patterns: []},
-  {path: "plugins/catalog/backend", patterns: []},
-  {path: "plugins/catalog/frontend", patterns: []},
-  {path: "plugins/search/node", patterns: []},
+  {path: ".", patterns: ["plugins/*/*", "libraries/*"], scripts: []},
+  {path: "libraries/core", patterns: ["sub/*"], scripts: []},
+  {path: "libraries/core/sub/inner", patterns: [], scripts: []},
+  {path: "plugins/catalog/backend", patterns: [], scripts: []},
+  {path: "plugins/catalog/frontend", patterns: [], scripts: []},
+  {path: "plugins/search/node", patterns: [], scripts: []},
 ];
 
 test("the workspaces are Yarn's: nested globs, two directory trees and a workspace's own workspaces, each with its patterns, sorted", () => {

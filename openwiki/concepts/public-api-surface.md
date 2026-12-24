@@ -58,10 +58,10 @@ sources:
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-23T20:47:58.587Z" }
+generated: { by: "claude-code", at: "2026-12-23T21:29:07.771Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T20:47:58.587Z
+    at: 2026-12-23T21:29:07.771Z
 ---
 
 # Public API surface
@@ -106,6 +106,12 @@ but a tool that finds the workspaces itself can pass having checked less. The ro
 and any workspace whose directory holds another's, has every workspace whatever the
 attribute says. See
 [What a run reaches](../architecture/launcher-execution.md#what-a-run-reaches).
+
+`yarn.install` reads only the fields of a `package.json` that decide what is
+installed, so an edit of `scripts` installs nothing again. One that loads Yarn
+plugins of the project reads each file whole, unless `project_manifests` is set;
+`manifest_fields` then names further fields the plugins read. See [What installs
+again](../architecture/dependency-installation.md#what-installs-again).
 
 A dependency's or scope's target is named after the link Yarn writes for it,
 as `rules_js` names its `node_modules/<package>` targets. Its
@@ -154,7 +160,8 @@ layers:
   the toolchain type in `yarn/private/native`, and `archive.js`, `build.js`,
   `copy.js` and `extract.js` in `yarn/private/install`, which each install
   repository's copy of `node_modules.bzl` names, and the `pin_program`
-  filegroup, which each pin repository's copy of `pin_entry.bzl` names. Each ruleset package also has an
+  filegroup, which each pin repository's copy of `pin_entry.bzl` names. So is
+  `project.js`, which `yarn_production_archive` uses. Each ruleset package also has an
   `all_files` filegroup, which the root's `local_repository_files` collects so
   the nested-Bazel tests' child workspace sees the ruleset's files; it is
   visible to this repository's own packages only (`//:__subpackages__`), so a

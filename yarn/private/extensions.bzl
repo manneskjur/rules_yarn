@@ -2,6 +2,7 @@
 
 load("//yarn/private/install:pin_repository.bzl", "pin_repository_name", "yarn_pin_repository")
 load("//yarn/private/install:pinned_file.bzl", "yarn_pinned_file")
+load("//yarn/private/install:project_repository.bzl", "project_repository_name", "yarn_project_repository")
 load("//yarn/private/install:repository.bzl", "yarn_install_repository")
 load("//yarn/private/install:tarball.bzl", "yarn_tarball")
 load(":repositories.bzl", "yarn_distribution")
@@ -127,6 +128,12 @@ def select_installs(module_ctx, *, distributions, _fail = fail):
                     distribution = tag.distribution,
                     declared = ", ".join(sorted(distributions.keys())),
                 ))
+                return None
+            if tag.manifest_fields and not tag.project_manifests:
+                _fail((
+                    "yarn.install(name = \"{name}\") in the root module: `manifest_fields` adds to the fields of " +
+                    "each package.json that `project_manifests = True` keeps; set that too, or remove `manifest_fields`."
+                ).format(name = tag.name))
                 return None
             installs[tag.name] = tag
 
@@ -303,6 +310,20 @@ def _host(module_ctx):
     # names it; the key then holds only that.
     return host_of(module_ctx.os.name, module_ctx.os.arch, ldd, case_sensitive) or "unsupported"
 
+def projects_manifests(tag):
+    """Whether an install keeps only some fields of each package.json.
+
+    A plugin of the project may read any field, so one that may load them does
+    so only when told to.
+
+    Args:
+        tag: The `yarn.install` tag.
+
+    Returns:
+        A bool.
+    """
+    return tag.project_manifests or not (tag.local_plugins or tag.external_plugins)
+
 def _create_install(module_ctx, name, tag, version, host):
     # A pin file that is missing, empty or not a pin file yields no tarballs;
     # the install repository then reports why, and the pin target, which
@@ -335,6 +356,7 @@ def _create_install(module_ctx, name, tag, version, host):
                 downloads["optional"]["@{}//:status.json".format(repository)] = url
             else:
                 downloads[kind]["@{}//:file".format(repository)] = url
+    project_manifests = projects_manifests(tag)
     yarn_pin_repository(
         name = pin_repository_name(name),
         distribution = tag.distribution,
@@ -342,13 +364,22 @@ def _create_install(module_ctx, name, tag, version, host):
         install_name = name,
         local_plugins = tag.local_plugins,
         lockfile = tag.lockfile,
+        manifest_fields = tag.manifest_fields,
         package_json = tag.package_json,
+        project_manifests = project_manifests,
         patches = tag.patches,
         pins = tag.pins,
         plugin_inputs = tag.plugin_inputs,
         supported_architectures = tag.supported_architectures,
         yarn = "@{}//:yarn.js".format(tag.distribution),
         yarnrc = tag.yarnrc,
+    )
+    yarn_project_repository(
+        name = project_repository_name(name),
+        install_name = name,
+        manifest_fields = tag.manifest_fields,
+        package_json = tag.package_json,
+        yarn = "@{}//:yarn.js".format(tag.distribution),
     )
     yarn_install_repository(
         name = name,
@@ -360,7 +391,9 @@ def _create_install(module_ctx, name, tag, version, host):
         install_name = name,
         local_plugins = tag.local_plugins,
         lockfile = tag.lockfile,
+        manifest_fields = tag.manifest_fields,
         package_json = tag.package_json,
+        project_manifests = project_manifests,
         patches = tag.patches,
         pins = tag.pins,
         plugin_files = downloads["plugin"],
@@ -373,6 +406,7 @@ def _create_install(module_ctx, name, tag, version, host):
         supported_architectures = tag.supported_architectures,
         tarballs = tarballs,
         verify_links = tag.verify_links,
+        workspaces = "@{}//:workspaces.json".format(project_repository_name(name)),
         yarn = "@{}//:yarn.js".format(tag.distribution),
         yarn_version = version,
         yarnrc = tag.yarnrc,
@@ -438,7 +472,7 @@ and each package becomes its own Bazel artifact.
         "package_json": attr.label(
             doc = """The project's root package.json.
 
-The project's workspaces are the ones the selected Yarn discovers from its `workspaces` field, nested workspaces' included, in the directory of this file, reading none of the project's configuration; nothing lists them. Each workspace's `package.json` is a recorded input of the install, and so is every directory listing and path through which a workspace could appear, so adding, removing, moving or editing a workspace fetches again. Fetching fails, naming the cause, and is not kept, when Yarn cannot read the workspaces or takes one outside the project, when a `workspaces` pattern is absolute, reaches outside the project or goes up after a glob, and when a symbolic link to a directory, or to a file outside the project, is anywhere a pattern could pass through, which the install does not follow. See the README's "Workspaces".""",
+The project's workspaces are the ones the selected Yarn discovers from its `workspaces` field, nested workspaces' included, in the directory of this file, reading none of the project's configuration; nothing lists them. Every directory listing and path through which a workspace could appear is watched, so adding, removing or moving a workspace fetches again, and so does an edit of a field of its `package.json` that the install reads. Fetching fails, naming the cause, and is not kept, when Yarn cannot read the workspaces or takes one outside the project, when a `workspaces` pattern is absolute, reaches outside the project or goes up after a glob, and when a symbolic link to a directory, or to a file outside the project, is anywhere a pattern could pass through, which the install does not follow. See the README's "Workspaces".""",
             mandatory = True,
         ),
         "lockfile": attr.label(
@@ -462,6 +496,12 @@ The project's workspaces are the ones the selected Yarn discovers from its `work
         ),
         "plugin_inputs": attr.label_list(
             doc = "Source files of the project its Yarn plugins read, such as a `backstage.json`, each staged into the install's copy of the project at its path relative to `package_json` and an input of the install, and staged again by the pin target when it records the plugins' requests. Each label names a file: a directory, a `filegroup` or another rule is refused, since a repository rule reads only source files, and so is a file outside the project. Yarn publishes no way to learn which files a plugin reads, so they are listed here.",
+        ),
+        "project_manifests": attr.bool(
+            doc = "Whether the install, the pin target and the archives of `yarn_production_archive` read only the fields of each workspace's `package.json` that Yarn resolves, links and lays out a project by, and those in `manifest_fields`, so that an edit of any other runs none of them again. An install that loads no Yarn plugin of the project, with neither `local_plugins` nor `external_plugins`, always does. One that may load them reads each file whole unless this is set, since a plugin may read any field, and one that reads a field left out finds it missing. See the README's \"What installs again\".",
+        ),
+        "manifest_fields": attr.string_list(
+            doc = "With `project_manifests`, further fields of the workspaces' `package.json` files to keep, for the project's Yarn plugins that read them. A `package.json` in `plugin_inputs` is staged whole instead.",
         ),
         "sources": attr.label(
             doc = """A target whose files are the project's own files, typically a `filegroup` globbing the project.

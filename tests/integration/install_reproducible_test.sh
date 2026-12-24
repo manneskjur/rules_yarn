@@ -206,6 +206,10 @@ second=$(processes "$work/cached2.log")
 second_candidate=$(candidate_of "$work/c2")
 [ -n "$first_candidate" ] && [ "$second_candidate" = "$first_candidate" ] && [ "$(candidates "$hash_dir")" = "$kept" ]
 record $? "Fresh output base at another path: the install repository is the cached one (a link into the contents cache), and the cache gained no candidate"
+# The repository whose fetch starts Yarn to find the workspaces.
+one=$(readlink "$work/c1/external/${npm_repo}___project")
+[ -n "$one" ] && [ "$(readlink "$work/c2/external/${npm_repo}___project")" = "$one" ]
+record $? "... and so is the project repository"
 echo "$first" | grep -qvE '^([0-9]+ (internal|disk cache hit)(, )?)*$' \
   && echo "$second" | grep -qE 'disk cache hit' \
   && echo "$second" | grep -qE '^([0-9]+ (internal|disk cache hit)(, )?)+$'

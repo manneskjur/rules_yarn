@@ -20,7 +20,7 @@
 //   over a configuration of Yarn's defaults rooted there, which expands each
 //   manifest's `workspaces`, nested workspaces' included), with each
 //   workspace's patterns, from which the repository rule decides what to
-//   watch.
+//   watch, and its scripts' names.
 // - `yarn rules-yarn-plan --input <file> --output <file>`: before any
 //   install, reads the project as Yarn reads it (`Project.find`, which parses
 //   the lockfile and nothing else: no cache, no install state, no network),
@@ -82,7 +82,7 @@
 //   `rulesYarnLayoutPath`, writes there what the install laid out — every
 //   installed package's locator and location as the linker that installed it
 //   reports them (`Linker.findPackageLocation`), its executables as Yarn
-//   reads them (`Package.bin`), each workspace's scripts, and the dependency
+//   reads them (`Package.bin`), the project's workspaces, and the dependency
 //   links the pnpm linker wrote, read from disk, which is the tree Node.js
 //   resolves through, each held to the link Yarn's model of the project
 //   gives it unless the configuration sets `rulesYarnVerifyLinks` to false,
@@ -326,12 +326,12 @@ module.exports = {
       try {
         ({project} = await Project.find(configuration, context.cwd));
       } catch (e) {
-        // Rarely reached: before the plan step, or the pin target, can run,
-        // the install's fetch has run the workspaces step (below), whose
-        // Project.find reads the same manifests and lockfile and fails the
-        // fetch on whatever Yarn cannot read in them. Left for a project
-        // that Yarn reads under its defaults but not under the install's
-        // configuration.
+        // A lockfile broken since the workspaces were found. The project
+        // repository's workspaces step (below) reads the lockfile only
+        // because Project.find does, and no workspace depends on what it
+        // holds, so that repository does not watch it: a changed one would
+        // find the same workspaces. The install watches it, and fails here.
+        // What Yarn cannot read in a manifest has failed that step before.
         return {errors: [`Yarn cannot read the project: ${e.message}`]};
       }
       if (project.lockfileLastVersion === -1) return {errors: ["yarn.lock is a Yarn 1 lockfile; only lockfiles written by Yarn 2 or later can be installed"]};
@@ -1027,18 +1027,12 @@ module.exports = {
       }
       if (wrong.length > 0) throw new Error(`the installed tree is not the one Yarn laid out:\n${wrong.join("\n")}`);
 
-      // Each workspace's script names as Yarn read its manifest.
-      const scripts = Object.fromEntries(
-        project.workspaces
-          .map((workspace) => [relative(npath.fromPortablePath(workspace.cwd)), [...workspace.manifest.scripts.keys()].sort()])
-          .sort(byText),
-      );
       return {
         architecture: nodeUtils.getArchitecture(),
         architectures: configuration.getSupportedArchitectures(),
         packages,
         links,
-        scripts,
+        workspaces: project.workspaces.map((workspace) => relative(npath.fromPortablePath(workspace.cwd))).sort(),
         ...(lockfiles === null ? {} : {reached: writeRuns(project, npath.fromPortablePath(lockfiles), accessible, (pkg) => relative(locationOf(pkg)))}),
         ...(configuration.get("rulesYarnArchives") ? {
           declared: declaredArchitectures(configuration).map((a) => a.name),

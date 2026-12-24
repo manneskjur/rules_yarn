@@ -93,6 +93,7 @@ const path = require("node:path");
 
 const {OUTPUT_VERSION, credentialsIn, redacted, redactMessage} = require("./plugin.cjs");
 const driver = require("./driver.js");
+const {projected} = require("./project.js");
 
 function fail(message) {
   console.error(`pin: ${message}`);
@@ -387,9 +388,15 @@ function tarballCredentials(packages, secrets) {
 // Stages the project into `staged` exactly as the install stages it: each
 // file of `config.stage`, which the pin repository wrote from the install's
 // own code (stage.bzl), from its path relative to `workspace` to its path in
-// the project.
+// the project, a package.json the install projects with only the fields it
+// reads (project.js). Written, not copied: a copy has the checkout's mode,
+// and a read-only one could not be staged again for `plugin_inputs`.
 function stageProject(config, workspace, staged) {
-  for (const [from, to] of config.stage) stage(path.join(workspace, from), path.join(staged, to));
+  for (const [from, to, manifest] of config.stage) {
+    const [source, target] = [path.join(workspace, from), path.join(staged, to)];
+    fs.mkdirSync(path.dirname(target), {recursive: true});
+    fs.writeFileSync(target, manifest ? projected(fs.readFileSync(source, "utf8"), config.manifestFields) : fs.readFileSync(source));
+  }
 }
 
 const isHttp = (spec) => /^https?:/.test(spec);

@@ -117,11 +117,11 @@ sh_library(
 #   exclusive  a nested Bazel is heavy, so each runs alone;
 #   manual     `//...` leaves them out; integration_tests runs them;
 #   requires-network  the nested Bazel fetches modules and Node.js.
-# hoisted_test, install_targets_test, production_archive_test, production_test,
-# run_inputs_test and run_scripts_test are also no-sandbox: their cases run
-# actions in the nested Bazel's own sandbox, and on macOS a sandbox does not
-# nest. Inside the outer darwin-sandbox the nested Bazel registers no
-# darwin-sandbox strategy (CI run 44596357423).
+# hoisted_test, install_projection_test, install_targets_test,
+# production_archive_test, production_test, run_inputs_test and run_scripts_test
+# are also no-sandbox: their cases run actions in the nested Bazel's own
+# sandbox, and on macOS a sandbox does not nest: inside the outer darwin-sandbox
+# the nested Bazel registers no such strategy (CI run 44596357423).
 [
     sh_test(
         name = name,
@@ -146,6 +146,7 @@ sh_library(
             "requires-network",
         ] + (["no-sandbox"] if name in [
             "hoisted_test",
+            "install_projection_test",
             "install_targets_test",
             "production_archive_test",
             "production_test",
@@ -166,6 +167,7 @@ sh_library(
         "install_host_test",
         "install_pin_file_test",
         "install_plugins_test",
+        "install_projection_test",
         "install_refusals_test",
         "install_reproducible_test",
         "install_tarballs_test",
@@ -181,8 +183,9 @@ sh_library(
 
 # Tests again under Bazel 8.3.0, the oldest version the module supports:
 # install_reproducible_test, since 8.3.0's repository contents cache keys
-# neither the host's system nor its CPU, install_discovery_test, since what
-# fetches again rests on Bazel's watching of files and directory listings,
+# neither the host's system nor its CPU, install_discovery_test and
+# install_projection_test, since what fetches again rests on Bazel's watching of
+# files and directory listings,
 # install_builds_test, since where node-gyp runs rests on how Bazel ranks
 # platforms by their optional toolchains, which it does not document, so this one
 # stays whatever the other version is,
@@ -212,6 +215,7 @@ sh_library(
             "manual",
             "requires-network",
         ] + (["no-sandbox"] if name in [
+            "install_projection",
             "production_archive",
             "run_inputs",
         ] else []),
@@ -223,6 +227,7 @@ sh_library(
     for name in [
         "install_builds",
         "install_discovery",
+        "install_projection",
         "install_reproducible",
         "production_archive",
         "run_inputs",
@@ -281,6 +286,8 @@ test_suite(
         ":install_host_test",
         ":install_pin_file_test",
         ":install_plugins_test",
+        ":install_projection_bazel_8_test",
+        ":install_projection_test",
         ":install_refusals_test",
         ":install_reproducible_bazel_8_test",
         ":install_reproducible_test",
