@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts â
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-24T18:36:31.060Z
+    at: 2026-12-24T21:06:26.053Z
 sources:
   - id: openwiki-source-6baa3bd517a8e6434ec03836
     resource: repo://e2e/install/BUILD.bazel
@@ -141,7 +141,7 @@ sources:
     resource: repo://yarn/private/native/native.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-24T15:55:46.294Z" }
+generated: { by: "claude-code", at: "2026-12-24T21:06:26.053Z" }
 ---
 
 # Installing a project's dependencies
@@ -872,7 +872,9 @@ that reaches such a package, and whatever depends on it. The generated
 dependency's, a scope's, a workspace's and `:node_modules`. The tree itself is an
 internal target without one, so the parts that reach no native package still
 build. A workspace's target also holds what the root depends on, so a native
-package of the root's has every workspace skipped. Production closures and the
+package of the root's has every workspace skipped. The target platform decides, so
+a build started on macOS that names no other `--platforms` skips them too, even
+with Linux executors. Production closures and the
 hoisted layout need no mark, because the install refuses such a package there.
 
 For this the action's exec group takes the platform, C/C++ and Python
