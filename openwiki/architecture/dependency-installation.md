@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts â
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T21:29:07.771Z
+    at: 2026-12-24T07:20:51.743Z
 sources:
   - id: openwiki-source-6baa3bd517a8e6434ec03836
     resource: repo://e2e/install/BUILD.bazel
@@ -45,6 +45,8 @@ sources:
     resource: repo://tests/install/production_test.js
   - id: openwiki-source-eaed2efce41053a555a6b9ea
     resource: repo://tests/install/project_plugins_test.js
+  - id: openwiki-source-98c4bda972869144ad90424d
+    resource: repo://tests/install/refused_dependencies_test.bzl
   - id: openwiki-source-de9ac9bca103f5df1400a559
     resource: repo://tests/install/watched_test.js
   - id: openwiki-source-53b66d1561a1f14e64157673
@@ -133,7 +135,7 @@ sources:
     resource: repo://yarn/private/native/native.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-23T21:29:07.771Z" }
+generated: { by: "claude-code", at: "2026-12-24T07:20:51.743Z" }
 ---
 
 # Installing a project's dependencies
@@ -709,8 +711,23 @@ to name `os`, `cpu` and `libc`, and refuses a `node-modules` linker setting in
 
 The operating system and CPU come from the target platform; `libc` must be
 named for Linux, because no `@platforms` constraint says it, and is refused
-elsewhere. The action takes the cache files for that platform and those Yarn
-reads whatever the platform. It asks to be kept from the network. It runs no
+elsewhere. The action takes the cache files that the archive's workspaces need
+on that platform, those of development dependencies only with
+`production = False`, and those Yarn reads whatever the platform. The install's
+plugin reports which package needs which file, from the project as Yarn
+resolved it, and which dependencies are optional.
+
+A package of another platform is taken when a workspace the archive keeps
+reaches it by no optional dependency. The install may have seen it as optional
+everywhere, because a development dependency hid the required one. Where
+`manifests` replaces a manifest, the dependencies of its workspace count as not
+optional, because the replacement may leave out the entry that made them so. An
+archive may so take a file Yarn does not read, which costs a transfer; a missing
+one would fail the build.
+
+The action copies the files into its temporary directory first,
+because Yarn opens a file of its cache two or three times and a remote worker
+may fetch it each time. It asks to be kept from the network. It runs no
 install script, a workspace's own included: it edits the manifests of its copy
 as a closure's focus does. It lays the dependencies out in its temporary
 directory, where a remote worker's limit on an action's files may still apply,
@@ -727,6 +744,13 @@ projects the given file first, so an edit of any other field makes no archive
 again. Where the install reads the workspace's `package.json` whole, the given
 file is used whole, and a difference in any field but a dependency left out
 fails the build.
+
+A development dependency hides a dependency of the same name from the install.
+If Yarn or the install refuses the hidden one, the install succeeds and records
+why. An archive whose workspaces need it fails when Bazel analyses it, with the
+reason, unless `manifests` replaces a manifest that may leave it out. Any other
+error a plugin throws for it fails the install, as does a package that should
+have a file in Yarn's cache and has none.
 
 A closure suits a rule that places each package itself, such as one image
 layer per package. An archive is one file, rewritten whole when a dependency

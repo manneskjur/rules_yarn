@@ -30,14 +30,32 @@ consumer_setup "$@"
 # to run, and a native binary for each platform in an optional dependency, one
 # of them patched. It depends on `tool-darwin-x64`, which is for macOS alone, too,
 # and not as optional, so Yarn fetches it for every platform. The root has a postinstall of its own, whose file is no input.
+# `@fx/other` is a development dependency of `app`, `cyc-a` and `cyc-b`, which
+# depend on each other, are of workspace `other` alone, and `app` has one `right`
+# as a dependency and another as a development one, which is the one Yarn takes
+# unless it leaves those out. `packageExtensions` gives `app` and `other` a
+# dependency each, which are otherwise development ones of `lib`; Yarn adds
+# `other`'s for an archive of `app` too. `resolutions` sends `app`'s dependency on
+# the workspace `moved` to `left`, and Yarn's focus of `app` keeps `moved` all the
+# same, with its dependency on `nm-shipper`. A development dependency of `other`
+# hides one whose range no catalog gives, which Yarn never looks up. One of
+# `app`'s hides `tool-linux-arm64`, which every other dependent has as an
+# optional one: the install takes it for Linux on arm64 alone, and Yarn's focus
+# of `app` for every platform. `lib` hides it too, and `other` has `lib` as an
+# optional dependency; Yarn visits `lib` first, so takes the tool as required.
+# `other` has `tool-darwin-arm64` as both an optional and a development dependency,
+# and `prebuilt-linux-arm64` as an optional one that `packageExtensions` gives it too.
 p="$ws/proj"
-mkdir -p "$p/packages/app" "$p/packages/lib" || die "creating the project failed"
+mkdir -p "$p/packages/app" "$p/packages/lib" "$p/packages/other" "$p/packages/moved" || die "creating the project failed"
 cp "$ws/.yarnrc.yml" "$p/.yarnrc.yml" || die "copying .yarnrc.yml failed"
 : >"$p/yarn.lock"
 printf '{"version": 1, "packages": {}}\n' >"$p/pins.json"
-printf '{\n  "name": "scenario",\n  "private": true,\n  "packageManager": "yarn@4.18.0",\n  "workspaces": ["packages/*"],\n  "dependenciesMeta": {"prebuilt": {"built": true}},\n  "resolutions": {"prebuilt-darwin-arm64": "patch:prebuilt-darwin-arm64@npm%%3A1.0.0#./patched.patch"},\n  "scripts": {"postinstall": "node setup.js"}\n}\n' >"$p/package.json"
-printf '{"name": "app", "version": "1.0.0", "dependencies": {"left": "1.0.0", "lib": "workspace:^", "prebuilt": "1.0.0", "tool-darwin-x64": "1.0.0"}}\n' >"$p/packages/app/package.json"
-printf '{"name": "lib", "version": "1.0.0"}\n' >"$p/packages/lib/package.json"
+printf '{\n  "name": "scenario",\n  "private": true,\n  "packageManager": "yarn@4.18.0",\n  "workspaces": ["packages/*"],\n  "dependenciesMeta": {"prebuilt": {"built": true}},\n  "resolutions": {"moved": "npm:left@1.0.0", "prebuilt-darwin-arm64": "patch:prebuilt-darwin-arm64@npm%%3A1.0.0#./patched.patch"},\n  "scripts": {"postinstall": "node setup.js"}\n}\n' >"$p/package.json"
+printf '{"name": "app", "version": "1.0.0", "dependencies": {"hidden-tool": "npm:tool-linux-arm64@1.0.0", "left": "1.0.0", "lib": "workspace:^", "moved": "workspace:^", "prebuilt": "1.0.0", "right": "2.0.0", "tool-darwin-x64": "1.0.0"}, "devDependencies": {"@fx/other": "1.0.0", "hidden-tool": "npm:left@1.0.0", "right": "1.0.0"}}\n' >"$p/packages/app/package.json"
+printf '{"name": "other", "version": "1.0.0", "dependencies": {"cyc-a": "1.0.0", "right": "2.0.0", "tagged": "catalog:"}, "optionalDependencies": {"hidden-tool": "npm:tool-linux-arm64@1.0.0", "lib": "workspace:^", "prebuilt-linux-arm64": "1.0.0", "tool-darwin-arm64": "1.0.0"}, "devDependencies": {"tagged": "1.0.0", "tool-darwin-arm64": "1.0.0"}}\n' >"$p/packages/other/package.json"
+printf '\npackageExtensions:\n  "app@*":\n    dependencies:\n      tagged: "1.0.0"\n  "other@*":\n    dependencies:\n      "@fx/scoped": "1.0.0"\n      prebuilt-linux-arm64: "1.0.0"\n' >>"$p/.yarnrc.yml"
+printf '{"name": "lib", "version": "1.0.0", "dependencies": {"hidden-tool": "npm:tool-linux-arm64@1.0.0"}, "devDependencies": {"@fx/scoped": "1.0.0", "hidden-tool": "npm:left@1.0.0", "tagged": "1.0.0"}}\n' >"$p/packages/lib/package.json"
+printf '{"name": "moved", "version": "1.0.0", "dependencies": {"nm-shipper": "1.0.0"}}\n' >"$p/packages/moved/package.json"
 printf 'module.exports = "lib";\n' >"$p/packages/lib/index.js"
 printf 'diff --git a/patched.txt b/patched.txt\nnew file mode 100644\n--- /dev/null\n+++ b/patched.txt\n@@ -0,0 +1 @@\n+patched\n' >"$p/patched.patch"
 printf 'exports_files(glob(["**/package.json"]) + ["patched.patch", ".yarnrc.yml", "pins.json", "yarn.lock"])\n' >"$p/BUILD.bazel"
@@ -117,6 +135,39 @@ load(":defs.bzl", "for_platform")
     ("musl", "musl"),
 ]]
 
+[yarn_production_archive(
+    name = name,
+    install = "@npm//:production_inputs",
+    libc = "glibc",
+    production = False,
+    tags = ["manual"],
+    workspaces = workspaces,
+    yarn = "@yarn",
+) for name, workspaces in [
+    ("development", ["app"]),
+    ("every", []),
+]]
+
+# `other`, which has the dependency on `tagged` that no catalog gives; with a
+# manifest that leaves it out; and with its development dependencies and a
+# manifest that leaves the optional ones out. And `app`, with that manifest for
+# `other`, which it does not keep.
+[yarn_production_archive(
+    name = name,
+    install = "@npm//:production_inputs",
+    libc = "glibc",
+    manifests = manifests,
+    production = production,
+    tags = ["manual"],
+    workspaces = workspaces,
+    yarn = "@yarn",
+) for name, workspaces, manifests, production in [
+    ("refused", ["other"], {}, True),
+    ("left_out", ["other"], {"other.json": "packages/other/package.json"}, True),
+    ("not_optional", ["other"], {"not_optional.json": "packages/other/package.json"}, False),
+    ("not_kept", ["app"], {"not_optional.json": "packages/other/package.json"}, True),
+]]
+
 [for_platform(name = "app_" + platform, archive = ":app", platform = ":" + platform, tags = ["manual"]) for platform in [
     "linux_x64", "linux_arm64", "darwin_arm64", "linux_riscv32", "aix_ppc64", "android_arm", "freebsd_x64", "linux_i386", "linux_arm",
     "linux_armv6", "linux_loong64", "linux_riscv64", "linux_s390x", "linux_x86_32", "openbsd_x64", "win32_arm64",
@@ -126,6 +177,12 @@ load(":defs.bzl", "for_platform")
     ("bad_unnamed", ":unnamed", ":linux_x64"),
     ("bad_glibc", ":glibc", ":darwin_arm64"),
     ("bad_musl", ":musl", ":linux_x64"),
+    ("development_linux_x64", ":development", ":linux_x64"),
+    ("every_linux_x64", ":every", ":linux_x64"),
+    ("refused_linux_x64", ":refused", ":linux_x64"),
+    ("left_out_linux_x64", ":left_out", ":linux_x64"),
+    ("not_optional_linux_x64", ":not_optional", ":linux_x64"),
+    ("not_kept_linux_x64", ":not_kept", ":linux_x64"),
 ]]
 BUILD
 last_log="$work/lock.log"
@@ -167,10 +224,36 @@ for (const action of graph.actions) {
 JS
 "$node" "$work/actions.js" "$work/aquery.json" | sort >"$work/build.log" 2>&1
 { for zips in '"prebuilt-darwin-arm64-npm","prebuilt-darwin-arm64-patch","prebuilt-npm"' '"prebuilt-darwin-arm64-npm","prebuilt-linux-arm64-npm","prebuilt-npm"' '"prebuilt-darwin-arm64-npm","prebuilt-linux-x64-npm","prebuilt-npm"'; do
-  printf '{"zips":["left-npm",%s,"tool-darwin-x64-npm"],"sources":[],"requirements":["block-network","supports-path-mapping"]}\n' "$zips"
+  printf '{"zips":["fx-scoped-npm","left-npm","nm-shipper-npm",%s,"right-npm","tagged-npm","tool-darwin-x64-npm","tool-linux-arm64-npm"],"sources":[],"requirements":["block-network","supports-path-mapping"]}\n' "$zips"
 done; } | diff - "$work/build.log" >"$work/diff.log" 2>&1
 status=$?; [ "$status" = 0 ] || cat "$work/diff.log" >>"$work/build.log"
-record "$status" "An archive's action: it takes the cache files of its platform, and of others those Yarn reads all the same, the original of a patched package and one that is not optional; no source; and is kept from the network"
+record "$status" "An archive's action: it takes the cache files of its platform, and of others those Yarn reads all the same, the original of a patched package and one that is not optional; no source; no other workspace's packages but one Yarn adds to it whatever the archive is of, nor a development dependency's; and is kept from the network"
+
+# zips_of <target>: the packages of the cache files its archive's action takes.
+zips_of() {
+  b aquery --output=jsonproto "mnemonic(\"Yarn(Production|Development)Archive\", deps($1))" >"$work/aquery.json" 2>"$work/build.log" || { cat "$work/build.log"; return 1; }
+  "$node" "$work/actions.js" "$work/aquery.json" | "$node" -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).zips.join(" ")'
+}
+app="fx-other-npm fx-scoped-npm left-npm nm-shipper-npm prebuilt-darwin-arm64-npm prebuilt-linux-x64-npm prebuilt-npm right-npm right-npm tagged-npm tool-darwin-x64-npm tool-linux-arm64-npm"
+b build //archives:development_linux_x64 //archives:every_linux_x64 >"$work/build.log" 2>&1 \
+  && [ "$(zips_of //archives:development_linux_x64)" = "$app" ] \
+  && [ "$(zips_of //archives:every_linux_x64)" = "cyc-a-npm cyc-b-npm $app" ] \
+  && tar -tf "$bazel_bin/archives/development_linux_x64.tar.gz" | grep -q 'node_modules/@fx/other/index\.js$' \
+  && tar -tf "$bazel_bin/archives/every_linux_x64.tar.gz" | grep -q 'node_modules/cyc-b/'
+record $? "Development dependencies, and every workspace: each archive takes the cache files of the workspaces it is of, and their development dependencies only when it holds them"
+
+: >"$work/build.log"
+! b build --nobuild //archives:refused_linux_x64 >"$work/build.log" 2>&1 \
+  && log_has "//archives:refused: the archive needs tagged@catalog:, a dependency in packages/other/package.json, which the install could not prepare: tagged@catalog:: default catalog not found or empty"
+record $? "A dependency Yarn refuses, which a development one hides from the install: an archive that needs it fails when Bazel analyses it, naming it and Yarn's reason"
+"$node" -e 'const m = JSON.parse(fs.readFileSync(process.argv[1])); delete m.dependencies.tagged; fs.writeFileSync(process.argv[2], JSON.stringify(m))' "$p/packages/other/package.json" "$ws/archives/other.json"
+b build //archives:left_out_linux_x64 >"$work/build.log" 2>&1 && tar -tf "$bazel_bin/archives/left_out_linux_x64.tar.gz" | grep -q 'node_modules/cyc-a/'
+record $? "... and one whose \`manifests\` leave it out builds"
+"$node" -e 'const m = JSON.parse(fs.readFileSync(process.argv[1])); delete m.optionalDependencies; fs.writeFileSync(process.argv[2], JSON.stringify(m))' "$p/packages/other/package.json" "$ws/archives/not_optional.json"
+b build //archives:not_optional_linux_x64 >"$work/build.log" 2>&1
+record $? "\`manifests\` that leave out the optional entry of a package for another platform, which a development dependency has too: the archive builds"
+b build //archives:not_kept_linux_x64 >"$work/build.log" 2>&1
+record $? "... and which \`packageExtensions\` gives too, in a workspace the archive does not keep: the archive builds"
 
 echo 'module.exports = "changed";' >"$p/packages/lib/index.js"
 b build "${archives[@]}" >"$work/build.log" 2>&1 && ! ran

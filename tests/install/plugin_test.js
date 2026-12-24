@@ -355,6 +355,100 @@ test("the hook reports the platforms of each package only some have for an insta
   assert.ok(tools.filter(([name]) => name !== `tool-${os_}-${cpu}`).every(([, platforms]) => platforms.length === 0), JSON.stringify(tools));
 });
 
+// A project whose workspace `w` has a development dependency on `right` that
+// hides one of the range `hidden`, locked, and an install of it that archives
+// are made of, with `plugin` listed before rules_yarn's and settings of its
+// `own`. Workspace `x` has the same dependencies. `field` is the manifest's that
+// holds the hidden one, and `name` what both are called, if not `right`.
+function installHiding(hidden, plugin = null, own = {}, field = "dependencies", name = "right") {
+  const {dir, root} = registryProject();
+  const manifest = path.join(root, "packages/w/package.json");
+  const both = {version: "1.0.0", dependencies: {left: "1.0.0"}, devDependencies: {[name]: "npm:right@1.0.0", tagged: "1.0.0"}};
+  both[field] = {...both[field], [name]: hidden};
+  fs.writeFileSync(manifest, JSON.stringify({name: "w", ...both}));
+  fs.mkdirSync(path.join(root, "packages/x"));
+  fs.writeFileSync(path.join(root, "packages/x/package.json"), JSON.stringify({name: "x", ...both}));
+  yarn(dir, registrySettings(null), ["install"], {YARN_ENABLE_IMMUTABLE_INSTALLS: "false", YARN_NODE_LINKER: "pnpm"});
+  fs.rmSync(path.join(root, "node_modules"), {recursive: true, force: true});
+  const file = path.join(dir, "layout.json");
+  const plugins = [PLUGIN];
+  if (plugin !== null) {
+    plugins.unshift(path.join(dir, "first.cjs"));
+    fs.writeFileSync(plugins[0], `module.exports = {name: "first", factory: (require) => ({hooks: {${plugin}}})};`);
+  }
+  const result = installFrom(dir, {...registrySettings(file, plugins), rulesYarnArchives: true, ...own}, true);
+  return {result, output: result.stdout + result.stderr, file};
+}
+
+for (const [range, why] of [
+  ["catalog:", /default catalog not found or empty/],
+  // Yarn throws a plain error for these.
+  ["corp:x", /isn't supported by any available resolver/],
+  ["patch:right", /Patch locators must explicitly define their source/],
+  ["patch:right@50%#./a.patch", /URI malformed/],
+]) test(`a dependency on \`${range}\` that a development one hides, which Yarn refuses, is reported with Yarn's reason, and the install succeeds`, () => {
+  const {result, output, file} = installHiding(range);
+  assert.equal(result.status, 0, output);
+  const {packages, workspaces} = pluginOutput(file, "layout", "").graph;
+  const w = packages[workspaces.w];
+  assert.equal(w.manifest, "packages/w/package.json");
+  assert.deepEqual(w.refused.map(({dependency}) => dependency), [`right@${range}`]);
+  assert.match(w.refused[0].why, why);
+  // The others are followed all the same.
+  assert.ok(w.dependencies.some((position) => /^left-npm-/.test(packages[position].file)));
+});
+
+test("the dependencies a package has as optional ones are told apart, and none refused for its platform", () => {
+  for (const field of ["dependencies", "optionalDependencies"]) {
+    const {result, output, file} = installHiding("1.0.0", null, {}, field, "tool-darwin-arm64");
+    assert.equal(result.status, 0, output);
+    const {packages, workspaces} = pluginOutput(file, "layout", "").graph;
+    const w = packages[workspaces.w];
+    assert.deepEqual(w.refused, []);
+    assert.equal(w.dependencies.length, 2);
+    assert.deepEqual(w.optional.length, field === "optionalDependencies" ? 1 : 0);
+    // No declared platform's, so the install keeps no file of it.
+    for (const position of w.optional) assert.equal(packages[position].file, null);
+  }
+});
+
+test("what is refused of the dependencies `packageExtensions` gives is told from what the manifest asks for", () => {
+  const {result, output, file} = installHiding("catalog:", null, {packageExtensions: {"w@*": {dependencies: {tagged: "catalog:"}}}});
+  assert.equal(result.status, 0, output);
+  const {packages, workspaces} = pluginOutput(file, "layout", "").graph;
+  const said = (refused) => refused.map(({dependency, extension}) => [dependency, extension]);
+  assert.deepEqual(said(packages[workspaces.w].refused), [["right@catalog:", false], ["tagged@catalog:", true]]);
+  assert.deepEqual(said(packages[workspaces.w].refusedEmpty), [["tagged@catalog:", true]]);
+});
+
+test("a plugin that fails, and does not refuse, on such a dependency fails the install with its own error", () => {
+  const {result, output} = installHiding("crash:1", `async reduceDependency(d) { if (d.range === "crash:1") return d.no.such; return d; }`);
+  assert.notEqual(result.status, 0, output);
+  assert.match(output, /Cannot read properties of undefined \(reading 'such'\)/);
+});
+
+test("a request refused for such a dependency is a refusal for each workspace, though a plugin makes it once and throws an error of its own", () => {
+  const work = fs.mkdtempSync(path.join(process.env.TEST_TMPDIR || os.tmpdir(), "requests-"));
+  const requests = path.join(work, "requests.json"), refused = path.join(work, "refused");
+  fs.writeFileSync(requests, JSON.stringify({loopback: registryUrl(), served: {}, refused, used: path.join(work, "used")}));
+  const {result, output, file} = installHiding("release:1", `async reduceDependency(d, project) {
+    if (d.range !== "release:1") return d;
+    const {httpUtils} = require("@yarnpkg/core");
+    globalThis.release ??= httpUtils.get("https://data.example/release", {configuration: project.configuration}).catch((e) => { throw new Error("no release: " + e.message); });
+    return await globalThis.release;
+  }`, {rulesYarnRequests: requests});
+  assert.equal(result.status, 0, output);
+  assert.ok(!fs.existsSync(refused), "the install was told of a refused request");
+  const {packages, workspaces} = pluginOutput(file, "layout", "").graph;
+  for (const name of ["w", "x"]) assert.match(packages[workspaces[name]].refused[0].why, /^no release: rules_yarn refused the request to https:\/\/data\.example\/release/);
+});
+
+test("a package whose cache file is missing fails the install, naming it", () => {
+  const {result, output} = installHiding("1.0.0", `async afterAllInstalled(project, {cache}) { const fs = require("node:fs"); for (const f of fs.readdirSync(cache.cwd)) if (f.startsWith("left-npm-")) fs.rmSync(cache.cwd + "/" + f); }`);
+  assert.notEqual(result.status, 0, output);
+  assert.match(output, /left@npm:1\.0\.0 has no file in Yarn's cache/);
+});
+
 // A plugin listed before rules_yarn's, whose hook changes the tree after Yarn
 // linked it and before rules_yarn's hook reads it.
 function tamper(dir, action) {
