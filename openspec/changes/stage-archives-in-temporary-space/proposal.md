@@ -15,7 +15,24 @@ The same consumer compared an archive of 50,162 entries built before and after t
 
 ## Not in this change: an archive written without laying the files out
 
-Yarn's linker writes every file of every package to disk, bsdtar reads each back, and they are deleted. The files are already in the cache archives the action takes. Yarn could lay out stand-ins that hold each package's `package.json` and commands alone, and the driver write the archive straight from the cache archives, by the locations Yarn records. That needs a reader of those archives and a proof that the entries are Yarn's own, so it is a change to plan by itself.
+Yarn's linker writes every file of every package to disk, bsdtar reads each back, and they are deleted. The files are already in the cache archives the action takes, so the driver could write the archive straight from those, by the locations Yarn gives. This was measured on 2026-12-24, and is not planned until what the action reads is dealt with.
+
+The archive measured is a consumer's, of 213,748 entries, with that consumer's inputs and the driver of `ac5d650`. It ran in a Linux x86-64 container, emulated on an Apple silicon Mac, held to 2 CPUs and 6 GiB as that consumer's worker holds the action, with the temporary directory on ext4. One run:
+
+| Phase | Time |
+| --- | --- |
+| Yarn resolves and fetches | 2 s |
+| Yarn lays out and writes the files | 21 s |
+| The driver lists the tree | 2.5 s |
+| bsdtar reads the files, compresses and writes | 10.5 s |
+| The driver deletes the tree | 2.7 s |
+| The whole action | 39 s |
+
+- **Time it would save, estimated:** about 25 of the 39 s. What remains is a second `yarn workspaces focus` over the finished tree, 4.4 s, which stands for the layout without the writes, and the whole of bsdtar's phase.
+- **Bytes it would save:** 1.16 GB in 191,153 files and 22,386 directories, no longer written, read back and deleted. The 1.15 GB of cache archives the action reads and the 321 MB it writes stay the same.
+- **On the consumer's worker** the same archive executed for 509 s: 304 s waiting for its inputs, which the worker serves over FUSE, and 205 s otherwise, with 236 s of CPU time against 46 s here. Its processor is a slower one. If each phase is slower there by the same factor, this would save about 130 of the 205 s. It would not by itself shorten the wait: Yarn read nearly every cache archive it used three times over, and only the last of those would change. `read-cache-archives-once` has each read once.
+- **What it would cost:** Yarn's bundle does not export the function that computes the layout, so the ruleset would have a layout of its own, or intercept Yarn's writes, and would have to prove either gives Yarn's entries.
+- **What it might also allow:** with no temporary tree, a worker's limit on files would not apply. Not tested.
 
 ## Impact
 

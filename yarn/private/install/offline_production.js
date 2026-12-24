@@ -114,7 +114,12 @@ function prepare({output, yarn, tar, plugin, settings, os, cpu, libc, production
   try {
     const project = path.join(work, "project");
     for (const directory of ["project", "cache", "home", "global", "tmp"]) fs.mkdirSync(path.join(work, directory), {recursive: true});
-    for (const file of cache) fs.symlinkSync(path.resolve(file), path.join(work, "cache", path.basename(file)));
+    // Copies, not links: Yarn opens a file of its cache two or three times and
+    // reads the whole of it each time, for its checksum if yarn.lock has one
+    // (`Cache.fetchPackageFromCache`), for its package.json (the linker's
+    // `installPackage`) and for its files (the linker's `finalizeInstall`). A
+    // remote worker may fetch an input each time it is opened.
+    for (const file of cache) fs.copyFileSync(file, path.join(work, "cache", path.basename(file)));
     for (const [relative, source] of Object.entries(files)) {
       if (relative.split("/").some((part) => part === "" || part === "." || part === "..")) {
         throw new Error(`Invalid staged path: ${relative}`);

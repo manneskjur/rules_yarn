@@ -9,6 +9,7 @@ OfflineProductionInputsInfo = provider(
         "architectures": "The platforms the install has packages for, each `<os>-<cpu>`, with `-<libc>` where the install names one.",
         "cache": "Files of Yarn's cache.",
         "conditional": "Mapping from the name of a cache file only some platforms use to theirs, as in `architectures`.",
+        "graph": "Which files of `cache` each workspace's dependencies need, as the install's Yarn resolved them (plugin.cjs, `cacheGraph`).",
         "manifest_fields": "Fields of package.json kept besides those an install reads.",
         "manifests": "The project-relative path of each workspace's `package.json`.",
         "plugins": "Project-relative paths to the project's Yarn plugins.",
@@ -24,6 +25,7 @@ def _inputs_impl(ctx):
         architectures = ctx.attr.architectures,
         cache = ctx.files.cache,
         conditional = ctx.attr.conditional,
+        graph = json.decode(ctx.attr.graph),
         manifest_fields = ctx.attr.manifest_fields,
         manifests = ctx.attr.manifests,
         plugins = ctx.attr.plugins,
@@ -39,6 +41,7 @@ offline_production_inputs = rule(
         "architectures": attr.string_list(),
         "cache": attr.label_list(allow_files = True),
         "conditional": attr.string_list_dict(),
+        "graph": attr.string(mandatory = True),
         "manifest_fields": attr.string_list(),
         "manifests": attr.string_list(),
         "plugins": attr.string_list(),
@@ -58,6 +61,86 @@ def _target(ctx, constraints, what):
         what,
         ", ".join([str(constraint.label) for constraint in constraints]),
     ))
+
+def _reach(packages, start, following):
+    """The positions reached from some, as a dict.
+
+    Args:
+      packages: the graph's `packages`.
+      start: the positions to start from.
+      following: the function that gives a package's next positions.
+    """
+    seen = {}
+    level = start
+    for _ in range(len(packages) + 1):
+        next_level = []
+        for position in level:
+            if position in seen:
+                continue
+            seen[position] = True
+            next_level.extend(following(packages[position]))
+        if not next_level:
+            break
+        level = next_level
+    return seen
+
+def _named(graph, workspaces):
+    """The positions of an archive's workspaces."""
+    return [graph["workspaces"][w] for w in workspaces or graph["workspaces"] if w in graph["workspaces"]]
+
+def refused_dependencies(graph, workspaces, production, overridden):
+    """What an archive of some workspaces needs and the install could not prepare.
+
+    `yarn workspaces focus` keeps the named workspaces and those their manifests
+    ask for, and empties the others' manifests. A manifest that `manifests`
+    replaces may leave any dependency out, and only the action reads it: what it
+    alone may ask for is not reported here, and Yarn refuses it there.
+
+    Args:
+      graph: the inputs' `graph`.
+      workspaces: the workspaces' names; none stands for all of them.
+      production: whether the workspaces' development dependencies are left out.
+      overridden: the paths of the manifests the archive replaces.
+
+    Returns:
+      Pairs of a manifest's path and what was refused of its workspace.
+    """
+
+    def kept(package):
+        return package["kept"] + ([] if production else package["keptDevelopment"])
+
+    def surely_kept(package):
+        return [] if package["manifest"] in overridden else kept(package)
+
+    named = _named(graph, workspaces)
+    may_keep = _reach(graph["packages"], named, kept)
+    keeps = _reach(graph["packages"], named, surely_kept)
+    found = []
+    for position in graph["workspaces"].values():
+        package = graph["packages"][position]
+        if position not in may_keep:
+            found.extend([(package["manifest"], one) for one in package["refusedEmpty"]])
+        elif production and position in keeps and package["manifest"] not in overridden:
+            found.extend([(package["manifest"], one) for one in package["refused"]])
+    return found
+
+def _needed(graph, workspaces, production):
+    """The names of the cache files an archive of some workspaces needs.
+
+    Args:
+      graph: the inputs' `graph`.
+      workspaces: the workspaces' names; none stands for all of them, as it
+        does for the archive. One the project does not have is left for Yarn to
+        refuse.
+      production: whether the workspaces' development dependencies are left out.
+    """
+    packages = graph["packages"]
+    seen = _reach(
+        packages,
+        graph["always"] + _named(graph, workspaces),
+        lambda package: package["dependencies"] + ([] if production else package.get("development", [])),
+    )
+    return {packages[position]["file"]: True for position in seen}
 
 def _archive_impl(ctx):
     inputs = ctx.attr.install[OfflineProductionInputsInfo]
@@ -90,10 +173,19 @@ def _archive_impl(ctx):
             ctx.attr.install.label,
             ", ".join(inputs.architectures),
         ))
+    refused = refused_dependencies(inputs.graph, ctx.attr.workspaces, ctx.attr.production, manifests)
+    if refused:
+        fail("\n".join(["{}: the archive needs {}, a dependency {}, which the install could not prepare: {}".format(
+            ctx.label,
+            one["dependency"],
+            "`packageExtensions` gives the workspace of {}".format(manifest) if one["extension"] else "in {}".format(manifest),
+            one["why"],
+        ) for manifest, one in refused]))
+    needed = _needed(inputs.graph, ctx.attr.workspaces, ctx.attr.production)
     cache = [
         file
         for file in inputs.cache
-        if file.basename not in inputs.conditional or [name for name in inputs.conditional[file.basename] if name in for_platform]
+        if file.basename in needed and (file.basename not in inputs.conditional or [name for name in inputs.conditional[file.basename] if name in for_platform])
     ]
 
     toolchains = ctx.exec_groups["archive"].toolchains

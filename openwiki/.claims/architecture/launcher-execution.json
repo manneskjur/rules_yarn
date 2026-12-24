@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:d8d9205c2fd1e3b25b5b27671242ca51d71efdc74b7d1950abed3f1e389b8301",
+  "pageVersion": "sha256:e0e27af24dd929b776dda7c84a943db702a3491a28b148eef60e19783759005b",
   "claims": [
     {
       "id": "claim_dc8ca9a0db904b2abc728ee78830c9be",
@@ -421,7 +421,7 @@
       "statement": "yarn_declarations checks a dependency's declarations and the hand-written ones of srcs even under skipLibCheck, but those of a workspace no other depends on are never checked.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1353-L1363",
+          "resource": "repo://README.md#L1372-L1382",
           "version": "repo-lines-v1:sha256:6f99d745085bc0b627861c7a8a2c1437ae19ac98de9d64402d45a137b4367b21:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU1N2EzOWFjZDJlZjU2ZThmYjcyNTU1NWZjNGEyNTUzN2QyZGY2YWQ2ZmVhODcwNDlkNDY3MTI1MjU4MmU1NDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE0NDcwMzY3NWU1OGY1NTAzMDdjZjhkNmM4ZmQwZmI3N2QxN2UxMzE4YTY1YmY5YzU3MTI2MTYyYjE3NWNhNjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhiODI0NmI2M2M2Y2RkYmJmYmY4ZDcwYzI2MzAyZmY0YmUyZTIxMTEwZmRjZjc4OTc4M2MwMGU1N2NhMTc1MDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU0M2U1ZDdiMmM3ZmQ2YzBkYjcyOWQwZDAzNDI0ZjUwMTUwNDYzMDk0ZGZmYTliY2JiNmZiYTM5Njg5Mjc0M2MifQ"
         },
         {
@@ -497,7 +497,7 @@
       "statement": "Nothing refuses a script or tool that finds the workspaces itself; with reached_workspaces_only it can pass having checked less.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1237-L1293",
+          "resource": "repo://README.md#L1256-L1312",
           "version": "repo-lines-v1:sha256:d3d795207a4bf0d8b3c03ba9c268bc9ebb68d23856cc94d96fdcb598d7303934:eyJzZWxlY3RlZExpbmVDb3VudCI6NTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3ZjVhNzFlNjNjYmVkOWJhZjhmZDA4MDA1ZGI2OWEyNmIzNjAwODBmODU3Yzc2MTdjNzNiNWU2ZTI2ZDY1ZDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyOGIyNDZiMzU3YmEzYWU0Y2IyZmI2MWE1MzA5MWE0NDdjMTMxZWE5YjMxZTZlNmYyMTFmZjM5N2QwOTNkY2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg5YjI3YTUyZTQ2OTc1MDFkOWZkMGFkN2E5ZDU4OTM2ODY0YzBmZDNjNTdjNzI2ZmJiMDA2MGU2MDA5MWFlNzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM3ZjdkNjA4ZjA4OGY3MDJlNjgyMjk1M2IyOTY1YWFlMWU1M2YzZGRlMGQwNzE1MTUxZTIyZjBjZDFhYzJlNmIifQ"
         },
         {
@@ -511,11 +511,11 @@
       "statement": "A change to a workspace a run does not reach, or to a package only such workspaces depend on, does not execute a run of the reached workspaces alone again, but where Yarn renames a package's store directory or, for a test, on Bazel 8.3.0; a new version in a reached workspace does.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1302-L1306",
+          "resource": "repo://README.md#L1321-L1325",
           "version": "repo-lines-v1:sha256:99a6a0fadfb0da992ffb59535ab7ea2bfdb8353decc0d3b88828490125b0df54:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmU0NzhmNzdhODZmYTkxMTczYjQzZTlmNmQyNDI5ZWMzMTBiYmExOTcwZmU5OTQ1ZWVkYjM2OGJkNDViZmM0MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDRlMWE3MWY0YmE0NjJjY2Y1MjY0ZTA1NTg3MTliZjRlNTcxYmU3MTk2NGMzMDJmYjhiNDljYWJkYmY1NzhmYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWQ0N2FlZThmYWZhN2ExNzUzNjNjNTk3MTJiZDk5MDUyZDM5OTBmNTVhNzQyMDVjYzMzMGE1NTIxYzhmYTkwZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzNjMzA5YWI3ZGJiYjU4OWMxMTlkNGQ4Yjk2YmVlZjQyOTM2ZDg5MGZhODdmZDcyYWEzODk5MDk4NmRhYTM3ZCJ9"
         },
         {
-          "resource": "repo://README.md#L1307-L1310",
+          "resource": "repo://README.md#L1326-L1329",
           "version": "repo-lines-v1:sha256:c188b1c487c573653e7958fcf6d0a53b179fdaaf10f1a1c9e33a1d7c5f5332c1:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjhjZGRlYmViMmE1MjdiMTcxMjIwMGJhNzM5YjMwMmVmNGQ0NWU0OTc1NWZmMzQ5M2Q4NjUyMDIwYjExN2UxYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODk0MzkyNDg5OTNiODYxZTFiMjRhZTdhMWUxMzhlZTI3YzVjYjQxYTQzOWJjMGRiZjY4MWI4NjRjOTliY2FiNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDkyYmY5NzYzMWNjOTc1MTc0ZDdkMzFmNTU0MzQ5OTk4ODk2OWVkMmEzMzkxOTRlN2FkZGEwYzk1ZmU1YjgwMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGM1NjZlNjk5MzNjNTVhOGZkZGJiMjhkMjcwMmEzZDZjNDQ0YmE3OGI1NjU0NzUxZmM2ZmFmZjQ5ZjM3NjVjNiJ9"
         },
         {
@@ -529,7 +529,7 @@
       "statement": "The root's package.json and every other file of sources that belongs to the root is an input of every run, as are the .yarnrc.yml settings the install carries other than pnpmInstallConcurrency and taskPoolConcurrency.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1297-L1301",
+          "resource": "repo://README.md#L1316-L1320",
           "version": "repo-lines-v1:sha256:cc696d59842236379f7b8468bdd70bef4756856cfd9f039b620811ec02d18c5b:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGVmNDA4OWY3MTk3OGZiMDIyZGU4ODhhNzkwMWVkYzJmZmY2MTljNGE4ZDcxYTllNGU4NjQzNGU4ODY0NzEwYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2M0NDAyOTExNjQyOTZiNzE2MTUyODQ0NDYzN2Y0ODkzNDQzNzI4MjUxYzEzNGE3OWQwOTk1OTcxYzNmNjVhOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzdmN2Q2MDhmMDg4ZjcwMmU2ODIyOTUzYjI5NjVhYWUxZTUzZjNkZGUwZDA3MTUxNTFlMjJmMGNkMWFjMmU2YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmU3ZDU4MTNjMjdjZTJhYmY4MWQ0MTU0YjVkYzI3ZmJmMGJhYTUyZDMzODczYjBkNzZiMTViYmE1MjQxMGQ5YSJ9"
         }
       ]
@@ -539,11 +539,11 @@
       "statement": "Two known limits run scripts again needlessly: a package with peer dependencies that workspaces share can move to a directory named after another of them, and Bazel 8.3.0 runs every yarn_run_test again when any package's version changes.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1302-L1306",
+          "resource": "repo://README.md#L1321-L1325",
           "version": "repo-lines-v1:sha256:99a6a0fadfb0da992ffb59535ab7ea2bfdb8353decc0d3b88828490125b0df54:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmU0NzhmNzdhODZmYTkxMTczYjQzZTlmNmQyNDI5ZWMzMTBiYmExOTcwZmU5OTQ1ZWVkYjM2OGJkNDViZmM0MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDRlMWE3MWY0YmE0NjJjY2Y1MjY0ZTA1NTg3MTliZjRlNTcxYmU3MTk2NGMzMDJmYjhiNDljYWJkYmY1NzhmYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWQ0N2FlZThmYWZhN2ExNzUzNjNjNTk3MTJiZDk5MDUyZDM5OTBmNTVhNzQyMDVjYzMzMGE1NTIxYzhmYTkwZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzNjMzA5YWI3ZGJiYjU4OWMxMTlkNGQ4Yjk2YmVlZjQyOTM2ZDg5MGZhODdmZDcyYWEzODk5MDk4NmRhYTM3ZCJ9"
         },
         {
-          "resource": "repo://README.md#L1307-L1310",
+          "resource": "repo://README.md#L1326-L1329",
           "version": "repo-lines-v1:sha256:c188b1c487c573653e7958fcf6d0a53b179fdaaf10f1a1c9e33a1d7c5f5332c1:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjhjZGRlYmViMmE1MjdiMTcxMjIwMGJhNzM5YjMwMmVmNGQ0NWU0OTc1NWZmMzQ5M2Q4NjUyMDIwYjExN2UxYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODk0MzkyNDg5OTNiODYxZTFiMjRhZTdhMWUxMzhlZTI3YzVjYjQxYTQzOWJjMGRiZjY4MWI4NjRjOTliY2FiNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDkyYmY5NzYzMWNjOTc1MTc0ZDdkMzFmNTU0MzQ5OTk4ODk2OWVkMmEzMzkxOTRlN2FkZGEwYzk1ZmU1YjgwMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGM1NjZlNjk5MzNjNTVhOGZkZGJiMjhkMjcwMmEzZDZjNDQ0YmE3OGI1NjU0NzUxZmM2ZmFmZjQ5ZjM3NjVjNiJ9"
         },
         {
@@ -569,6 +569,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-23T21:32:52.126Z"
+    "at": "2026-12-24T05:34:34.164Z"
   }
 }

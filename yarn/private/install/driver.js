@@ -722,10 +722,10 @@ async function install(config) {
   for (const dir of ["home", "global", "cache", "tmp"]) fs.mkdirSync(path.join(work, dir), {recursive: true});
 
   const {server, port, refused} = await serve(config.tarballs, config.tarballPaths);
+  const loopback = `http://127.0.0.1:${port}`;
   const layoutFile = path.join(work, "layout.json");
   let installOutput = "";
   try {
-    const loopback = `http://127.0.0.1:${port}`;
     const rcName = rcFilename();
     const requests = servedRequests(work, loopback, config);
     // Settings for a run of Yarn in `dir` that installs: the install's own,
@@ -992,6 +992,7 @@ async function install(config) {
       manifests: [".", ...config.workspaces].map((workspace) => path.posix.join(workspace, "package.json")),
       architectures: installed.declared,
       conditional: installed.conditional,
+      graph: withoutHost(installed.graph, [[loopback, "<the install's registry>"], [work, "<install>"], ...(config.paths ?? [])]),
     });
   }
   fs.rmSync(work, {recursive: true, force: true});
@@ -1080,6 +1081,14 @@ function hoistedLayout(config, loaded, project, work, layout) {
       listing: hoistedListing(derived),
     },
   };
+}
+
+// The plugin's `cacheGraph` with nothing in it that differs from one fetch to
+// another: a reason may name the loopback registry's port or a path of the
+// install's. named: as withoutPaths takes it.
+function withoutHost(graph, named) {
+  const clean = (refused) => refused.map((one) => ({...one, why: withoutPaths(one.why, named)}));
+  return {...graph, packages: graph.packages.map((p) => (p.refused ? {...p, refused: clean(p.refused), refusedEmpty: clean(p.refusedEmpty)} : p))};
 }
 
 // An error message without the install's paths, which Yarn's output and some
