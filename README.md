@@ -664,7 +664,10 @@ Known limits:
   platform is the one the target is built for, which for a tool the build runs
   is the execution platform. `bazel test //...` leaves such a target out, and
   asking for it by name is an error that names the target it is incompatible
-  through. You need no `target_compatible_with` of your own. A workspace's
+  through. So a build started on macOS for remote Linux executors must say
+  `--platforms`: without it the target platform stays the macOS host, and
+  `//...` leaves these targets out without failing, and only the summary of
+  `bazel test` counts the tests among them as skipped. You need no `target_compatible_with` of your own. A workspace's
   target holds what the root depends on too, so a native package among the
   root's dependencies has every workspace skipped. One among a workspace's own
   has only that workspace, and those that reach it, skipped.

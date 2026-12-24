@@ -99,11 +99,12 @@ printf '\nexports_files(["patches/native.patch"])\n' >>"$ws/BUILD.bazel"
 edit "$ws/MODULE.bazel" "(s) => s.replace('    yarnrc = \"//:.yarnrc.yml\",\n', '    yarnrc = \"//:.yarnrc.yml\",\n    patches = [\"//:patches/native.patch\"],\n')"
 project '"native": "patch:native@npm%3A1.0.0#~/patches/native.patch", "native-user": "1.0.0", "left": "1.0.0", "native-broken": "1.0.0", "native-unbound": "1.0.0", "native-aix-user": "1.0.0"'
 # Workspace w depends on native-user too, so that its own target is one that
-# holds a built package; workspace plain reaches one only through the root.
+# holds a built package, and gives one to peerer as its peer, @fx/scoped;
+# workspace plain reaches one only through the root.
 edit "$ws/package.json" "(s) => s.replace('\"dependencies\"', '\"workspaces\": [\"packages/w\", \"packages/plain\"],\n  \"dependencies\"')"
 mkdir -p "$ws/packages/w" "$ws/packages/plain" || die "creating the workspaces failed"
 printf '{"name": "plain", "version": "1.0.0", "dependencies": {"left": "1.0.0"}}\n' >"$ws/packages/plain/package.json"
-printf '{"name": "w", "version": "1.0.0", "dependencies": {"@my/native": "npm:native@2.0.0", "native-user": "1.0.0"}}\n' >"$ws/packages/w/package.json"
+printf '{"name": "w", "version": "1.0.0", "dependencies": {"@fx/scoped": "npm:native@2.0.0", "@my/native": "npm:native@2.0.0", "native-user": "1.0.0", "peerer": "1.0.0"}}\n' >"$ws/packages/w/package.json"
 printf '\nexports_files(["packages/w/package.json", "packages/plain/package.json"])\n\nfilegroup(\n    name = "sources",\n    srcs = ["package.json"] + glob(["packages/**"]),\n    visibility = ["//visibility:public"],\n)\n' >>"$ws/BUILD.bazel"
 edit "$ws/MODULE.bazel" "(s) => s.replace('    yarnrc = \"//:.yarnrc.yml\",\n', '    yarnrc = \"//:.yarnrc.yml\",\n    sources = \"//:sources\",\n')"
 grep -qF '"workspaces": ["packages/w", "packages/plain"]' "$ws/package.json" && grep -qF 'sources = "//:sources",' "$ws/MODULE.bazel" || die "adding workspace w failed"
@@ -202,6 +203,7 @@ cat >"$ws/reaches/BUILD.bazel" <<'BUILD'
         "everything": "node_modules",
         "other": "node_modules/left",
         "other_workspace": "packages/plain/workspace",
+        "peer": "packages/w/node_modules/peerer",
         "scope": "packages/w/node_modules/@my",
         "workspace": "packages/w/workspace",
     }.items()
@@ -227,7 +229,7 @@ skips() {
     && log_has "@@$npm_repo//:packages/w/workspace"
   record $? "$what: one asked for by name is refused, naming the install's target that is for Linux alone"
 }
-reaching="dependency dependent everything other_workspace scope workspace"
+reaching="dependency dependent everything other_workspace peer scope workspace"
 skips "A target that is not Linux" "$reaching" other "--platforms=//:macos_$cpu"
 skips "A Linux target of a CPU no package is built for" "$reaching" other "--platforms=//:linux_riscv64"
 refused "A Linux target of another CPU than the host's" "which is done on the operating system and CPU it is for, and for the target platform, @@//:linux_$other, no registered execution platform is .*\. Build it on a Linux host" "--platforms=//:linux_$other"
@@ -248,7 +250,7 @@ cp "$ws/package.json" "$work/package.saved" && cp "$ws/yarn.lock" "$work/lock.sa
 edit "$ws/package.json" "(s) => { const m = JSON.parse(s); m.dependencies = {left: '1.0.0'}; delete m.resolutions; return JSON.stringify(m, null, 2) + '\\n'; }"
 edit "$ws/reaches/BUILD.bazel" "(s) => s.replace(/.*\"(dependency|dependent)\": .*\\n/g, '')"
 lock && pin || fail_with "$last_log" "locking and pinning the project without the root's native packages failed"
-skips "A native package of one workspace alone, for a target that is not Linux" "everything scope workspace" "other other_workspace" "--platforms=//:macos_$cpu"
+skips "A native package of one workspace alone, for a target that is not Linux" "everything peer scope workspace" "other other_workspace" "--platforms=//:macos_$cpu"
 cp "$work/package.saved" "$ws/package.json" && cp "$work/lock.saved" "$ws/yarn.lock" && cp "$work/pins.saved" "$ws/pins.json" || die "restoring the project failed"
 
 if ! $linux; then
