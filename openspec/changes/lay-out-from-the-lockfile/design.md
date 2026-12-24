@@ -22,7 +22,7 @@ Not tried: CI's own machines, Linux x64, Bazel 8, a second project, remote execu
 
 Yarn converts tarballs in a worker thread. The worker's whole program is one file of the `@yarnpkg/core` package, `lib/worker-zip/index.js`: 157 KB that needs nothing but Node.js, and holds `tar`, `extractArchiveTo` and `@yarnpkg/libzip`. It takes a tarball, a path and a compression level, and writes the zip. The worker inside the pinned `yarn.js` is byte for byte the same program.
 
-The ruleset fetches that package at the version the pinned Yarn was built from (`@yarnpkg/core` 4.9.1 for 4.18.0), by its integrity digest, recorded beside Yarn's own in `versions.bzl`. The action starts the worker with Node.js's `worker_threads`, as Yarn does. No CLI, configuration or plugin is loaded.
+The ruleset fetches that package at the version the pinned Yarn was built from (`@yarnpkg/core` 4.9.1 for 4.18.0), by its integrity digest, recorded with Yarn's own in `versions.bzl`. Each version there is one record of both, so neither can be added without the other. The action starts the worker with Node.js's `worker_threads`, as Yarn does. No CLI, configuration or plugin is loaded.
 
 An earlier draft had `convert.js`, a zip writer of our own. Compared over 60 packages, each in a process of its own:
 
@@ -38,15 +38,18 @@ An earlier draft had `convert.js`, a zip writer of our own. Compared over 60 pac
 
 **Yarn's worker is chosen.** It costs about 40–65 ms more per package than `convert.js`: two to three and a half minutes of machine time over all 3,000, spread over the executors, and only when they all run. For that there is no format of ours to maintain, no fallback, and no special route for any package.
 
-**Its risk:** `@yarnpkg/core` does not list that file in its `exports`, so it is not a published interface, and a later version may move it. It is pinned exactly, and what it makes is held to the lockfile's checksum, so a change shows when Yarn's version is changed and not in a consumer's build. A test holds the file to be the program inside the pinned `yarn.js`.
+**Its risk:** `@yarnpkg/core` does not list that file in its `exports`, so it is not a published interface, and a later version may move it. It is pinned exactly, and what it makes is held to the lockfile's checksum, so a change shows when Yarn's version is changed and not in a consumer's build. A test decompresses every `brotliDecompressSync(Buffer.from("…", "base64"))` text in `yarn.js` and requires that exactly one is that file's program (one of six in 4.18.0). It runs for every version in `YARN_VERSIONS`.
 
 **What the worker reports is not trusted.** Given random bytes, a web page or an empty archive, it reports success and writes a zip with no entries. A tarball cut short gives a zip with a file missing or short, and Yarn itself accepts that today. An empty tarball gives no answer at all. So the action fails when:
 
-- the tarball is empty;
-- the worker ends without an answer, as Yarn's own pool does, or reports an error;
-- the zip does not hold the package's own directory and a `package.json` in it.
+- for a package without a checksum, the tarball does not decompress whole: Node.js's `gunzipSync` refuses a cut stream, an empty file, and a CRC or length in the trailer that does not match;
+- for a package without a checksum, Yarn's reader would not come to tar's two empty blocks, which a tarball cut before it was compressed lacks;
+- the worker reports an error, ends without an answer, as Yarn's own pool checks too, or gives none in ten minutes, since Bazel puts no limit on a build action;
+- the zip does not hold a `package.json` in the package's own directory.
 
-This matters most for the 29 packages without a checksum. For the others the checksum would catch it.
+The first two say that the tarball is complete, and the last that it is a package. The first two are only for the 29 packages without a checksum: for the others, the checksum is of everything Yarn took from the tarball. All 3,030 tarballs pass.
+
+To find the end, the action has to agree with Yarn's reader (node-tar) about where each entry stops. A first version did not: it skipped the size a directory's header gives, which that reader ignores, lost its place, and took zeros inside a cut file for the end. It now follows the reader's own rules, odd ones included. A test compares the two on 30,000 generated archives, whole, cut and damaged, and requires the same answer for each; 2.5 million more agreed in trials. Among the odd rules is the size of its pieces: it gets a gzip stream's data 16 KB at a time and loses a character that two pieces share. One kind is refused although Yarn reads it: an entry whose size is negative or no number.
 
 **Not a persistent worker, for now.** In one process a package takes about 4 ms of CPU, so a Bazel persistent worker would save some 70 ms each. But Bazel uses one only for actions it runs locally, and this consumer's run remotely. It would add the worker protocol, and state kept between packages, to save about 20 s on ten cores in a full local rebuild. The action takes its arguments from a file, which such a worker needs, so it can be added later.
 
@@ -59,10 +62,12 @@ Reading it back is a few lines over the zip's own directory, with Node.js's `inf
 The action refuses, on every platform:
 
 - a link inside a package, with today's message;
-- two names that differ only by case or Unicode normalisation, directories included, so that what is built never depends on the executor's file system;
+- two names that differ only by case or Unicode normalisation, directories included, so that what is built never depends on the executor's file system. Names are compared after both lower and upper case, which also finds pairs such as `ß` and `ss` that macOS takes for one;
 - an entry outside the package's own directory.
 
 This refuses packages that install today: colliding files on Linux, and on macOS too directories such as `Foo/` and `foo/`, which Yarn merges there. `extract.js` compares names as well, but over the tarball's own list, which rarely names directories. None of the 3,030 tarballs has a collision.
+
+A project that needs such a package can patch it. The message names both entries and says to delete one with `yarn patch`, and the README shows how. A patched package is laid out by Yarn in the install and archived from there, so the same refusal applies to every archived tree, after the patch.
 
 ### Where each check goes
 
@@ -79,7 +84,9 @@ This refuses packages that install today: colliding files on Linux, and on macOS
 
 **No bytes of a package reach an output without passing its check.** For the 29 without a checksum, that is the pin's integrity. What the install itself writes comes from the lockfile, from stand-ins, or from the packages Yarn has checked there. `.bin` entries are links, made from the lockfile's `bin`, to files that an action checked. The install runs no package's code. A native build takes the checked tree.
 
-The install writes, for each package, its checksum, or that it has none, or an archive of Yarn's own tree. A package with none of the three is an error in the install and again at analysis. So is an entry that was given a stand-in and that no package's action checks.
+The install writes, for each package, its checksum, or that it has none, or an archive of Yarn's own tree. A package with none of the three is an error in the install. So is an entry that was given a stand-in and that no package's action checks.
+
+An entry may have both a checksum and `conditions`. When a package that was required becomes optional, `yarn install --mode=update-lockfile` leaves the checksum there, and Yarn no longer checks it, with `--immutable --check-cache` either. The package's action holds it to that checksum all the same, and so does the install for a patched one.
 
 An entry with neither a checksum nor `conditions` is not one Yarn writes, but Yarn accepts it, even with `--immutable --check-cache`, and works the checksum out. The install downloads such a package, and gives its action the checksum Yarn worked out.
 
@@ -113,7 +120,7 @@ Yarn's own check there is not enough. Yarn skips the checksum of a package that 
 
 Yarn then reads the cache with `checksumBehavior: throw` against the project's lockfile, as now. No action is added, and the inputs shrink: 429 MB of tarballs for 1,671 MB of cache files over the whole project. Patched packages' cache files come from the install.
 
-One worker made all 3,030 zips in 15.8 s, 13.2 s of it CPU, with up to 1.8 GB of memory. The action's memory will be measured in CI; if it matters, the worker is started again every few hundred packages.
+One worker made all 3,030 zips in 15.8 s, 13.2 s of it CPU, with up to 1.8 GB of memory. An executor may have only a few GB for an action, and Yarn runs after this in the same one. Starting the worker again does not help: its process keeps the memory (1.4–1.5 GB). So the action converts in processes of their own, one after another, each taking tarballs up to 32 MB in all, or one larger one, and the last ends before Yarn starts. That took 15.7 s for all 3,030, with a peak of 673 MB on macOS and 513 MB on Linux. The peak of the consumer's development archive, Yarn included, is measured before merging.
 
 ### What each route costs
 
@@ -135,7 +142,7 @@ The chosen archives' figures scale the 13.2 s by the number of packages.
 Some installs have Yarn or a plugin read packages' files, and stand-ins would give them wrong answers:
 
 - `production` and `hoisted`: Yarn's node-modules linker reads the files, and `production.js` compares its tree with the install's byte for byte.
-- Any plugin that Yarn's own configuration reports loading, other than rules_yarn's and those bundled in the pinned Yarn. Its code may read anything, and nothing could tell that it had. The plan step asks Yarn, so this does not rest on the `local_plugins` and `external_plugins` attributes. It compares the plugin objects Yarn has loaded with the bundled ones, not their names: a project's plugin with a bundled one's name replaces it, and Yarn still reports it as built in.
+- Any plugin that Yarn's own configuration reports loading, other than rules_yarn's and those bundled in the pinned Yarn. Its code may read anything, and nothing could tell that it had. The plan step asks Yarn, so this does not rest on the `local_plugins` and `external_plugins` attributes, except for a plugin that takes the name of Yarn's core or of rules_yarn's own, where they say so. It compares the plugin objects Yarn has loaded with the bundled ones, not their names: a project's plugin with a bundled one's name replaces it, and Yarn still reports it as built in.
 
 Such an install downloads and checks everything while it is fetched, as now, and the packages' and archives' actions are the same as for any other. Each of these is something the consumer set, and the log says which one applied. No setting turns stand-ins off by hand.
 
@@ -145,9 +152,10 @@ Each test is written first and seen to fail.
 
 | What | Test |
 |---|---|
-| The tree is Yarn's | A corpus, run in CI against the pinned Yarn, which installs the same tarballs in the test: PAX headers, GNU long names, base-256 sizes, hard links, directories with data, repeated entries, odd modes, non-ASCII names, absolute and `..` paths, and an `npm:` alias, whose directory in the zip is named after the real package. The action's tree and checksum must be Yarn's, or both must refuse |
-| Reading the zip | Unit: levels 0, 7 and `mixed`; more than 65,535 entries; a bad CRC, a count that is wrong and an entry outside the package are refused |
-| A tarball that is not a package | Unit, with and without a checksum: random bytes, a web page, an empty archive, a cut gzip stream and an empty file are refused, and none hangs |
+| The tree is Yarn's | A corpus, run in CI against the pinned Yarn, which installs the same tarballs in the test: PAX headers, GNU long names, base-256 sizes, hard links, directories with data, repeated entries, odd modes, non-ASCII names, absolute and `..` paths, and an `npm:` alias, whose directory in the zip is named after the real package. The action's tree and checksum must be Yarn's, or both must refuse, as for a file `a` beside `a/b`. A required test, never `manual` |
+| A whole tarball is told from a cut one as Yarn's reader would | Unit: 30,000 generated archives, whole, cut and damaged, each read by Yarn's reader too |
+| Reading the zip | Unit: levels 0, 7 and `mixed`; exactly 65,535 entries, where the count itself means zip64, and more; a bad CRC, a count that is wrong and an entry outside the package are refused |
+| A tarball that is not a package | Unit, without a checksum: random bytes, a web page, an empty archive, a gzip stream cut or with a wrong trailer, a tar cut before compression and an empty file are refused. With one, only the checksum decides. A worker that never answers fails at the limit |
 | The tree comes from the hashed bytes | Unit: the zip on disk is changed after it is read; the tree does not change |
 | The worker is Yarn's | Unit: its program is the one in the pinned `yarn.js` |
 | A wrong checksum fails the package's action | Integration: change one digit in `yarn.lock`. The install is fetched, the build of a target using the package fails naming it and both checksums, and a target not using it builds |
@@ -155,10 +163,10 @@ Each test is written first and seen to fail.
 | A wrong checksum of a patched package, a patch's source, or one named in `build` | Integration: fetching fails, one case each |
 | A wrong checksum in an archive | Integration: the build fails naming the package |
 | The same where Yarn would not check | Integration: a package with `conditions`, required by one workspace and optional in the archived one. The build fails; without the action's own check it passes |
-| Links, and colliding names of files and of directories | Refused by a package's action and by an archive's, on Linux and macOS |
+| Links, and colliding names of files and of directories | Refused by a package's action, by an archive's and, for a patched package, by the install, on Linux and macOS, with both names. The same package with one deleted by a patch installs |
 | Entries of several cache keys | Integration: an entry of another prefix, and one without any, is refused and named. A project whose `compressionLevel` is not 0 installs, archives, and fails on a wrong checksum |
 | A lockfile entry with neither checksum nor `conditions` | Integration: installs, and the lockfiles handed on hold the project's checksum |
-| No package without a check | Unit and analysis: a package with no checksum, no mark that it has none and no archive is refused, and a stand-in no action checks |
+| No package without a check | Unit: the install refuses a package with no checksum that is not for some platforms only, and the action any text that is neither a checksum nor `none`. An assertion, which no project is known to reach, refuses a stand-in that is installed nowhere |
 | No stand-in's checksum left | Unit: one left in a package's checksum, a run's lockfile or an archive's fails the install |
 | Cache file names | Integration: an archive builds from a stand-in install; with the mirror on, the names differ and the test fails |
 | The same layout from stand-ins | Integration: a project with peers, bins, a patch, a `build` package, other-platform packages and nested workspaces, laid out both ways, gives the same `layout.json`, archive graph, platform list and runs' lockfiles |
