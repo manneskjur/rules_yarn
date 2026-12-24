@@ -33,4 +33,6 @@ On the project's whole install, both on that Mac with other work beside them, th
 
 ## File modes
 
-Modes are not compared, as before, and need not be. Yarn makes a file 0755 when its tarball entry has any execute bit, and 0644 otherwise (`extractArchiveTo` in the 4.18.0 bundle); bsdtar keeps the entry's bits, less the umask. So a file is executable in both or in neither. In the project above it is so for each of 187,756 files of 2,917 packages. A file executable for its group or others and not for its owner could lose that under an umask that takes those bits away; none of those files is one.
+Yarn makes a file 0755 when its tarball entry has any execute bit, and 0644 otherwise (`extractArchiveTo` in the 4.18.0 bundle). bsdtar keeps the entry's bits, less the umask. So the two differ for an entry that its group or others may execute and its owner may not, such as 0654: Linux judges the owner by the owner's bits alone, so under any umask the owner may execute Yarn's file and not bsdtar's. In every other case the owner may execute both or neither.
+
+A tarball with such a file is left to bsdtar, so reading it from memory never vouches for a tree Yarn would make otherwise. The comparison that then decides does not look at modes, as before, and still builds the package from its tarball. Whether it should compare that bit is a separate question, not settled here. None of 187,756 files of 2,917 packages in the project above is one.

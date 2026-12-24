@@ -30,6 +30,8 @@ const BLOCK = 512;
 
 // The numbers in an entry's header, as [offset, length]: mode, uid, gid, size,
 // mtime, checksum, devmajor and devminor (POSIX.1-1988, `struct posix_header`).
+// The size and the checksum are backstops: `octal` gives no number for one that
+// is not octal, and the reader refuses that.
 const NUMBERS = [[100, 8], [108, 8], [116, 8], [124, 12], [136, 12], [148, 8], [329, 8], [337, 8]];
 
 // The most a tarball may unpack to and still be read from memory.
@@ -138,8 +140,10 @@ function extractTo({bsdtar, env, tarball, dest}) {
 // checksum; each name once, in printable ASCII without a backslash, below a top
 // directory, with no `.`, `..` or empty part, no drive letter, which bsdtar
 // strips, no AppleDouble `._` file, which it takes for the next file's metadata
-// on macOS, and no two, nor directories they
-// are in, that differ only by case.
+// on macOS, and no two, nor directories they are in, that differ only by case;
+// and no file its group or others may execute and its owner may not.
+//
+// A check marked as a backstop is covered by a later one, which it names.
 function plainlyGives(tarball, expected) {
   let bytes;
   try {
@@ -166,17 +170,26 @@ function plainlyGives(tarball, expected) {
     const type = String.fromCharCode(bytes[at + 156]);
     const directory = type === "5";
     const size = octal(at + 124, 12);
-    if (sum !== octal(at + 148, 8) || !(directory || type === "0" || type === "\0") || Number.isNaN(size) || (directory && size !== 0)) return false;
+    if (sum !== octal(at + 148, 8) || !(directory || type === "0" || type === "\0") || (directory && size !== 0)) return false;
+    // A backstop: without a size the loop ends, and the check of the end refuses.
+    if (Number.isNaN(size)) return false;
+    // Yarn makes a file its owner's to execute for any execute bit
+    // (`extractArchiveTo`), and bsdtar for the owner's alone.
+    const mode = octal(at + 100, 8);
+    if (!directory && (mode & 0o011) !== 0 && (mode & 0o100) === 0) return false;
     const data = at + BLOCK;
+    // A backstop: the check of the end refuses it too.
     if (data + size > bytes.length) return false;
     const prefix = text(at + 345, 155);
     const name = (prefix === "" ? "" : `${prefix}/`) + text(at, 100);
+    // Of the parts refused, `..` is a backstop: Yarn's tree has none to match.
     const parts = (directory ? name.replace(/\/$/, "") : name).split("/");
     if (!/^[\x20-\x5b\x5d-\x7e]+$/.test(name) || parts.some((p) => p === "" || p === "." || p === ".." || p.startsWith("._")) || /^[A-Za-z]:/.test(parts[1] ?? "")) return false;
     if (parts.length === 1 && !directory) return false;
     for (let i = 2; i < parts.length; i++) {
       const parent = parts.slice(1, i).join("/");
       if (!found.has(parent)) found.set(parent, [parent, "d", ""]);
+      // A backstop: in Yarn's tree no file has another below it.
       else if (found.get(parent)[1] !== "d") return false;
     }
     if (parts.length > 1) {

@@ -11,7 +11,7 @@ The install SHALL build a package from its tarball without extracting that tarba
 
 #### Scenario: Any other tarball
 
-- WHEN a tarball holds a link, a special file, an extended header, a name twice, names that differ only by case, a macOS `._` file, a name that is not a plain relative path in printable ASCII or that begins with a drive letter below the top directory, a header that is not a POSIX ustar one, or a damaged one, or unpacks to more than 256 MiB
+- WHEN a tarball holds a link, a special file, an extended header, a name twice, names that differ only by case, a macOS `._` file, a file its group or others may execute and its owner may not, a name that is not a plain relative path in printable ASCII or that begins with a drive letter below the top directory, a header that is not a POSIX ustar one, or a damaged one, or unpacks to more than 256 MiB
 - THEN bsdtar decides: unless it lists and extracts the tarball, no names differ only by case and the result is Yarn's tree, the package is kept as an archive
 
 ### Requirement: The time an install takes

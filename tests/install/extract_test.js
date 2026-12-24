@@ -168,6 +168,8 @@ test("a tarball that is not plain is left for bsdtar to extract", () => {
     ["a group that is not a number", tgz([{...a, raw: [[116, "garbage"]]}])],
     ["a device that is not a number", tgz([{...a, raw: [[329, "garbage"]]}])],
     ["a device's second number that is not one", tgz([{...a, raw: [[337, "garbage"]]}])],
+    ["a file its group may execute and its owner may not", tgz([{...a, mode: 0o654}])],
+    ["a file others may execute and its owner may not", tgz([{...a, mode: 0o645}])],
     ["a negative time", tgz([{...a, raw: [[136, "-1\0"]]}])],
     ["a mode after a line break", tgz([{...a, raw: [[100, "\n000644\0"]]}])],
     ["a size after a line break", tgz([a, {name: "package/b.js", data: "abcd", raw: [[124, "\n0000000004\0"]]}]), {"a.js": "a", "b.js": "abcd"}],
