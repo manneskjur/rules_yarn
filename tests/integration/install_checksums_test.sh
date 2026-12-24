@@ -83,7 +83,7 @@ mismatch() {
     const [now, good] = process.argv.slice(1).map((f) => require("fs").readFileSync(f, "utf8").match(/(?<=checksum: ).*/g));
     const i = now.findIndex((c, i) => c !== good[i]);
     `records the checksum ${now[i]}, and its files give ${good[i]}`' "$ws/yarn.lock" "$work/lock.good")
-  grep -F -- "$1" "$work/build.log" | grep -qF -- ": the package does not match yarn.lock, which $checksums"
+  piped=$(grep -F -- "$1" "$work/build.log") && grep -qF -- ": the package does not match yarn.lock, which $checksums" <<<"$piped"
 }
 
 echo "# a checksum that does not hold"
