@@ -63,17 +63,15 @@ harness_setup() {
   [ -f "$registry" ] || die "cannot find the fixture registry"
   marker_plugin=$(rlocation _main/tests/fixture_registry/fixtures/marker_plugin.cjs)
   [ -f "$marker_plugin" ] || die "cannot find the marker plugin"
-  # Under /tmp, not the test's TEST_TMPDIR, which on Linux sits under the user's
-  # own home, where a ~/.yarnrc.yml would reach Yarn run on its own (see
-  # check_ancestors). linux-sandbox gives each test a /tmp of its own, and
-  # darwin-sandbox lets a test write to /tmp. A no-sandbox test uses the host's
-  # /tmp, which the EXIT trap cleans unless the test is killed outright.
-  work=$(mktemp -d /tmp/rules_yarn_test.XXXXXX) || die "cannot make a scratch directory under /tmp"
+  # In the test's own directory, since a host may empty /tmp while a test runs.
+  # By default it is under the user's own home, where a ~/.yarnrc.yml would reach
+  # Yarn run on its own: check_ancestors stops the test for one.
+  work=$(mktemp -d "$TEST_TMPDIR/work.XXXXXX") || die "cannot make a scratch directory under $TEST_TMPDIR"
   # The temporary directory the developer's commands are given, beside $work
   # rather than in it: plant_host puts rc files in $work, and the pin target
   # refuses to start the developer's Yarn below any rc file but the home one,
   # as a developer's own temporary directory has none above it.
-  tmp=$(mktemp -d /tmp/rules_yarn_tmp.XXXXXX) || die "cannot make a temporary directory under /tmp"
+  tmp=$(mktemp -d "$TEST_TMPDIR/tmp.XXXXXX") || die "cannot make a temporary directory under $TEST_TMPDIR"
   check_ancestors "$tmp" "the pin target would refuse to start the developer's Yarn in this temporary directory, which the tests give it as TMPDIR"
   trap harness_cleanup EXIT
   mkdir -p "$work/tmp" "$work/home" "$work/ancestor" || die "mkdir $work failed"

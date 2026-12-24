@@ -190,7 +190,7 @@ echo "# a changed manifest or checksum"
 printf '\n' >>"$manifest"
 dev_pin_trusting && [ "$(pinned requests)" = "$MANIFEST_URL $(sha256 "$manifest")" ] \
   && ! offline_build && log_has "needs $MANIFEST_URL with the SHA-256 the pin file records for it, $(sha256 "$manifest"), and Bazel could not fetch it so: it cannot be downloaded at all" && log_has "\`bazel run @npm_pin//:pin\` pins what it serves now; the next build tries again" \
-  && ! ls "$output_base"/external/*/file 2>/dev/null | grep -q manifest \
+  && ! grep -q manifest <<<"$(ls "$output_base"/external/*/file 2>/dev/null)" \
   && last_log="$work/pin-build.log" && b build @npm_pin//:pin --downloader_config="$work/offline.cfg" >"$last_log" 2>&1
 status=$?
 [ "$status" -eq 0 ] || sed 's/^/    /' "$last_log"
