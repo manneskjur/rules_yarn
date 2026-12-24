@@ -9,6 +9,7 @@ OfflineProductionInputsInfo = provider(
         "architectures": "The platforms the install has packages for, each `<os>-<cpu>`, with `-<libc>` where the install names one.",
         "cache": "Files of Yarn's cache.",
         "conditional": "Mapping from the name of a cache file only some platforms use to theirs, as in `architectures`.",
+        "graph": "Which files of `cache` each workspace's dependencies need, as the install's Yarn resolved them (plugin.cjs, `cacheGraph`).",
         "manifest_fields": "Fields of package.json kept besides those an install reads.",
         "manifests": "The project-relative path of each workspace's `package.json`.",
         "plugins": "Project-relative paths to the project's Yarn plugins.",
@@ -24,6 +25,7 @@ def _inputs_impl(ctx):
         architectures = ctx.attr.architectures,
         cache = ctx.files.cache,
         conditional = ctx.attr.conditional,
+        graph = json.decode(ctx.attr.graph),
         manifest_fields = ctx.attr.manifest_fields,
         manifests = ctx.attr.manifests,
         plugins = ctx.attr.plugins,
@@ -39,6 +41,7 @@ offline_production_inputs = rule(
         "architectures": attr.string_list(),
         "cache": attr.label_list(allow_files = True),
         "conditional": attr.string_list_dict(),
+        "graph": attr.string(mandatory = True),
         "manifest_fields": attr.string_list(),
         "manifests": attr.string_list(),
         "plugins": attr.string_list(),
@@ -58,6 +61,34 @@ def _target(ctx, constraints, what):
         what,
         ", ".join([str(constraint.label) for constraint in constraints]),
     ))
+
+def _needed(graph, workspaces, production):
+    """The names of the cache files an archive of some workspaces needs.
+
+    Args:
+      graph: the inputs' `graph`.
+      workspaces: the workspaces' names; none stands for all of them, as it
+        does for the archive. One the project does not have is left for Yarn to
+        refuse.
+      production: whether the workspaces' development dependencies are left out.
+    """
+    packages = graph["packages"]
+    seen = {}
+    level = graph["always"] + [graph["workspaces"][w] for w in workspaces or graph["workspaces"] if w in graph["workspaces"]]
+    for _ in range(len(packages) + 1):
+        following = []
+        for position in level:
+            if position in seen:
+                continue
+            seen[position] = True
+            package = packages[position]
+            following.extend(package["dependencies"])
+            if not production:
+                following.extend(package.get("development", []))
+        if not following:
+            break
+        level = following
+    return {packages[position]["file"]: True for position in seen}
 
 def _archive_impl(ctx):
     inputs = ctx.attr.install[OfflineProductionInputsInfo]
@@ -90,10 +121,11 @@ def _archive_impl(ctx):
             ctx.attr.install.label,
             ", ".join(inputs.architectures),
         ))
+    needed = _needed(inputs.graph, ctx.attr.workspaces, ctx.attr.production)
     cache = [
         file
         for file in inputs.cache
-        if file.basename not in inputs.conditional or [name for name in inputs.conditional[file.basename] if name in for_platform]
+        if file.basename in needed and (file.basename not in inputs.conditional or [name for name in inputs.conditional[file.basename] if name in for_platform])
     ]
 
     toolchains = ctx.exec_groups["archive"].toolchains

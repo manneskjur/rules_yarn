@@ -95,6 +95,7 @@
 // and carries OUTPUT_VERSION, so that the driver can tell an output of this
 // plugin from a missing or stale one.
 
+const {AsyncLocalStorage} = require("node:async_hooks");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -717,6 +718,10 @@ module.exports = {
       return requestsBy.get(file);
     }
 
+    // Holds true for the requests made for what only an archive might need, so
+    // that refusing one is no error of the install (`cacheGraph`).
+    const tentative = new AsyncLocalStorage();
+
     // A request in a serving configuration: `file` holds {loopback, served,
     // refused, used}, the loopback registry's origin or null, the file pinned
     // for each URL, and where to write the URL of a request that is refused,
@@ -724,13 +729,18 @@ module.exports = {
     async function serve(file, extra, executor) {
       const {loopback, served, refused, used} = requestsOf(file);
       const url = urlOf(extra);
-      if (loopback !== null && new URL(url).origin === loopback) return executor();
+      if (loopback !== null && new URL(url).origin === loopback) {
+        // The loopback registry has tarballs alone, and records any other
+        // request as one yarn.lock should have made needless (driver.js).
+        if (tentative.getStore() && !url.includes("/-/")) throw new Error(`rules_yarn refused the request to ${redacted(url)}: the install looks nothing up in the registry`);
+        return executor();
+      }
       const why = unpinnable(extra);
       if (why === null && Object.hasOwn(served, url)) {
         fs.appendFileSync(used, `${url}\n`);
         return responseOf(fs.readFileSync(served[url]), extra);
       }
-      fs.appendFileSync(refused, `${url}\n`);
+      if (!tentative.getStore()) fs.appendFileSync(refused, `${url}\n`);
       throw new Error(`rules_yarn refused the request to ${redacted(url)}: ${why ?? "the pin file records no such request"}`);
     }
 
@@ -1037,6 +1047,7 @@ module.exports = {
         ...(configuration.get("rulesYarnArchives") ? {
           declared: declaredArchitectures(configuration).map((a) => a.name),
           conditional: conditionalFiles(project, cache),
+          graph: await cacheGraph(project, cache),
         } : {}),
       };
     }
@@ -1163,6 +1174,86 @@ module.exports = {
       return files;
     }
 
+    // The cache files each package needs, so that an archive of some workspaces
+    // takes no other's, as positions in `packages`: each its cache `file`, null
+    // for one that has none, and its `dependencies`. A workspace's are those it
+    // has when its development ones are left out, and `development` those it
+    // has otherwise, since one of a name in both is then the development one.
+    // `workspaces` gives each one's position by name, and `always` what every
+    // archive needs: `yarn workspaces focus` empties the manifest of each
+    // workspace it is not of and resolves it all the same, with what
+    // `packageExtensions` adds.
+    async function cacheGraph(project, cache) {
+      const {configuration} = project;
+      const resolver = configuration.makeResolver();
+      const report = new ThrowReport();
+      // As Yarn gives them to a plugin's `reduceDependency` in an install.
+      const fetchOptions = {project, cache, checksums: project.storedChecksums, report, fetcher: configuration.makeFetcher(), cacheOptions: {mirrorWriteOnly: true}};
+      const resolveOptions = {project, resolver, report, fetchOptions};
+      const positions = new Map();
+      const packages = [];
+      const pending = [];
+      const position = (hash) => {
+        if (!positions.has(hash)) {
+          positions.set(hash, packages.length);
+          packages.push(null);
+          pending.push(hash);
+        }
+        return positions.get(hash);
+      };
+      // The packages a descriptor leads to: what it resolves to, and what
+      // Yarn resolves to resolve it, the package a patch is of. None for one
+      // yarn.lock does not record, which an archive that needs it refuses.
+      const leads = (descriptor) => {
+        const plain = structUtils.ensureDevirtualizedDescriptor(descriptor);
+        const resolution = project.storedResolutions.get(plain.descriptorHash);
+        if (resolution === undefined) return [];
+        return [position(resolution), ...Object.values(resolver.getResolutionDependencies(plain, {project, resolver})).flatMap(leads)];
+      };
+      const all = (pkg) => [...pkg.dependencies.values()].flatMap(leads);
+      // What a workspace's package leads to as Yarn makes it of a manifest with
+      // these dependencies alone. The install prepared none that a development
+      // one hides, and Yarn or a plugin may refuse such a one. That is no error
+      // of the install: it is left out, and an archive that needs it fails.
+      const having = async (pkg, dependencies) => {
+        try {
+          const given = {...pkg, dependencies: configuration.normalizeDependencyMap(dependencies)};
+          return all(await tentative.run(true, () => project.preparePackage(given, {resolver, resolveOptions})));
+        } catch {
+          if (dependencies.size < 2) return [];
+          const found = [];
+          for (const entry of dependencies) found.push(...await having(pkg, new Map([entry])));
+          return found;
+        }
+      };
+      // `yarn workspaces focus` keeps, besides those named, each workspace that
+      // the manifest of one kept asks for, though `resolutions` or a plugin
+      // may have the dependency resolve to another package.
+      const kept = (dependencies) => [...dependencies.values()].map((d) => project.tryWorkspaceByDescriptor(d)).filter(Boolean).map((w) => position(w.anchoredLocator.locatorHash));
+      const workspaces = {};
+      const always = new Set();
+      for (const workspace of project.workspaces) {
+        const pkg = project.storedPackages.get(workspace.anchoredLocator.locatorHash);
+        const own = position(pkg.locatorHash);
+        workspaces[structUtils.stringifyIdent(pkg)] = own;
+        const {dependencies, devDependencies} = workspace.manifest;
+        packages[own] = {
+          file: null,
+          dependencies: [...await having(pkg, dependencies), ...kept(dependencies)],
+          development: [...all(pkg), ...kept(devDependencies)],
+        };
+        for (const added of await having(pkg, new Map())) always.add(added);
+      }
+      while (pending.length > 0) {
+        const hash = pending.pop();
+        if (packages[positions.get(hash)] !== null) continue;
+        const pkg = project.storedPackages.get(hash);
+        const file = npath.fromPortablePath(cache.getLocatorPath(pkg, project.storedChecksums.get(hash) ?? null));
+        packages[positions.get(hash)] = {file: fs.existsSync(file) ? path.basename(file) : null, dependencies: all(pkg)};
+      }
+      return {packages, workspaces, always: [...always]};
+    }
+
     // Refuses a resolution yarn.lock, the text at `file`, does not record.
     // `yarn workspaces focus` has no `--immutable`: it takes a dependency the
     // lockfile leaves out without a word when it needs no network for it, as
@@ -1204,7 +1295,7 @@ module.exports = {
           default: null,
         },
         rulesYarnArchives: {
-          description: "Whether rules_yarn's afterAllInstalled hook also reports the declared architectures and those each conditional package's cache file is for, which yarn_production_archive reads",
+          description: "Whether rules_yarn's afterAllInstalled hook also reports the declared architectures, those each conditional package's cache file is for, and the cache files each workspace's dependencies need, which yarn_production_archive reads",
           type: SettingsType.BOOLEAN,
           default: false,
         },

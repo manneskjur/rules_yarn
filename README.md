@@ -722,9 +722,12 @@ file of a workspace but its manifest is an input, so an edit of a source builds
 no archive.
 
 The action lays the dependencies out in its temporary directory, `TMPDIR` or
-`/tmp`, which needs room for all of them, and writes nothing beside the archive.
-Where a remote worker counts that directory's files against a limit, a large
-archive needs a worker whose temporary directory is outside it, or a higher one.
+`/tmp`, which needs room for all of them and for a copy of the packages Yarn
+takes them from, and writes nothing beside the archive. The copy is so that each
+package is read once from the action's inputs, which a remote worker may fetch
+each time they are read; Yarn reads each two or three times. Where a remote worker
+counts that directory's files against a limit, a large archive needs a worker
+whose temporary directory is outside it, or a higher one.
 
 The operating system and CPU are those of the target platform, so a transition
 or `--platforms` gives each platform its own archive. Any system and CPU whose
@@ -733,9 +736,12 @@ Windows has the packages for it, but links in `node_modules/.bin` as on Linux:
 Yarn writes the `.cmd` files Windows needs only when it runs there. No constraint of
 `@platforms` says which libc a Linux platform has, so `libc` must. The install's
 `supported_architectures` must include the platform. The action takes the
-packages of its platform alone, and what Yarn reads whatever the platform:
-the original of each package a `patch:` entry changes, and a package of another
-platform that is not an optional dependency, though it lays out neither.
+packages that the archive's workspaces need on its platform alone, those of
+development dependencies only with `production = False`, and what Yarn reads
+whatever the archive is: the original of each package a `patch:` entry changes,
+a package of another platform that is not an optional dependency, and what
+`packageExtensions` gives any workspace, though it lays out none of them unless
+the archive needs it.
 
 The archive fails to build when `yarn.lock` does not record what the project
 asks for, or not as Yarn resolves it. That includes, without development

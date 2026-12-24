@@ -992,6 +992,7 @@ async function install(config) {
       manifests: [".", ...config.workspaces].map((workspace) => path.posix.join(workspace, "package.json")),
       architectures: installed.declared,
       conditional: installed.conditional,
+      graph: installed.graph,
     });
   }
   fs.rmSync(work, {recursive: true, force: true});

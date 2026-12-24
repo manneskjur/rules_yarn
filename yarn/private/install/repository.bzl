@@ -540,6 +540,7 @@ offline_production_inputs(
     cache = glob(["production_cache/*.zip"], allow_empty = True),
     architectures = {architectures},
     conditional = {conditional},
+    graph = {graph},
     manifest_fields = {manifest_fields},
     manifests = {offline_manifests},
     whole_manifests = {whole_manifests},
@@ -552,6 +553,7 @@ offline_production_inputs(
 """.format(
             architectures = repr(offline["architectures"]),
             conditional = repr(offline["conditional"]),
+            graph = repr(json.encode(offline["graph"])),
             manifest_fields = repr(attr.manifest_fields),
             offline_manifests = repr(offline["manifests"]),
             whole_manifests = repr([path for path in offline["manifests"] if path in whole_manifests]),

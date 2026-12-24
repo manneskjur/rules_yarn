@@ -306,7 +306,24 @@ status=$?
 [ "$status" -eq 0 ] || sed 's/^/    /' "$last_log"
 record "$status" "A request a plugin makes only in the hoisted run: the install refuses it, naming the pin target"
 
-edit "$ws/MODULE.bazel" "(s) => s.replace('    hoisted = True,\n', '').replace(', \"//:$after.urls\"', '')"
+# With `production_cache` the install looks at each dependency that only an
+# archive would have, here one a development dependency hides.
+cp "$ws/packages/app/package.json" "$work/app.saved"
+printf '{"name": "app", "version": "1.0.0", "dependencies": {"@backstage/errors": "hidden:1"}, "devDependencies": {"@backstage/errors": "backstage:^"}}\n' >"$ws/packages/app/package.json"
+printf 'hidden https://data.example/hidden\n' >"$ws/$after.urls"
+edit "$ws/MODULE.bazel" "(s) => s.replace('    hoisted = True,\n', '    production_cache = True,\n')"
+grep -qF 'production_cache = True,' "$ws/MODULE.bazel" && dist_build && [ "$(installed)" = "$INSTALLED" ]
+status=$?
+[ "$status" -eq 0 ] || sed 's/^/    /' "$last_log"
+record "$status" "A request a plugin makes only for a dependency the install does not have: refused, and the install succeeds"
+: >"$ws/$after.urls"
+dist_build && [ "$(installed)" = "$INSTALLED" ]
+status=$?
+[ "$status" -eq 0 ] || sed 's/^/    /' "$last_log"
+record "$status" "... and so is a lookup in the package registry, which the install serves itself"
+cp "$work/app.saved" "$ws/packages/app/package.json"
+
+edit "$ws/MODULE.bazel" "(s) => s.replace('    production_cache = True,\n', '').replace(', \"//:$after.urls\"', '')"
 architectures '{}'
 yarnrc "$(plugin_entry "$CHECKSUM" "$IMPORTED_SPEC")"
 rm "$ws/$after" "$ws/$after.urls"

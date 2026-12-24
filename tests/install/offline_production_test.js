@@ -121,6 +121,47 @@ test("the dependencies are laid out in temporary space, never beside the output,
   assert.deepEqual(fs.readdirSync(temporary), []);
 });
 
+// Yarn opens a cache file two or three times and reads the whole of it each
+// time, and a remote worker may fetch it each time (offline_production.js).
+test("each file of the cache the action is given is opened once", () => {
+  const opened = path.join(root, "opened");
+  // Counts each way to open a file by path, and gives what takes it out again.
+  const counting = write(path.join(root, "counting.cjs"), `
+const fs = require("node:fs");
+let within = false;
+const taken = [];
+for (const [object, names] of [
+  [fs, ["open", "openSync", "readFile", "readFileSync", "createReadStream", "copyFile", "copyFileSync"]],
+  [fs.promises, ["open", "readFile", "copyFile"]],
+]) for (const name of names) {
+  const original = object[name];
+  taken.push(() => { object[name] = original; });
+  object[name] = function (file, ...rest) {
+    if (within) return original.call(this, file, ...rest);
+    // One that is made of another here is one open.
+    within = true;
+    try {
+      if (typeof file === "string" && file.endsWith(".zip") && fs.existsSync(file)) fs.appendFileSync(${JSON.stringify(opened)}, fs.realpathSync(file) + "\\n");
+      return original.call(this, file, ...rest);
+    } finally { within = false; }
+  };
+}
+module.exports = () => taken.forEach((restore) => restore());
+`);
+  const yarn = write(path.join(root, "counted.cjs"), `require(${JSON.stringify(counting)}); require(${JSON.stringify(path.resolve(YARN_JS))});`);
+  // The driver runs in this process, and Yarn in one of its own.
+  const restore = require(counting);
+  try {
+    archive({yarn, production: false, workspaces: []});
+  } finally {
+    restore();
+  }
+  const lines = fs.readFileSync(opened, "utf8").trim().split("\n");
+  assert.ok(lines.some((file) => file.includes("/rules-yarn-archive-")), "Yarn opened no cache file");
+  const given = fs.readdirSync(cache).filter((f) => f.endsWith(".zip"));
+  assert.deepEqual(lines.filter((file) => path.dirname(file) === cache).map((file) => path.basename(file)).sort(), given.sort());
+});
+
 test("two files, or two links, that share an inode, as a remote worker's file system may give two alike, are archived each as itself", () => {
   const yarn = write(path.join(root, "linked.cjs"), `
 const fs = require("node:fs");
