@@ -7,14 +7,15 @@ Yarn's pnpm linker takes where packages go, and the links between them, from the
 ## What Changes
 
 - **The install** gives Yarn a stand-in tarball, holding a `package.json` with a name and a version, for each package whose files it does not need. It downloads only the sources of patched packages and the packages named in `build`: 12 of 3,030 for the project above, 23.3 MB of 429 MB.
-- **Each package's action** makes the zip Yarn would make of the tarball, in memory and without starting Yarn, and holds its SHA-512 to the lockfile's checksum before writing any file. A mismatch fails the build. Yarn itself unpacks the few packages that have no checksum.
+- **Each package's action** makes the zip whose SHA-512 the lockfile records, with Yarn's own converter and without starting Yarn's CLI. It holds the zip to the lockfile's checksum, then writes the package from those same bytes. A mismatch fails the build.
 - **Archives** take tarballs in place of Yarn's cache files, make the cache in the action, and hold every file of it to the lockfile's checksum before Yarn starts.
 - **BREAKING**: a wrong lockfile checksum, or a link inside a package, fails the build of what uses that package and no longer the fetch of the whole install. For patched packages, their sources and those named in `build`, a wrong checksum still fails the fetch.
-- An install that sets `production`, `hoisted`, project plugins or a `compressionLevel` other than 0 is still laid out from every package's real files.
+- **BREAKING**: a package holding two names of files or directories that differ only by case or Unicode normalisation is refused on every platform. Linux installs all of these today, and macOS those where only directories differ.
+- An install that sets `production` or `hoisted`, or loads a Yarn plugin, is still laid out from every package's real files.
 
 ## Impact
 
-`driver.js`, `plugin.cjs`, `extract.js`, `repository.bzl`, `node_modules.bzl`, `offline_production.{bzl,js}` and a new `convert.js`, in `yarn/private/install/`; README. No public label, attribute or provider changes. Every `YarnExtract` action has a new key, so each runs once more after the upgrade.
+`driver.js`, `plugin.cjs`, `extract.js`, `repository.bzl`, `node_modules.bzl`, `offline_production.{bzl,js}` in `yarn/private/install/`, and `versions.bzl`, which gains `@yarnpkg/core`; README. No public label, attribute or provider changes. Every `YarnExtract` action has a new key, so each runs once more after the upgrade.
 
 ## Not in this change
 

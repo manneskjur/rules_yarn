@@ -2,7 +2,15 @@
 
 ### Requirement: Lockfile checksums
 
-A package whose lockfile entry records a checksum SHALL match it, including a patched package, before any file of it can be used. A package the install downloads SHALL be checked as the install is fetched; any other SHALL be checked no later than the action that unpacks it, or that puts it in an archive, whether or not Yarn would check it there. A package whose entry records none SHALL be unpacked by the pinned Yarn, or compared with what it unpacks.
+A package whose lockfile entry records a checksum SHALL match it, including a patched package, before any file of it can be used. A package the install downloads SHALL be checked as the install is fetched; any other SHALL be checked no later than the action that unpacks it, or that puts it in an archive, whether or not Yarn would check it there. A checksum SHALL be checked against the package as made at the compression level its own cache key names, and one whose cache key is not the install's, or that has none, SHALL be refused. A package whose entry records none SHALL be unpacked by the pinned Yarn's own code. No file of a package SHALL come from any bytes but those checked.
+
+#### Scenario: Lockfile of several cache keys
+- **WHEN** a lockfile records a checksum of another cache key than the install's, or of none
+- **THEN** fetching fails and names the package
+
+#### Scenario: Tarball that is no package
+- **WHEN** the pinned tarball of a package without a checksum holds no package
+- **THEN** the build of a target that uses it fails and names it
 
 #### Scenario: Checksum mismatch
 - **WHEN** the lockfile records a checksum that does not match the package Yarn produces from the verified tarball, and a target that uses the package is built
@@ -57,23 +65,23 @@ Each installed package SHALL be a Bazel artifact and each link between packages 
 - **THEN** the package is built from its archive, and the built package's files are the ones Yarn laid out
 
 #### Scenario: Extraction at build time that differs from Yarn's layout
-- **WHEN** neither the ruleset nor the pinned Yarn unpacks a tarball, in the package's action, to the checksum the install gave for it
+- **WHEN** a package's action unpacks its tarball to another checksum than the install gave for it
 - **THEN** the build fails and names the package
 
-#### Scenario: Tarball the ruleset reads otherwise than Yarn
-- **WHEN** the ruleset cannot itself unpack a tarball to the lockfile's checksum, and the pinned Yarn can
-- **THEN** the built package's files are the ones Yarn unpacks
+#### Scenario: Names that collide
+- **WHEN** a package's tarball holds two names that differ only by case or Unicode normalisation, and a target that uses the package is built, on any platform
+- **THEN** the build fails and names the package and both names
 
 ## ADDED Requirements
 
 ### Requirement: Packages an install downloads
 
-Fetching an install SHALL download only the sources of patched packages, the packages named in `build` and any `npm:` package whose entry has neither a checksum nor `conditions`, and SHALL give the layout it would give with every package's files, unless the install sets `production`, `hoisted`, project plugins or a `compressionLevel` other than 0. It then SHALL download every package, and the log SHALL say which setting asked for it.
+Fetching an install SHALL download only the sources of patched packages, the packages named in `build` and any `npm:` package whose entry has neither a checksum nor `conditions`, and SHALL give the layout it would give with every package's files, unless the install sets `production`, `hoisted`, or Yarn loads a plugin that is neither its own nor the ruleset's. It then SHALL download every package, and the log SHALL say why.
 
 #### Scenario: Ordinary install
 - **WHEN** the install's repository alone is fetched, for a project with patched, built and other packages
 - **THEN** only the patched packages' sources and the built packages are downloaded, and the layout is the one every package's files give
 
 #### Scenario: Install that needs every package
-- **WHEN** an install sets one of those
-- **THEN** every package is downloaded, the layout is the same, and the log names the setting
+- **WHEN** an install does one of those
+- **THEN** every package is downloaded, the layout is the same, and the log says why
