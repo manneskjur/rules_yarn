@@ -165,18 +165,22 @@ test("a tarball that is not plain is left for bsdtar to extract", () => {
     ["a name bsdtar takes a drive letter from", tgz([{name: "package/c:foo.js", data: "a"}]), {"c:foo.js": "a"}],
     ["a directory named as a drive", tgz([{name: "package/c:/x.js", data: "a"}]), {"c:/x.js": "a"}],
     ["a user that is not a number", tgz([{...a, raw: [[108, "garbage"]]}])],
+    ["a group that is not a number", tgz([{...a, raw: [[116, "garbage"]]}])],
     ["a device that is not a number", tgz([{...a, raw: [[329, "garbage"]]}])],
+    ["a device's second number that is not one", tgz([{...a, raw: [[337, "garbage"]]}])],
     ["a negative time", tgz([{...a, raw: [[136, "-1\0"]]}])],
     ["a mode after a line break", tgz([{...a, raw: [[100, "\n000644\0"]]}])],
     ["a size after a line break", tgz([a, {name: "package/b.js", data: "abcd", raw: [[124, "\n0000000004\0"]]}]), {"a.js": "a", "b.js": "abcd"}],
     ["a GNU header, which may give another size", tgz([{name: "package/a.js", data: "abcd", raw: [[257, "ustar  \0"], [483, "00000000002\0"]]}]), {"a.js": "abcd"}],
     ["a prefix under a magic Yarn and bsdtar read differently", tgz([{name: "package/b.js", data: "b", prefix: "p/lib", raw: [[257, "ustar 00"]]}]), {"b.js": "b"}],
-    ["a directory with a size", tgz([a, {name: "package/lib/", type: "5", raw: [[124, "00000000001\0"]]}]), {"a.js": "a", "lib": null}],
+    // Skipped as the directory's data, `b.js` would go unseen.
+    ["a directory with a size", tgz([{name: "package/lib/", type: "5", raw: [[124, "00000001000\0"]]}, {name: "package/b.js", data: ""}, a]), {"a.js": "a", "lib": null}],
     ["a directory where a file is", tgz([a, {name: "package/a.js/", type: "5"}])],
     ["a file cut short", altered(tgz([{name: "package/a.js", data: "a".repeat(5000)}]), (b) => b.subarray(0, 2048)), {"a.js": "a".repeat(5000)}],
     ["a header whose checksum is wrong", altered(tgz([a]), (b) => b.write("7", 100))],
     ["data after its end", altered(tgz([a]), (b) => Buffer.concat([b, Buffer.from("x")]))],
     ["no end", altered(tgz([a]), (b) => b.subarray(0, 1024))],
+    ["more than is read from memory", altered(tgz([a]), (b) => Buffer.concat([b, Buffer.alloc(1 << 28)]))],
     ["no gzip", altered(tgz([a]), (b) => b, (b) => b)],
   ]) {
     const expected = files === "directories" ? [["Lib", "d", ""], ["Lib/a", "f", sha("a")], ["lib", "d", ""], ["lib/b", "f", sha("b")]] : files === null ? [["lib", "d", ""], ["lib/README", "f", sha("r")], ["lib/readme", "f", sha("r")]] : extract.manifest(yarnTree(files));

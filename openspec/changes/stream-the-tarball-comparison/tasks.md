@@ -15,5 +15,7 @@
 - [x] 3.2 README and this change's spec.
 - [x] 3.3 Independent review; findings checked against a failing test.
   - 2026-12-24: four kinds of tarball were accepted that bsdtar extracts otherwise or refuses: a drive letter, numbers that are not octal, GNU headers, and a prefix under another magic. Each has a case that failed first. Fuzzed against bsdtar after the fixes on macOS, 59,818 tarballs, 19,154 of them accepted, with no difference.
+  - 2026-12-24: a second review of those fixes found no other such tarball. A directory with a size, the group and second device numbers and the memory limit had no case that failed without their guard; each now has one, seen to fail with the guard removed.
 - [ ] 3.4 Wiki.
 - [ ] 3.5 Targeted tests, and the full run in CI.
+  - 2026-12-24: `extract_test`, `driver_test`, `install_tarballs_test`, `install_reproducible_test` and `install_reproducible_bazel_8_test` pass.
