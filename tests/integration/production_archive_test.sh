@@ -153,7 +153,7 @@ load(":defs.bzl", "for_platform")
 # `other`, which has the dependency on `tagged` that no catalog gives; with a
 # manifest that leaves it out; and with its development dependencies and a
 # manifest that leaves the optional ones out. And `app`, with that manifest for
-# `other`, which it does not keep.
+# `other`, which it does not keep, and with one for `lib` alone.
 [yarn_production_archive(
     name = name,
     install = "@npm//:production_inputs",
@@ -169,6 +169,7 @@ load(":defs.bzl", "for_platform")
     ("not_optional", ["other"], {"not_optional.json": "packages/other/package.json"}, False),
     ("opt", ["opt"], {}, True),
     ("not_kept", ["app"], {"not_optional.json": "packages/other/package.json"}, True),
+    ("another", ["app"], {"lib.json": "packages/lib/package.json"}, True),
 ]]
 
 [for_platform(name = "app_" + platform, archive = ":app", platform = ":" + platform, tags = ["manual"]) for platform in [
@@ -187,6 +188,7 @@ load(":defs.bzl", "for_platform")
     ("not_optional_linux_x64", ":not_optional", ":linux_x64"),
     ("opt_linux_x64", ":opt", ":linux_x64"),
     ("not_kept_linux_x64", ":not_kept", ":linux_x64"),
+    ("another_linux_x64", ":another", ":linux_x64"),
 ]]
 BUILD
 last_log="$work/lock.log"
@@ -260,6 +262,11 @@ b build //archives:opt_linux_x64 >"$work/build.log" 2>&1
 record $? "A workspace kept through an optional dependency alone, a development dependency of which hides a package for another platform: the archive builds"
 b build //archives:not_kept_linux_x64 >"$work/build.log" 2>&1
 record $? "\`manifests\` that leave out such an entry, which \`packageExtensions\` gives too, in a workspace the archive does not keep: the archive builds"
+cp "$p/packages/lib/package.json" "$ws/archives/lib.json"
+b build //archives:another_linux_x64 >"$work/build.log" 2>&1 \
+  && zips_of //archives:another_linux_x64 >"$work/zips.log" && grep -q ' prebuilt-linux-x64-npm ' "$work/zips.log" && ! grep -q 'prebuilt-linux-arm64-npm' "$work/zips.log"
+status=$?; [ "$status" = 0 ] || cat "$work/zips.log" >>"$work/build.log"
+record "$status" "\`manifests\` for one workspace: what \`packageExtensions\` gives another as an optional dependency stays one, and its file for another platform is not taken"
 
 echo 'module.exports = "changed";' >"$p/packages/lib/index.js"
 b build "${archives[@]}" >"$work/build.log" 2>&1 && ! ran

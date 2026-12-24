@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:e3e960733f2d88e8b2ed34ca4c79db6e0ae72fcc924bf001e09270a36f2e4c6d",
+  "pageVersion": "sha256:104b057b3ccce3de88a45e7cbb05f1e2fd22ef4c4789bb3a9bef89c80d406673",
   "claims": [
     {
       "id": "claim_54350d03825b4543a2e34ff911ba1463",
@@ -929,15 +929,15 @@
           "version": "repo-lines-v1:sha256:41f6c5ffb71f531d4974b89efa22fce8488d1fb93c8aaf51a7d7d46a6010a53c:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGM4NWI2NWMyNWNjODZmN2EwZjBmNWY3YTA5NGE2MTI5ZmJhMGQ2OTYwMjdhNjIxZjhjZmY0MTVjMjZiOGI5NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjZmNWI0MGIxNTg0NTdkMTc4NjRmMjE3OTA3ODZkZDVhMmVjZGI2NGI2NmE2NTFmNzg4ZDRlMjVjZDMzMDNkMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjIwNzU5YzU2ZmI3MGU1NDk3N2RhNmQxYzA2MTQxMjgzOTc0ODQzZDIzYjJlYzdiNmJmZDcxZDdmMTMxZDQ3OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGJlYmEzMzczZDEwODE0MzhkMjkyNGFhOWVmMmI2NmIyNDgwMTUwYTJhM2IxZWY3MjQ1ZTQyMDI0OTFhN2JmMSJ9"
         },
         {
-          "resource": "repo://tests/integration/production_archive_test.sh#L174-L206",
-          "version": "repo-lines-v1:sha256:2e19cde945b1b79553cd6d337b29f965d45cfb21715e6402756cf32d14ba1341:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ3MjlkM2VmMTA3ZjU4ZWQ3MDc3OWFkZGJkY2QzOTk0NDcxZWNmNzA5ODkwN2Y4OGQ5ZWYxNjI3YzU0NWZlNDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmZWYxMDMyNGNhYTViOGEyNGJlZDU5MzUwYjIwYjk4YTUyYWZjMTZhN2RiY2I0YjliMjY0ZTQ2NmRiNDE5OTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVkMjIyYWI0MjAzM2ZiZTE4NWE5MTMwMjRlNzU1OWM5Yzc0ODBhYzNlZjc1NTQ2M2MwNDhlNjlkOTg1NmQ3ODgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMzZDE0YjFiNGM5ZmQzMDJjMGU4ZmUxNWE3ZWRjZmI5MDRkYzg2Zjg2ZGU2ZjY2MmMxMGQ2YzExYjUxNmNhNTgifQ"
+          "resource": "repo://tests/integration/production_archive_test.sh#L175-L208",
+          "version": "repo-lines-v1:sha256:479b1383a2ece06999bff1eb72caec103f9e9c2c2ba662e5d835125d0eaaac76:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ3MjlkM2VmMTA3ZjU4ZWQ3MDc3OWFkZGJkY2QzOTk0NDcxZWNmNzA5ODkwN2Y4OGQ5ZWYxNjI3YzU0NWZlNDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmZWYxMDMyNGNhYTViOGEyNGJlZDU5MzUwYjIwYjk4YTUyYWZjMTZhN2RiY2I0YjliMjY0ZTQ2NmRiNDE5OTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI1ZTcyZGZlOGVhYjFiMjI5NWE0NDQ1MjgwYjk1MTI0OGUwMmM2ZTA4Y2M3MzRhNDliZDlhYTczYWExNmM5MTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMzZDE0YjFiNGM5ZmQzMDJjMGU4ZmUxNWE3ZWRjZmI5MDRkYzg2Zjg2ZGU2ZjY2MmMxMGQ2YzExYjUxNmNhNTgifQ"
         },
         {
-          "resource": "repo://tests/integration/production_archive_test.sh#L211-L234",
+          "resource": "repo://tests/integration/production_archive_test.sh#L213-L236",
           "version": "repo-lines-v1:sha256:3c2bca88ff04dedfc16f3d92be5f2d8d6c71b4b8b44e7206cd5f3b5856037bda:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI3ZmQ2OTljNTVjNzNmNDMzMTEyZDNjNjliN2NiNzk1ODMwYmY1NWUyNmMyMzQxZTAzYTI0MzFjNWI3MzJjNTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3MWRkYjQ2OWM0Y2EzYWJiYmM4N2EyMTA4Yzc2MmVmN2M2MzUwZjhhZTU1NmVhZWFmYTNjMjRlYWY4NjE2NzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5YjgwOTZkNjg4ZTc5MjNkOTRhMDk4NWJkOTQ1MTgzZDZlMTU4OTc4YzAyNjU4Y2Q3YzgwMTBlMzc1ZGVjNWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ4YTRhZTc2MDE0ZjQwNmQ3YjRhN2NjOWM0NzVjNTUzODY1OWI1OWFiZWYwYTFiNjMyNzRkNzNmYWNjZWEyZmEifQ"
         },
         {
-          "resource": "repo://tests/integration/production_archive_test.sh#L278-L284",
+          "resource": "repo://tests/integration/production_archive_test.sh#L285-L291",
           "version": "repo-lines-v1:sha256:ac834026db9baaa810ead5c6dcddc5c5ba4f068ee3c51a83af264c0d779c05e7:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjM1OTBlZGQ0NDZmOTVlN2U1MjU4Mzg0Mjc2YTg3ZmQ4MjkxOWQ4NzYxYWIyMDc1ZDhmM2UyZGEzYmQ2M2RmNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjVjMTFlYTk2NDQxZTVjZTY3MjJkZmYzMmExZTYxNzI0OWEyNjVjNThkYjI2YmM4MGUxMmM5ZDdkM2Q2OGY3NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjlkMjYzN2Y3NTFlMjE4YzRkMmUyMTdiMTYxZWEwMTE0NWYwZmZiM2I2NWM3ZjFlZDhkYjVmNDdiYzZhZWI1MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjljMmM1Nzc2NmRjMGQ2ZjZiNGMzNTc4MTlhN2NhMjk4MDcwNjJiZjA1YzIyMDI1OTMyODA0NjllZTcyOTYwZCJ9"
         },
         {
@@ -1495,7 +1495,7 @@
       "statement": "yarn_production_archive takes only the cache files its workspaces' packages need on its platform, those of development dependencies only with production = False, and those Yarn may read whatever the platform, following a graph the install's plugin reports from Yarn's resolved project.",
       "evidence": [
         {
-          "resource": "repo://tests/integration/production_archive_test.sh#L237-L247",
+          "resource": "repo://tests/integration/production_archive_test.sh#L239-L249",
           "version": "repo-lines-v1:sha256:18b1250cfc8c32964d4fa29fe66aaf96a116559aad8983c5ae3c76eb0ee0d2c3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlZWZkZmQ0NjM4ZmI1NTg2Nzc1ZGExYzlkNjEzNTgwZDE1N2RhYmU1NzZlMTM2YTUzYjc5MmEyOWEwYmFmM2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmOTQ5YTViMzI1MTI4YWIzMjc4ZDEyZGU2NDljNjExOWY3ZTYzOGEyNDFhNDIwM2QwZjFkMzlkY2ZhOTliYzQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc0MDY2M2YxYWY2NzA2Y2EyYzQ0NTNlZTQ3NDY0OTEwOWI1YWMwOWJkMWI0YzA0Y2ZkYzUzMTkxZmMwNzJiZTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE5M2ZiMjI0YTYyYzIwNjE3YTMzN2Y3OGI3MDQ1N2ZjY2I0OWZlMzRkMDU1OGRkOGM2YWEyMWM0YjNlMmZiMDUifQ"
         },
         {
@@ -1521,7 +1521,7 @@
           "version": "repo-lines-v1:sha256:5acf3ae1546288a030a1b8c41e1dcefe1f1b68ee9a9e3f6a4391a91883921877:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkzYmY4YWUzNzFlZjc4ZTEwM2I4ZTlkNmEzYWUzMDIxMzYzYzJlZjIxM2M3NTE5OTk1NmQ4ZmQ5ZjUwZWEzNmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU4Yjg1NDVlMjUxNmIzZmE3NDUyOTVhMmEwMTgxNWViYjRjMTkwNWQ2ZWFiNDNhZjE2NDg0NjQzYjNkODgxNjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNlNTlmMDBhZDIxOWUxNjUwNjJjOTVlYTc1N2I2NGU0YzhjODQ2Mjc5MGZhNzU5MzM3YmRkNzU4MmI4NDY4ZjEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAxMmE4MjRlMTU2ZWRjNDNhMzFjYmM3NjNhOGNlMDNlNTU2OGFlOWVjZDJkYWFlNzE0NGU1Njg0ZjdlOWMxMzcifQ"
         },
         {
-          "resource": "repo://tests/integration/production_archive_test.sh#L250-L255",
+          "resource": "repo://tests/integration/production_archive_test.sh#L252-L257",
           "version": "repo-lines-v1:sha256:da9fc505c4c3b0ebcb13b4135e5016e6f066566db649977938de131859445b7d:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMThjMTczMTVhMjhlZmVlZDZjODkzY2NhYjA2NzI0YTFmNTE0MDgzMjgzNTg3NGU4NjBjNDEwZTIzMjVlODU1NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2M1NzlmNmU4YmY2MjAzMThhNWVlNWZjZTcyM2Y5NDUxOTBkMjBjZWQ4NjIzNDkyZjFlM2M4ODVkOGY3MGY2NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzdlNDhlNGNiN2E0Mzg2NGI0NzllYWJiYzAxMzE0MmRlNTMwMGRhNzNmM2NjMDM5MWI4N2IyNTMwYzZiOTAwMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzY4ODc5ZGJkYzUwM2U2ZmQ5ZmMxNjUzMjg3YzI3M2M1ZDYwZjAwZGI2OTRjN2JlNjBhMWM3ODRlZjFlMWU2MiJ9"
         },
         {
@@ -1553,8 +1553,8 @@
       "statement": "An archive takes a package of another platform when a workspace it keeps reaches it by no optional dependency, though a development dependency hides it from the install, and counts the dependencies of a workspace whose manifest `manifests` replaces as not optional.",
       "evidence": [
         {
-          "resource": "repo://tests/integration/production_archive_test.sh#L254-L262",
-          "version": "repo-lines-v1:sha256:b04b6dd0d153b812ad8585b0929c9c8a68343abf8a461c52a5b1d85a2bcac6eb:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzA3NDRkNTgzMDUzZmEzYjY5NTZjMGQ0OTEzYjg1NjY4ZTJiNmI5YWJmYmI4NTM0NjA4ZmM5NzFiYmQwOTdhMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGRmZjZhYTA3YTkzMzkwZTE1ODFkNTgxY2IyYzE4MmM4M2ZlODEzMmM3Yjk3ZmQ5YWU3MDFkZDM3MjM2ZTBiMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTNkYzM1OTJhNDc5YjRmMjlkNzIyNDc5YTQ5MjllYTFhMzIyOWQyYWMxMDQyOTFjNzE5MmY2ZmFhZWQ4ZjIzYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGJiODJmOWMxYjcwNTE3Y2QwZmJlN2JkNzY4ZDkzZWQ0NWUyYTcyYzI4ODE4NjEyMjQ0N2QxOWIwOTRkZGMyYyJ9"
+          "resource": "repo://tests/integration/production_archive_test.sh#L256-L264",
+          "version": "repo-lines-v1:sha256:b04b6dd0d153b812ad8585b0929c9c8a68343abf8a461c52a5b1d85a2bcac6eb:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzA3NDRkNTgzMDUzZmEzYjY5NTZjMGQ0OTEzYjg1NjY4ZTJiNmI5YWJmYmI4NTM0NjA4ZmM5NzFiYmQwOTdhMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGRmZjZhYTA3YTkzMzkwZTE1ODFkNTgxY2IyYzE4MmM4M2ZlODEzMmM3Yjk3ZmQ5YWU3MDFkZDM3MjM2ZTBiMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTNkYzM1OTJhNDc5YjRmMjlkNzIyNDc5YTQ5MjllYTFhMzIyOWQyYWMxMDQyOTFjNzE5MmY2ZmFhZWQ4ZjIzYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDg1MjVkODdmZjc1NTZjZjM0MjQ1MGNiZjdjZDhiMzU0YTRmN2E5YWU1NjRmMTlkZTI0ZTMyNzcxMDY3YTI0NyJ9"
         },
         {
           "resource": "repo://yarn/private/install/offline_production.bzl#L154-L162",
@@ -1565,6 +1565,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-24T08:26:31.038Z"
+    "at": "2026-12-24T09:02:08.652Z"
   }
 }
