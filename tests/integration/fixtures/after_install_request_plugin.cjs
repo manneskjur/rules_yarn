@@ -8,7 +8,8 @@
 // focus`); or `hoisted`, an install with the node-modules linker that is not
 // a focus. A line of `hidden` is requested, and waited for, by its
 // `reduceDependency` hook, for a dependency with a range that begins `hidden:`;
-// it then has Yarn look the package's versions up in the registry.
+// it then has Yarn look the package's versions up in the registry, and throws
+// an error of its own when that is refused.
 const fs = require("fs");
 
 module.exports = {
@@ -25,7 +26,11 @@ module.exports = {
         async reduceDependency(dependency, project, locator, initial, {resolver, resolveOptions}) {
           if (dependency.range.startsWith("hidden:")) {
             await Promise.all(urlsFor("hidden").map((url) => httpUtils.get(url, {configuration: project.configuration})));
-            await resolver.getCandidates(structUtils.makeDescriptor(dependency, "npm:^1.0.0"), {}, resolveOptions);
+            try {
+              await resolver.getCandidates(structUtils.makeDescriptor(dependency, "npm:^1.0.0"), {}, resolveOptions);
+            } catch (e) {
+              throw new Error(`no version of ${dependency.name}: ${e.message}`);
+            }
           }
           return dependency;
         },

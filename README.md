@@ -748,7 +748,20 @@ asks for, or not as Yarn resolves it. That includes, without development
 dependencies, a workspace whose dependency and dev dependency give one package
 different ranges. It fails when a cached package is not the one its lockfile
 checksum names, and when a project plugin makes a request the pin file does not
-record. An install with `production_cache` refuses a `.yarnrc.yml` that sets
+record.
+
+A development dependency hides a dependency of the same name from the install,
+which so never resolves that one. Where Yarn refuses it (its `catalog:` has no
+such entry, or no resolver takes its range), or a project plugin fails with the
+install's refusal of a request, the install succeeds, and an archive that needs
+the dependency fails when Bazel analyses it, naming the dependency, its
+`package.json` and the reason. One whose `manifests` replace that
+`package.json`, or that of a workspace the archive reaches it through, is left
+for Yarn to refuse as the archive is made, since the given file may leave the
+dependency out. A plugin that fails in any other way fails the install, and so
+does a package that Yarn's cache should have a file for and has none.
+
+An install with `production_cache` refuses a `.yarnrc.yml` that sets
 `nmHoistingLimits`, `nmSelfReferences` or `nmMode`.
 
 `yarn.lock` has no checksum for a package that only some platforms use. What

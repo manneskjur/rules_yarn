@@ -13,7 +13,9 @@ The action also took the cache files of every workspace of the project. That arc
 ## What Changes
 
 - The driver copies each cache file it is given into its temporary directory, where Yarn's `cacheFolder` is, so each input is read once.
-- An archive's action takes the cache files that the workspaces it is of need, and their development dependencies' only with `production = False`. The install reports which those are, from Yarn's own resolution, with each workspace's dependencies prepared by Yarn (`Project.preparePackage`) as `yarn workspaces focus` has them, and with the workspaces focus keeps by reading the manifests alone, and the rule selects them as it is analysed. For the two archives above, those are the 2,653 and the 871 files Yarn opens, and no other.
+- An archive's action takes the cache files that the workspaces it is of need, and their development dependencies' only with `production = False`. The install reports which those are, from Yarn's own resolution, with each workspace's dependencies prepared as `yarn workspaces focus` has them (what `Project.preparePackage` does, one dependency at a time), and with the workspaces focus keeps by reading the manifests alone, and the rule selects them as it is analysed. For the two archives above, those are the 2,653 and the 871 files Yarn opens, and no other.
+
+- A dependency that a development one hides is prepared for the archives alone. If Yarn or the install refuses it, the install records that and goes on, and an archive that needs it fails as it is analysed, with the reason. Any other error fails the install. So does a package that should have a cache file and has none.
 
 ## Rejected
 

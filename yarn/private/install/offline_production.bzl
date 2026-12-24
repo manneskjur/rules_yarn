@@ -62,6 +62,68 @@ def _target(ctx, constraints, what):
         ", ".join([str(constraint.label) for constraint in constraints]),
     ))
 
+def _reach(packages, start, following):
+    """The positions reached from some, as a dict.
+
+    Args:
+      packages: the graph's `packages`.
+      start: the positions to start from.
+      following: the function that gives a package's next positions.
+    """
+    seen = {}
+    level = start
+    for _ in range(len(packages) + 1):
+        next_level = []
+        for position in level:
+            if position in seen:
+                continue
+            seen[position] = True
+            next_level.extend(following(packages[position]))
+        if not next_level:
+            break
+        level = next_level
+    return seen
+
+def _named(graph, workspaces):
+    """The positions of an archive's workspaces."""
+    return [graph["workspaces"][w] for w in workspaces or graph["workspaces"] if w in graph["workspaces"]]
+
+def refused_dependencies(graph, workspaces, production, overridden):
+    """What an archive of some workspaces needs and the install could not prepare.
+
+    `yarn workspaces focus` keeps the named workspaces and those their manifests
+    ask for, and empties the others' manifests. A manifest that `manifests`
+    replaces may leave any dependency out, and only the action reads it: what it
+    alone may ask for is not reported here, and Yarn refuses it there.
+
+    Args:
+      graph: the inputs' `graph`.
+      workspaces: the workspaces' names; none stands for all of them.
+      production: whether the workspaces' development dependencies are left out.
+      overridden: the paths of the manifests the archive replaces.
+
+    Returns:
+      Pairs of a manifest's path and what was refused of its workspace.
+    """
+
+    def kept(package):
+        return package["kept"] + ([] if production else package["keptDevelopment"])
+
+    def surely_kept(package):
+        return [] if package["manifest"] in overridden else kept(package)
+
+    named = _named(graph, workspaces)
+    may_keep = _reach(graph["packages"], named, kept)
+    keeps = _reach(graph["packages"], named, surely_kept)
+    found = []
+    for position in graph["workspaces"].values():
+        package = graph["packages"][position]
+        if position not in may_keep:
+            found.extend([(package["manifest"], one) for one in package["refusedEmpty"]])
+        elif production and position in keeps and package["manifest"] not in overridden:
+            found.extend([(package["manifest"], one) for one in package["refused"]])
+    return found
+
 def _needed(graph, workspaces, production):
     """The names of the cache files an archive of some workspaces needs.
 
@@ -73,21 +135,11 @@ def _needed(graph, workspaces, production):
       production: whether the workspaces' development dependencies are left out.
     """
     packages = graph["packages"]
-    seen = {}
-    level = graph["always"] + [graph["workspaces"][w] for w in workspaces or graph["workspaces"] if w in graph["workspaces"]]
-    for _ in range(len(packages) + 1):
-        following = []
-        for position in level:
-            if position in seen:
-                continue
-            seen[position] = True
-            package = packages[position]
-            following.extend(package["dependencies"])
-            if not production:
-                following.extend(package.get("development", []))
-        if not following:
-            break
-        level = following
+    seen = _reach(
+        packages,
+        graph["always"] + _named(graph, workspaces),
+        lambda package: package["dependencies"] + ([] if production else package.get("development", [])),
+    )
     return {packages[position]["file"]: True for position in seen}
 
 def _archive_impl(ctx):
@@ -121,6 +173,14 @@ def _archive_impl(ctx):
             ctx.attr.install.label,
             ", ".join(inputs.architectures),
         ))
+    refused = refused_dependencies(inputs.graph, ctx.attr.workspaces, ctx.attr.production, manifests)
+    if refused:
+        fail("\n".join(["{}: the archive needs {}, a dependency {}, which the install could not prepare: {}".format(
+            ctx.label,
+            one["dependency"],
+            "`packageExtensions` gives the workspace of {}".format(manifest) if one["extension"] else "in {}".format(manifest),
+            one["why"],
+        ) for manifest, one in refused]))
     needed = _needed(inputs.graph, ctx.attr.workspaces, ctx.attr.production)
     cache = [
         file

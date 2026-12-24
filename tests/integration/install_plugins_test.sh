@@ -317,10 +317,11 @@ status=$?
 [ "$status" -eq 0 ] || sed 's/^/    /' "$last_log"
 record "$status" "A request a plugin makes only for a dependency the install does not have: refused, and the install succeeds"
 : >"$ws/$after.urls"
-dist_build && [ "$(installed)" = "$INSTALLED" ]
+generated="$output_base/external/$npm_repo/BUILD.bazel"
+dist_build && [ "$(installed)" = "$INSTALLED" ] && grep -qF 'no version of errors: rules_yarn refused the request to ' "$generated" && ! grep -qF 127.0.0.1 "$generated"
 status=$?
 [ "$status" -eq 0 ] || sed 's/^/    /' "$last_log"
-record "$status" "... and so is a lookup in the package registry, which the install serves itself"
+record "$status" "... and so is a lookup in the package registry, which the install serves itself, for which the plugin throws an error of its own; the generated files name no port"
 cp "$work/app.saved" "$ws/packages/app/package.json"
 
 edit "$ws/MODULE.bazel" "(s) => s.replace('    production_cache = True,\n', '').replace(', \"//:$after.urls\"', '')"

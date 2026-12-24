@@ -99,6 +99,7 @@ const {AsyncLocalStorage} = require("node:async_hooks");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
+const {stripVTControlCharacters} = require("node:util");
 
 const check = require("./check.js");
 
@@ -108,6 +109,11 @@ const OUTPUT_VERSION = 2;
 // Kept outside the factory, which Yarn calls again for each configuration it
 // makes, so that the command and every instance of the hook share it.
 let recorder = null;
+
+// While the dependencies only an archive might need are prepared, holds the
+// messages of the requests the install refused for them, which are then no
+// errors of the install (`cacheGraph`).
+const tentative = new AsyncLocalStorage();
 
 // What a configuration's `rulesYarnRequests` file says, by file, read once.
 const requestsBy = new Map();
@@ -299,7 +305,7 @@ module.exports = {
   transportSettingsOf,
   factory: (yarnRequire) => {
     const {BaseCommand} = yarnRequire("@yarnpkg/cli");
-    const {BuildDirectiveType, Cache, Configuration, InstallMode, LEGACY_PLUGINS, LinkType, Manifest, Project, SettingsType, ThrowReport, hashUtils, httpUtils, nodeUtils, structUtils} = yarnRequire("@yarnpkg/core");
+    const {BuildDirectiveType, Cache, Configuration, InstallMode, LEGACY_PLUGINS, LinkType, Manifest, Project, ReportError, SettingsType, ThrowReport, hashUtils, httpUtils, nodeUtils, structUtils} = yarnRequire("@yarnpkg/core");
     const {npath, xfs} = yarnRequire("@yarnpkg/fslib");
     const {jsInstallUtils} = yarnRequire("@yarnpkg/plugin-pnp");
     const {parseSyml} = yarnRequire("@yarnpkg/parsers");
@@ -718,9 +724,12 @@ module.exports = {
       return requestsBy.get(file);
     }
 
-    // Holds true for the requests made for what only an archive might need, so
-    // that refusing one is no error of the install (`cacheGraph`).
-    const tentative = new AsyncLocalStorage();
+    // The error of a request the install refuses.
+    function refusal(url, why) {
+      const error = new Error(`rules_yarn refused the request to ${redacted(url)}: ${why}`);
+      tentative.getStore()?.push(error.message);
+      return error;
+    }
 
     // A request in a serving configuration: `file` holds {loopback, served,
     // refused, used}, the loopback registry's origin or null, the file pinned
@@ -732,7 +741,7 @@ module.exports = {
       if (loopback !== null && new URL(url).origin === loopback) {
         // The loopback registry has tarballs alone, and records any other
         // request as one yarn.lock should have made needless (driver.js).
-        if (tentative.getStore() && !url.includes("/-/")) throw new Error(`rules_yarn refused the request to ${redacted(url)}: the install looks nothing up in the registry`);
+        if (tentative.getStore() && !url.includes("/-/")) throw refusal(url, "the install looks nothing up in the registry");
         return executor();
       }
       const why = unpinnable(extra);
@@ -741,7 +750,7 @@ module.exports = {
         return responseOf(fs.readFileSync(served[url]), extra);
       }
       if (!tentative.getStore()) fs.appendFileSync(refused, `${url}\n`);
-      throw new Error(`rules_yarn refused the request to ${redacted(url)}: ${why ?? "the pin file records no such request"}`);
+      throw refusal(url, why ?? "the pin file records no such request");
     }
 
     class PlanCommand extends BaseCommand {
@@ -1183,6 +1192,15 @@ module.exports = {
     // archive needs: `yarn workspaces focus` empties the manifest of each
     // workspace it is not of and resolves it all the same, with what
     // `packageExtensions` adds.
+    //
+    // The install prepared no dependency that a development one hides, and Yarn
+    // or the install may refuse such a one. That is no error of the install, but
+    // of an archive that needs it. So a workspace says what was `refused` of its
+    // dependencies, and of what it has with its manifest emptied
+    // (`refusedEmpty`), each an `extension` when `packageExtensions` gives it and
+    // the manifest does not, with its `manifest`'s path and the positions of the
+    // workspaces focus keeps with it (`kept`, and `keptDevelopment` when it
+    // holds development dependencies), from which the rule can tell.
     async function cacheGraph(project, cache) {
       const {configuration} = project;
       const resolver = configuration.makeResolver();
@@ -1211,20 +1229,43 @@ module.exports = {
         return [position(resolution), ...Object.values(resolver.getResolutionDependencies(plain, {project, resolver})).flatMap(leads)];
       };
       const all = (pkg) => [...pkg.dependencies.values()].flatMap(leads);
-      // What a workspace's package leads to as Yarn makes it of a manifest with
-      // these dependencies alone. The install prepared none that a development
-      // one hides, and Yarn or a plugin may refuse such a one. That is no error
-      // of the install: it is left out, and an archive that needs it fails.
+      // What a workspace's package leads to with these dependencies alone in its
+      // manifest, and those refused. It is made as `Project.preparePackage`
+      // makes it (Project.ts, Yarn 4.18.0), but that this goes on after one that
+      // is refused: with an error Yarn reports (`ReportError`), by the install,
+      // whose message the error holds, a plugin's own included, or by Yarn's
+      // resolvers, which throw plain errors for a range they do not take. Any
+      // other error is a fault of a plugin's or of Yarn's, and the install
+      // fails with it. A plugin may make a request once for many dependencies,
+      // so the messages are kept for all.
+      const packageExtensions = await configuration.getPackageExtensions();
+      const refusals = [];
       const having = async (pkg, dependencies) => {
-        try {
-          const given = {...pkg, dependencies: configuration.normalizeDependencyMap(dependencies)};
-          return all(await tentative.run(true, () => project.preparePackage(given, {resolver, resolveOptions})));
-        } catch {
-          if (dependencies.size < 2) return [];
-          const found = [];
-          for (const entry of dependencies) found.push(...await having(pkg, new Map([entry])));
-          return found;
+        const made = configuration.normalizePackage({...pkg, dependencies: configuration.normalizeDependencyMap(dependencies)}, {packageExtensions});
+        const found = {positions: [], refused: []};
+        for (const [hash, dependency] of made.dependencies) {
+          const refuse = (e) => found.refused.push({dependency: structUtils.stringifyDescriptor(dependency), extension: !dependencies.has(hash), why: stripVTControlCharacters(e.message)});
+          let reduced;
+          try {
+            reduced = await tentative.run(refusals, () => configuration.reduceHook((hooks) => hooks.reduceDependency, dependency, project, made, dependency, {resolver, resolveOptions}));
+          } catch (e) {
+            if (!(e instanceof ReportError || refusals.some((message) => e.message?.includes(message)))) throw e;
+            refuse(e);
+            continue;
+          }
+          if (!structUtils.areIdentsEqual(dependency, reduced)) throw new Error(`A plugin gave ${structUtils.stringifyDescriptor(dependency)} another name, ${structUtils.stringifyDescriptor(reduced)}`);
+          try {
+            const bound = resolver.bindDescriptor(reduced, made, resolveOptions);
+            made.dependencies.set(hash, bound);
+            found.positions.push(...leads(bound));
+          } catch (e) {
+            // Those of a fault in the code. Yarn throws others for a range, and
+            // so does what it reads one with (`URIError`).
+            if (e instanceof TypeError || e instanceof ReferenceError || e instanceof RangeError) throw e;
+            refuse(e);
+          }
         }
+        return found;
       };
       // `yarn workspaces focus` keeps, besides those named, each workspace that
       // the manifest of one kept asks for, though `resolutions` or a plugin
@@ -1237,19 +1278,31 @@ module.exports = {
         const own = position(pkg.locatorHash);
         workspaces[structUtils.stringifyIdent(pkg)] = own;
         const {dependencies, devDependencies} = workspace.manifest;
+        const production = await having(pkg, dependencies);
+        const empty = await having(pkg, new Map());
+        const keptWith = kept(dependencies), keptDevelopment = kept(devDependencies);
         packages[own] = {
           file: null,
-          dependencies: [...await having(pkg, dependencies), ...kept(dependencies)],
-          development: [...all(pkg), ...kept(devDependencies)],
+          manifest: path.posix.join(workspace.relativeCwd, "package.json"),
+          dependencies: [...production.positions, ...keptWith],
+          development: [...all(pkg), ...keptDevelopment],
+          kept: keptWith,
+          keptDevelopment,
+          refused: production.refused,
+          refusedEmpty: empty.refused,
         };
-        for (const added of await having(pkg, new Map())) always.add(added);
+        empty.positions.forEach((added) => always.add(added));
       }
       while (pending.length > 0) {
         const hash = pending.pop();
         if (packages[positions.get(hash)] !== null) continue;
         const pkg = project.storedPackages.get(hash);
-        const file = npath.fromPortablePath(cache.getLocatorPath(pkg, project.storedChecksums.get(hash) ?? null));
-        packages[positions.get(hash)] = {file: fs.existsSync(file) ? path.basename(file) : null, dependencies: all(pkg)};
+        // Yarn keeps no file for a directory (`link:`, `portal:`), nor for a
+        // package of none of the declared platforms (`Project.fetchEverything`).
+        const without = pkg.linkType === LinkType.SOFT || project.disabledLocators.has(hash);
+        const file = without ? null : npath.fromPortablePath(cache.getLocatorPath(pkg, project.storedChecksums.get(hash) ?? null));
+        if (file !== null && !fs.existsSync(file)) throw new Error(`${structUtils.stringifyLocator(pkg)} has no file in Yarn's cache, where rules_yarn looks for it at ${file}, so no archive could hold it`);
+        packages[positions.get(hash)] = {file: file && path.basename(file), dependencies: all(pkg)};
       }
       return {packages, workspaces, always: [...always]};
     }

@@ -2,7 +2,7 @@
 
 ### Requirement: An archive's action reads what the archive needs, once
 
-The action of `yarn_production_archive` SHALL take, of the files of Yarn's cache, those that the dependencies of the workspaces it is of need on its platform, and those of their development dependencies only when the archive holds them. Besides those, it MAY take files Yarn reads whatever the archive holds, and those of the dependencies of a workspace that a package from the registry depends on. It SHALL open each once. The install SHALL NOT fail for a dependency that only an archive would resolve.
+The action of `yarn_production_archive` SHALL take, of the files of Yarn's cache, those that the dependencies of the workspaces it is of need on its platform, and those of their development dependencies only when the archive holds them. Besides those, it MAY take files Yarn reads whatever the archive holds, and those of the dependencies of a workspace that a package from the registry depends on. It SHALL open each once. The install SHALL NOT fail for a dependency that only an archive would resolve and that Yarn or the install refuses; an archive that needs it SHALL fail as it is analysed, naming the dependency, its manifest and the reason, unless `manifests` may leave it out. Any other error SHALL fail the install, and so SHALL a package without a file in Yarn's cache, but for a directory (`link:`, `portal:`), a workspace, and a package of no declared platform.
 
 #### Scenario: Another workspace's packages
 
@@ -39,6 +39,30 @@ The action of `yarn_production_archive` SHALL take, of the files of Yarn's cache
 - GIVEN a workspace whose dependency has a range Yarn refuses, and a development dependency of the same name with one it does not
 - WHEN the project is installed
 - THEN the install succeeds, as it does without `production_cache`
+
+#### Scenario: An archive that needs a refused dependency
+
+- GIVEN that project
+- WHEN an archive of that workspace without its development dependencies is analysed
+- THEN it fails, naming the dependency, the workspace's manifest and Yarn's reason
+
+#### Scenario: A refused dependency left out
+
+- GIVEN that project, and `manifests` that give the workspace one without the dependency
+- WHEN the same archive is built
+- THEN it is built
+
+#### Scenario: A plugin that fails on a hidden dependency
+
+- GIVEN a project plugin that throws an error of its own, not a refusal, for a hidden dependency
+- WHEN the project is installed
+- THEN the install fails with that error
+
+#### Scenario: A missing cache file
+
+- GIVEN a package that Yarn's cache should have and has no file for
+- WHEN the project is installed
+- THEN the install fails, naming the package
 
 #### Scenario: Every workspace
 

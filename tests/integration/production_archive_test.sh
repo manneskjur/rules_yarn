@@ -142,6 +142,21 @@ load(":defs.bzl", "for_platform")
     ("every", []),
 ]]
 
+# `other`, which has the dependency on `tagged` that no catalog gives, and with
+# a manifest that leaves it out.
+[yarn_production_archive(
+    name = name,
+    install = "@npm//:production_inputs",
+    libc = "glibc",
+    manifests = manifests,
+    tags = ["manual"],
+    workspaces = ["other"],
+    yarn = "@yarn",
+) for name, manifests in [
+    ("refused", {}),
+    ("left_out", {"other.json": "packages/other/package.json"}),
+]]
+
 [for_platform(name = "app_" + platform, archive = ":app", platform = ":" + platform, tags = ["manual"]) for platform in [
     "linux_x64", "linux_arm64", "darwin_arm64", "linux_riscv32", "aix_ppc64", "android_arm", "freebsd_x64", "linux_i386", "linux_arm",
     "linux_armv6", "linux_loong64", "linux_riscv64", "linux_s390x", "linux_x86_32", "openbsd_x64", "win32_arm64",
@@ -153,6 +168,8 @@ load(":defs.bzl", "for_platform")
     ("bad_musl", ":musl", ":linux_x64"),
     ("development_linux_x64", ":development", ":linux_x64"),
     ("every_linux_x64", ":every", ":linux_x64"),
+    ("refused_linux_x64", ":refused", ":linux_x64"),
+    ("left_out_linux_x64", ":left_out", ":linux_x64"),
 ]]
 BUILD
 last_log="$work/lock.log"
@@ -211,6 +228,14 @@ b build //archives:development_linux_x64 //archives:every_linux_x64 >"$work/buil
   && tar -tf "$bazel_bin/archives/development_linux_x64.tar.gz" | grep -q 'node_modules/@fx/other/index\.js$' \
   && tar -tf "$bazel_bin/archives/every_linux_x64.tar.gz" | grep -q 'node_modules/cyc-b/'
 record $? "Development dependencies, and every workspace: each archive takes the cache files of the workspaces it is of, and their development dependencies only when it holds them"
+
+: >"$work/build.log"
+! b build --nobuild //archives:refused_linux_x64 >"$work/build.log" 2>&1 \
+  && log_has "//archives:refused: the archive needs tagged@catalog:, a dependency in packages/other/package.json, which the install could not prepare: tagged@catalog:: default catalog not found or empty"
+record $? "A dependency Yarn refuses, which a development one hides from the install: an archive that needs it fails when Bazel analyses it, naming it and Yarn's reason"
+"$node" -e 'const m = JSON.parse(fs.readFileSync(process.argv[1])); delete m.dependencies.tagged; fs.writeFileSync(process.argv[2], JSON.stringify(m))' "$p/packages/other/package.json" "$ws/archives/other.json"
+b build //archives:left_out_linux_x64 >"$work/build.log" 2>&1 && tar -tf "$bazel_bin/archives/left_out_linux_x64.tar.gz" | grep -q 'node_modules/cyc-a/'
+record $? "... and one whose \`manifests\` leave it out builds"
 
 echo 'module.exports = "changed";' >"$p/packages/lib/index.js"
 b build "${archives[@]}" >"$work/build.log" 2>&1 && ! ran
