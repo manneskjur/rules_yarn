@@ -63,15 +63,20 @@ harness_setup() {
   [ -f "$registry" ] || die "cannot find the fixture registry"
   marker_plugin=$(rlocation _main/tests/fixture_registry/fixtures/marker_plugin.cjs)
   [ -f "$marker_plugin" ] || die "cannot find the marker plugin"
-  # In the test's own directory, since a host may empty /tmp while a test runs.
-  # By default it is under the user's own home, where a ~/.yarnrc.yml would reach
-  # Yarn run on its own: check_ancestors stops the test for one.
-  work=$(mktemp -d "$TEST_TMPDIR/work.XXXXXX") || die "cannot make a scratch directory under $TEST_TMPDIR"
+  # Under TMPDIR, which Bazel gives a test from its own environment: on macOS the
+  # user's own, under /var/folders. Not /tmp, which a Mac may empty while a test
+  # runs, nor TEST_TMPDIR, by default under the user's home, where a
+  # ~/.yarnrc.yml would reach Yarn run on its own (see check_ancestors). Where
+  # TMPDIR is not set Bazel gives /tmp, as on Linux, whose sandbox has its own.
+  # The EXIT trap cleans both unless the test is killed outright.
+  local base=${TMPDIR:-$TEST_TMPDIR}
+  base=${base%/}
+  work=$(mktemp -d "$base/rules_yarn_test.XXXXXX") || die "cannot make a scratch directory under $base"
   # The temporary directory the developer's commands are given, beside $work
   # rather than in it: plant_host puts rc files in $work, and the pin target
   # refuses to start the developer's Yarn below any rc file but the home one,
   # as a developer's own temporary directory has none above it.
-  tmp=$(mktemp -d "$TEST_TMPDIR/tmp.XXXXXX") || die "cannot make a temporary directory under $TEST_TMPDIR"
+  tmp=$(mktemp -d "$base/rules_yarn_tmp.XXXXXX") || die "cannot make a temporary directory under $base"
   check_ancestors "$tmp" "the pin target would refuse to start the developer's Yarn in this temporary directory, which the tests give it as TMPDIR"
   trap harness_cleanup EXIT
   mkdir -p "$work/tmp" "$work/home" "$work/ancestor" || die "mkdir $work failed"
