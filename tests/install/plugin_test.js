@@ -358,11 +358,13 @@ test("the hook reports the platforms of each package only some have for an insta
 // A project whose workspace `w` has a development dependency on `right` that
 // hides one of the range `hidden`, locked, and an install of it that archives
 // are made of, with `plugin` listed before rules_yarn's and settings of its
-// `own`. Workspace `x` has the same dependencies.
-function installHiding(hidden, plugin = null, own = {}) {
+// `own`. Workspace `x` has the same dependencies. `field` is the manifest's that
+// holds the hidden one, and `name` what both are called, if not `right`.
+function installHiding(hidden, plugin = null, own = {}, field = "dependencies", name = "right") {
   const {dir, root} = registryProject();
   const manifest = path.join(root, "packages/w/package.json");
-  const both = {version: "1.0.0", dependencies: {right: hidden, left: "1.0.0"}, devDependencies: {right: "1.0.0", tagged: "1.0.0"}};
+  const both = {version: "1.0.0", dependencies: {left: "1.0.0"}, devDependencies: {[name]: "npm:right@1.0.0", tagged: "1.0.0"}};
+  both[field] = {...both[field], [name]: hidden};
   fs.writeFileSync(manifest, JSON.stringify({name: "w", ...both}));
   fs.mkdirSync(path.join(root, "packages/x"));
   fs.writeFileSync(path.join(root, "packages/x/package.json"), JSON.stringify({name: "x", ...both}));
@@ -394,6 +396,20 @@ for (const [range, why] of [
   assert.match(w.refused[0].why, why);
   // The others are followed all the same.
   assert.ok(w.dependencies.some((position) => /^left-npm-/.test(packages[position].file)));
+});
+
+test("the dependencies a package has as optional ones are told apart, and none refused for its platform", () => {
+  for (const field of ["dependencies", "optionalDependencies"]) {
+    const {result, output, file} = installHiding("1.0.0", null, {}, field, "tool-darwin-arm64");
+    assert.equal(result.status, 0, output);
+    const {packages, workspaces} = pluginOutput(file, "layout", "").graph;
+    const w = packages[workspaces.w];
+    assert.deepEqual(w.refused, []);
+    assert.equal(w.dependencies.length, 2);
+    assert.deepEqual(w.optional.length, field === "optionalDependencies" ? 1 : 0);
+    // No declared platform's, so the install keeps no file of it.
+    for (const position of w.optional) assert.equal(packages[position].file, null);
+  }
 });
 
 test("what is refused of the dependencies `packageExtensions` gives is told from what the manifest asks for", () => {

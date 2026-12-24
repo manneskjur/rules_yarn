@@ -748,7 +748,10 @@ asks for, or not as Yarn resolves it. That includes, without development
 dependencies, a workspace whose dependency and dev dependency give one package
 different ranges. It fails when a cached package is not the one its lockfile
 checksum names, and when a project plugin makes a request the pin file does not
-record.
+record. It fails with `Cache entry required but missing` when it needs a package
+that the install took for an optional dependency and that is for none of its
+`supported_architectures`, which a hidden dependency (below) can be: add one of
+the package's platforms there.
 
 A development dependency hides a dependency of the same name from the install,
 which so never resolves that one. Where Yarn refuses it (its `catalog:` has no

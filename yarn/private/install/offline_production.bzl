@@ -88,6 +88,10 @@ def _named(graph, workspaces):
     """The positions of an archive's workspaces."""
     return [graph["workspaces"][w] for w in workspaces or graph["workspaces"] if w in graph["workspaces"]]
 
+def _kept(package, production):
+    """The positions of the workspaces `yarn workspaces focus` keeps with one."""
+    return package.get("kept", []) + ([] if production else package.get("keptDevelopment", []))
+
 def refused_dependencies(graph, workspaces, production, overridden):
     """What an archive of some workspaces needs and the install could not prepare.
 
@@ -107,7 +111,7 @@ def refused_dependencies(graph, workspaces, production, overridden):
     """
 
     def kept(package):
-        return package["kept"] + ([] if production else package["keptDevelopment"])
+        return _kept(package, production)
 
     def surely_kept(package):
         return [] if package["manifest"] in overridden else kept(package)
@@ -124,7 +128,7 @@ def refused_dependencies(graph, workspaces, production, overridden):
             found.extend([(package["manifest"], one) for one in package["refused"]])
     return found
 
-def _needed(graph, workspaces, production):
+def _needed(graph, workspaces, production, overridden):
     """The names of the cache files an archive of some workspaces needs.
 
     Args:
@@ -133,14 +137,39 @@ def _needed(graph, workspaces, production):
         does for the archive. One the project does not have is left for Yarn to
         refuse.
       production: whether the workspaces' development dependencies are left out.
+      overridden: the paths of the manifests the archive replaces. One may leave
+        out the entry that makes a dependency optional, so none of its workspace
+        is taken for one, nor, with any replaced, what `packageExtensions` gives
+        those the archive does not keep: the graph does not say which has it.
+
+    Returns:
+      The names of all, and of those Yarn may take whatever the platform, which
+      are all it does and can be more: those reached by no optional dependency
+      from a workspace the archive keeps, even one kept through an optional
+      dependency, since Yarn starts from each. Each as a dict.
     """
+
+    def following(package):
+        return package["dependencies"] + ([] if production else package.get("development", []))
+
+    def required(package):
+        if package.get("manifest") in overridden:
+            return following(package)
+        optional = package.get("optional", [])
+        found = [p for p in package["dependencies"] if p not in optional]
+        if not production:
+            optional = package.get("optionalDevelopment", [])
+            found = found + [p for p in package.get("development", []) if p not in optional]
+        return found
+
     packages = graph["packages"]
-    seen = _reach(
-        packages,
-        graph["always"] + _named(graph, workspaces),
-        lambda package: package["dependencies"] + ([] if production else package.get("development", [])),
+    named = _named(graph, workspaces)
+    kept = _reach(packages, named, lambda package: _kept(package, production))
+    always_required = [p for p in graph["always"] if overridden or p not in graph["optionalAlways"]]
+    return struct(
+        all = {packages[position]["file"]: True for position in _reach(packages, graph["always"] + named, following)},
+        whatever_platform = {packages[position]["file"]: True for position in _reach(packages, always_required + kept.keys(), required)},
     )
-    return {packages[position]["file"]: True for position in seen}
 
 def _archive_impl(ctx):
     inputs = ctx.attr.install[OfflineProductionInputsInfo]
@@ -181,11 +210,15 @@ def _archive_impl(ctx):
             "`packageExtensions` gives the workspace of {}".format(manifest) if one["extension"] else "in {}".format(manifest),
             one["why"],
         ) for manifest, one in refused]))
-    needed = _needed(inputs.graph, ctx.attr.workspaces, ctx.attr.production)
+    needed = _needed(inputs.graph, ctx.attr.workspaces, ctx.attr.production, manifests)
     cache = [
         file
         for file in inputs.cache
-        if file.basename in needed and (file.basename not in inputs.conditional or [name for name in inputs.conditional[file.basename] if name in for_platform])
+        if file.basename in needed.all and (
+            file.basename not in inputs.conditional or
+            file.basename in needed.whatever_platform or
+            [name for name in inputs.conditional[file.basename] if name in for_platform]
+        )
     ]
 
     toolchains = ctx.exec_groups["archive"].toolchains

@@ -1193,6 +1193,13 @@ module.exports = {
     // workspace it is not of and resolves it all the same, with what
     // `packageExtensions` adds.
     //
+    // `optional`, `optionalDevelopment` for `development` and `optionalAlways`
+    // for `always`, are those had as optional dependencies alone. What an archive
+    // reaches by the others Yarn may take for every platform, though it did not
+    // in the install (`conditionalFiles`): a development dependency hid one there,
+    // or Yarn, which settles whether a package's dependencies are optional when it
+    // first visits the package, came to it by another way.
+    //
     // The install prepared no dependency that a development one hides, and Yarn
     // or the install may refuse such a one. That is no error of the install, but
     // of an archive that needs it. So a workspace says what was `refused` of its
@@ -1228,7 +1235,16 @@ module.exports = {
         if (resolution === undefined) return [];
         return [position(resolution), ...Object.values(resolver.getResolutionDependencies(plain, {project, resolver})).flatMap(leads)];
       };
-      const all = (pkg) => [...pkg.dependencies.values()].flatMap(leads);
+      // The positions a package's dependencies lead to, and those of them that
+      // only optional ones do, by Yarn's own test (Project.ts, Yarn 4.18.0,
+      // `applyVirtualResolutionMutations`).
+      const isOptional = (pkg, dependency) => pkg.dependenciesMeta.get(structUtils.stringifyIdent(dependency))?.get(null)?.optional === true;
+      const summed = (edges) => {
+        const required = new Set(edges.filter(({optional}) => !optional).flatMap(({to}) => to));
+        const found = [...new Set(edges.flatMap(({to}) => to))];
+        return {positions: found, optional: found.filter((p) => !required.has(p))};
+      };
+      const all = (pkg) => summed([...pkg.dependencies.values()].map((d) => ({to: leads(d), optional: isOptional(pkg, d)})));
       // What a workspace's package leads to with these dependencies alone in its
       // manifest, and those refused. It is made as `Project.preparePackage`
       // makes it (Project.ts, Yarn 4.18.0), but that this goes on after one that
@@ -1242,9 +1258,9 @@ module.exports = {
       const refusals = [];
       const having = async (pkg, dependencies) => {
         const made = configuration.normalizePackage({...pkg, dependencies: configuration.normalizeDependencyMap(dependencies)}, {packageExtensions});
-        const found = {positions: [], refused: []};
+        const edges = [], refused = [];
         for (const [hash, dependency] of made.dependencies) {
-          const refuse = (e) => found.refused.push({dependency: structUtils.stringifyDescriptor(dependency), extension: !dependencies.has(hash), why: stripVTControlCharacters(e.message)});
+          const refuse = (e) => refused.push({dependency: structUtils.stringifyDescriptor(dependency), extension: !dependencies.has(hash), why: stripVTControlCharacters(e.message)});
           let reduced;
           try {
             reduced = await tentative.run(refusals, () => configuration.reduceHook((hooks) => hooks.reduceDependency, dependency, project, made, dependency, {resolver, resolveOptions}));
@@ -1257,7 +1273,7 @@ module.exports = {
           try {
             const bound = resolver.bindDescriptor(reduced, made, resolveOptions);
             made.dependencies.set(hash, bound);
-            found.positions.push(...leads(bound));
+            edges.push({to: leads(bound), optional: isOptional(made, dependency)});
           } catch (e) {
             // Those of a fault in the code. Yarn throws others for a range, and
             // so does what it reads one with (`URIError`).
@@ -1265,14 +1281,14 @@ module.exports = {
             refuse(e);
           }
         }
-        return found;
+        return {...summed(edges), refused};
       };
       // `yarn workspaces focus` keeps, besides those named, each workspace that
       // the manifest of one kept asks for, though `resolutions` or a plugin
       // may have the dependency resolve to another package.
       const kept = (dependencies) => [...dependencies.values()].map((d) => project.tryWorkspaceByDescriptor(d)).filter(Boolean).map((w) => position(w.anchoredLocator.locatorHash));
       const workspaces = {};
-      const always = new Set();
+      const always = [];
       for (const workspace of project.workspaces) {
         const pkg = project.storedPackages.get(workspace.anchoredLocator.locatorHash);
         const own = position(pkg.locatorHash);
@@ -1280,18 +1296,21 @@ module.exports = {
         const {dependencies, devDependencies} = workspace.manifest;
         const production = await having(pkg, dependencies);
         const empty = await having(pkg, new Map());
+        const installed = all(pkg);
         const keptWith = kept(dependencies), keptDevelopment = kept(devDependencies);
         packages[own] = {
           file: null,
           manifest: path.posix.join(workspace.relativeCwd, "package.json"),
           dependencies: [...production.positions, ...keptWith],
-          development: [...all(pkg), ...keptDevelopment],
+          development: [...installed.positions, ...keptDevelopment],
+          optional: production.optional,
+          optionalDevelopment: installed.optional,
           kept: keptWith,
           keptDevelopment,
           refused: production.refused,
           refusedEmpty: empty.refused,
         };
-        empty.positions.forEach((added) => always.add(added));
+        always.push(...empty.positions.map((p) => ({to: [p], optional: empty.optional.includes(p)})));
       }
       while (pending.length > 0) {
         const hash = pending.pop();
@@ -1302,9 +1321,11 @@ module.exports = {
         const without = pkg.linkType === LinkType.SOFT || project.disabledLocators.has(hash);
         const file = without ? null : npath.fromPortablePath(cache.getLocatorPath(pkg, project.storedChecksums.get(hash) ?? null));
         if (file !== null && !fs.existsSync(file)) throw new Error(`${structUtils.stringifyLocator(pkg)} has no file in Yarn's cache, where rules_yarn looks for it at ${file}, so no archive could hold it`);
-        packages[positions.get(hash)] = {file: file && path.basename(file), dependencies: all(pkg)};
+        const {positions: dependencies, optional} = all(pkg);
+        packages[positions.get(hash)] = {file: file && path.basename(file), dependencies, ...(optional.length > 0 ? {optional} : {})};
       }
-      return {packages, workspaces, always: [...always]};
+      const added = summed(always);
+      return {packages, workspaces, always: added.positions, optionalAlways: added.optional};
     }
 
     // Refuses a resolution yarn.lock, the text at `file`, does not record.

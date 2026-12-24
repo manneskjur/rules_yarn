@@ -1085,7 +1085,9 @@ function hoistedLayout(config, loaded, project, work, layout) {
 
 // The plugin's `cacheGraph` with nothing in it that differs from one fetch to
 // another: a reason may name the loopback registry's port or a path of the
-// install's. named: as withoutPaths takes it.
+// install's. named: as withoutPaths takes it. The `dependency` a reason is of is
+// a range as the project has it, and must be cleaned too if the install ever
+// takes a protocol whose ranges Yarn gives a path, such as `file:`.
 function withoutHost(graph, named) {
   const clean = (refused) => refused.map((one) => ({...one, why: withoutPaths(one.why, named)}));
   return {...graph, packages: graph.packages.map((p) => (p.refused ? {...p, refused: clean(p.refused), refusedEmpty: clean(p.refusedEmpty)} : p))};
