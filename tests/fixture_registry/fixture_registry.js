@@ -67,7 +67,7 @@ const PACKAGES = [
   {name: "tagged", version: "1.0.0", files: {"index.js": "module.exports = 1;\n"}},
   {name: "tagged", version: "2.0.0", latest: false, files: {"index.js": "module.exports = 2;\n"}},
   // Tarballs shaped the way some registry tarballs are, or could be, where
-  // bsdtar and Yarn's extraction part (see extract.js): `extra` entries are
+  // Yarn's reading of one is its own: `extra` entries are
   // written after the package's files, as they are.
   {name: "shape-dirmode", version: "1.0.0", files: {"index.js": "module.exports = 'dirmode';\n"}, extra: [{name: "package/lib/", type: "5", mode: 0o644}, {name: "package/lib/x.js", data: "module.exports = 'x';\n"}]},
   {name: "shape-mode0", version: "1.0.0", files: {"index.js": "module.exports = 'mode0';\n"}, extra: [{name: "package/secret.js", data: "module.exports = 's';\n", mode: 0o000}]},

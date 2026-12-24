@@ -7,9 +7,11 @@ OfflineProductionInputsInfo = provider(
     doc = "The pinned project and Yarn cache used by an offline archive action.",
     fields = {
         "architectures": "The platforms the install has packages for, each `<os>-<cpu>`, with `-<libc>` where the install names one.",
-        "cache": "Files of Yarn's cache.",
+        "cache": "Files of Yarn's cache that the action makes none of itself: those of patched packages.",
+        "tarballs": "Mapping from the name of each cache file the action makes to a struct of the package's `tarball`, `locator`, and `checksum`, `none` for none.",
+        "zip_worker": "The file of `@yarnpkg/core` with which Yarn makes a cache file from a tarball.",
         "conditional": "Mapping from the name of a cache file only some platforms use to theirs, as in `architectures`.",
-        "graph": "Which files of `cache` each workspace's dependencies need, as the install's Yarn resolved them (plugin.cjs, `cacheGraph`).",
+        "graph": "Which cache files each workspace's dependencies need, as the install's Yarn resolved them (plugin.cjs, `cacheGraph`).",
         "manifest_fields": "Fields of package.json kept besides those an install reads.",
         "manifests": "The project-relative path of each workspace's `package.json`.",
         "plugins": "Project-relative paths to the project's Yarn plugins.",
@@ -21,6 +23,10 @@ OfflineProductionInputsInfo = provider(
 )
 
 def _inputs_impl(ctx):
+    tarballs = {}
+    for target, name in ctx.attr.tarballs.items():
+        locator, checksum = ctx.attr.made[name]
+        tarballs[name] = struct(checksum = checksum, locator = locator, tarball = target.files.to_list()[0])
     return [OfflineProductionInputsInfo(
         architectures = ctx.attr.architectures,
         cache = ctx.files.cache,
@@ -32,6 +38,8 @@ def _inputs_impl(ctx):
         project = {relative: target.files.to_list()[0] for target, relative in ctx.attr.project.items()},
         requests = {url: target.files.to_list()[0] for target, url in ctx.attr.requests.items()},
         settings = ctx.file.settings,
+        tarballs = tarballs,
+        zip_worker = ctx.file.zip_worker,
         whole_manifests = ctx.attr.whole_manifests,
     )]
 
@@ -42,12 +50,15 @@ offline_production_inputs = rule(
         "cache": attr.label_list(allow_files = True),
         "conditional": attr.string_list_dict(),
         "graph": attr.string(mandatory = True),
+        "made": attr.string_list_dict(doc = "Name of a cache file the action makes to the package's locator, and the checksum yarn.lock records for it, or `none`."),
         "manifest_fields": attr.string_list(),
         "manifests": attr.string_list(),
         "plugins": attr.string_list(),
         "project": attr.label_keyed_string_dict(allow_files = True),
         "requests": attr.label_keyed_string_dict(allow_files = True),
         "settings": attr.label(allow_single_file = True, mandatory = True),
+        "tarballs": attr.label_keyed_string_dict(allow_files = [".tgz"], doc = "Pinned tarball to the name of the cache file made from it."),
+        "zip_worker": attr.label(allow_single_file = True, mandatory = True),
         "whole_manifests": attr.string_list(),
     },
 )
@@ -217,15 +228,16 @@ def _archive_impl(ctx):
             one["why"],
         ) for manifest, one in refused]))
     needed = _needed(inputs.graph, ctx.attr.workspaces, ctx.attr.production, manifests)
-    cache = [
-        file
-        for file in inputs.cache
-        if file.basename in needed.all and (
-            file.basename not in inputs.conditional or
-            file.basename in needed.whatever_platform or
-            [name for name in inputs.conditional[file.basename] if name in for_platform]
+
+    def takes(name):
+        return name in needed.all and (
+            name not in inputs.conditional or
+            name in needed.whatever_platform or
+            [one for one in inputs.conditional[name] if one in for_platform]
         )
-    ]
+
+    cache = [file for file in inputs.cache if takes(file.basename)]
+    tarballs = {name: one for name, one in inputs.tarballs.items() if takes(name)}
 
     toolchains = ctx.exec_groups["archive"].toolchains
     node = toolchains[_NODE].nodeinfo.node
@@ -278,6 +290,10 @@ def _archive_impl(ctx):
     args.add_all(inputs.plugins, before_each = "--project-plugin")
     args.add_all(inputs.manifests, before_each = "--workspace-manifest")
     args.add_all(cache, before_each = "--cache")
+    args.add("--zip-worker", inputs.zip_worker)
+    for name, one in tarballs.items():
+        args.add("--tarball", name)
+        args.add_all([one.tarball, one.locator, one.checksum])
     for flag, files in [("--project", inputs.project), ("--manifest", manifests), ("--request", inputs.requests)]:
         for name, file in files.items():
             args.add(flag, name)
@@ -287,7 +303,7 @@ def _archive_impl(ctx):
         executable = node,
         arguments = [ctx.file._driver.path, args],
         inputs = depset(
-            cache + inputs.project.values() + manifests.values() + inputs.requests.values() + ctx.files._modules + [inputs.settings, ctx.file.yarn, ctx.file._driver, ctx.file._plugin],
+            cache + [one.tarball for one in tarballs.values()] + [inputs.zip_worker] + inputs.project.values() + manifests.values() + inputs.requests.values() + ctx.files._modules + [inputs.settings, ctx.file.yarn, ctx.file._driver, ctx.file._plugin],
             transitive = [tar_toolchain.default.files],
         ),
         tools = [tar.binary],
@@ -341,7 +357,7 @@ yarn_production_archive = rule(
         }),
         "_project": attr.label(default = Label(":project.js"), allow_single_file = True),
         "_plugin": attr.label(default = Label(":plugin.cjs"), allow_single_file = True),
-        "_modules": attr.label_list(default = [Label(":check.js"), Label(":scripts.js")], allow_files = True),
+        "_modules": attr.label_list(default = [Label(":cache.js"), Label(":check.js"), Label(":scripts.js"), Label(":unpack.js")], allow_files = True),
     },
     exec_groups = {"archive": exec_group(toolchains = [_NODE, _TAR])},
 )

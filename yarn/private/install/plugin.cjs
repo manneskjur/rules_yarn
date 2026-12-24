@@ -343,8 +343,8 @@ module.exports = {
       }
       if (project.lockfileLastVersion === -1) return {errors: ["yarn.lock is a Yarn 1 lockfile; only lockfiles written by Yarn 2 or later can be installed"]};
       if (project.lockfileLastVersion === null) return {errors: ["yarn.lock has no __metadata block; it was not written by Yarn 2 or later"]};
-      const metadata = parseSyml(fs.readFileSync(lockfile, "utf8")).__metadata;
-      return {errors: [], configuration, project, metadata};
+      const {__metadata: metadata, ...entries} = parseSyml(fs.readFileSync(lockfile, "utf8"));
+      return {errors: [], configuration, project, metadata, entries};
     }
 
     // The settings of the project's own plugins that its `.yarnrc.yml` sets,
@@ -765,18 +765,24 @@ module.exports = {
           writeOutput(this.output, {errors: read.errors});
           return 0;
         }
-        const {configuration, project, metadata} = read;
+        const {configuration, project, metadata, entries} = read;
         const errors = check.refusals(api, {configuration, project, metadata, input});
+        // With another cache key for the whole lockfile, that is what to say.
+        const {cacheKey} = Cache.getCacheKey(configuration);
+        if (metadata.cacheKey === cacheKey) errors.push(...check.checksumErrors(entries, cacheKey));
         errors.push(...unCarriedPluginSettings(configuration, this.context.plugins, input.yarnrc));
+        const whole = check.wholeReason({configuration, bundled: this.context.plugins, own: module.exports.name, input});
         let fetched = null;
+        let sources = null;
         try {
           await project.resolveEverything({lockfileOnly: true, report: new ThrowReport()});
           fetched = check.tarballs(api, project);
           errors.push(...fetched.errors);
+          sources = check.sources(api, project, {tarballs: fetched.tarballs, build: input.build, whole});
         } catch (e) {
           errors.push(...check.unresolvable(api, project, e));
         }
-        writeOutput(this.output, errors.length > 0 ? {errors} : {errors: [], tarballs: fetched.tarballs, paths: fetched.paths});
+        writeOutput(this.output, errors.length > 0 ? {errors} : {errors: [], tarballs: fetched.tarballs, paths: fetched.paths, cacheKey, whole, ...sources});
         return 0;
       }
     }
@@ -906,6 +912,21 @@ module.exports = {
       };
     }
 
+    // The packages the install gave Yarn stand-ins for, each to what the
+    // project's yarn.lock records as its checksum, null for none.
+    function standInsOf(configuration) {
+      const file = configuration.get("rulesYarnStandIns");
+      return new Map(file === null ? [] : Object.entries(JSON.parse(fs.readFileSync(npath.fromPortablePath(file), "utf8"))));
+    }
+
+    // A package's file in Yarn's cache, if it has one: none for a package of
+    // none of the declared platforms.
+    function cachedOf(project, cache, pkg) {
+      const own = structUtils.ensureDevirtualizedLocator(pkg);
+      const file = npath.fromPortablePath(cache.getLocatorPath(own, project.storedChecksums.get(own.locatorHash) ?? null));
+      return fs.existsSync(file) ? {cached: file} : {};
+    }
+
     // The installed layout. The install runs the pnpm linker only
     // (driver.js), whose output this reads: a package Yarn installs is at the
     // location its linker reports, and the links giving it its dependencies
@@ -917,6 +938,16 @@ module.exports = {
     // `Project.accessibleLocators` and has no location.
     async function layoutOf(project, cache) {
       const configuration = project.configuration;
+      const standIns = standInsOf(configuration);
+      // What yarn.lock records of a package, or for one it records nothing of,
+      // what Yarn worked out from its files; none for one that only some
+      // platforms use. A virtual one has the package's own.
+      const recordOf = (pkg) => {
+        const own = structUtils.ensureDevirtualizedLocator(pkg);
+        const locator = structUtils.stringifyLocator(own);
+        const checksum = standIns.has(locator) ? standIns.get(locator) : project.storedChecksums.get(own.locatorHash) ?? null;
+        return {checksum, conditional: project.conditionalLocators.has(own.locatorHash)};
+      };
       const lockfiles = configuration.get("rulesYarnRunLockfiles");
       const verifyLinks = configuration.get("rulesYarnVerifyLinks");
       if (typeof verifyLinks !== "boolean") throw new Error(`rulesYarnVerifyLinks is ${JSON.stringify(verifyLinks)}, neither true nor false`);
@@ -949,7 +980,10 @@ module.exports = {
           workspace,
           disabled: project.disabledLocators.has(pkg.locatorHash),
           bin: Object.fromEntries([...pkg.bin].sort(byText)),
-          ...(pkg.linkType === LinkType.HARD && !workspace ? {ident: structUtils.stringifyIdent(pkg), version: pkg.version, build: await buildOf(project, pkg, location)} : {}),
+          ...(pkg.linkType === LinkType.HARD && !workspace ? {ident: structUtils.stringifyIdent(pkg), version: pkg.version, ...recordOf(pkg), ...cachedOf(project, cache, pkg)} : {}),
+          // A stand-in has no build to read, and none is asked for: a package
+          // named for building has its files (check.js, `sources`).
+          ...(pkg.linkType === LinkType.HARD && !workspace && !standIns.has(structUtils.stringifyLocator(structUtils.ensureDevirtualizedLocator(pkg))) ? {build: await buildOf(project, pkg, location)} : {}),
         });
       }
       const locationOf = (pkg) => {
@@ -1052,18 +1086,18 @@ module.exports = {
         packages,
         links,
         workspaces: project.workspaces.map((workspace) => relative(npath.fromPortablePath(workspace.cwd))).sort(),
-        ...(lockfiles === null ? {} : {reached: writeRuns(project, npath.fromPortablePath(lockfiles), accessible, (pkg) => relative(locationOf(pkg)))}),
+        ...(lockfiles === null ? {} : {reached: writeRuns(project, npath.fromPortablePath(lockfiles), accessible, standIns, (pkg) => relative(locationOf(pkg)))}),
         ...(configuration.get("rulesYarnArchives") ? {
           declared: declaredArchitectures(configuration).map((a) => a.name),
           conditional: conditionalFiles(project, cache),
-          graph: await cacheGraph(project, cache),
+          ...(await cacheGraph(project, cache, recordOf)),
         } : {}),
       };
     }
 
     // Writes the lockfile of each workspace's runs under `directory`, at
     // `<workspace>/yarn.lock`, and gives the workspaces each reaches.
-    function writeRuns(project, directory, accessible, directoryOf) {
+    function writeRuns(project, directory, accessible, standIns, directoryOf) {
       // A package is installed as each of its peer instances, all at one
       // directory when it is one of the project's.
       const directories = new Map();
@@ -1071,7 +1105,7 @@ module.exports = {
         if (pkg.linkType === LinkType.SOFT) directories.set(structUtils.ensureDevirtualizedLocator(pkg).locatorHash, directoryOf(pkg));
       }
       const reached = {};
-      for (const run of runsOf(project, (pkg) => directories.get(pkg.locatorHash))) {
+      for (const run of runsOf(project, standIns, (pkg) => directories.get(pkg.locatorHash))) {
         reached[run.directory] = run.workspaces;
         const file = path.join(directory, run.directory, "yarn.lock");
         fs.mkdirSync(path.dirname(file), {recursive: true});
@@ -1097,7 +1131,14 @@ module.exports = {
     // the one a `resolutions` entry puts in its place. So a change to another
     // workspace, or to what only others depend on, leaves its bytes as they
     // are, and Yarn resolves the reached workspaces from it as from the whole.
-    function* runsOf(project, directoryOf) {
+    //
+    // It records the checksums of the project's yarn.lock, not of stand-ins.
+    function* runsOf(project, standIns, directoryOf) {
+      const storedChecksums = new Map(project.storedChecksums);
+      for (const [hash, pkg] of project.storedPackages) {
+        const checksum = standIns.get(structUtils.stringifyLocator(pkg));
+        if (typeof checksum === "string") storedChecksums.set(hash, checksum);
+      }
       const resolver = project.configuration.makeResolver();
       const root = npath.fromPortablePath(project.cwd);
       const relative = (p) => path.relative(root, p).split(path.sep).join("/") || ".";
@@ -1154,11 +1195,13 @@ module.exports = {
         // `this.storedResolutions` alone, and each one's content from the
         // project's other maps (Project.ts:1934, `for (const [descriptorHash,
         // locatorHash] of this.storedResolutions.entries())`, Yarn 4.18.0). So
-        // it writes those of a project that differs in that map only. Yarn
+        // it writes those of a project that differs in that map, and in the
+        // checksums, `storedChecksums`, only. Yarn
         // documents neither; tests/install/plugin_test.js has Yarn take each
         // lockfile unchanged (`--immutable`), and fails if that changes.
         const reached = Object.create(project, {
           storedResolutions: {value: new Map([...project.storedResolutions].filter(([hash]) => descriptors.has(hash)))},
+          storedChecksums: {value: storedChecksums},
         });
         yield {directory, workspaces: [...workspaces].sort(), lockfile: reached.generateLockfile()};
       }
@@ -1208,8 +1251,12 @@ module.exports = {
     // the manifest does not, with its `manifest`'s path and the positions of the
     // workspaces focus keeps with it (`kept`, and `keptDevelopment` when it
     // holds development dependencies), from which the rule can tell.
-    async function cacheGraph(project, cache) {
+    //
+    // `files` gives each package that has a cache file its name and what
+    // `recordOf` says of it, by its locator.
+    async function cacheGraph(project, cache, recordOf) {
       const {configuration} = project;
+      const files = {};
       const resolver = configuration.makeResolver();
       const report = new ThrowReport();
       // As Yarn gives them to a plugin's `reduceDependency` in an install.
@@ -1321,10 +1368,11 @@ module.exports = {
         const without = pkg.linkType === LinkType.SOFT || project.disabledLocators.has(hash);
         const file = without ? null : npath.fromPortablePath(cache.getLocatorPath(pkg, project.storedChecksums.get(hash) ?? null));
         if (file !== null && !fs.existsSync(file)) throw new Error(`${structUtils.stringifyLocator(pkg)} has no file in Yarn's cache, where rules_yarn looks for it at ${file}, so no archive could hold it`);
+        if (file !== null) files[structUtils.stringifyLocator(pkg)] = {file: path.basename(file), ...recordOf(pkg)};
         const {positions: dependencies, optional} = all(pkg);
         packages[positions.get(hash)] = {file: file && path.basename(file), dependencies, ...(optional.length > 0 ? {optional} : {})};
       }
-      return {packages, workspaces};
+      return {graph: {packages, workspaces}, files};
     }
 
     // Refuses a resolution yarn.lock, the text at `file`, does not record.
@@ -1374,6 +1422,11 @@ module.exports = {
         },
         rulesYarnRunLockfiles: {
           description: "Where rules_yarn's afterAllInstalled hook writes the lockfile of each workspace's package-script runs, at `<workspace>/yarn.lock`, reporting the workspaces each reaches; unset, neither is made",
+          type: SettingsType.ABSOLUTE_PATH,
+          default: null,
+        },
+        rulesYarnStandIns: {
+          description: "A file naming the packages the install gave Yarn stand-ins for, each to the checksum the project's yarn.lock records, or null, which rules_yarn's afterAllInstalled hook reports in place of the stand-in's; unset, there are none",
           type: SettingsType.ABSOLUTE_PATH,
           default: null,
         },

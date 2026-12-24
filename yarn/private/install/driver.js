@@ -21,17 +21,21 @@
 //   node driver.js plan <config.json>
 //     Reads and checks the project, and writes <out>/plan.json:
 //     {"errors": [...]} or {"errors": [], "tarballs": [<resolution>, ...],
-//     "paths": {<resolution>: [<path>, ...]}, "notices": [...]}, the npm:
-//     entries to fetch for the declared architectures, the paths Yarn requests
-//     each at, and what to tell of the settings (yarnrc.js). Yarn
-//     itself reads the project, through rules_yarn's plugin (plugin.cjs,
+//     "paths": {<resolution>: [<path>, ...]}, "notices": [...], "standIns":
+//     {<resolution>: <version>}, "whole": <why there are none, or null>,
+//     "checksums": {<resolution>: <checksum or null>}, "cacheKey": <key>}, the
+//     npm: entries to install for the declared architectures, the paths Yarn
+//     requests each at, what to tell of the settings (yarnrc.js), the entries
+//     whose files the install does not need (standins.js), and what yarn.lock
+//     records of each. Yarn itself reads the project, through rules_yarn's plugin (plugin.cjs,
 //     `rules-yarn-plan`), offline.
 //
 //   node driver.js install <config.json>
-//     Serves the fetched tarballs from a loopback server, runs the pinned Yarn
-//     against them with rules_yarn's plugin, whose hook reports what Yarn laid
-//     out, and writes <out>/layout.json and one archive per installed
-//     package under <out>/archives, or <out>/errors.json. Then, for each
+//     Serves the fetched tarballs, and a stand-in for each package not fetched,
+//     from a loopback server, runs the pinned Yarn against them with
+//     rules_yarn's plugin, whose hook reports what Yarn laid out, and writes
+//     <out>/layout.json and an archive of each package that is not made from
+//     its tarball alone under <out>/archives, or <out>/errors.json. Then, for each
 //     workspace named in `production`, runs Yarn's own production focus of
 //     it and writes <out>/production.json (production.js); and when
 //     `hoisted` is true, runs Yarn's install of the whole project with the
@@ -59,13 +63,15 @@ const path = require("node:path");
 const cp = require("node:child_process");
 
 const archive = require("./archive.js");
-const extract = require("./extract.js");
 const {deriveLayout} = require("./layout.js");
 const {buildErrors} = require("./builds.js");
 const {OUTPUT_VERSION, redacted, redactMessage} = require("./plugin.cjs");
 const {archiveRefusals, byBytes, deriveHoisted, deriveProduction, hoistedListing, hoistedRefusals, productionRefusals} = require("./production.js");
 const {projected} = require("./project.js");
 const {readManifest, withoutInstallScripts} = require("./scripts.js");
+const {leftover, makeStandIns, withChecksums} = require("./standins.js");
+const {collision, collisionError, holdTo, packageFiles, readZip} = require("./unpack.js");
+const {parseSyml} = require("./syml.js");
 const {CARRIED, carriedFiles} = require("./yarnrc.js");
 
 const crypto = require("node:crypto");
@@ -301,6 +307,9 @@ function plan(config) {
     patches: config.patches,
     pins: loaded.pins,
     build: config.build,
+    production: config.production,
+    hoisted: config.hoisted,
+    projectPlugins: config.projectPlugins,
     installName: config.installName,
     yarnVersion: config.yarnVersion,
     yarnrc: config.yarnrc,
@@ -325,7 +334,7 @@ function plan(config) {
   }
   const errors = [...loaded.errors, ...planned.errors];
   if (errors.length > 0) return {errors};
-  return {errors: [], notices: loaded.carried?.notices ?? [], tarballs: planned.tarballs, paths: planned.paths};
+  return {errors: [], notices: loaded.carried?.notices ?? [], tarballs: planned.tarballs, paths: planned.paths, standIns: planned.standIns, whole: planned.whole, checksums: planned.checksums, cacheKey: planned.cacheKey};
 }
 
 // The project's workspaces, which Yarn discovers in its checkout
@@ -626,6 +635,9 @@ function serve(tarballs, paths) {
 // - runLockfiles: with `layout`, the directory the hook writes the lockfile of
 //   each workspace's package-script runs to, reporting the workspaces each
 //   reaches; null where no script can run, without the project's `sources`;
+// - standIns: with `layout`, the file naming the packages Yarn is given
+//   stand-ins for, with what yarn.lock records of each (standins.js); null
+//   where Yarn is given every package's own files;
 // - projectPlugins: the project's own plugins, by their paths, listed after
 //   rules_yarn's, so that Yarn loads them in the order `.yarnrc.yml` gives
 //   and rules_yarn's `wrapNetworkRequest` is the innermost (Configuration
@@ -634,7 +646,7 @@ function serve(tarballs, paths) {
 // - requests: with project plugins, the file that says how rules_yarn's
 //   hook handles their requests: answered (servedRequests) or, for the pin
 //   target, recorded (record); it needs `plugin`. Without, null.
-function installSettings({loopback, architectures, plugin, layout, verifyLinks, archives = false, runLockfiles = null, projectPlugins, requests}) {
+function installSettings({loopback, architectures, plugin, layout, verifyLinks, archives = false, runLockfiles = null, standIns = null, projectPlugins, requests}) {
   if (!Array.isArray(projectPlugins)) throw new Error("installSettings needs `projectPlugins` as a list");
   if (requests !== null && typeof requests !== "string") throw new Error("installSettings needs `requests` as a string or null");
   if ((projectPlugins.length > 0) !== (requests !== null)) throw new Error("installSettings needs `requests` exactly when it loads project plugins");
@@ -665,6 +677,7 @@ function installSettings({loopback, architectures, plugin, layout, verifyLinks, 
     rc.rulesYarnVerifyLinks = verifyLinks;
     if (archives) rc.rulesYarnArchives = true;
     if (runLockfiles !== null) rc.rulesYarnRunLockfiles = runLockfiles;
+    if (standIns !== null) rc.rulesYarnStandIns = standIns;
   }
   return rc;
 }
@@ -691,6 +704,9 @@ function yarnEnvironment(work, rcName) {
     YARN_GLOBAL_FOLDER: path.join(work, "global"),
     YARN_CACHE_FOLDER: path.join(work, "cache"),
     YARN_ENABLE_GLOBAL_CACHE: "false",
+    // The archives look Yarn's cache files up by name. With a mirror, Yarn puts
+    // a part of the checksum in a name (Cache.ts, `getLocatorPath`), which here
+    // may be a stand-in's.
     YARN_ENABLE_MIRROR: "false",
     YARN_ENABLE_IMMUTABLE_INSTALLS: "true",
     YARN_CHECKSUM_BEHAVIOR: "throw",
@@ -752,7 +768,19 @@ async function install(config) {
   copyProject(config.project, project);
   for (const dir of ["home", "global", "cache", "tmp"]) fs.mkdirSync(path.join(work, dir), {recursive: true});
 
-  const {server, port, refused} = await serve(config.tarballs, config.tarballPaths);
+  // Yarn's copy of yarn.lock holds the stand-ins' checksums, so that it checks
+  // every file it reads, with no setting of its checks changed. The copies that
+  // `production` and `hoisted` make have none: such an install has no stand-ins.
+  const standIns = await makeStandIns({worker: config.zipWorker, versions: config.standIns, cacheKey: config.cacheKey, directory: path.join(work, "standins")});
+  const standInsFile = path.join(work, "standins.json");
+  fs.writeFileSync(standInsFile, JSON.stringify(Object.fromEntries(Object.keys(config.standIns).map((locator) => [locator, config.checksums[locator]]))));
+  if (Object.keys(config.standIns).length > 0) {
+    const lockfile = path.join(project, "yarn.lock");
+    fs.writeFileSync(lockfile, withChecksums(fs.readFileSync(lockfile, "utf8"), standIns.checksums, (text) => loaded.yaml.load(text, {schema: loaded.yaml.FAILSAFE_SCHEMA, json: true})));
+    phases.end("stand-ins", `${Object.keys(config.standIns).length} packages`);
+  }
+
+  const {server, port, refused} = await serve({...config.tarballs, ...standIns.files}, config.tarballPaths);
   const loopback = `http://127.0.0.1:${port}`;
   const layoutFile = path.join(work, "layout.json");
   let installOutput = "";
@@ -771,6 +799,7 @@ async function install(config) {
       verifyLinks: layout === null ? null : config.verifyLinks,
       archives: config.productionCache === true,
       runLockfiles: config.runs ? path.join(config.out, RUN_LOCKFILES) : null,
+      standIns: standInsFile,
       ...projectPluginSettings(config, dir, requests),
     });
     // The requests the project's plugins made that the install refused.
@@ -839,7 +868,7 @@ async function install(config) {
       return {errors: [`Yarn asked for a tarball no fetched package provides — ${refused.join(", ")}. If it is a platform package, name its platform in the install's \`supported_architectures\`.`, result.output]};
     }
     if (result.code !== 0) {
-      return {errors: [`Yarn could not lay out the project:\n${result.output}`]};
+      return {errors: [...colliding(result.output, path.join(work, "cache")), `Yarn could not lay out the project:\n${result.output}`]};
     }
 
     // Each production workspace: Yarn's own focus of it, on a fresh copy of
@@ -917,6 +946,8 @@ async function install(config) {
   for (const dir of layout.packages) {
     const pkg = byLocation.get(dir);
     if (pkg.disabled || !named.has(pkg.ident)) continue;
+    // An assertion: a package named for building has its own files.
+    if (pkg.build === undefined) return {errors: [`${pkg.locator} is named in \`build\`, but the install did not read it`]};
     found.add(pkg.ident);
     const name = `${pkg.ident}@${pkg.version}`;
     toBuild.set(dir, name);
@@ -927,56 +958,52 @@ async function install(config) {
   }
   if (buildRefusals.length > 0) return {errors: buildRefusals};
 
-  // Each installed package is built from its pinned tarball when extracting
-  // and normalising that tarball gives exactly the tree Yarn laid out
-  // (extract.js), and from an archive of Yarn's tree otherwise. The tarball
-  // that may give it is the fetched one of its locator without its virtual
-  // part (structUtils.devirtualizeLocator, which the plugin reports): a
-  // package resolved with peers is the same package.
-  const fetched = new Set(Object.keys(config.tarballs));
-  const tarballCandidates = Object.fromEntries(layout.packages.filter((dir) => fetched.has(layout.devirtualized[dir])).map((dir) => [dir, layout.devirtualized[dir]]));
-  const bsdtarEnv = extract.localeEnv(process.platform);
-  // A host bsdtar that cannot run would turn every package into an archive
-  // without a word; it is a pinned binary for the host's platform, so its
-  // failing to run is reported instead.
-  const probe = cp.spawnSync(config.bsdtar, ["--version"], {env: {...process.env, ...bsdtarEnv}, encoding: "utf8"});
-  if (probe.status !== 0) {
-    return {errors: [`tar.bzl's bsdtar for this host could not run (${config.bsdtar}):\n${probe.stdout ?? ""}${probe.stderr ?? ""}${probe.error ? probe.error.message : ""}`]};
-  }
-  for (const dir of ["archives", "manifests", "scratch"]) {
-    fs.rmSync(path.join(config.out, dir), {recursive: true, force: true});
-    fs.mkdirSync(path.join(config.out, dir));
-  }
+  // Each installed package Yarn fetched is built from its pinned tarball by an
+  // action that checks it (unpack.js); a patched one from an archive of the
+  // tree Yarn made and checked here, and so is one Yarn lays out only in name,
+  // being for a platform the install does not declare. The tarball is the one of
+  // its locator without its virtual part (structUtils.devirtualizeLocator, which
+  // the plugin reports): a package resolved with peers is the same package.
+  fs.rmSync(path.join(config.out, "archives"), {recursive: true, force: true});
+  fs.mkdirSync(path.join(config.out, "archives"));
   phases.end("reading the layout");
+  // What yarn.lock records of every package, for those made here. Yarn itself
+  // does not check one that only some platforms use.
+  const locked = new Map(Object.values(parseSyml(fs.readFileSync(path.join(config.project, "yarn.lock"), "utf8"), loaded.yaml, "yarn.lock")).map((entry) => [entry.resolution, entry.checksum]));
+  // The file in Yarn's cache of a package made here, once it is seen to match.
+  const made = (locator, file) => {
+    const zip = fs.readFileSync(file);
+    if (!locked.has(locator)) throw new Error("yarn.lock does not record the package");
+    if (locked.get(locator) !== undefined) holdTo(zip, locked.get(locator));
+    return zip;
+  };
   const packages = [];
+  const unchecked = new Set(Object.keys(config.standIns));
   for (const dir of layout.packages) {
-    // By the package's own directory in the store, so that its action's
-    // inputs keep their names whatever other packages are installed.
-    const name = dir.split("/")[2];
-    const yarnTree = path.join(project, dir);
-    const entries = extract.manifest(yarnTree);
-    const link = entries.find((e) => e[1] === "l");
-    if (link) {
-      fs.rmSync(path.join(config.out, "scratch"), {recursive: true, force: true});
-      return {errors: [`${dir}: ${link[0]} is a link, and a package containing links cannot be installed`]};
-    }
-    const resolution = tarballCandidates[dir];
-    if (resolution && extract.decide({bsdtar: config.bsdtar, env: bsdtarEnv, tarball: config.tarballs[resolution], expected: entries, scratch: path.join(config.out, "scratch", "package")})) {
-      const file = `manifests/${name}.json`;
-      fs.writeFileSync(path.join(config.out, file), JSON.stringify(entries));
-      packages.push({path: dir, tarball: resolution, manifest: file, ...(toBuild.has(dir) ? {build: toBuild.get(dir)} : {})});
+    const pkg = byLocation.get(dir);
+    const build = toBuild.has(dir) ? {build: toBuild.get(dir)} : {};
+    const resolution = layout.devirtualized[dir];
+    if (Object.hasOwn(config.checksums, resolution)) {
+      unchecked.delete(resolution);
+      packages.push({path: dir, tarball: resolution, checksum: recorded(resolution, pkg, config.checksums), ...build});
       continue;
     }
-    const file = `archives/${name}.rya`;
+    // By the package's own directory in the store, so that its action's
+    // inputs keep their names whatever other packages are installed.
+    const file = `archives/${dir.split("/")[2]}.rya`;
     try {
-      fs.writeFileSync(path.join(config.out, file), archive.pack(yarnTree));
+      // From Yarn's own zip, since what a file system made of colliding names
+      // does not show in the tree.
+      if (pkg.cached !== undefined) packageFiles(readZip(made(resolution, pkg.cached)), pkg.ident);
+      fs.writeFileSync(path.join(config.out, file), archive.pack(path.join(project, dir)));
     } catch (e) {
-      return {errors: [`${dir}: ${e.message}`]};
+      return {errors: [`${pkg.locator}: ${e.message}`]};
     }
-    packages.push({path: dir, archive: file, ...(toBuild.has(dir) ? {build: toBuild.get(dir)} : {})});
+    packages.push({path: dir, archive: file, ...build});
   }
-  fs.rmSync(path.join(config.out, "scratch"), {recursive: true, force: true});
-  phases.end("each package's files", `${packages.length} packages, ${packages.filter((p) => p.archive).length} archived`);
+  if (unchecked.size > 0) return {errors: [`the install gave Yarn stand-ins for packages it then installed nowhere, so nothing would check them: ${[...unchecked].join(", ")}`]};
+  const archived = packages.filter((p) => p.archive).length;
+  phases.end("each package's files", `${packages.length} packages, ${archived} archived`);
 
   // What a package-script run needs from this install besides the tree and
   // the lockfile: the settings carried from .yarnrc.yml, which the run gives
@@ -1006,7 +1033,20 @@ async function install(config) {
     }
   }
   if (config.productionCache) {
-    fs.renameSync(path.join(work, "cache"), path.join(config.out, "production_cache"));
+    // Yarn's cache files of the packages an archive makes none of itself: those
+    // Yarn patched. Of the others, a stand-in's would be no use.
+    const fromTarballs = {};
+    fs.mkdirSync(path.join(config.out, "production_cache"));
+    for (const [locator, pkg] of Object.entries(installed.files)) {
+      if (Object.hasOwn(config.checksums, locator)) fromTarballs[pkg.file] = {tarball: locator, checksum: recorded(locator, pkg, config.checksums)};
+      else {
+        try {
+          fs.writeFileSync(path.join(config.out, "production_cache", pkg.file), made(locator, path.join(work, "cache", pkg.file)));
+        } catch (e) {
+          return {errors: [`${locator}: ${e.message}`]};
+        }
+      }
+    }
     const destination = path.join(config.out, "production_project");
     fs.mkdirSync(destination);
     const paths = {};
@@ -1027,11 +1067,18 @@ async function install(config) {
     writeJson(path.join(config.out, "production_project.json"), {
       files: paths,
       manifests: [".", ...config.workspaces].map((workspace) => path.posix.join(workspace, "package.json")),
+      cache: fromTarballs,
       architectures: installed.declared,
       conditional: installed.conditional,
       graph: withoutHost(installed.graph, [[loopback, "<the install's registry>"], [work, "<install>"], ...(config.paths ?? [])]),
     });
   }
+  // An assertion: no checksum of a stand-in is in anything handed on.
+  const handed = [JSON.stringify(packages)];
+  if (config.productionCache) handed.push(fs.readFileSync(path.join(config.out, "production_project.json"), "utf8"));
+  if (config.runs) for (const workspace of Object.keys(installed.reached)) handed.push(fs.readFileSync(path.join(config.out, RUN_LOCKFILES, workspace, "yarn.lock"), "utf8"));
+  const left = leftover(handed, standIns.checksums);
+  if (left.length > 0) return {errors: [`the install would hand on the checksums of its stand-ins for ${left.join(", ")}, not yarn.lock's`]};
   phases.end("what the targets are made of");
   fs.rmSync(work, {recursive: true, force: true});
   phases.end("deleting Yarn's files");
@@ -1055,6 +1102,38 @@ async function install(config) {
     hoisted: hoisted.hoisted,
     libc: installed.architecture.libc,
   };
+}
+
+// What to say when Yarn's link step failed because a file was there already: the
+// two names of the package that the file system took for one, of which Yarn's
+// error has the second. Nothing where that is not why.
+//
+// - output: Yarn's
+// - cache: its cache, in which the package is
+function colliding(output, cache) {
+  const [, name] = /EEXIST: .*\/\.store\/[^/]+\/package\/([^'\n]+)'/.exec(output) ?? [];
+  if (name === undefined) return [];
+  const found = new Set();
+  for (const file of fs.readdirSync(cache).filter((one) => one.endsWith(".zip")).sort(byBytes)) {
+    const same = collision(readZip(fs.readFileSync(path.join(cache, file))).map((entry) => entry.name));
+    if (same?.some((one) => one.endsWith(`/${name}`))) found.add(collisionError(same));
+  }
+  return [...found];
+}
+
+// The checksum of a package's zip that the action making the package holds it to,
+// or `none` for one that only some platforms use, of which Yarn records none. A
+// package with neither is refused: nothing would check it. Yarn gives none for
+// one that yarn.lock still has a checksum of, from when a dependent required it;
+// the action checks that.
+//
+// - pkg: what the plugin reports of it: `checksum` and `conditional`
+// - checksums: what the plan read in yarn.lock
+function recorded(locator, pkg, checksums) {
+  if (pkg.checksum === null && pkg.conditional) return checksums[locator] ?? "none";
+  if (checksums[locator] !== null && checksums[locator] !== pkg.checksum) throw new Error(`yarn.lock records the checksum ${checksums[locator]} for ${locator}, and Yarn installed it with ${pkg.checksum}`);
+  if (pkg.checksum === null) throw new Error(`${locator} has no checksum, and Yarn does not say that it is for some platforms only, so nothing would check it`);
+  return pkg.checksum;
 }
 
 // production.json: each production entry's packages, links and directories,
@@ -1216,4 +1295,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = {workspaces, plugins, outputOf, plan, record, install, yarnSteps, phaseClock, servedRequests, refusedRequests, pluginOutput, hostOf, caseSensitive, reproducibility, withoutPaths, installSettings, yarnEnvironment};
+module.exports = {colliding, recorded, workspaces, plugins, outputOf, plan, record, install, yarnSteps, phaseClock, servedRequests, refusedRequests, pluginOutput, hostOf, caseSensitive, reproducibility, withoutPaths, installSettings, yarnEnvironment};

@@ -12,7 +12,7 @@ const path = require("node:path");
 
 const {parseArguments, prepare} = require("../../yarn/private/install/offline_production.js");
 
-const {YARN_JS, BSDTAR, FIXTURE_REGISTRY} = process.env;
+const {YARN_JS, BSDTAR, FIXTURE_REGISTRY, ZIP_WORKER} = process.env;
 const PLUGIN = require.resolve("../../yarn/private/install/plugin.cjs");
 const root = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TEST_TMPDIR || os.tmpdir(), "archive-")));
 const project = path.join(root, "project");
@@ -44,7 +44,25 @@ before(async () => {
   write(path.join(project, "yarn.lock"), "");
   write(path.join(project, ".yarnrc.yml"), {npmRegistryServer: origin, unsafeHttpWhitelist: ["127.0.0.1"], enableScripts: false, supportedArchitectures: {os: ["linux", "darwin"], cpu: ["x64", "arm64"], libc: ["glibc", "musl"]}});
   lock(project);
+  await download();
 });
+// Each package's tarball as the rule gives it, with the name of the cache file
+// Yarn made of it and what yarn.lock records.
+const tarballs = [];
+async function download() {
+  const zips = fs.readdirSync(cache);
+  for (const [, locator, entry] of fs.readFileSync(path.join(project, "yarn.lock"), "utf8").matchAll(/^ {2}resolution: "(.*@npm:.*)"\n((?: {2}.*\n)*)/gm)) {
+    const [, ident, version] = /^(.+)@npm:(.+)$/.exec(locator);
+    const name = zips.find((f) => f.startsWith(`${ident.replace("/", "-")}-npm-${version}-`));
+    const response = await fetch(`${origin}/${ident}/-/${ident.replace(/^.*\//, "")}-${version}.tgz`);
+    assert.equal(response.status, 200, locator);
+    const tarball = path.join(root, "tarballs", `${tarballs.length}.tgz`);
+    write(tarball, "");
+    fs.writeFileSync(tarball, Buffer.from(await response.arrayBuffer()));
+    tarballs.push({name, tarball, locator, checksum: /^ {2}checksum: (.*)$/m.exec(entry)?.[1] ?? "none"});
+  }
+}
+const zips = (directory) => fs.readdirSync(directory).filter((f) => f.endsWith(".zip")).map((f) => path.join(directory, f));
 function lock(cwd) {
   const locked = cp.spawnSync(process.execPath, [YARN_JS, "install"], {
     cwd,
@@ -63,7 +81,7 @@ function archive(changes = {}) {
     output, yarn: YARN_JS, tar: BSDTAR, plugin: PLUGIN, ...PLATFORM,
     settings: write(path.join(root, "settings.yml"), `npmRegistryServer: "${origin}"\nunsafeHttpWhitelist: ["127.0.0.1"]\n`),
     production: true, workspaces: ["--production"], workspaceManifests: Object.keys(MANIFESTS), projectPlugins: [], manifests: {}, requests: {},
-    cache: fs.readdirSync(cache).filter((f) => f.endsWith(".zip")).map((f) => path.join(cache, f)),
+    cache: [], tarballs, zipWorker: ZIP_WORKER,
     project: Object.fromEntries([...Object.keys(MANIFESTS), "yarn.lock"].map((f) => [f, path.join(project, f)])),
     ...changes,
   };
@@ -152,7 +170,7 @@ module.exports = () => taken.forEach((restore) => restore());
   // The driver runs in this process, and Yarn in one of its own.
   const restore = require(counting);
   try {
-    archive({yarn, production: false, workspaces: []});
+    archive({yarn, production: false, workspaces: [], cache: zips(cache), tarballs: []});
   } finally {
     restore();
   }
@@ -217,8 +235,7 @@ test("no package's scripts run, whatever dependenciesMeta says", () => {
 
 test("a package the cache does not have is not fetched, and fails the archive", () => {
   const before = requests();
-  const without = fs.readdirSync(cache).filter((f) => f.endsWith(".zip") && !f.startsWith("right-")).map((f) => path.join(cache, f));
-  assert.throws(() => archive({cache: without}), /YN0056.*right@npm:1\.0\.0.*Cache entry required but missing/s);
+  assert.throws(() => archive({tarballs: tarballs.filter(({locator}) => locator !== "right@npm:1.0.0")}), /YN0056.*right@npm:1\.0\.0.*Cache entry required but missing/s);
   assert.equal(requests(), before, "the archive reached the registry");
 });
 
@@ -227,7 +244,18 @@ test("a cache file whose bytes are not those locked is refused", () => {
   fs.cpSync(cache, changed, {recursive: true});
   const zip = fs.readdirSync(changed).find((f) => f.startsWith("right-"));
   fs.copyFileSync(path.join(changed, fs.readdirSync(changed).find((f) => f.startsWith("left-"))), path.join(changed, zip));
-  assert.throws(() => archive({cache: fs.readdirSync(changed).filter((f) => f.endsWith(".zip")).map((f) => path.join(changed, f))}), /checksum|YN0018/i);
+  assert.throws(() => archive({cache: zips(changed), tarballs: []}), /checksum|YN0018/i);
+});
+
+test("a tarball that does not give the locked checksum is refused before Yarn starts, and so is one without a checksum that is no package", () => {
+  const yarn = write(path.join(root, "started.cjs"), 'require("node:fs").writeFileSync(process.env.HOME + "/../../started", "");');
+  const right = tarballs.find(({locator}) => locator === "right@npm:1.0.0");
+  const with_ = (change) => ({yarn, tarballs: tarballs.map((one) => (one === right ? {...one, ...change} : one))});
+  const left = tarballs.find(({locator}) => locator === "left@npm:1.0.0");
+  assert.throws(() => archive(with_({tarball: left.tarball})), new RegExp(`^Error: right@npm:1\\.0\\.0: the package does not match yarn\\.lock, which records the checksum ${right.checksum}`));
+  assert.throws(() => archive(with_({checksum: "none", tarball: write(path.join(root, "page.tgz"), "<html>")})), /^Error: right@npm:1\.0\.0: /);
+  assert.throws(() => archive(with_({checksum: ""})), /^Error: right@npm:1\.0\.0: "" is no checksum/);
+  assert.deepEqual(archive({cache: zips(cache), tarballs: []}).files, archive().files);
 });
 
 test("a dependency yarn.lock does not record is refused, needing the network or not", () => {
@@ -273,8 +301,9 @@ test("a project plugin's request is answered from what is pinned, and one that i
 });
 
 test("the rule's arguments: one a line, each file its own", () => {
-  const file = write(path.join(root, "arguments"), ["--output", "o", "--libc", "musl", "--development", "--workspace", "--production", "--cache", "c/a b.zip", "--project", "package.json", "p", ""].join("\n"));
+  const file = write(path.join(root, "arguments"), ["--output", "o", "--libc", "musl", "--development", "--workspace", "--production", "--cache", "c/a b.zip", "--zip-worker", "w.js", "--tarball", "b.zip", "b.tgz", "b@npm:1.0.0", "none", "--project", "package.json", "p", ""].join("\n"));
   const parsed = parseArguments([`@${file}`]);
   assert.deepEqual([parsed.output, parsed.libc, parsed.production, parsed.workspaces, parsed.cache, parsed.project], ["o", "musl", false, ["--production"], ["c/a b.zip"], {"package.json": "p"}]);
+  assert.deepEqual([parsed.zipWorker, parsed.tarballs], ["w.js", [{name: "b.zip", tarball: "b.tgz", locator: "b@npm:1.0.0", checksum: "none"}]]);
   assert.throws(() => parseArguments([`@${write(path.join(root, "unknown"), "--what\n")}`]), /unknown argument --what/);
 });

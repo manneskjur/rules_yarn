@@ -378,6 +378,79 @@ function tarballs(api, project) {
   return {errors: errors.sort(byString), tarballs: out.sort(byString), paths};
 }
 
+// The checksums the lockfile records, as written: each has to begin with the
+// key of the install's own cache, which says how the zip it is of was made.
+// Yarn refuses any other when it checks its cache (Cache.ts, `validateFile`),
+// and gives one without a key the lockfile's own (Project.ts,
+// `setupResolutions`), which would change the lockfile. The install has Yarn
+// check stand-ins of most packages, with checksums of theirs, so Yarn would see
+// neither.
+function checksumErrors(lockfile, cacheKey) {
+  const errors = [];
+  for (const entry of Object.values(lockfile)) {
+    if (typeof entry?.resolution !== "string" || entry.checksum === undefined) continue;
+    const {resolution, checksum} = entry;
+    if (typeof checksum === "string" && checksum.startsWith(`${cacheKey}/`) && /^[0-9a-f]{128}$/.test(checksum.slice(cacheKey.length + 1)) && !checksum.endsWith("\n")) continue;
+    errors.push(`yarn.lock entry ${resolution} has the checksum ${checksum}, which is not one of the cache key ${cacheKey} that the install's Yarn uses`);
+  }
+  return errors.sort(byString);
+}
+
+// Of the tarballs Yarn fetches, `standIns` gives the version of each whose files
+// the install itself does not need, and `checksums` what yarn.lock
+// records for each, null for none.
+// Yarn's pnpm linker takes where packages go from the lockfile, so for any other
+// a stand-in does, and the action that unpacks the package checks it.
+//
+// - `whole`: why every package's files are needed, or null
+// - the source of a patch is needed for Yarn to apply it
+// - a package named in `build`, for the build Yarn would run for it
+// - one without a checksum that Yarn would write one for, which is any but
+//   those Yarn holds to be for some platforms only (Project.ts,
+//   `conditionalLocators`): Yarn works it out from the files. It counts a
+//   package with conditions and peers as such even where one is required
+function sources(api, project, {tarballs, build, whole}) {
+  const {structUtils} = api;
+  const checksums = {};
+  const patched = new Set();
+  for (const pkg of project.storedPackages.values()) {
+    if (structUtils.isVirtualLocator(pkg) || !pkg.reference.startsWith("patch:")) continue;
+    patched.add(structUtils.parseLocator(structUtils.parseRange(pkg.reference).source, true).locatorHash);
+  }
+  const fetched = new Set(tarballs);
+  const versions = {};
+  for (const pkg of project.storedPackages.values()) {
+    const resolution = structUtils.stringifyLocator(pkg);
+    if (!fetched.has(resolution)) continue;
+    const checksum = project.storedChecksums.get(pkg.locatorHash) ?? null;
+    checksums[resolution] = checksum;
+    if (whole !== null || patched.has(pkg.locatorHash) || build.includes(structUtils.stringifyIdent(pkg)) || (checksum === null && !project.conditionalLocators.has(pkg.locatorHash))) continue;
+    versions[resolution] = pkg.version;
+  }
+  return {standIns: versions, checksums};
+}
+
+// Why an install needs every package's files, or null: Yarn's node-modules
+// linker reads them, and so may a plugin's code. `bundled` is
+// what the pinned Yarn holds (`PluginConfiguration`), and `own` the name of
+// rules_yarn's plugin. The plugins are
+// compared and not their names, since one of the project's takes the place of a
+// bundled one with its name (Configuration.ts, `activatePlugin`).
+function wholeReason({configuration, bundled, own, input}) {
+  if (input.hoisted) return "`hoisted` is set, and Yarn's node-modules linker reads every package";
+  if (input.production.length > 0) return "`production` is set, and Yarn's node-modules linker reads every package";
+  const isBundled = (name, plugin) => {
+    const module = bundled.plugins.has(name) ? bundled.modules.get(name) : undefined;
+    return module !== undefined && plugin === (module.default ?? module);
+  };
+  const plugins = [...configuration.plugins].filter(([name, plugin]) => name !== "@@core" && name !== own && !isBundled(name, plugin)).map(([name]) => name);
+  // One that takes the name of Yarn's core or of rules_yarn's plugin is not
+  // told by that: the install knows which of the project's it had Yarn load.
+  if (plugins.length === 0) plugins.push(...input.projectPlugins);
+  if (plugins.length > 0) return `Yarn loads the plugin ${plugins.sort(byString).join(", ")}, which may read any package`;
+  return null;
+}
+
 // The lockfile's npm: entries the pin target pins: each with its ident and
 // version, as Yarn reads them, but those carrying their own archive URL.
 function npmEntries(api, project) {
@@ -501,4 +574,4 @@ function projectPlugins(api, {text, rcDir, project, exists, directory, read, dow
   return {errors, plugins};
 }
 
-module.exports = {npmEntries, patchPathKind, projectPlugins, refusals, tarballs, unresolvable, workspaces};
+module.exports = {checksumErrors, npmEntries, patchPathKind, projectPlugins, refusals, sources, tarballs, unresolvable, wholeReason, workspaces};

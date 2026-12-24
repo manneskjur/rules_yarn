@@ -130,6 +130,10 @@ function planOf(input) {
   }
   fs.writeFileSync(path.join(project, "yarn.lock"), input.lock);
   fs.writeFileSync(path.join(dir, "pins.json"), JSON.stringify(input.pins));
+  for (const [file, text] of Object.entries(input.plugins ?? {})) {
+    fs.mkdirSync(path.dirname(path.join(project, file)), {recursive: true});
+    fs.writeFileSync(path.join(project, file), text);
+  }
   try {
     return plan({
       project,
@@ -141,9 +145,10 @@ function planOf(input) {
       workspaces: input.workspaces,
       patches: input.patches,
       build: input.build,
-      hoisted: false,
+      hoisted: input.hoisted ?? false,
+      production: input.production ?? [],
       verifyLinks: true,
-      projectPlugins: [],
+      projectPlugins: Object.keys(input.plugins ?? {}),
       requests: {},
       unfetchedRequests: {},
       yarnVersion: "4.18.0",
@@ -652,4 +657,86 @@ test("conditions Yarn cannot read are named, with Yarn's reason", () => {
   const result = planOf({...base("esbuild_typescript.lock"), lock, pins: pinsFor(lock), architectures: {os: ["linux"], cpu: ["x64"], libc: ["glibc"]}});
   assert.equal(result.errors.length, 1, result.errors.join("\n"));
   assert.match(result.errors[0], /^yarn\.lock entry native@npm:1\.0\.0 has conditions "garbage", which Yarn cannot read: ./);
+});
+
+// Which packages the install needs the files of, and what each package's
+// action is to check.
+const LINUX = {os: ["linux"], cpu: ["x64"], libc: ["glibc"]};
+const HASH = "a".repeat(128);
+const lockOf = (dependencies, ...entries) => [
+  "__metadata:", "  version: 10", "  cacheKey: 10c0", "",
+  '"app@workspace:.":', "  version: 0.0.0-use.local", '  resolution: "app@workspace:."', "  dependencies:",
+  ...Object.entries(dependencies).map(([name, range]) => `    ${name}: "${range}"`), "  languageName: unknown", "  linkType: soft", "",
+].join("\n") + entries.join("\n");
+const planned = (lock, changes = {}) => {
+  const result = planOf({...base("esbuild_typescript.lock"), lock, pins: pinsFor(lock), architectures: LINUX, ...changes});
+  assert.deepEqual(result.errors, []);
+  // real: the packages whose own files the install needs.
+  return {...result, real: result.tarballs.filter((resolution) => !Object.hasOwn(result.standIns, resolution))};
+};
+
+test("only a patch's source is needed, and every other package's checksum is told", () => {
+  const lock = fixture("esbuild_typescript.lock");
+  const {real, whole, checksums, tarballs} = planned(lock);
+  assert.deepEqual(real, ["typescript@npm:5.6.3"]);
+  assert.equal(whole, null);
+  assert.deepEqual(Object.keys(checksums).sort(), [...tarballs].sort());
+  const recorded = Object.fromEntries(blocks(lock).map((b) => [resolutionsOf(b)[0], /^ {2}checksum: (.*)$/m.exec(b)?.[1] ?? null]));
+  for (const [resolution, checksum] of Object.entries(checksums)) assert.equal(checksum, recorded[resolution], resolution);
+  assert.equal(checksums["@esbuild/linux-x64@npm:0.25.0"], null);
+});
+
+test("a package named in `build` is needed, in every version", () => {
+  const gyp = ["dependencies:", '  node-gyp: "npm:latest"', `checksum: 10c0/${HASH}`];
+  const lock = lockOf({native: "npm:1.0.0", other: "npm:native@2.0.0", plain: "npm:1.0.0", "node-gyp": "npm:latest"},
+    entry("native@npm:1.0.0", gyp), entry("native@npm:2.0.0", gyp).replace('"native@npm:2.0.0":', '"other@npm:native@2.0.0":'), entry("plain@npm:1.0.0", [`checksum: 10c0/${HASH}`]),
+    entry("node-gyp@npm:1.0.0", [`checksum: 10c0/${HASH}`]).replace('"node-gyp@npm:1.0.0":', '"node-gyp@npm:latest":'));
+  assert.deepEqual(planned(lock, {build: ["native"]}).real, ["native@npm:1.0.0", "native@npm:2.0.0"]);
+  assert.deepEqual(planned(lock).real, []);
+});
+
+test("a package yarn.lock has no checksum for is needed, unless Yarn writes none for it", () => {
+  const lock = lockOf({plain: "npm:1.0.0"}, entry("plain@npm:1.0.0"));
+  const {real, checksums} = planned(lock);
+  assert.deepEqual(real, ["plain@npm:1.0.0"]);
+  assert.deepEqual(checksums, {"plain@npm:1.0.0": null});
+  // With conditions, but not optional: Yarn would write it one.
+  assert.deepEqual(planned(NATIVE).real, ["native@npm:1.0.0"]);
+  // The same with a peer: Yarn holds the package itself, which only a virtual
+  // one of it stands for, to be optional, and writes none.
+  const peer = planned(NATIVE.replace("  conditions: os=win32", "  peerDependencies:\n    left: \"*\"\n  conditions: os=linux"));
+  assert.deepEqual([peer.real, peer.checksums], [[], {"native@npm:1.0.0": null}]);
+});
+
+test("a checksum of another cache key than the install's, or of none, is refused, naming the entry", () => {
+  const lock = (checksum) => lockOf({plain: "npm:1.0.0"}, entry("plain@npm:1.0.0", [`checksum: ${checksum}`]));
+  planned(lock(`10c0/${HASH}`));
+  for (const bad of [`10/${HASH}`, `10c7/${HASH}`, `9c0/${HASH}`, HASH, `10c0/${HASH.slice(1)}`]) {
+    const text = lock(bad);
+    const errors = errorsOf({...base("esbuild_typescript.lock"), lock: text, pins: pinsFor(text)});
+    assert.equal(errors.length, 1, `${bad}: ${errors.join("\n")}`);
+    assert.match(errors[0], /^yarn\.lock entry plain@npm:1\.0\.0 has the checksum .*10c0/, bad);
+  }
+  const patched = fixture("esbuild_typescript.lock").replace(/(resolution: "typescript@patch[^]*?checksum: )10c0/, (_, before) => `${before}10`);
+  assert.match(errorsOf({...base("esbuild_typescript.lock"), lock: patched, pins: pinsFor(patched)}).join("\n"), /typescript@patch:.* has the checksum/);
+});
+
+test("what needs every package's files is said", () => {
+  const lock = lockOf({plain: "npm:1.0.0"}, entry("plain@npm:1.0.0", [`checksum: 10c0/${HASH}`]));
+  assert.equal(planned(lock).whole, null);
+  for (const [changes, why] of [[{hoisted: true}, /hoisted/], [{production: ["."]}, /production/]]) {
+    const {whole, real} = planned(lock, changes);
+    assert.match(whole, why);
+    assert.deepEqual(real, ["plain@npm:1.0.0"]);
+  }
+});
+
+test("a project's plugin needs every package's files, even one that has a bundled plugin's name", () => {
+  const lock = lockOf({plain: "npm:1.0.0"}, entry("plain@npm:1.0.0", [`checksum: 10c0/${HASH}`]));
+  for (const name of ["plugin-mine", "@yarnpkg/plugin-typescript", "@@core", require(PLUGIN).name]) {
+    const {whole, real} = planned(lock, {plugins: {".yarn/plugins/mine.cjs": `module.exports = {name: ${JSON.stringify(name)}, factory: () => ({default: {hooks: {}}})};`}});
+    assert.match(whole ?? "", /^Yarn loads the plugin /, name);
+    if (!name.startsWith("@@") && name !== require(PLUGIN).name) assert.ok(whole.includes(name), `${name}: ${whole}`);
+    assert.deepEqual(real, ["plain@npm:1.0.0"]);
+  }
 });

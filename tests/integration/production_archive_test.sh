@@ -222,31 +222,36 @@ const files = (id) => { const s = sets.get(id); return [...(s.directArtifactIds 
 for (const action of graph.actions) {
   const inputs = (action.inputDepSetIds ?? []).flatMap(files);
   console.log(JSON.stringify({
-    zips: inputs.filter((f) => f.endsWith(".zip")).map((f) => /([a-z0-9-]+?-(?:npm|patch))-/.exec(f)[1]).sort(),
+    // Its tarball, or for a patched one Yarn's cache file.
+    packages: inputs.flatMap((f) => {
+      if (f.endsWith(".zip")) return [/([a-z0-9-]+?-(?:npm|patch))-/.exec(f)[1]];
+      const [, name] = /\+npm__(.+?)_npm_[^/]*\/package\.tgz$/.exec(f) ?? [];
+      return name === undefined ? [] : [`${name.replace(/^_/, "").replaceAll("_", "-")}-npm`];
+    }).sort(),
     sources: inputs.filter((f) => f.includes("/proj/") || f.endsWith("index.js")),
     requirements: (action.executionInfo ?? []).map(({key}) => key).sort(),
   }));
 }
 JS
 "$node" "$work/actions.js" "$work/aquery.json" | sort >"$work/build.log" 2>&1
-{ for zips in '"prebuilt-darwin-arm64-npm","prebuilt-darwin-arm64-patch","prebuilt-npm"' '"prebuilt-darwin-arm64-npm","prebuilt-linux-arm64-npm","prebuilt-npm"' '"prebuilt-darwin-arm64-npm","prebuilt-linux-x64-npm","prebuilt-npm"'; do
-  printf '{"zips":["fx-scoped-npm","left-npm","nm-shipper-npm",%s,"right-npm","tagged-npm","tool-darwin-x64-npm","tool-linux-arm64-npm"],"sources":[],"requirements":["block-network","supports-path-mapping"]}\n' "$zips"
+{ for native in '"prebuilt-darwin-arm64-npm","prebuilt-darwin-arm64-patch","prebuilt-npm"' '"prebuilt-darwin-arm64-npm","prebuilt-linux-arm64-npm","prebuilt-npm"' '"prebuilt-darwin-arm64-npm","prebuilt-linux-x64-npm","prebuilt-npm"'; do
+  printf '{"packages":["fx-scoped-npm","left-npm","nm-shipper-npm",%s,"right-npm","tagged-npm","tool-darwin-x64-npm","tool-linux-arm64-npm"],"sources":[],"requirements":["block-network","supports-path-mapping"]}\n' "$native"
 done; } | diff - "$work/build.log" >"$work/diff.log" 2>&1
 status=$?; [ "$status" = 0 ] || cat "$work/diff.log" >>"$work/build.log"
-record "$status" "An archive's action: it takes the cache files of its platform, and of others those Yarn reads all the same, the original of a patched package and one that is not optional; no source; no other workspace's packages but one Yarn adds to it whatever the archive is of, nor a development dependency's; and is kept from the network"
+record "$status" "An archive's action: it takes the packages of its platform, and of others those Yarn reads all the same, the original of a patched package and one that is not optional; no source; no other workspace's packages but one Yarn adds to it whatever the archive is of, nor a development dependency's; and is kept from the network"
 
-# zips_of <target>: the packages of the cache files its archive's action takes.
-zips_of() {
+# packages_of <target>: the packages its archive's action takes.
+packages_of() {
   b aquery --output=jsonproto "mnemonic(\"Yarn(Production|Development)Archive\", deps($1))" >"$work/aquery.json" 2>"$work/build.log" || { cat "$work/build.log"; return 1; }
-  "$node" "$work/actions.js" "$work/aquery.json" | "$node" -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).zips.join(" ")'
+  "$node" "$work/actions.js" "$work/aquery.json" | "$node" -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).packages.join(" ")'
 }
 app="fx-other-npm fx-scoped-npm left-npm nm-shipper-npm prebuilt-darwin-arm64-npm prebuilt-linux-x64-npm prebuilt-npm right-npm right-npm tagged-npm tool-darwin-x64-npm tool-linux-arm64-npm"
 b build //archives:development_linux_x64 //archives:every_linux_x64 >"$work/build.log" 2>&1 \
-  && [ "$(zips_of //archives:development_linux_x64)" = "$app" ] \
-  && [ "$(zips_of //archives:every_linux_x64)" = "cyc-a-npm cyc-b-npm $app" ] \
+  && [ "$(packages_of //archives:development_linux_x64)" = "$app" ] \
+  && [ "$(packages_of //archives:every_linux_x64)" = "cyc-a-npm cyc-b-npm $app" ] \
   && tar -tf "$bazel_bin/archives/development_linux_x64.tar.gz" | grep -q 'node_modules/@fx/other/index\.js$' \
   && tar -tf "$bazel_bin/archives/every_linux_x64.tar.gz" | grep -q 'node_modules/cyc-b/'
-record $? "Development dependencies, and every workspace: each archive takes the cache files of the workspaces it is of, and their development dependencies only when it holds them"
+record $? "Development dependencies, and every workspace: each archive takes the packages of the workspaces it is of, and their development dependencies only when it holds them"
 
 : >"$work/build.log"
 ! b build --nobuild //archives:refused_linux_x64 >"$work/build.log" 2>&1 \
@@ -264,8 +269,8 @@ b build //archives:not_kept_linux_x64 >"$work/build.log" 2>&1
 record $? "\`manifests\` that leave out such an entry, which \`packageExtensions\` gives too, in a workspace the archive does not keep: the archive builds"
 cp "$p/packages/lib/package.json" "$ws/archives/lib.json"
 b build //archives:another_linux_x64 >"$work/build.log" 2>&1 \
-  && zips_of //archives:another_linux_x64 >"$work/zips.log" && grep -q ' prebuilt-linux-x64-npm ' "$work/zips.log" && ! grep -q 'prebuilt-linux-arm64-npm' "$work/zips.log"
-status=$?; [ "$status" = 0 ] || cat "$work/zips.log" >>"$work/build.log"
+  && packages_of //archives:another_linux_x64 >"$work/packages.log" && grep -q ' prebuilt-linux-x64-npm ' "$work/packages.log" && ! grep -q 'prebuilt-linux-arm64-npm' "$work/packages.log"
+status=$?; [ "$status" = 0 ] || cat "$work/packages.log" >>"$work/build.log"
 record "$status" "\`manifests\` for one workspace: what \`packageExtensions\` gives another as an optional dependency stays one, and its file for another platform is not taken"
 
 echo 'module.exports = "changed";' >"$p/packages/lib/index.js"
