@@ -647,30 +647,23 @@ Known limits:
   how many of an action's optional toolchains each has
   (`countToolchainsOnPlatform` in its `ToolchainResolutionFunction.java`, read
   at 8.3.0 and 9.2.0), which its documentation does not promise; a test checks
-  it on both versions. When none is, or the target platform is not Linux, a
-  target that holds a package named for building fails when it is built, naming
-  the package, the target platform and what to do. So does a build for Linux
-  arm64 whose only Linux executors are x86_64. The others build, so work that
-  reaches no native module goes on.
+  it on both versions. When none is, a target that holds a package named for
+  building fails when it is built, naming the package, the target platform and
+  what to do. So does a build for Linux arm64 whose only Linux executors are
+  x86_64. The others build, so work that reaches no native module goes on.
 - That execution platform needs a registered C/C++ toolchain that runs on it
   and builds for it. Where no registered one builds for it at all, every target
   of the install fails, with Bazel's message that no matching toolchain was
   found, since GNU make is built for it too.
-- Such a target is not skipped, so `bazel test //...` on macOS reports it as
-  failed. To have it skipped, say on each target of yours that reaches a native
-  package that it is for Linux:
-
-  ```starlark
-  yarn_run_test(
-      name = "test",
-      target_compatible_with = ["@platforms//os:linux"],
-      # ...
-  )
-  ```
-
-  A target for each native package, which would have Bazel skip these by
-  itself, is planned, and so are builds for another CPU. The OpenSpec change
-  `fail-native-builds-when-run` records both.
+- For any other platform, macOS included, Bazel skips each target that depends
+  on one that holds a package named for building, whatever it uses of it. The
+  platform is the one the target is built for, which for a tool the build runs
+  is the execution platform. `bazel test //...` leaves such a target out, and
+  asking for it by name is an error that names the target it is incompatible
+  through. You need no `target_compatible_with` of your own. A workspace's
+  target holds what the root depends on too, so a native package among the
+  root's dependencies has every workspace skipped. One among a workspace's own
+  has only that workspace, and those that reach it, skipped.
 - The module is built for the Node.js toolchain's ABI, and loads only in a
   Node.js with that ABI.
 - The Makefiles node-gyp writes run the host's shell and coreutils (`sh`,
