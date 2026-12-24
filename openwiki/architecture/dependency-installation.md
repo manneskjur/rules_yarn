@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts â
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T21:29:07.771Z
+    at: 2026-12-24T03:34:44.577Z
 sources:
   - id: openwiki-source-6baa3bd517a8e6434ec03836
     resource: repo://e2e/install/BUILD.bazel
@@ -133,7 +133,7 @@ sources:
     resource: repo://yarn/private/native/native.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-23T21:29:07.771Z" }
+generated: { by: "claude-code", at: "2026-12-24T03:34:44.577Z" }
 ---
 
 # Installing a project's dependencies
@@ -709,8 +709,13 @@ to name `os`, `cpu` and `libc`, and refuses a `node-modules` linker setting in
 
 The operating system and CPU come from the target platform; `libc` must be
 named for Linux, because no `@platforms` constraint says it, and is refused
-elsewhere. The action takes the cache files for that platform and those Yarn
-reads whatever the platform. It asks to be kept from the network. It runs no
+elsewhere. The action takes the cache files that the archive's workspaces need
+on that platform, those of development dependencies only with
+`production = False`, and those Yarn reads whatever the platform. The install's
+plugin reports which package needs which file, from the project as Yarn
+resolved it. The action copies the files into its temporary directory first,
+because Yarn opens a file of its cache two or three times and a remote worker
+may fetch it each time. It asks to be kept from the network. It runs no
 install script, a workspace's own included: it edits the manifests of its copy
 as a closure's focus does. It lays the dependencies out in its temporary
 directory, where a remote worker's limit on an action's files may still apply,
