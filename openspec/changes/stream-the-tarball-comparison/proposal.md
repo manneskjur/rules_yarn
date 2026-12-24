@@ -1,6 +1,6 @@
 ## Why
 
-An install of Oja's project, 3,200 packages, takes 574–970 s in 12 of 120 CI profiles. In a local run about 41% was the driver's loop that decides what each package is built from. For each it extracted the tarball to disk, hashed the copy, compared that with Yarn's tree and deleted it.
+An install of a consumer's project, 3,200 packages, takes 574–970 s in 12 of 120 CI profiles. In a local run about 41% was the driver's loop that decides what each package is built from. For each it extracted the tarball to disk, hashed the copy, compared that with Yarn's tree and deleted it.
 
 The comparison is needed. bsdtar and Yarn give other trees for some tarballs, and Yarn's checksum, of its own cache file, does not show which. Without it such a package fails its build action, where it now falls back to an archive. But most of its time is not comparing. On 400 of the project's tarballs, on an M-series Mac with a warm cache:
 
