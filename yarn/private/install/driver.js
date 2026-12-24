@@ -992,10 +992,8 @@ async function install(config) {
     // inputs keep their names whatever other packages are installed.
     const file = `archives/${dir.split("/")[2]}.rya`;
     try {
-      // From Yarn's own zip, since what a file system made of colliding names
-      // does not show in the tree.
-      if (pkg.cached !== undefined) packageFiles(readZip(made(resolution, pkg.cached)), pkg.ident);
-      fs.writeFileSync(path.join(config.out, file), archive.pack(path.join(project, dir)));
+      const zip = pkg.cached === undefined ? null : made(resolution, pkg.cached);
+      fs.writeFileSync(path.join(config.out, file), archiveOf(zip, pkg.ident, path.join(project, dir)));
     } catch (e) {
       return {errors: [`${pkg.locator}: ${e.message}`]};
     }
@@ -1102,6 +1100,16 @@ async function install(config) {
     hoisted: hoisted.hoisted,
     libc: installed.architecture.libc,
   };
+}
+
+// The archive of a package's tree, for the action that builds it. The names are
+// checked in Yarn's own zip, since what a file system made of colliding ones
+// does not show in the tree.
+//
+// - zip: Yarn's of the package, or null where its cache has none
+function archiveOf(zip, ident, tree) {
+  if (zip !== null) packageFiles(readZip(zip), ident);
+  return archive.pack(tree);
 }
 
 // What to say when Yarn's link step failed because a file was there already: the
@@ -1295,4 +1303,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = {colliding, recorded, workspaces, plugins, outputOf, plan, record, install, yarnSteps, phaseClock, servedRequests, refusedRequests, pluginOutput, hostOf, caseSensitive, reproducibility, withoutPaths, installSettings, yarnEnvironment};
+module.exports = {archiveOf, colliding, recorded, workspaces, plugins, outputOf, plan, record, install, yarnSteps, phaseClock, servedRequests, refusedRequests, pluginOutput, hostOf, caseSensitive, reproducibility, withoutPaths, installSettings, yarnEnvironment};

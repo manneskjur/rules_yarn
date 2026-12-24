@@ -146,14 +146,17 @@ test("a worker that ends between two packages is replaced, and one package is ma
   const program = `${require(WORKER).getContent()};worker_threads.parentPort.on("message", () => setTimeout(() => { throw new Error("late"); }, 200));`;
   fs.writeFileSync(file, `module.exports = {getContent: () => ${JSON.stringify(program)}};`);
   const converter = new Converter(file, {limit: 5000});
-  const first = converter.convert(PLAIN, {ident: "p", level: 0});
-  await assert.rejects(converter.convert(PLAIN, {ident: "p", level: 0}), /busy/);
-  const zip = await first;
-  const {worker} = converter;
-  await new Promise((resolve) => worker.once("exit", resolve));
-  assert.equal(converter.worker, null);
-  assert.ok((await converter.convert(PLAIN, {ident: "p", level: 0})).equals(zip));
-  await converter.close();
+  try {
+    const first = converter.convert(PLAIN, {ident: "p", level: 0});
+    await assert.rejects(converter.convert(PLAIN, {ident: "p", level: 0}), /busy/);
+    const zip = await first;
+    const {worker} = converter;
+    await new Promise((resolve) => worker.once("exit", resolve));
+    assert.equal(converter.worker, null);
+    assert.ok((await converter.convert(PLAIN, {ident: "p", level: 0})).equals(zip));
+  } finally {
+    await converter.close();
+  }
 });
 
 test("names that a file system may take for one collide", () => {
@@ -163,9 +166,13 @@ test("names that a file system may take for one collide", () => {
 
 test("the package comes from the bytes that were checked, whatever happens to the file after", async () => {
   const converter = new Converter(WORKER);
-  const zip = await converter.convert(PLAIN, {ident: "p", level: 0});
-  assert.deepEqual(fs.readdirSync(converter.directory), []);
-  await converter.close();
+  let zip;
+  try {
+    zip = await converter.convert(PLAIN, {ident: "p", level: 0});
+    assert.deepEqual(fs.readdirSync(converter.directory), []);
+  } finally {
+    await converter.close();
+  }
   assert.equal(fs.existsSync(converter.directory), false);
   assert.equal(packageFiles(readZip(zip), "p").length, 6);
 });
@@ -183,6 +190,11 @@ test("links, colliding names and what is outside the package are refused", async
   assert.throws(() => packageFiles(readZip(zip), "other"), /outside/);
   const entry = (name) => ({name, mode: 0o100644, data: Buffer.alloc(0)});
   for (const name of ["node_modules/p/../q", "node_modules/p//q", "/etc/x", "node_modules/p/./q", "node_modules/another/file.js"]) assert.throws(() => packageFiles([entry(name), entry("node_modules/p/package.json")], "p"), /outside/, name);
+  // Yarn's converter writes no such entry, so these are made here: a device, a
+  // pipe, one of no kind, and a name and mode that say different things.
+  for (const [name, mode] of [["dev", 0o020644], ["pipe", 0o010644], ["none", 0o644], ["file/", 0o100644], ["dir", 0o040755]]) {
+    assert.throws(() => packageFiles([{...entry(`node_modules/p/${name}`), mode}, entry("node_modules/p/package.json")], "p"), /is neither a file nor a directory/, name);
+  }
 });
 
 test("a zip that does not account for every entry is refused", async () => {
@@ -209,10 +221,13 @@ for (const total of [65534, 65535, 65536, 70000]) {
 
 test("a converter goes on after a package it refused", async () => {
   const converter = new Converter(WORKER);
-  await assert.rejects(converter.convert(Buffer.from("no gzip"), {ident: "p", level: 0}).then(readZip).then((entries) => packageFiles(entries, "p")));
-  await assert.rejects(converter.convert(zipped.subarray(0, 60), {ident: "p", level: 0}));
-  assert.ok((await converter.convert(PLAIN, {ident: "p", level: 0})).equals(await convert(PLAIN)));
-  await converter.close();
+  try {
+    await assert.rejects(converter.convert(Buffer.from("no gzip"), {ident: "p", level: 0}).then(readZip).then((entries) => packageFiles(entries, "p")));
+    await assert.rejects(converter.convert(zipped.subarray(0, 60), {ident: "p", level: 0}));
+    assert.ok((await converter.convert(PLAIN, {ident: "p", level: 0})).equals(await convert(PLAIN)));
+  } finally {
+    await converter.close();
+  }
 });
 
 test("the program takes its arguments from a file", async () => {

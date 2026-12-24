@@ -11,7 +11,7 @@ const path = require("node:path");
 
 const {leftover, makeStandIns, withChecksums} = require("../../yarn/private/install/standins.js");
 const {Converter, checked} = require("../../yarn/private/install/unpack.js");
-const {colliding, recorded} = require("../../yarn/private/install/driver.js");
+const {archiveOf, colliding, recorded} = require("../../yarn/private/install/driver.js");
 const {tar} = require("./tarballs.js");
 const yaml = require(process.env.JS_YAML);
 
@@ -54,9 +54,12 @@ test("a stand-in is a package Yarn's checksum holds, the same each time", async 
   assert.deepEqual((await make("two", "10c0")).checksums, one.checksums);
   assert.notDeepEqual((await make("three", "10")).checksums, one.checksums);
   const converter = new Converter(process.env.ZIP_WORKER);
-  const {files} = await checked(converter, {tarball: fs.readFileSync(one.files["@fx/scoped@npm:1.0.0"]), ident: "@fx/scoped", checksum: one.checksums["@fx/scoped@npm:1.0.0"]});
-  await converter.close();
-  assert.deepEqual(files.map((f) => [f.path, JSON.parse(f.data)]), [["package.json", {name: "@fx/scoped", version: "1.0.0"}]]);
+  try {
+    const {files} = await checked(converter, {tarball: fs.readFileSync(one.files["@fx/scoped@npm:1.0.0"]), ident: "@fx/scoped", checksum: one.checksums["@fx/scoped@npm:1.0.0"]});
+    assert.deepEqual(files.map((f) => [f.path, JSON.parse(f.data)]), [["package.json", {name: "@fx/scoped", version: "1.0.0"}]]);
+  } finally {
+    await converter.close();
+  }
 });
 
 test("Yarn's yarn.lock has the stand-ins' checksums, and every other byte of the project's", () => {
@@ -97,6 +100,22 @@ test("a link step that failed on names a file system takes for one is explained,
   assert.deepEqual(more, []);
   assert.deepEqual(colliding(eexist("other"), cache), []);
   assert.deepEqual(colliding("YN0018: p@npm:1.0.0: The remote archive doesn't match the expected checksum", cache), []);
+});
+
+// The tree holds one name, as on a file system that took the two for one, so
+// that this shows the same on every platform.
+test("a package archived from its tree is refused for names that collide in Yarn's zip", async () => {
+  const tree = fs.mkdtempSync(path.join(process.env.TEST_TMPDIR || os.tmpdir(), "archived-"));
+  for (const file of ["package.json", "README"]) fs.writeFileSync(path.join(tree, file), "x");
+  const converter = new Converter(process.env.ZIP_WORKER);
+  try {
+    const zip = (files) => converter.convert(tar(files.map((file) => ({name: `package/${file}`, data: "x"}))), {ident: "p", level: 0});
+    const both = await zip(["package.json", "README", "readme"]);
+    assert.throws(() => archiveOf(both, "p", tree), /^Error: README and readme differ only by case/);
+    assert.ok(archiveOf(await zip(["package.json", "README"]), "p", tree).equals(archiveOf(null, "p", tree)));
+  } finally {
+    await converter.close();
+  }
 });
 
 test("a package is given the checksum yarn.lock records, or the one Yarn worked out, or none only for one that some platforms use", () => {
