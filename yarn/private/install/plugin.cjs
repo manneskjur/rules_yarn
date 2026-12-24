@@ -1188,13 +1188,13 @@ module.exports = {
     // for one that has none, and its `dependencies`. A workspace's are those it
     // has when its development ones are left out, and `development` those it
     // has otherwise, since one of a name in both is then the development one.
-    // `workspaces` gives each one's position by name, and `always` what every
-    // archive needs: `yarn workspaces focus` empties the manifest of each
-    // workspace it is not of and resolves it all the same, with what
-    // `packageExtensions` adds.
+    // `workspaces` gives each one's position by name. A workspace's `emptied` are
+    // those it has with its manifest emptied, which every archive needs: `yarn
+    // workspaces focus` empties the manifest of each workspace it is not of and
+    // resolves it all the same, with what `packageExtensions` adds.
     //
-    // `optional`, `optionalDevelopment` for `development` and `optionalAlways`
-    // for `always`, are those had as optional dependencies alone. What an archive
+    // `optional`, `optionalDevelopment` for `development` and `optionalEmptied`
+    // for `emptied`, are those had as optional dependencies alone. What an archive
     // reaches by the others Yarn may take for every platform, though it did not
     // in the install (`conditionalFiles`): a development dependency hid one there,
     // or Yarn, which settles whether a package's dependencies are optional when it
@@ -1288,7 +1288,6 @@ module.exports = {
       // may have the dependency resolve to another package.
       const kept = (dependencies) => [...dependencies.values()].map((d) => project.tryWorkspaceByDescriptor(d)).filter(Boolean).map((w) => position(w.anchoredLocator.locatorHash));
       const workspaces = {};
-      const always = [];
       for (const workspace of project.workspaces) {
         const pkg = project.storedPackages.get(workspace.anchoredLocator.locatorHash);
         const own = position(pkg.locatorHash);
@@ -1305,12 +1304,13 @@ module.exports = {
           development: [...installed.positions, ...keptDevelopment],
           optional: production.optional,
           optionalDevelopment: installed.optional,
+          emptied: empty.positions,
+          optionalEmptied: empty.optional,
           kept: keptWith,
           keptDevelopment,
           refused: production.refused,
           refusedEmpty: empty.refused,
         };
-        always.push(...empty.positions.map((p) => ({to: [p], optional: empty.optional.includes(p)})));
       }
       while (pending.length > 0) {
         const hash = pending.pop();
@@ -1324,8 +1324,7 @@ module.exports = {
         const {positions: dependencies, optional} = all(pkg);
         packages[positions.get(hash)] = {file: file && path.basename(file), dependencies, ...(optional.length > 0 ? {optional} : {})};
       }
-      const added = summed(always);
-      return {packages, workspaces, always: added.positions, optionalAlways: added.optional};
+      return {packages, workspaces};
     }
 
     // Refuses a resolution yarn.lock, the text at `file`, does not record.

@@ -17,7 +17,6 @@ def _workspace(name, kept = [], kept_development = []):
 
 # `app` depends on `lib`, and on `tool` for development; none on `other`.
 _GRAPH = {
-    "always": [],
     "packages": [
         _workspace("app", kept = [1], kept_development = [2]),
         _workspace("lib"),

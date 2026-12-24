@@ -2,7 +2,7 @@
 
 ### Requirement: Packages of other platforms in an archive
 
-The action of `yarn_production_archive` SHALL take, whatever its platform, the cache file the install has of each package that a workspace the archive keeps reaches by no optional dependency, whether or not a development dependency hides it from the install, and of each that `packageExtensions` so gives a workspace it does not keep. Where `manifests` replaces a manifest, the dependencies of its workspace, and those `packageExtensions` gives any, SHALL count as not optional. It SHALL NOT refuse a package for its platform as it is analysed.
+The action of `yarn_production_archive` SHALL take, whatever its platform, the cache file the install has of each package that a workspace the archive keeps reaches by no optional dependency, whether or not a development dependency hides it from the install, and of each that `packageExtensions` so gives a workspace it does not keep. Where `manifests` replaces a manifest, the dependencies of its workspace, and those `packageExtensions` gives it, SHALL count as not optional. It SHALL NOT refuse a package for its platform as it is analysed.
 
 #### Scenario: Hidden, and optional for all others
 

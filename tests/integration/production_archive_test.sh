@@ -42,11 +42,12 @@ consumer_setup "$@"
 # `app`'s hides `tool-linux-arm64`, which every other dependent has as an
 # optional one: the install takes it for Linux on arm64 alone, and Yarn's focus
 # of `app` for every platform. `lib` hides it too, and `other` has `lib` as an
-# optional dependency; Yarn visits `lib` first, so takes the tool as required.
+# optional dependency, the only one `opt` has; Yarn visits `lib` first, so takes
+# the tool as required.
 # `other` has `tool-darwin-arm64` as both an optional and a development dependency,
 # and `prebuilt-linux-arm64` as an optional one that `packageExtensions` gives it too.
 p="$ws/proj"
-mkdir -p "$p/packages/app" "$p/packages/lib" "$p/packages/other" "$p/packages/moved" || die "creating the project failed"
+mkdir -p "$p/packages/app" "$p/packages/lib" "$p/packages/other" "$p/packages/moved" "$p/packages/opt" || die "creating the project failed"
 cp "$ws/.yarnrc.yml" "$p/.yarnrc.yml" || die "copying .yarnrc.yml failed"
 : >"$p/yarn.lock"
 printf '{"version": 1, "packages": {}}\n' >"$p/pins.json"
@@ -56,6 +57,7 @@ printf '{"name": "other", "version": "1.0.0", "dependencies": {"cyc-a": "1.0.0",
 printf '\npackageExtensions:\n  "app@*":\n    dependencies:\n      tagged: "1.0.0"\n  "other@*":\n    dependencies:\n      "@fx/scoped": "1.0.0"\n      prebuilt-linux-arm64: "1.0.0"\n' >>"$p/.yarnrc.yml"
 printf '{"name": "lib", "version": "1.0.0", "dependencies": {"hidden-tool": "npm:tool-linux-arm64@1.0.0"}, "devDependencies": {"@fx/scoped": "1.0.0", "hidden-tool": "npm:left@1.0.0", "tagged": "1.0.0"}}\n' >"$p/packages/lib/package.json"
 printf '{"name": "moved", "version": "1.0.0", "dependencies": {"nm-shipper": "1.0.0"}}\n' >"$p/packages/moved/package.json"
+printf '{"name": "opt", "version": "1.0.0", "optionalDependencies": {"lib": "workspace:^"}}\n' >"$p/packages/opt/package.json"
 printf 'module.exports = "lib";\n' >"$p/packages/lib/index.js"
 printf 'diff --git a/patched.txt b/patched.txt\nnew file mode 100644\n--- /dev/null\n+++ b/patched.txt\n@@ -0,0 +1 @@\n+patched\n' >"$p/patched.patch"
 printf 'exports_files(glob(["**/package.json"]) + ["patched.patch", ".yarnrc.yml", "pins.json", "yarn.lock"])\n' >"$p/BUILD.bazel"
@@ -165,6 +167,7 @@ load(":defs.bzl", "for_platform")
     ("refused", ["other"], {}, True),
     ("left_out", ["other"], {"other.json": "packages/other/package.json"}, True),
     ("not_optional", ["other"], {"not_optional.json": "packages/other/package.json"}, False),
+    ("opt", ["opt"], {}, True),
     ("not_kept", ["app"], {"not_optional.json": "packages/other/package.json"}, True),
 ]]
 
@@ -182,6 +185,7 @@ load(":defs.bzl", "for_platform")
     ("refused_linux_x64", ":refused", ":linux_x64"),
     ("left_out_linux_x64", ":left_out", ":linux_x64"),
     ("not_optional_linux_x64", ":not_optional", ":linux_x64"),
+    ("opt_linux_x64", ":opt", ":linux_x64"),
     ("not_kept_linux_x64", ":not_kept", ":linux_x64"),
 ]]
 BUILD
@@ -252,8 +256,10 @@ record $? "... and one whose \`manifests\` leave it out builds"
 "$node" -e 'const m = JSON.parse(fs.readFileSync(process.argv[1])); delete m.optionalDependencies; fs.writeFileSync(process.argv[2], JSON.stringify(m))' "$p/packages/other/package.json" "$ws/archives/not_optional.json"
 b build //archives:not_optional_linux_x64 >"$work/build.log" 2>&1
 record $? "\`manifests\` that leave out the optional entry of a package for another platform, which a development dependency has too: the archive builds"
+b build //archives:opt_linux_x64 >"$work/build.log" 2>&1
+record $? "A workspace kept through an optional dependency alone, a development dependency of which hides a package for another platform: the archive builds"
 b build //archives:not_kept_linux_x64 >"$work/build.log" 2>&1
-record $? "... and which \`packageExtensions\` gives too, in a workspace the archive does not keep: the archive builds"
+record $? "\`manifests\` that leave out such an entry, which \`packageExtensions\` gives too, in a workspace the archive does not keep: the archive builds"
 
 echo 'module.exports = "changed";' >"$p/packages/lib/index.js"
 b build "${archives[@]}" >"$work/build.log" 2>&1 && ! ran
