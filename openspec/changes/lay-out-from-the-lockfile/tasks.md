@@ -35,4 +35,5 @@
 - [x] 6.2 README, wiki.
 - [x] 6.3 Independent review; findings checked against a failing test.
   - 2026-12-24: three reviews. The checker of a whole tarball differed from Yarn's reader, and is now compared with it. A checksum Yarn leaves beside `conditions` went unchecked for a patched package and failed an install that reads every package; both are cases of `install_checksums_test`.
-- [ ] 6.4 The four roots, the integration tests and CI.
+- [x] 6.4 The four roots and the integration tests.
+  - 2026-12-24, on macOS: `bazel build //... && bazel test //...` passes in the four roots, and all 32 integration tests pass. The pull request merges only once CI passes on Linux and macOS.
