@@ -32,13 +32,13 @@ There are lists for macOS arm64 and Linux x86_64, which CI runs. A list for anot
 
 `block *` in the downloader's configuration refuses a URL before Bazel looks in the `--distdir`.
 
-The closed port holds Bazel's downloader, not a program that a repository rule runs. The tests that run in a sandbox are `block-network` as well.
+The closed port holds Bazel's downloader, not a program that a repository rule runs. Yarn is one: it sends telemetry by itself, so the projects of the tests turn that off. The tests that run in a sandbox are `block-network` as well. Only the closed port is proven by a test, `nested_downloads_test`; no test fails if the tag is lost.
 
 ### The lists are recorded
 
-`//tests/integration:update_downloads` runs the tests with the same rewrite, to a server of its own on `127.0.0.1` in place of the closed port. The server downloads each file, hands it on, and notes the URL and SHA-256. Then it writes the whole list. Test runs never start it. The tests it runs do without the old list, whose files may be gone: `--repo_env` tells the repository rule to download nothing.
+`//tests/integration:update_downloads` runs the tests with the same rewrite, to a server of its own on `127.0.0.1` in place of the closed port. The server downloads each file, hands it on, and notes the URL and SHA-256. Bazel's rewrite drops the URL's scheme, so the server downloads each over https, and a host without it fails the recording. It refuses a request that names no host, or a host with a port, which says nothing of the scheme. Then it writes the whole list. Test runs never start it. The tests it runs do without the old list, whose files may be gone: `--repo_env` tells the repository rule to download nothing.
 
-The lists leave out the registry's `metadata.json` files. The registry writes one again with each version of its module, so its digest would soon be wrong; Bazel says so itself ("metadata.json is not immutable", `IndexRegistry.java`) and gives them no checksum. They only say which versions are yanked, and without one `YankedVersionsFunction` goes on, in 8.3.0 and 9.2.0. So a yanked version fails the root's build, not these tests.
+The lists leave out the registry's `metadata.json` files. The registry writes one again with each version of its module, so its digest would soon be wrong; Bazel says so itself ("metadata.json is not immutable", `IndexRegistry.java`) and gives them no checksum. They only say which versions are yanked, and without one `YankedVersionsFunction` goes on, in 8.3.0 and 9.2.0. So the nested tests do not check for yanked versions, and nothing else does it for them: the root's lockfile is not refreshed (`--lockfile_mode=error`), and lacks eight of their modules, llvm among them. Bazel does not go to the network for a `metadata.json` it is not given. In a test it reads a `file:` URL that is not there, and the recorder answers 404.
 
 Bazel's own records do not cover this: a build event file holds one command's downloads, without digests, and none of `bazel mod` or `bazel info`; and tests change their module graph, so a lockfile at the end lacks what earlier graphs read.
 

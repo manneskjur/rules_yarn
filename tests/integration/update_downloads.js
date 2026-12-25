@@ -28,7 +28,8 @@ if (platform === undefined) {
 // The registry writes a module's metadata.json again with each version of it, so
 // no digest holds one for long. It says which versions are yanked, and Bazel
 // goes on without it (YankedVersionsFunction in 8.3.0 and 9.2.0). It is not
-// there for this run either, as it is not for those that use the list.
+// there for this run either, as it is not for those that use the list: Bazel asks
+// no other host for one. So these tests do not check for yanked versions.
 const CHANGES = /^https:\/\/bcr\.bazel\.build\/modules\/[^/]+\/metadata\.json$/;
 
 const digests = {};
@@ -47,6 +48,14 @@ async function download(url) {
 }
 
 const server = http.createServer(async (request, response) => {
+  // Bazel's rewrite drops the scheme. The file is downloaded over https here, so
+  // a host without it fails the recording. A port, or no host, leaves the scheme
+  // unknown.
+  if (!/^\/[^/:]+\/./.test(request.url)) {
+    failures.set(request.url, "cannot tell which scheme this URL had");
+    response.writeHead(502).end();
+    return;
+  }
   const url = `https:/${request.url}`;
   if (!files.has(url)) files.set(url, download(url));
   try {

@@ -22,4 +22,4 @@
 - [x] 3.3 Independent review; findings checked against a failing test.
   - The lists held `metadata.json`, which the registry writes again; an old list with a file gone could not be replaced; the recorder kept a passing HTTP error; CI's key lacked `yarn/private/versions.bzl`. All four fixed. The recorder was checked against a stand-in for the network: it recovers from one 503, and writes no list after a lasting one.
 - [x] 3.4 The four roots and the integration tests.
-  - 2026-12-25, macOS arm64: the four roots, and 33 of the 34 integration tests. `install_projection_bazel_8_test` failed as Bazel 8.3.0's server died with "OutOfMemoryError: sysctl", and passed when run again by itself.
+  - 2026-12-25, macOS arm64: the four roots and all 34 integration tests.

@@ -35,7 +35,7 @@ jobs:
             ~/.cache/bazelisk
             ~/Library/Caches/bazel/_bazel_runner/cache/repos/v1/content_addressable
             ~/Library/Caches/bazelisk
-          key: bazel-downloads-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.bazelversion', '**/MODULE.bazel', '**/MODULE.bazel.lock', 'yarn/private/versions.bzl', 'tests/integration/downloads_*.json', 'e2e/install/yarn_pins.json') }}
+          key: bazel-downloads-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/.bazelversion', '**/MODULE.bazel', '**/MODULE.bazel.lock', 'yarn/private/versions.bzl', 'tests/integration/downloads_*.json', 'e2e/install/yarn_pins.json') }}
 
       # Both runner images ship Bazelisk as `bazel`, so .bazelversion decides
       # the version and no setup action is needed.
