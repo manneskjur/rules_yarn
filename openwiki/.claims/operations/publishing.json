@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:baec225627cccad51124d3e5b8312023fd71e9d7e6b00a814b2b3294cd7fc0ec",
+  "pageVersion": "sha256:697cb76a9db5ef9c6f31bfda31d50c67b0fe3532776266b348c39581b61906d0",
   "claims": [
     {
       "id": "claim_4937ff2c7dfc4c0bb7a1f0824afbd578",
@@ -199,12 +199,12 @@
       "statement": "The CI checks job runs release_prep.sh under a tag of its own and requires the release notes, the source archive, a documentation archive holding each public file's binary proto, and a docs_url naming that archive; it also requires the notes to name the module parkrevil_rules_yarn in the bazel_dep and the override's module_name, and to use rules_yarn only in the archive's name, prefix and URL.",
       "evidence": [
         {
-          "resource": "repo://.github/workflows/ci.yml#L197-L217",
+          "resource": "repo://.github/workflows/ci.yml#L212-L232",
           "version": "repo-lines-v1:sha256:91268eb2e7f90f6bd921f340ae845b91852c417789f9b5d6fdeba64cbeecb02d:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU0YjFiZTY2NDk0NDE3ZjhmNTI3MDBlNWViZTNjZGVhYzMxYTBmZThmMmM4NDU4MzM3YjFiYmU4NWU5NDdkMzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYxNDQwOTFmYzZmMDUyYjljYzJkMGFmM2U3YjY4NGY3ZjM0NGUxMjc2NGU0MzE1OWU0NjU2NWQxOGY0MjhlM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY5YzU4OWViMDZlYjcyMDdkNTY5YWVkNDI0NjVlNGExMzE4OGJlYTJlZGRjOWI5N2E3NDViNDJiNjAyMmZmNjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
-          "resource": "repo://.github/workflows/release_prep.sh",
-          "version": "repo-file-v1:sha256:87810ec62c4b0337536889bdbfb21ff35955eb3364292e48d9b0ceda3a289a16"
+          "resource": "repo://.github/workflows/release_prep.sh#L1-L50",
+          "version": "repo-lines-v1:sha256:87810ec62c4b0337536889bdbfb21ff35955eb3364292e48d9b0ceda3a289a16:eyJzZWxlY3RlZExpbmVDb3VudCI6NTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkOTVmYzA0YTgwYzk1MmY0OWNlNDE4ODYyN2M1M2IwZmJlOGM0NDA0MWI5NTJkNTkyYWNkMWRlOTk4NjE0NjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJhMjFjNWIzYmZmMDI5OWMwMTYxNDcwNDY4ZjM1NWU1YjRhZmNmMTdhNWY1OTNhYjY4Mzk0ZWY3YWYzMTljZGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
     },
@@ -305,6 +305,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-24T21:06:26.053Z"
+    "at": "2026-12-25T00:08:28.185Z"
   }
 }

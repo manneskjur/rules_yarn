@@ -32,10 +32,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-1182253f19cc7fc5a1a4410d
     resource: repo://tools/hooks/protect_generated.sh
-generated: { by: "claude-code", at: "2026-12-23T20:09:39.316Z" }
+generated: { by: "claude-code", at: "2026-12-25T00:08:28.185Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-24T15:55:46.294Z
+    at: 2026-12-25T00:08:28.185Z
 ---
 
 # Development workflow
@@ -231,7 +231,9 @@ in its own invocation because `.bazelignore` keeps three of them out of the root
 run, and the nested-Bazel suite — on `ubuntu-latest` and `macos-latest`, with `fail-fast` off so one
 platform's failure does not hide the other's result. Both runner images ship
 Bazelisk as `bazel`, so each root's `.bazelversion` decides the version and no
-setup action is needed.
+setup action is needed. What Bazel downloads by digest, the nested-Bazel tests'
+list included, is kept in the Actions cache under a key made of the pin files, so
+a run downloads it only after a pin changes.
 
 **oldest supported Bazel** tests `e2e/smoke` and `e2e/install` at the floor
 `MODULE.bazel` declares, with their locks off, and runs `e2e/smoke`'s Yarn

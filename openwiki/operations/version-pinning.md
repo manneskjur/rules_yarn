@@ -32,10 +32,14 @@ sources:
     resource: repo://tests/integration/bazel_binary_test.sh
   - id: openwiki-source-dbc74d28193fcb310b3e1626
     resource: repo://tests/integration/BUILD.bazel
+  - id: openwiki-source-f4aa5fceaa5d2d2f0eadb0d8
+    resource: repo://tests/integration/downloads.bzl
   - id: openwiki-source-6d6a780c5679ea526fd316e5
     resource: repo://tests/integration/install_consumer/.bazelrc
   - id: openwiki-source-bfe00a88896432bdfb87d372
     resource: repo://tests/integration/install_consumer/MODULE.bazel
+  - id: openwiki-source-54cb3755a45dede111be5d90
+    resource: repo://tests/integration/update_downloads.js
   - id: openwiki-source-9e1e67b90ea3e259fedb1f39
     resource: repo://yarn/private/install/node_modules.bzl
   - id: openwiki-source-0d62f35222cb697418b5f7ff
@@ -46,10 +50,10 @@ sources:
     resource: repo://yarn/private/run/plugin.cjs
   - id: openwiki-source-847ceba95f7fcfa239c5f25b
     resource: repo://yarn/private/versions.bzl
-generated: { by: "claude-code", at: "2026-12-24T15:55:46.294Z" }
+generated: { by: "claude-code", at: "2026-12-25T00:08:28.185Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-24T17:11:03.290Z
+    at: 2026-12-25T00:08:28.185Z
 ---
 
 # Version pinning and lockfiles
@@ -71,6 +75,7 @@ are few enough to list.
 | `e2e/install/yarn.lock`, `e2e/install/yarn_pins.json` | the npm packages that module installs, and each tarball's URL and SHA-512 integrity |
 | `tests/bcr/MODULE.bazel` | the same, for the module the registry presubmit runs — no lock, for the reason below |
 | `tests/integration/install_consumer/MODULE.bazel` | the same, for the consumer the nested-Bazel tests copy — no lock either |
+| `tests/integration/downloads_macos_arm64.json`, `tests/integration/downloads_linux_x86_64.json` | every file the nested-Bazel tests' Bazels download from other hosts, by URL and SHA-256 — generated, never edited |
 | `tests/fixture_registry/harness.sh` | the `packageManager` Yarn version it writes into the test projects |
 
 `MODULE.bazel` also declares `bazel_compatibility = [">=8.3.0"]`, which pins
@@ -168,9 +173,24 @@ It must be the version in `.bazelversion`, and
 fails if it is not, so a change to one is a change to both.
 
 Bazel 8.3.0, the oldest version the module supports, is pinned the same way for
-the eight tests that run under both. `//tests/integration:bazel_8_binary_test`
+the nine tests that run under both. `//tests/integration:bazel_8_binary_test`
 holds it to the version in `tests/integration/bazel_8.version`. The aliases and
 the tests are `manual`, so a root `//...` does not fetch either binary.
+
+What those Bazels download is pinned too. The `integration_downloads` repository
+rule downloads the host platform's list, each file by its SHA-256, and fails on a
+platform without one: CI runs these tests on macOS arm64 and Linux x86_64 only.
+After a change to what the tests download, run this on each of the two:
+
+```shell
+bazel run //tests/integration:update_downloads
+```
+
+It runs the tests with every download passing through a server on `127.0.0.1`,
+which notes each URL and digest, and writes the list whole. An archive is also held
+to the digest its own rule pins; a registry's file is trusted as the registry gave
+it then, as in a lockfile. The registry's `metadata.json` files are left out,
+because the registry rewrites them; Bazel reads them only to find yanked versions.
 
 ## Development-only pins
 

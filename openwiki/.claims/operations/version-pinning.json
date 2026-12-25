@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:163187a7dc03194d2c6c28eb17a7aed1f08643bd381753c1071390dced28f1c9",
+  "pageVersion": "sha256:1c108f2ea3b2268f8a15a504d32df74b49d5e523ffd07df496755fdfd7e89975",
   "claims": [
     {
       "id": "claim_f94f369481c3466db1302dc475650602",
@@ -71,8 +71,8 @@
           "version": "repo-lines-v1:sha256:61b7f941274d0dcb9b04c179c8af7550b08cd0b8b2b4983643be8a4edbf171fa:eyJzZWxlY3RlZExpbmVDb3VudCI6NTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJjZmE4OTNiNTVkODM5NjdiY2EzYmZiYWUwNTA4NDNmMDUzYzVhZjFlM2Y5ZmY5NzUwNTNjNWM4MGY2YmQ3OWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMyZGIxN2MxYmE0NDZjZDc2MWVmMTE5ODY5NTEwNjQ0ZGViYjVhMzU4OWY5NjU0YTM4ZTIwNzBiYjJlNTlhOGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY5YzkxNzFhYmQ4MmI0ODg4ODZmMjc2NzUxYzBiNWI4ZThmMzk4MDVmNTdiNWUyN2Q3NmQ3OWQxMWE1ZmJmM2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJlZWMyMWIwNzQyYmFlOTgyZTllOWExN2M0YjliYTY4MmIxYzFiZDhiNjkwZmFhYzdmYzdjYTYzMzIxMWQ5YTMifQ"
         },
         {
-          "resource": "repo://MODULE.bazel#L94-L253",
-          "version": "repo-lines-v1:sha256:ac7a47783f6d432fe561f8216e2e9ba186be7f7d8eb12e0863e7881f20cba7df:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwYzAwOTk5MDU2ZmQ4MjNlYTY5NTYyNGU1NzNjMTc0ZjEzMjBkY2VmNGQxNzY1MWE1MDYwMWE3ZTI0ODRiYmQyIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJkYmI1ZmUzYzk4ODUxZDFhODhiMzYwMjQyODgxMWY3ODhlYTRkOTdkZWU0MzgxOGFkY2FhMGI4OWRiMmQ1NWMyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlMGI1NzQ1Yjc3YjJiZWM0MWU0ODA2YzA3MTM2NDliZjUyMjUyYzM4ZjRiNmZjNjRjMTUzMWZkZDcyNmI4ZjE2IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI0OTBkMmFiOTgxZGZjNDIyNDkyZmZmY2JkNGQ3ZGZkYTVhNWU4YjAzNzdmOWQ1NTIwNjc3MWU4N2QzYmJhZWNlIn0"
+          "resource": "repo://MODULE.bazel#L94-L263",
+          "version": "repo-lines-v1:sha256:d43559699d68dd3d494e463805d15a2fa75d7cd9b45c1b461f4bb1bab48c4b7b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwYzAwOTk5MDU2ZmQ4MjNlYTY5NTYyNGU1NzNjMTc0ZjEzMjBkY2VmNGQxNzY1MWE1MDYwMWE3ZTI0ODRiYmQyIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJkYmI1ZmUzYzk4ODUxZDFhODhiMzYwMjQyODgxMWY3ODhlYTRkOTdkZWU0MzgxOGFkY2FhMGI4OWRiMmQ1NWMyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlMGI1NzQ1Yjc3YjJiZWM0MWU0ODA2YzA3MTM2NDliZjUyMjUyYzM4ZjRiNmZjNjRjMTUzMWZkZDcyNmI4ZjE2IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI0OTBkMmFiOTgxZGZjNDIyNDkyZmZmY2JkNGQ3ZGZkYTVhNWU4YjAzNzdmOWQ1NTIwNjc3MWU4N2QzYmJhZWNlIn0"
         },
         {
           "resource": "repo://yarn/private/install/node_modules.bzl#L11-L13",
@@ -132,11 +132,11 @@
     },
     {
       "id": "claim_6d2dc243ddbb48de8f6f3a0eb7f3dce1",
-      "statement": "Refreshing locks after a dependency change is one bazel mod deps --lockfile_mode=update per root that keeps a lock — the repository, e2e/smoke and e2e/install; tests/bcr has none, and changing e2e/install's dependencies also means regenerating its yarn.lock and pins.",
+      "statement": "Refreshing locks after a dependency change is one bazel mod deps --lockfile_mode=update per root that keeps a lock — the repository, e2e/smoke and e2e/install; tests/bcr has none, changing e2e/install's dependencies also means regenerating its yarn.lock and pins, and changing what the nested-Bazel tests download means running update_downloads on macOS arm64 and on Linux x86_64.",
       "evidence": [
         {
           "resource": "repo://AGENTS.md#L19-L25",
-          "version": "repo-lines-v1:sha256:1c4193d8d7dac11714475d7503acabb7826356ac18c17331a7a6f8a966693ea7:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjc0NDk3M2RiYWY4NTU3NTdhMzQ3MzdmODI0Mjc3NGRhNWE5ZDQ5MGE0ZDJlODFhYWNkMDkwYmY5NGZmNDVkNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmZlOWFkMzkzNjQ5NTk4NTBjOGM3OGVhZjAyYjI2MDNiMzRiMjYzODljNzZmZDM0YjQ2ODM1ZDhmN2E1MmJiYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjgxZGUxODM3YWRhNmM4NjYyOGU4Y2I5MzYyNGQ5NTNjN2ZjYTYyNWU5MGEwMTIwNTBhYjM0MzAyZDQzOTk4YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODgxNTM0ZTI2MTAwNjkzNWU3ODUwYzk3MGQzZGM4YWQxYzUwODc5MzIwODNhNmJkMmU2ZGU1NWI3MjU1ZDg2MiJ9"
+          "version": "repo-lines-v1:sha256:159b21422ef98a2f8239aac2169b4aaf384ad8b4a2d72825a5c30c89a297ed15:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjc0NDk3M2RiYWY4NTU3NTdhMzQ3MzdmODI0Mjc3NGRhNWE5ZDQ5MGE0ZDJlODFhYWNkMDkwYmY5NGZmNDVkNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTg2ZTA3MGI0NDhmYjQ5NDM2NDBiYTczZTNlYzgzMTY1MzYzMjdmYWIxZWY2YjIxMjk3NzhiZjIxZTI3NjNlMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjgxZGUxODM3YWRhNmM4NjYyOGU4Y2I5MzYyNGQ5NTNjN2ZjYTYyNWU5MGEwMTIwNTBhYjM0MzAyZDQzOTk4YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODgxNTM0ZTI2MTAwNjkzNWU3ODUwYzk3MGQzZGM4YWQxYzUwODc5MzIwODNhNmJkMmU2ZGU1NWI3MjU1ZDg2MiJ9"
         }
       ]
     },
@@ -176,19 +176,19 @@
     },
     {
       "id": "claim_9cbde3c02c6842578d64c1bffe0a6a0c",
-      "statement": "The nested-Bazel tests run the 9.2.0 binary, and eight of them the 8.3.0 binary too, each fetched with http_file per platform by SHA-256 and selected for the host by a manual alias; bazel_binary_test holds the first to .bazelversion and bazel_8_binary_test the second to bazel_8.version.",
+      "statement": "The nested-Bazel tests run the 9.2.0 binary, and nine of them the 8.3.0 binary too, each fetched with http_file per platform by SHA-256 and selected for the host by a manual alias; bazel_binary_test holds the first to .bazelversion and bazel_8_binary_test the second to bazel_8.version.",
       "evidence": [
         {
           "resource": "repo://MODULE.bazel#L94-L236",
-          "version": "repo-lines-v1:sha256:fc57f8dc0d8b14912154ec0e415adfb030533b42077b4e3c3a1ed767b733df2b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwYzAwOTk5MDU2ZmQ4MjNlYTY5NTYyNGU1NzNjMTc0ZjEzMjBkY2VmNGQxNzY1MWE1MDYwMWE3ZTI0ODRiYmQyIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIxY2IzNGViMmJjNmM0NGQzNGM5NTY5MmE2NWU4ZDc1YWE5ZWFjNGJlOGFjNzVmODBkNjc3YmU4MTVhY2U5ZTU1IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlMGI1NzQ1Yjc3YjJiZWM0MWU0ODA2YzA3MTM2NDliZjUyMjUyYzM4ZjRiNmZjNjRjMTUzMWZkZDcyNmI4ZjE2IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJiZGE4NGJiMjY0YzAyOThkMzA4MGYxNWY5NDQ0YjNkMWRkNWExNDQ2YWFhOTM5M2M2MjkxNTAwZjAzMjQ3ZjAxIn0"
+          "version": "repo-lines-v1:sha256:fc57f8dc0d8b14912154ec0e415adfb030533b42077b4e3c3a1ed767b733df2b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwYzAwOTk5MDU2ZmQ4MjNlYTY5NTYyNGU1NzNjMTc0ZjEzMjBkY2VmNGQxNzY1MWE1MDYwMWE3ZTI0ODRiYmQyIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIxY2IzNGViMmJjNmM0NGQzNGM5NTY5MmE2NWU4ZDc1YWE5ZWFjNGJlOGFjNzVmODBkNjc3YmU4MTVhY2U5ZTU1IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlMGI1NzQ1Yjc3YjJiZWM0MWU0ODA2YzA3MTM2NDliZjUyMjUyYzM4ZjRiNmZjNjRjMTUzMWZkZDcyNmI4ZjE2IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJiNDhmMTZlZTQ3ODc4OWYzMzdkNDE3YTA5ZDRjYzY4ZmViYWFmYTY3MTQ2MTU1MmU0MmFiODU3NGJhYWE2NDUxIn0"
         },
         {
-          "resource": "repo://tests/integration/BUILD.bazel#L187-L278",
-          "version": "repo-lines-v1:sha256:c19a13eb8fa6b2c6e2f0491f0ee65b381ad7fe42028f0ea34a55f2abec0778b4:eyJzZWxlY3RlZExpbmVDb3VudCI6OTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg4ZGE3NGE3NDQ0YTZmYzA4MDFmOWEyYWNjNzg2NjY3MGUyOGM5ZjdiNmZjYjBhNDVmZDU5NDI0YTdmMGYwODQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNjYjZkMGVkYWQ5ODcxZTMzMWM0YjM2NGRjMWU1NjJjYzIwZjM5Yzg5Yjk0M2I3YzI5OGZmZmE5YTY5ODNhOTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMyNDRhYWQ0ODczZjYyYjUzY2RmZmFkMTcyN2M5ZjkzNGI0MjM4NWM3ZjQ2ZmRmYzUyOTgwMTg2Y2EzNGE0ODMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVhYWE2Y2E0ZGFkYmI0NjEzZDBhZjhhM2YzMDBiMmI2ZWNhNjNkYjIxZmI1YWJmMGJlOTg4NGExYzZjZWJhNDIifQ"
+          "resource": "repo://tests/integration/BUILD.bazel#L206-L297",
+          "version": "repo-lines-v1:sha256:3f520ce9e0b016aaa84bbab8dac261186df56198d34c4c9e0e331d66e66f25c5:eyJzZWxlY3RlZExpbmVDb3VudCI6OTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg4ZGE3NGE3NDQ0YTZmYzA4MDFmOWEyYWNjNzg2NjY3MGUyOGM5ZjdiNmZjYjBhNDVmZDU5NDI0YTdmMGYwODQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNjYjZkMGVkYWQ5ODcxZTMzMWM0YjM2NGRjMWU1NjJjYzIwZjM5Yzg5Yjk0M2I3YzI5OGZmZmE5YTY5ODNhOTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMyNDRhYWQ0ODczZjYyYjUzY2RmZmFkMTcyN2M5ZjkzNGI0MjM4NWM3ZjQ2ZmRmYzUyOTgwMTg2Y2EzNGE0ODMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVhYWE2Y2E0ZGFkYmI0NjEzZDBhZjhhM2YzMDBiMmI2ZWNhNjNkYjIxZmI1YWJmMGJlOTg4NGExYzZjZWJhNDIifQ"
         },
         {
-          "resource": "repo://tests/integration/BUILD.bazel#L39-L103",
-          "version": "repo-lines-v1:sha256:5c38494a5c14dfb9acce8db0c9100f0fa2d8cea517bcfbd35736c538dfc42c5c:eyJzZWxlY3RlZExpbmVDb3VudCI6NjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIxNzkwZGQ3NTAxNjJhOTM0ZWFkZmIzMDdkMDM1NDBlZjMyNTI5OGNjYzhiZGM2YzVlYTljMTI5Y2JjOTE0MzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVjYjcyN2NkZDdhZmZkMzk0ZTAxYjVkM2RkOTQwODlkMGViNGM2MGI2MjI2MGQzZTRhNDJkYmM0MTA4YjdkMzciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRhNjQ1NjNmNTMxZTcxZjY0ZWQ1YjY2ODk1NDlhM2NkMzk3M2E5MmVjZDY1MTZkMjFjMzIyYzA3NzlkY2MzZWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRlMGQ3OTdkYTMzOGIzYzYzMzIzMzhlOWI1Nzg1NjRhMTEwY2UwMTI0NzFjNGJlNDE2OGM5ZGYxMmFmNTlkNjkifQ"
+          "resource": "repo://tests/integration/BUILD.bazel#L40-L104",
+          "version": "repo-lines-v1:sha256:e6cc60aea658444c2570a379d50b7ec9d6a4f5864d4f05f22196eabd3e980803:eyJzZWxlY3RlZExpbmVDb3VudCI6NjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIxNzkwZGQ3NTAxNjJhOTM0ZWFkZmIzMDdkMDM1NDBlZjMyNTI5OGNjYzhiZGM2YzVlYTljMTI5Y2JjOTE0MzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVjYjcyN2NkZDdhZmZkMzk0ZTAxYjVkM2RkOTQwODlkMGViNGM2MGI2MjI2MGQzZTRhNDJkYmM0MTA4YjdkMzciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRhNjQ1NjNmNTMxZTcxZjY0ZWQ1YjY2ODk1NDlhM2NkMzk3M2E5MmVjZDY1MTZkMjFjMzIyYzA3NzlkY2MzZWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ4MjI5MGZjNDUxOGM0OWFjNTEzODY5MTNiYWU2MGUxZmRiMDFhZTUzMWYwNWFiYjYxZGEzMTU1ZDc2OTA0MjEifQ"
         },
         {
           "resource": "repo://tests/integration/bazel_binary_test.sh#L1-L34",
@@ -198,19 +198,19 @@
     },
     {
       "id": "claim_ce5f74243190427cb42d18f4b88ae7b6",
-      "statement": "The test projects' packageManager Yarn version is written by tests/fixture_registry/harness.sh, and the nested-Bazel tests' consumer pins its own module versions in tests/integration/install_consumer/MODULE.bazel; AGENTS.md lists both as pins.",
+      "statement": "The test projects' packageManager Yarn version is written by tests/fixture_registry/harness.sh, and the nested-Bazel tests' consumer pins its own module versions, and Node.js by a SHA-256 per platform, in tests/integration/install_consumer/MODULE.bazel; AGENTS.md lists both as pins.",
       "evidence": [
         {
           "resource": "repo://AGENTS.md#L19-L25",
-          "version": "repo-lines-v1:sha256:1c4193d8d7dac11714475d7503acabb7826356ac18c17331a7a6f8a966693ea7:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjc0NDk3M2RiYWY4NTU3NTdhMzQ3MzdmODI0Mjc3NGRhNWE5ZDQ5MGE0ZDJlODFhYWNkMDkwYmY5NGZmNDVkNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmZlOWFkMzkzNjQ5NTk4NTBjOGM3OGVhZjAyYjI2MDNiMzRiMjYzODljNzZmZDM0YjQ2ODM1ZDhmN2E1MmJiYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjgxZGUxODM3YWRhNmM4NjYyOGU4Y2I5MzYyNGQ5NTNjN2ZjYTYyNWU5MGEwMTIwNTBhYjM0MzAyZDQzOTk4YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODgxNTM0ZTI2MTAwNjkzNWU3ODUwYzk3MGQzZGM4YWQxYzUwODc5MzIwODNhNmJkMmU2ZGU1NWI3MjU1ZDg2MiJ9"
+          "version": "repo-lines-v1:sha256:159b21422ef98a2f8239aac2169b4aaf384ad8b4a2d72825a5c30c89a297ed15:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjc0NDk3M2RiYWY4NTU3NTdhMzQ3MzdmODI0Mjc3NGRhNWE5ZDQ5MGE0ZDJlODFhYWNkMDkwYmY5NGZmNDVkNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTg2ZTA3MGI0NDhmYjQ5NDM2NDBiYTczZTNlYzgzMTY1MzYzMjdmYWIxZWY2YjIxMjk3NzhiZjIxZTI3NjNlMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjgxZGUxODM3YWRhNmM4NjYyOGU4Y2I5MzYyNGQ5NTNjN2ZjYTYyNWU5MGEwMTIwNTBhYjM0MzAyZDQzOTk4YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODgxNTM0ZTI2MTAwNjkzNWU3ODUwYzk3MGQzZGM4YWQxYzUwODc5MzIwODNhNmJkMmU2ZGU1NWI3MjU1ZDg2MiJ9"
         },
         {
           "resource": "repo://tests/fixture_registry/harness.sh#L142-L144",
           "version": "repo-lines-v1:sha256:efa394bc5524f2160393bb5d4c8dd55d7a0daad637a493440c0a21126bacabfd:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWYzYjUxZTBhYjA3NTQ2M2FmODU3YzNhOWU2OTRhMDllMDY5MTNkZGI5ZTI3YWY1MGViOTcyMzNiNGEwOGI0MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzY2MjRmOWRkZmQ1NjllMDI0MmFmZGI1ZjQxNzUyOGQ1ZDMyNjcwOGRkNGVlYTIxYTBjNWFmYmY2ZTZlZWQ5YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzAxZjVlNTRiNzdjOTk4YWY0YjNjOWYzZTI2YjkxYzBlYTI2ZmNiMDlmODg1ZDU3NTg4OWNlNWI0NmU0MDBhMyJ9"
         },
         {
-          "resource": "repo://tests/integration/install_consumer/MODULE.bazel#L1-L30",
-          "version": "repo-lines-v1:sha256:4b163f921351b9d68d6ff7097978cfebb2b0c78f98bbd2b5504e9967a7b2fd90:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRjYmY0NDE5MmJjYTRiNDM0ZWY3YmFkMzg4MWU3Mjg4MzZlNjY2MGY2MGIzZTQ3MWI1YzQ5YTM5OTkyNTc3ZjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhlY2NkMTZjNjNhODA3YjcwY2I1YjJkNjc4OTM1ZGI2OTAzOTY4NjVhZDFlZWI2ZjI3MzJiMTVhNjgyNjRjZDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://tests/integration/install_consumer/MODULE.bazel#L1-L58",
+          "version": "repo-lines-v1:sha256:0d09702aa274a5901d4078f2a190d0c3a7609035123e6f35266b29bffb30e46a:eyJzZWxlY3RlZExpbmVDb3VudCI6NTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRjYmY0NDE5MmJjYTRiNDM0ZWY3YmFkMzg4MWU3Mjg4MzZlNjY2MGY2MGIzZTQ3MWI1YzQ5YTM5OTkyNTc3ZjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhlY2NkMTZjNjNhODA3YjcwY2I1YjJkNjc4OTM1ZGI2OTAzOTY4NjVhZDFlZWI2ZjI3MzJiMTVhNjgyNjRjZDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
     },
@@ -251,10 +251,30 @@
           "version": "repo-lines-v1:sha256:2812acced5608231a3788868374a7c265cc60811a15c6fb3ff96693f386cca05:eyJzZWxlY3RlZExpbmVDb3VudCI6NjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBmZGU0NzM0YTQyZTIwMjI1NDliYzk0Y2ZlODIwMGYzZjRkMTgzYjQ5NzFhM2ZhMjMyNmYzMWYwOWFmNDNiNmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZiYjliMzRkZjgyYjRjMzkxMmRmZWY0ZTBkYmVlOTQ4ZDE1ZjBkYWE5ZTk2MWYyNDQxZjE2ZDllMGI5OGMzYjUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFkYzIyNGVjZGViNDczMmM5YzcwODE3YjhjYTE4NThjNjFhOWU2NzUxODAwMGQzYzc5MGVkZjk0M2VlYmY5NzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc2ODY5YjUxMTE5Mzk2ZTk4ZjQ0OWJjYmJmZDQyYWY2YzIxZTlkNWI5YTljODhiNTlhMjk1MTMwMGE0Mzk0ZDMifQ"
         }
       ]
+    },
+    {
+      "id": "claim_74a460f97f9e42d5b67cef2fa4759376",
+      "statement": "What the nested-Bazel tests' Bazels download is listed by URL and SHA-256, one generated file each for macOS arm64 and Linux x86_64; the integration_downloads repository rule downloads the host's list, and fails on a platform that has none.",
+      "evidence": [
+        {
+          "resource": "repo://tests/integration/downloads.bzl#L36-L62",
+          "version": "repo-lines-v1:sha256:0ccc654ec9ec879b3e662a49fbe00270ec98d8f14197196621e0e13943301dfd:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMxYjk5MTI2NDlmNTI5Y2Y3NjA0NzY5M2Y4MTgwYjhjZDM2NWNhYWNlOWZjNGNhZjhiNjNmM2Y0ZTY2NmY5NzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0YTBkNjQ4MjA3YTEyYWEzMWRkYmVlOTdjZjhmODg0ZjgxMmJhODcxZjc0N2RmNDY5ODQ0ZTZlN2MwNDQ1MWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVhNGY4NmY3MjRmNDFjMDY1ZTE0YWZiZDM3MjEwMmJkNTAxODg3OTY5Yjc3YjMxOTExYzg0YTlkZjgyN2YyYmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU1MmE4YjExNjM2MzdlNjZiZjAyYjcxM2QyMjM2NTRiZDA1MzIxYzJiMjU5MTYxNzM1ZjNjMWU5N2E1NjY3ZTcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_43d0d0a1e8a64e6f8f3bc7183f777e91",
+      "statement": "update_downloads writes a list whole by running the tests against a server on 127.0.0.1 that downloads each file and notes its digest; it leaves out the registry's metadata.json files, and writes nothing if a test failed or a file did not download.",
+      "evidence": [
+        {
+          "resource": "repo://tests/integration/update_downloads.js#L2-L88",
+          "version": "repo-lines-v1:sha256:ac0e67bbfaa6e83b6884d910435d268dd57ca268a2a087f8a014ec96e4d17eb2:eyJzZWxlY3RlZExpbmVDb3VudCI6ODcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNiNDU1YjFmOTc5YWY5ODBiYzU0NWIyYTIzNGJhMmRiMTNhZGZhM2M2NjgxYTJjNDZhYzQzNjdlZDkwZjEzYmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjoxLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc3ZjVlZWMzOGM1ZWYwNzVlMTE4OTIyNDRjY2Y5ZTI0OWQ4MjkzN2UwNzQwMTM5OGRmOTgzMTk1Njg3NzVhMTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-24T17:11:03.290Z"
+    "at": "2026-12-25T00:08:28.185Z"
   }
 }
