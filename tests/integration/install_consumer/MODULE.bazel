@@ -14,7 +14,35 @@ local_path_override(
 )
 
 node = use_extension("@rules_nodejs//nodejs:extensions.bzl", "node")
-node.toolchain(node_version = "24.21.0")
+
+# rules_nodejs 6.7.5 has no digests for this version, and given none downloads
+# https://nodejs.org/dist/v24.21.0/SHASUMS256.txt and trusts it
+# (nodejs/private/fetch_node_repositories.bzl). These are that file's.
+node.toolchain(
+    node_repositories = {
+        "24.21.0-darwin_amd64": [
+            "node-v24.21.0-darwin-x64.tar.gz",
+            "node-v24.21.0-darwin-x64",
+            "1462cb3b3046b815cf8ea436d3da450ec1a9f11dac7e5a46b0ada5305d7e8097",
+        ],
+        "24.21.0-darwin_arm64": [
+            "node-v24.21.0-darwin-arm64.tar.gz",
+            "node-v24.21.0-darwin-arm64",
+            "bed7eea5325e1108f32ce5228ddd6a5f0f08a499ee42aa7442aea583702f6057",
+        ],
+        "24.21.0-linux_amd64": [
+            "node-v24.21.0-linux-x64.tar.xz",
+            "node-v24.21.0-linux-x64",
+            "fd8e59d5a511510f6a298afb548f18c7d2b1be404d8b4a27d94fbe49f56cb2d6",
+        ],
+        "24.21.0-linux_arm64": [
+            "node-v24.21.0-linux-arm64.tar.xz",
+            "node-v24.21.0-linux-arm64",
+            "6ad1325edbdb5649c379b75a237147a666c95d4f9ae8d340fef2d1575d289ad2",
+        ],
+    },
+    node_version = "24.21.0",
+)
 use_repo(node, "nodejs")
 
 yarn = use_extension("@parkrevil_rules_yarn//yarn:extensions.bzl", "yarn")

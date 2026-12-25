@@ -1,3 +1,4 @@
+load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 load("@rules_shell//shell:sh_library.bzl", "sh_library")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 
@@ -44,7 +45,7 @@ alias(
             ":linux_arm64": "@bazel_binary_linux_arm64//file",
             ":linux_x86_64": "@bazel_binary_linux_x86_64//file",
         },
-        no_match_error = "the nested-Bazel tests run on Linux and macOS, on x86_64 or arm64",
+        no_match_error = "there is a Bazel for the nested-Bazel tests only for Linux and macOS, on x86_64 or arm64",
     ),
     # Analysing it fetches the binary, which `//...` has no use for.
     tags = ["manual"],
@@ -61,7 +62,7 @@ alias(
             ":linux_arm64": "@bazel_8_3_0_binary_linux_arm64//file",
             ":linux_x86_64": "@bazel_8_3_0_binary_linux_x86_64//file",
         },
-        no_match_error = "the nested-Bazel tests run on Linux and macOS, on x86_64 or arm64",
+        no_match_error = "there is a Bazel for the nested-Bazel tests only for Linux and macOS, on x86_64 or arm64",
     ),
     tags = ["manual"],
 )
@@ -101,11 +102,27 @@ sh_test(
 )
 
 # What every test below sources: the consumer, the hostile host around it, the
-# registry, and the steps its cases are made of.
+# registry, the downloads its Bazel may make, and the steps its cases are made of.
 sh_library(
     name = "consumer",
     srcs = ["consumer.sh"],
+    data = ["@integration_downloads//:files"],
+    # Fetches every one of them, which `//...` has no use for.
+    tags = ["manual"],
     deps = ["//tests/fixture_registry:harness"],
+)
+
+# Writes downloads_<platform>.json. Manual, as the tests it runs are.
+sh_binary(
+    name = "update_downloads",
+    srcs = ["update_downloads.sh"],
+    args = ["$(rlocationpath @nodejs//:node_bin)"],
+    data = [
+        "update_downloads.js",
+        "@nodejs//:node_bin",
+    ],
+    tags = ["manual"],
+    deps = ["@rules_shell//shell/runfiles"],
 )
 
 # Each test runs a Bazel inside the test, on its own fresh copy of
@@ -116,7 +133,9 @@ sh_library(
 # that module as a dependency (see .bazelrc and //:local_repository_files):
 #   exclusive  a nested Bazel is heavy, so each runs alone;
 #   manual     `//...` leaves them out; integration_tests runs them;
-#   requires-network  the nested Bazel fetches modules and Node.js.
+#   block-network  the nested Bazel downloads only what @integration_downloads
+#              holds and what the test serves on 127.0.0.1. consumer.sh sees to
+#              that by itself, for the tests that are no-sandbox.
 # hoisted_test, install_checksums_test, install_projection_test,
 # install_targets_test, production_archive_test, production_test,
 # run_inputs_test and run_scripts_test are also no-sandbox: their cases run actions in the nested Bazel's own
@@ -143,7 +162,6 @@ sh_library(
         tags = [
             "exclusive",
             "manual",
-            "requires-network",
         ] + (["no-sandbox"] if name in [
             "hoisted_test",
             "install_checksums_test",
@@ -153,7 +171,7 @@ sh_library(
             "production_test",
             "run_inputs_test",
             "run_scripts_test",
-        ] else []),
+        ] else ["block-network"]),
         deps = [
             ":consumer",
             "@rules_shell//shell/runfiles",
@@ -176,6 +194,7 @@ sh_library(
         "install_tarballs_test",
         "install_targets_test",
         "install_workspaces_test",
+        "nested_downloads_test",
         "production_archive_test",
         "production_refusals_test",
         "production_test",
@@ -195,6 +214,7 @@ sh_library(
 # install_checksums_test, since nothing else checks most packages,
 # install_standins_test, since what is downloaded rests on when Bazel fetches a
 # repository a rule names,
+# nested_downloads_test, since each version downloads in its own way,
 # production_archive_test, since what configurations share rests on path
 # mapping, which is experimental, and run_inputs_test, since what runs again
 # rests on Bazel's action cache.
@@ -219,13 +239,12 @@ sh_library(
         tags = [
             "exclusive",
             "manual",
-            "requires-network",
         ] + (["no-sandbox"] if name in [
             "install_checksums",
             "install_projection",
             "production_archive",
             "run_inputs",
-        ] else []),
+        ] else ["block-network"]),
         deps = [
             ":consumer",
             "@rules_shell//shell/runfiles",
@@ -238,6 +257,7 @@ sh_library(
         "install_projection",
         "install_reproducible",
         "install_standins",
+        "nested_downloads",
         "production_archive",
         "run_inputs",
     ]
@@ -267,7 +287,6 @@ sh_test(
         "exclusive",
         "manual",
         "no-sandbox",
-        "requires-network",
     ],
     deps = [
         ":consumer",
@@ -307,6 +326,8 @@ test_suite(
         ":install_tarballs_test",
         ":install_targets_test",
         ":install_workspaces_test",
+        ":nested_downloads_bazel_8_test",
+        ":nested_downloads_test",
         ":production_archive_bazel_8_test",
         ":production_archive_test",
         ":production_refusals_test",

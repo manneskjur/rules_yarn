@@ -23,6 +23,20 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # What Bazel downloads by digest, the lists of the nested-Bazel tests
+      # included, and Bazel itself. The files are pinned by what the key hashes,
+      # so a run downloads them only after a pin changes. Only Bazel's archives
+      # are kept, not the repositories it makes of them (its `contents`).
+      - name: Keep what Bazel downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/bazel/_bazel_runner/cache/repos/v1/content_addressable
+            ~/.cache/bazelisk
+            ~/Library/Caches/bazel/_bazel_runner/cache/repos/v1/content_addressable
+            ~/Library/Caches/bazelisk
+          key: bazel-downloads-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.bazelversion', '**/MODULE.bazel', '**/MODULE.bazel.lock', 'yarn/private/versions.bzl', 'tests/integration/downloads_*.json', 'e2e/install/yarn_pins.json') }}
+
       # Both runner images ship Bazelisk as `bazel`, so .bazelversion decides
       # the version and no setup action is needed.
       - name: Report the Bazel version in use
@@ -62,7 +76,8 @@ jobs:
 
       # What only a fresh consumer can show about yarn.install: fetching,
       # pinning, refetching and isolation from the host, each test running a
-      # Bazel of its own, against a local registry so no public one is needed.
+      # Bazel of its own, against a local registry so no public one is needed,
+      # with what else it downloads given to it (tests/integration/downloads.bzl).
       # The tests are manual, so the root's //... above leaves them out.
       - name: Run the nested-Bazel tests of yarn.install
         run: bazel test //tests/integration:integration_tests --test_output=errors

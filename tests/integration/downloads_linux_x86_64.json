@@ -1,0 +1,4 @@
+{
+  "generated": "by `bazel run //tests/integration:update_downloads`. Do not edit.",
+  "downloads": {}
+}

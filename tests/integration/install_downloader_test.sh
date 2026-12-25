@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # yarn.install through Bazel's downloader: a fresh output base installs from
-# the repository cache with the registry blocked, and a credential helper's
+# the repository cache with the registry out of reach, and a credential helper's
 # token, or the password `.netrc` gives the registry's host, reaches the
 # registry.
 #
@@ -29,11 +29,11 @@ lock && pin && build || fail_with "$last_log" "locking, pinning and installing t
 echo "# Bazel's downloader"
 
 b clean --expunge >"$work/clean.log" 2>&1 || fail_with "$work/clean.log" "bazel clean --expunge failed"
-printf 'block 127.0.0.1\n' >"$work/downloader.cfg"
+{ printf 'rewrite 127\\.0\\.0\\.1:%s/(.*) http://127.0.0.1:9/$1\n' "$port" && cat "$work/downloader_rule"; } >"$work/downloader.cfg" || die "configuring the downloader failed"
 before=$(wc -l <"$work/registry/requests")
 b build @npm//:node_modules --downloader_config="$work/downloader.cfg" >"$work/build.log" 2>&1 \
   && [ "$(wc -l <"$work/registry/requests")" = "$before" ]
-record $? "Cold fetch from the repository cache: with the registry blocked, a fresh output base installs"
+record $? "Cold fetch from the repository cache: with the registry out of reach, a fresh output base installs"
 
 # The token fixtures/credential_helper.sh answers with.
 printf 'secret-token' >"$work/registry/require-auth"
