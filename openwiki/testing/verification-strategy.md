@@ -124,10 +124,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-25T00:08:28.185Z" }
+generated: { by: "claude-code", at: "2026-12-25T03:10:24.297Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-25T01:48:11.543Z
+    at: 2026-12-25T03:10:24.297Z
 ---
 
 # Verification strategy
@@ -378,7 +378,10 @@ downloaded once, by the Bazel that runs the tests, from a generated list of URLs
 and digests (see Version pinning). `consumer.sh` gives it to each nested Bazel as
 a `file:` registry and `--distdir` directories, and rewrites every URL that is
 not on `127.0.0.1` to a closed port there. So a download the list lacks fails at
-once, naming its URL. Each test still starts with an empty repository cache.
+once, naming its URL. Each test still starts with an empty repository cache. The
+nested Bazels are started with `-Djava.net.preferIPv4Stack=true`: under
+`block-network`, the macOS 26 runner's sandbox refused their connections to
+`127.0.0.1`, for a reason suspected and not proven, which `consumer.sh` states.
 
 Each test copies the runfiles tree's `_main` into a `mktemp` directory under
 `$TMPDIR` and works there, never in the runfiles, whose links lead into the
