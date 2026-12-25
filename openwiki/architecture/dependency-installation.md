@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts â
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-25T13:29:27.464Z
+    at: 2026-12-25T13:41:37.476Z
 sources:
   - id: openwiki-source-6baa3bd517a8e6434ec03836
     resource: repo://e2e/install/BUILD.bazel
@@ -143,7 +143,7 @@ sources:
     resource: repo://yarn/private/native/native.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-25T13:29:27.464Z" }
+generated: { by: "claude-code", at: "2026-12-25T13:41:37.476Z" }
 ---
 
 # Installing a project's dependencies
@@ -344,6 +344,8 @@ name:
   the plan, missing;
 - a pin file that is malformed or does not match the lockfile, each with the
   command that fixes it;
+- a `lockfileFilename` in `.yarnrc.yml` that names another file than the
+  install's lockfile, a setting of Yarn 2 and 3 that Yarn 4.18.0 refuses;
 - a setting in `.yarnrc.yml` that belongs to a loaded project plugin, since the
   install does not carry it and the plugin would run without it;
 - conditions Yarn cannot read, with Yarn's reason.
