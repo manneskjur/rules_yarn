@@ -74,8 +74,6 @@ record $? "Two names that differ only by case: building that package fails on ev
 
 # A patched package is made by the install itself, which reads the same from
 # Yarn's zip of it.
-edit "$ws/MODULE.bazel" "(s) => s.replace('yarnrc = \"//:.yarnrc.yml\",', 'yarnrc = \"//:.yarnrc.yml\",\n    patches = [\"//:shape.patch\"],')"
-printf '\nexports_files(["shape.patch"])\n' >>"$ws/BUILD.bazel"
 patched() { # <package> <patch>
   printf '%s' "$2" >"$ws/shape.patch"
   project "\"left\": \"1.0.0\", \"$1\": \"patch:$1@npm%3A1.0.0#~/shape.patch\""

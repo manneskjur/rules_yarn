@@ -156,6 +156,14 @@ so do the runfiles and output paths built from them.
   `--downloader_config` at a mirror.
 - A `workspaces` pattern that passes through a symbolic link to a directory is
   refused, naming the link.
+- `yarn.install` no longer has `patches`: delete it. The install finds the patch
+  files in the lockfile. If a Yarn plugin of the project reads a patch file,
+  name that file in `plugin_inputs`.
+- An install without `yarnrc` now reads the `.yarnrc.yml` beside
+  `package_json`, so its settings apply, and a Yarn plugin it lists is refused
+  until enabled. When Yarn would read another one above it too, within the
+  Bazel repository, the fetch fails, naming both; see
+  [Installing a project's dependencies](#installing-a-projects-dependencies).
 
 ### Differences from upstream
 
@@ -220,12 +228,19 @@ yarn.distribution(version = "4.18.0")
 yarn.install(
     name = "npm",
     package_json = "//:package.json",
-    lockfile = "//:yarn.lock",
-    pins = "//:yarn_pins.json",
-    yarnrc = "//:.yarnrc.yml",
 )
 use_repo(yarn, "npm", "npm_pin", "yarn")
 ```
+
+The `yarn.lock`, `yarn_pins.json` and `.yarnrc.yml` beside `package_json` are the
+project's, unless `lockfile`, `pins` or `yarnrc` names another file. A missing
+`yarn.lock` fails the fetch, and a project needs no `.yarnrc.yml`. Yarn also
+reads a `.yarnrc.yml` in each directory above the project, and the install takes
+one file. So one between the project and the root of its Bazel repository, the
+directory of `MODULE.bazel`, fails the fetch, naming it, until you put what the project needs into one file and name
+that in `yarnrc`. Those above that root are never read,
+since most are the host's: a project that takes settings from one has to name a
+copy inside the repository.
 
 The pin file need not exist yet; the pin target, in a repository of its own
 named after the install, writes it:
@@ -318,7 +333,8 @@ What it guarantees:
   Bazel's repository contents cache (under `--repository_cache`, on by
   default), so another output base, or a checkout at another path, sharing
   that cache reuses it without running Yarn when nothing it read has changed:
-  the declaration, the listed files, every workspace's `package.json` and the
+  the declaration, the project's files it names or finds, the patches the
+  lockfile applies, every place a `.yarnrc.yml` is looked for, every workspace's `package.json` and the
   directory listings and paths a workspace could appear through (see
   [Workspaces](#workspaces)), the project plugins' files and paths, the
   pins file and the tarballs and files it pins,
@@ -330,8 +346,9 @@ What it guarantees:
   host whose libc `/usr/bin/ldd` does not name while libc is left to the
   host's.
 
-Patch files need their paths in `patches`. Platform-specific packages are installed for
-the host unless `supported_architectures` names others, with Yarn's meaning:
+The patch files the lockfile applies are inputs of the install; one that is
+missing, or outside the project, fails the fetch, naming it.
+Platform-specific packages are installed for the host unless `supported_architectures` names others, with Yarn's meaning:
 `os`, `cpu` and `libc` each a set, so naming two systems and two CPUs admits
 all four combinations.
 
@@ -343,8 +360,7 @@ tarballs are not at the conventional path; packages containing symbolic links,
 or two names that differ only by case or Unicode normalisation, which a file
 system may take for one; and Yarn 1 lockfiles. Where only a file stands in the
 way, delete it with a patch: `yarn patch <package>`, remove the file from the
-directory that names, and `yarn patch-commit -s` that directory, then name the
-patch in `patches`. The project's `nodeLinker` is not carried: the packages
+directory that names, and `yarn patch-commit -s` that directory. The project's `nodeLinker` is not carried: the packages
 are always laid out with Yarn's isolated `pnpm` linker, whatever the project
 uses locally, so a project that relies on Plug'n'Play's resolution gets a
 `node_modules` tree instead. A workspace's own `package.json` scripts run as
@@ -474,7 +490,6 @@ isolate](#what-the-gate-does-not-isolate)).
 yarn.install(
     name = "npm",
     # ...
-    yarnrc = "//:.yarnrc.yml",
     local_plugins = True,
     # The files the plugins read, if any.
     plugin_inputs = ["//:backstage.json"],
@@ -616,14 +631,15 @@ A request a plugin makes only while Yarn fetches or links, not while it
 resolves, is not recorded, and is refused; one whose URL differs from run to
 run fails the pin target's check, or, if it happens to repeat then, is
 refused by the install. Files a plugin reads from the project, such as the Backstage
-plugin's `backstage.json`, go in `plugin_inputs`, each a source file of the
+plugin's `backstage.json`, or a patch file, go in `plugin_inputs`, each a source file of the
 project named by its own label: Yarn publishes no way to learn which files a
 plugin reads, and a repository rule reads only source files, so a directory,
 a `filegroup` or another rule, or a file outside the project, fails the
 fetch naming the attribute. The pin target stages the project with the
-install's own code, so it refuses such a file, a patch outside the project
+install's own code, so it refuses such a file, a missing lockfile
 and a workspace the install cannot watch alike, with the same message. A file a plugin reads that is not listed is
-missing in the install's copy of the project, and so is, with
+missing in the install's copy of the project, and a plugin that goes on without
+it gives an install that says nothing of it. So is, with
 `project_manifests`, a `package.json` field that is neither one an install reads
 nor in `manifest_fields` ([What installs again](#what-installs-again)). The project's plugins are not
 loaded by `yarn_run` and `yarn_run_test`.
@@ -828,11 +844,10 @@ yarn_production_archive(
     install = "@npm//:production_inputs",
     libc = select({"@platforms//os:linux": "glibc", "//conditions:default": ""}),
     workspaces = ["backend"],
-    yarn = "@yarn",
 )
 ```
 
-The action runs `yarn workspaces focus` with the pinned Yarn on the project's
+The action runs `yarn workspaces focus` with the install's Yarn on the project's
 manifests and lockfile and the packages the install fetched, without network
 or lifecycle scripts. The archive holds the root's and each workspace's
 `node_modules`, with Yarn's links and execute bits. A link to a workspace leads
@@ -1576,16 +1591,15 @@ Repository naming and version selection follow Bazel's
 | --- | --- | --- |
 | `name` | required | Name of the repository holding the installed packages. Only the root module may declare installs. |
 | `package_json` | required | The project's root `package.json`. Yarn discovers the workspaces from it; see [Workspaces](#workspaces). |
-| `lockfile` | required | The project's `yarn.lock`. |
-| `pins` | required | The pin file `bazel run @<name>_pin//:pin` writes: every registry tarball, and for project plugins what each `spec` serves and the requests they make, each fetched only when the install uses it. It need not exist, or may be empty, before the first pin. |
-| `yarnrc` | none | The project's `.yarnrc.yml`. Only the settings listed above are read from it. |
+| `lockfile` | `yarn.lock` beside `package_json` | The project's `yarn.lock`. |
+| `pins` | `yarn_pins.json` beside `package_json` | The pin file `bazel run @<name>_pin//:pin` writes: every registry tarball, and for project plugins what each `spec` serves and the requests they make, each fetched only when the install uses it. It need not exist, or may be empty, before the first pin. |
+| `yarnrc` | `.yarnrc.yml` beside `package_json`, if there is one | The project's `.yarnrc.yml`. Only the settings listed above are read from it. |
 | `local_plugins` | `False` | Whether to load the project's Yarn plugins whose files are in the project; see [Project plugins](#project-plugins). |
 | `external_plugins` | `False` | Whether to load the project's Yarn plugins Yarn would download, from the files the pin file pins for their URLs; see [Project plugins](#project-plugins). |
 | `plugin_inputs` | `[]` | Source files of the project its Yarn plugins read, each named by its own label (a directory, a `filegroup` or a file outside the project is refused), staged at their paths in the install's copy of the project and in the pin target's. |
 | `project_manifests` | `False` | Whether an install that loads the project's Yarn plugins reads only the fields of each `package.json` it needs itself and those in `manifest_fields`. One that loads none always does; see [What installs again](#what-installs-again). |
 | `manifest_fields` | `[]` | With `project_manifests = True`, which it needs, further fields of each `package.json` to keep, for the project's Yarn plugins that read them. |
 | `sources` | none | A target holding the project's own files, typically a `filegroup` globbing the project. It must be `//visibility:public`, since the install repository's name is not stable. Needed for the workspace targets. |
-| `patches` | `[]` | Every patch file a `patch:` entry applies, other than Yarn's built-in ones. |
 | `supported_architectures` | host | Yarn's `supportedArchitectures`: lists under `os`, `cpu` and `libc`. |
 | `build` | `[]` | Packages whose native module node-gyp builds, on Linux; see [Native modules](#native-modules). |
 | `production` | `[]` | Workspace directories (`.` for the root) to give a production closure, which requires `supported_architectures` to name `os`, `cpu` and `libc`; see [Production closures](#production-closures). |
@@ -1667,7 +1681,7 @@ and adds `--test_arg`s after them. The test's status is the script's.
 | --- | --- | --- |
 | `workspace` | required | The workspace's target, `@<install>//:<workspace>/workspace`, or `@<install>//:workspace` for the root. |
 | `tsconfig` | required | The TypeScript configuration, whose `compilerOptions` apply. |
-| `srcs` | `[]` | The workspace's sources, with the hand-written declarations and JSON among them, all given to dependents. |
+| `srcs` | `[]` | The workspace's sources, with the hand-written declarations and JSON among them, all given to dependents. A target with neither these nor `test_srcs` is refused. |
 | `test_srcs` | `[]` | Sources type-checked with them, whose declarations are left out. |
 | `globals` | `[]` | Declaration files from anywhere in the project that declare globals or modules for this compilation. |
 | `data` | `[]` | Files `tsconfig` extends, and others a source reaches, at their paths in the project. |
@@ -1684,7 +1698,6 @@ declarations.
 | Attribute | Default | Description |
 | --- | --- | --- |
 | `install` | required | `@<install>//:production_inputs`, of an install with `production_cache = True`. |
-| `yarn` | required | The Yarn JavaScript entry point, such as `@yarn`. |
 | `workspaces` | `[]` | Workspaces to archive the dependencies of, by package name. Empty, all of them. |
 | `libc` | none | `glibc` or `musl`, required for a Linux target platform and refused for any other. |
 | `production` | `True` | Whether development dependencies are left out. |

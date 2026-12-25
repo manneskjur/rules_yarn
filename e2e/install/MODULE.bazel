@@ -15,10 +15,7 @@ yarn = use_extension("@parkrevil_rules_yarn//yarn:extensions.bzl", "yarn")
 yarn.distribution(version = "4.18.0")
 yarn.install(
     name = "npm",
-    lockfile = "//:yarn.lock",
     package_json = "//:package.json",
-    patches = ["//:patches/is-number.patch"],
-    pins = "//:yarn_pins.json",
     # The production closure of workspace app. production requires the
     # architectures named; current keeps them the host's, as they were.
     production = ["packages/app"],
@@ -28,16 +25,12 @@ yarn.install(
         "libc": ["current"],
         "os": ["current"],
     },
-    yarnrc = "//:.yarnrc.yml",
 )
 use_repo(yarn, "npm", "npm_pin", "yarn")
 
 yarn.install(
     name = "npm_offline",
-    lockfile = "//:yarn.lock",
     package_json = "//:package.json",
-    patches = ["//:patches/is-number.patch"],
-    pins = "//:yarn_pins.json",
     production_cache = True,
     sources = "//:sources",
     supported_architectures = {
@@ -51,7 +44,6 @@ yarn.install(
             "linux",
         ],
     },
-    yarnrc = "//:.yarnrc.yml",
 )
 use_repo(yarn, "npm_offline", "npm_offline_pin")
 
@@ -60,9 +52,8 @@ use_repo(yarn, "npm_offline", "npm_offline_pin")
 yarn.install(
     name = "npm_native",
     build = ["better-sqlite3"],
-    lockfile = "//native:yarn.lock",
     package_json = "//native:package.json",
-    pins = "//native:yarn_pins.json",
+    # Named, since Yarn would read the one in the directory above too.
     yarnrc = "//native:.yarnrc.yml",
 )
 use_repo(yarn, "npm_native", "npm_native_pin")

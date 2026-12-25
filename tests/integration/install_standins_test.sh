@@ -45,7 +45,7 @@ filegroup(
     visibility = ["//visibility:public"],
 )
 BUILD
-edit "$ws/MODULE.bazel" "(s) => s.replace('yarnrc = \"//:.yarnrc.yml\",', 'yarnrc = \"//:.yarnrc.yml\",\n    patches = [\"//:cyc-a.patch\"],\n    production_cache = True,\n    sources = \"//:sources\",\n    build = [\"native\"],\n    local_plugins = False,')"
+edit "$ws/MODULE.bazel" "(s) => s.replace('yarnrc = \"//:.yarnrc.yml\",', 'yarnrc = \"//:.yarnrc.yml\",\n    production_cache = True,\n    sources = \"//:sources\",\n    build = [\"native\"],\n    local_plugins = False,')"
 grep -qF 'local_plugins = False,' "$ws/MODULE.bazel" || die "changing the install failed"
 architectures '{"os": ["linux", "darwin"], "cpu": ["x64", "arm64"], "libc": ["glibc"]}'
 

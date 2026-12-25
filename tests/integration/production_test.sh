@@ -64,14 +64,14 @@ diff --git a/index.js b/index.js
 -module.exports = 'left';
 +module.exports = 'left, patched';
 PATCH
-printf 'exports_files(glob(["**/package.json"]) + [".yarnrc.yml", "pins.json", "yarn.lock", "patches/left.patch"])\n' >"$p/BUILD.bazel"
+printf 'exports_files(glob(["**/package.json"]) + [".yarnrc.yml", "pins.json", "yarn.lock"])\n' >"$p/BUILD.bazel"
 
 # The install names the host's system, CPU and libc.
 edit "$ws/MODULE.bazel" "(s) => s
   .replace('lockfile = \"//:yarn.lock\"', 'lockfile = \"//proj:yarn.lock\"')
   .replace('package_json = \"//:package.json\"', 'package_json = \"//proj:package.json\"')
   .replace('pins = \"//:pins.json\"', 'pins = \"//proj:pins.json\"')
-  .replace('yarnrc = \"//:.yarnrc.yml\",', 'yarnrc = \"//proj:.yarnrc.yml\",\n    patches = [\"//proj:patches/left.patch\"],\n    production = [\"packages/app\"],')"
+  .replace('yarnrc = \"//:.yarnrc.yml\",', 'yarnrc = \"//proj:.yarnrc.yml\",\n    production = [\"packages/app\"],')"
 grep -qF 'production = ["packages/app"]' "$ws/MODULE.bazel" || die "pointing the install at proj/ failed"
 host_architectures="{\"os\": [\"$host_os\"], \"cpu\": [\"$host_cpu\"], \"libc\": $host_libc}"
 architectures "$host_architectures"

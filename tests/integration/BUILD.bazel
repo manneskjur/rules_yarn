@@ -148,6 +148,7 @@ NEEDS = {
     "hoisted": (1, 2000),
     "install_builds": (2, 4000),
     "install_checksums": (1, 2000),
+    "install_defaults": (1, 2000),
     "install_discovery": (1, 1500),
     "install_downloader": (1, 1500),
     "install_fetching": (1, 2000),
@@ -232,6 +233,7 @@ NEEDS = {
         "hoisted_test",
         "install_builds_test",
         "install_checksums_test",
+        "install_defaults_test",
         "install_discovery_test",
         "install_downloader_test",
         "install_fetching_test",
@@ -256,9 +258,9 @@ NEEDS = {
 
 # Tests again under Bazel 8.3.0, the oldest version the module supports:
 # install_reproducible_test, since 8.3.0's repository contents cache keys
-# neither the host's system nor its CPU, install_discovery_test and
-# install_projection_test, since what fetches again rests on Bazel's watching of
-# files and directory listings,
+# neither the host's system nor its CPU, install_defaults_test,
+# install_discovery_test and install_projection_test, since what fetches again
+# rests on Bazel's watching of files and directory listings,
 # install_builds_test, since where node-gyp runs rests on how Bazel ranks
 # platforms by their optional toolchains, which it does not document, so this one
 # stays whatever the other version is,
@@ -309,6 +311,7 @@ NEEDS = {
     for name in [
         "install_builds",
         "install_checksums",
+        "install_defaults",
         "install_discovery",
         "install_projection",
         "install_reproducible",

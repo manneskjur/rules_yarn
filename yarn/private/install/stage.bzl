@@ -8,7 +8,7 @@ requests as the install makes them. Both refuse the same things with the
 same words, from here.
 """
 
-visibility(["//yarn/..."])
+visibility(["//tests/...", "//yarn/..."])
 
 NODE = {
     "darwin_amd64": Label("@nodejs_darwin_amd64//:bin/nodejs/bin/node"),
@@ -495,19 +495,84 @@ def discover_workspaces(repository_ctx, node, driver, plugin, yarn, source, path
             workspaces.append(directory)
     return errors, sorted(workspaces), {w["path"]: w["scripts"] for w in discovered.get("workspaces", [])}
 
-def project_stage(repository_ctx, *, root, lockfile, patches, plugin_inputs, workspaces, manifests, projected):
+def beside(label, name):
+    """The label of the file called `name` in the directory of `label`'s.
+
+    Args:
+        label: the Label of a file.
+        name: a file name.
+
+    Returns:
+        A Label. Whether there is such a file is for the caller to find out.
+    """
+    return label.same_package_label("/".join(label.name.split("/")[:-1] + [name]))
+
+def _named_file(repository_ctx, label, attribute):
+    """The file `label` names, or why an install cannot take it.
+
+    Returns:
+        A tuple of its path and None, or None and the refusal.
+    """
+    path = repository_ctx.path(label)
+    repository_ctx.watch(path)
+    if not path.exists or path.is_dir:
+        return None, "{}, the install's `{}`, {}".format(workspace_path(label), attribute, "is a directory" if path.exists else "does not exist")
+    return path, None
+
+def project_settings(repository_ctx, *, root, yarnrc):
+    """The `.yarnrc.yml` an install takes the project's settings from.
+
+    The one `yarnrc` names, or, when that is left out, the one beside the
+    project's package.json, if it has one. Yarn itself also reads one in each
+    directory above the project (`Configuration.findRcFiles` in 4.18.0), and
+    the install takes a single file. So when nobody named the file, one between
+    the project and the root of its Bazel repository is refused rather than
+    left unread. Those above that are never read: most are the host's. Each place
+    looked at is watched, so that a file appearing there fetches again.
+
+    Args:
+        repository_ctx: The repository context.
+        root: The project's package.json.
+        yarnrc: The `yarnrc` label, or None.
+
+    Returns:
+        A tuple of its label, or None for a project without one, and the
+        refusals.
+    """
+    if yarnrc:
+        _, error = _named_file(repository_ctx, yarnrc, "yarnrc")
+        return (None, [error]) if error else (yarnrc, [])
+    own = beside(root, ".yarnrc.yml")
+    path = repository_ctx.path(own)
+    _, error = _named_file(repository_ctx, own, "yarnrc")
+    errors = [error] if error and path.exists else []
+    directory = path.dirname
+    parents = workspace_path(own).split("/")[:-1]
+    for depth in range(len(parents) - 1, -1, -1):
+        directory = directory.dirname
+        above = directory.get_child(".yarnrc.yml")
+        repository_ctx.watch(above)
+        if above.exists:
+            found = "{} is not the project's only settings file: Yarn reads {} too" if path.exists else "the project has no {}, but Yarn reads {}"
+            errors.append((found + ", and the install takes one file. Put what the project needs into one, and name it in `yarnrc`").format(
+                workspace_path(own),
+                "/".join(parents[:depth] + [".yarnrc.yml"]),
+            ))
+    return (own if path.exists else None), errors
+
+def project_stage(repository_ctx, *, root, lockfile, plugin_inputs, workspaces, manifests, projected):
     """What is staged in the project, and what is refused.
 
-    The root manifest, the lockfile, each workspace's manifest, the patches
-    and the files the project's plugins read (`plugin_inputs`), each a source
-    file of the project by its own label. A package.json among
-    `plugin_inputs` comes after the workspaces' and is staged whole.
+    The root manifest, the lockfile, each workspace's manifest and the files
+    the project's plugins read (`plugin_inputs`), each a source file of the
+    project by its own label. A package.json among `plugin_inputs` comes after
+    the workspaces' and is staged whole. The patches are not among them: the
+    install stages those its plan finds in the lockfile (repository.bzl).
 
     Args:
         repository_ctx: The repository context.
         root: The project's package.json.
         lockfile: Its yarn.lock.
-        patches: The `patches` labels.
         plugin_inputs: The `plugin_inputs` labels.
         workspaces: The workspace directories but the root's.
         manifests: The path of the directory holding every workspace's
@@ -519,24 +584,20 @@ def project_stage(repository_ctx, *, root, lockfile, patches, plugin_inputs, wor
         A struct: `files`, each a struct of `source` (its path), `workspace`
         (relative to the workspace root), `project` (relative to the
         project) and `manifest`, whether it is a workspace's to stage projected;
-        `patches`, their paths in the project; `refusals`, the patches
-        refused; and `input_refusals`, the `plugin_inputs` refused.
+        `refusals`, why the lockfile is refused; and `input_refusals`, the
+        `plugin_inputs` refused.
     """
     prefix = (root.package + "/") if root.package else ""
     files = [
         struct(source = manifests.get_child(path), workspace = prefix + path, project = path, manifest = projected)
         for path in ["package.json"] + [w + "/package.json" for w in workspaces]
     ]
-    files.append(struct(source = repository_ctx.path(lockfile), workspace = workspace_path(lockfile), project = "yarn.lock", manifest = False))
     refusals = []
-    staged_patches = []
-    for label in patches:
-        relative, error = project_path(label, root, "patches")
-        if error:
-            refusals.append(error)
-            continue
-        staged_patches.append(relative)
-        files.append(struct(source = repository_ctx.path(label), workspace = workspace_path(label), project = relative, manifest = False))
+    source, error = _named_file(repository_ctx, lockfile, "lockfile")
+    if error:
+        refusals.append(error)
+    else:
+        files.append(struct(source = source, workspace = workspace_path(lockfile), project = "yarn.lock", manifest = False))
     input_refusals = []
     for label in plugin_inputs:
         relative, error = project_path(label, root, "plugin_inputs")
@@ -552,4 +613,4 @@ def project_stage(repository_ctx, *, root, lockfile, patches, plugin_inputs, wor
             input_refusals.append("`plugin_inputs` names {}, which is not a source file; name each file the project's plugins read, not a directory, a filegroup or another rule, which a repository rule cannot read".format(label))
             continue
         files.append(struct(source = path, workspace = workspace_path(label), project = relative, manifest = False))
-    return struct(files = files, patches = staged_patches, refusals = refusals, input_refusals = input_refusals)
+    return struct(files = files, refusals = refusals, input_refusals = input_refusals)

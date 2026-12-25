@@ -2,6 +2,7 @@
 
 load("@rules_testing//lib:analysis_test.bzl", "analysis_test")
 load("//yarn/private:extensions.bzl", "pinned_file_repository_name", "pinned_files", "projects_manifests", "root_repositories", "select_distributions", "select_installs")
+load("//yarn/private/install:stage.bzl", "beside")
 
 _SUPPORTED_VERSIONS = ["1.0.0", "2.0.0"]
 
@@ -121,6 +122,15 @@ def _test_each_repository_is_reported_once(env):
     )
 
     env.expect.that_collection(result.direct).contains_exactly(["yarn"])
+
+def _test_a_default_file_is_beside_package_json(env):
+    for package_json, expected in {
+        "//:package.json": "//:yarn.lock",
+        "//:site/package.json": "//:site/yarn.lock",
+        "//apps/site:package.json": "//apps/site:yarn.lock",
+        "//apps:site/package.json": "//apps:site/yarn.lock",
+    }.items():
+        env.expect.that_str(str(beside(Label(package_json), "yarn.lock"))).equals(str(Label(expected)))
 
 def _test_root_module_uses_default_name(env):
     result = _select(
@@ -392,6 +402,7 @@ def _small_test(name, impl):
 
 def extensions_test_suite(name):
     tests = {
+        "test_a_default_file_is_beside_package_json": _test_a_default_file_is_beside_package_json,
         "test_closest_dependency_decides_without_root_declaration": _test_closest_dependency_decides_without_root_declaration,
         "test_conflict_in_deciding_module_fails": _test_conflict_in_deciding_module_fails,
         "test_dependency_custom_name_fails": _test_dependency_custom_name_fails,

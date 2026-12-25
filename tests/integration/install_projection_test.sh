@@ -55,7 +55,6 @@ genrule(
             "//conditions:default": "",
         }),
         manifests = manifests,
-        yarn = "@yarn",
     )
     for name, manifests in {
         "archive": {},

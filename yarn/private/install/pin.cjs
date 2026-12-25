@@ -64,7 +64,8 @@
 // The project is staged for that exactly as the install stages it, from the
 // list `pin_config.json` holds, which the pin repository wrote with the
 // install's own code (stage.bzl) — the root manifest, the lockfile, each
-// workspace's manifest, the patches and the plugins' inputs — and the
+// workspace's manifest and the plugins' inputs, the patches apart, which
+// resolving from the lockfile does not read — and the
 // plugins at their paths, from what the install loads them from. What the
 // install refuses of those, the pin target refuses with the same words.
 //
@@ -385,7 +386,7 @@ function tarballCredentials(packages, secrets) {
   }
 }
 
-// Stages the project into `staged` exactly as the install stages it: each
+// Stages the project into `staged` as the install stages it for its plan: each
 // file of `config.stage`, which the pin repository wrote from the install's
 // own code (stage.bzl), from its path relative to `workspace` to its path in
 // the project, a package.json the install projects with only the fields it

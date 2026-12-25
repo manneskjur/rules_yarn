@@ -33,7 +33,6 @@ function configFor({packageJson = '{"name": "root"}', pins = "", lock = LOCK, wr
     plugin: PLUGIN,
     installName: "npm",
     workspaces: [],
-    patches: [],
     build: [],
     production: [],
     hoisted: false,

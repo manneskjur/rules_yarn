@@ -304,7 +304,6 @@ function plan(config) {
   const output = path.join(work, "output.json");
   fs.writeFileSync(input, JSON.stringify({
     workspaces: config.workspaces,
-    patches: config.patches,
     pins: loaded.pins,
     build: config.build,
     production: config.production,
@@ -334,7 +333,7 @@ function plan(config) {
   }
   const errors = [...loaded.errors, ...planned.errors];
   if (errors.length > 0) return {errors};
-  return {errors: [], notices: loaded.carried?.notices ?? [], tarballs: planned.tarballs, paths: planned.paths, standIns: planned.standIns, whole: planned.whole, checksums: planned.checksums, cacheKey: planned.cacheKey};
+  return {errors: [], notices: loaded.carried?.notices ?? [], tarballs: planned.tarballs, paths: planned.paths, patches: planned.patches, standIns: planned.standIns, whole: planned.whole, checksums: planned.checksums, cacheKey: planned.cacheKey};
 }
 
 // The project's workspaces, which Yarn discovers in its checkout

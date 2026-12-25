@@ -100,10 +100,6 @@ lock && pin || fail_with "$last_log" "locking and pinning without the extension 
 mkdir -p "$ws/patches"
 printf -- '--- a/index.js\n+++ b/index.js\n@@ -1 +1 @@\n-module.exports = %s;\n+module.exports = %s;\n' "'left'" "'patched'" >"$ws/patches/left.patch"
 project '"left": "patch:left@npm%3A1.0.0#~/patches/left.patch", "@fx/scoped": "1.0.0", "tool": "1.0.0", "right": "2.0.0", "cyc-a": "1.0.0"'
-patches_line='    patches = ["//:patches/left.patch"],\n'
-edit "$ws/MODULE.bazel" "(s) => s.replace('    yarnrc = \"//:.yarnrc.yml\",\n', '    yarnrc = \"//:.yarnrc.yml\",\n$patches_line')"
-grep -q 'patches = \["//:patches/left.patch"\]' "$ws/MODULE.bazel" || die "adding the patch to MODULE.bazel failed"
-printf '\nexports_files(["patches/left.patch"])\n' >>"$ws/BUILD.bazel"
 lock && pin && build && [ "$(cat "$(built)/left/index.js")" = "module.exports = 'patched';" ]
 patched=$?
 edit "$ws/yarn.lock" "(s) => s.replace(/(\"left@patch:[^\\n]*\":[\\s\\S]*?checksum: 10c0\\/)(.)/, (m, a, c) => a + (c === '0' ? '1' : '0'))"
@@ -112,17 +108,6 @@ refused=$?
 [ "$patched" = 0 ] && [ "$refused" = 0 ]
 record $? "Checksum mismatch on a patched entry: the patch applies, and a changed checksum for it is refused with YN0018"
 project '"left": "1.0.0", "@fx/scoped": "1.0.0", "tool": "1.0.0", "right": "2.0.0", "cyc-a": "1.0.0"'
-edit "$ws/MODULE.bazel" "(s) => s.replace('$patches_line', '')"
-! grep -q 'patches = ' "$ws/MODULE.bazel" || die "removing the patch from MODULE.bazel failed"
 lock && pin || fail_with "$last_log" "locking and pinning without the patch failed"
-
-# A patch outside the project, which the install does not stage, is refused
-# by the install and the pin target alike.
-edit "$ws/MODULE.bazel" "(s) => s.replace('    yarnrc = \"//:.yarnrc.yml\",\n', '    yarnrc = \"//:.yarnrc.yml\",\n    patches = [\"@bazel_tools//tools:BUILD\"],\n')"
-! build && refused_alike "\`patches\` names @@bazel_tools//tools:BUILD, which is not inside the project"
-status=$?
-[ "$status" -eq 0 ] || sed 's/^/    /' "$last_log"
-record "$status" "A patch outside the project: the install and the pin target refuse it alike, naming the attribute"
-edit "$ws/MODULE.bazel" "(s) => s.replace('    patches = [\"@bazel_tools//tools:BUILD\"],\n', '')"
 
 consumer_finish

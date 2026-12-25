@@ -65,7 +65,7 @@ edit "$ws/MODULE.bazel" "(s) => s
   .replace('lockfile = \"//:yarn.lock\"', 'lockfile = \"//proj:yarn.lock\"')
   .replace('package_json = \"//:package.json\"', 'package_json = \"//proj:package.json\"')
   .replace('pins = \"//:pins.json\"', 'pins = \"//proj:pins.json\"')
-  .replace('yarnrc = \"//:.yarnrc.yml\",', 'yarnrc = \"//proj:.yarnrc.yml\",\n    production_cache = True,\n    patches = [\"//proj:patched.patch\"],')
+  .replace('yarnrc = \"//:.yarnrc.yml\",', 'yarnrc = \"//proj:.yarnrc.yml\",\n    production_cache = True,')
   .replace('bazel_dep(name = \"rules_nodejs\"', 'bazel_dep(name = \"platforms\", version = \"1.1.0\")\nbazel_dep(name = \"rules_nodejs\"')"
 grep -qF 'production_cache = True,' "$ws/MODULE.bazel" || die "pointing the install at proj/ failed"
 architectures '{"os": ["linux", "darwin"], "cpu": ["x64", "arm64"], "libc": ["glibc"]}'
@@ -126,7 +126,6 @@ load(":defs.bzl", "for_platform")
     libc = libc,
     tags = ["manual"],
     workspaces = ["app"],
-    yarn = "@yarn",
 ) for name, libc in [
     ("app", select({
         "@platforms//os:linux": "glibc",
@@ -144,7 +143,6 @@ load(":defs.bzl", "for_platform")
     production = False,
     tags = ["manual"],
     workspaces = workspaces,
-    yarn = "@yarn",
 ) for name, workspaces in [
     ("development", ["app"]),
     ("every", []),
@@ -162,7 +160,6 @@ load(":defs.bzl", "for_platform")
     production = production,
     tags = ["manual"],
     workspaces = workspaces,
-    yarn = "@yarn",
 ) for name, workspaces, manifests, production in [
     ("refused", ["other"], {}, True),
     ("left_out", ["other"], {"other.json": "packages/other/package.json"}, True),

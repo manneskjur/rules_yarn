@@ -181,6 +181,8 @@ yarn_declarations(name = "outside", srcs = ["//packages/ui:src/extra.tsx"], tags
 yarn_declarations(name = "twice", srcs = SRCS, tags = ["manual"], tsconfig = "//:tsconfig.json", workspace = "@npm//:packages/app/workspace", deps = ["//packages/ui:tests", "//packages/ui:types"])
 
 yarn_declarations(name = "both", srcs = SRCS, tags = ["manual"], test_srcs = SRCS, tsconfig = "//:tsconfig.json", workspace = "@npm//:packages/app/workspace")
+
+yarn_declarations(name = "nothing", srcs = glob(["nowhere/*.ts"], allow_empty = True), tags = ["manual"], tsconfig = "//:tsconfig.json", workspace = "@npm//:packages/app/workspace")
 BUILD
 printf '\nexports_files(["src/extra.tsx"])\n' >>"$ws/packages/ui/BUILD.bazel"
 cat >>"$ws/BUILD.bazel" <<'BUILD'
@@ -313,5 +315,7 @@ record $? "Two targets for one workspace among the dependencies: analysis fails 
 record $? "Two places for one workspace's declarations: analysis fails naming both"
 ! types //packages/app:both && log_has 'packages/app/src/index.ts is in both `srcs` and `test_srcs`'
 record $? "A file that is both source and test: analysis fails naming it"
+! types //packages/app:nothing && log_has 'neither `srcs` nor `test_srcs` gives a source'
+record $? "No source at all, as from a glob that matches nothing: analysis fails, naming both attributes"
 
 consumer_finish
