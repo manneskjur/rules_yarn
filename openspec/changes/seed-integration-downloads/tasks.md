@@ -12,7 +12,7 @@
   - 2026-12-25: 361 files, recorded over a list with a wrong digest in it.
 - [x] 2.3 The list for Linux x86_64, recorded by the command in a container. Verified by the same in CI.
   - 2026-12-25: recorded, 363 files. The registry's files, and every other file both lists hold, have the digests of the macOS list.
-  - 2026-12-25, CI run 51702024005: all 34 passed on Linux x86_64 with the closed port, 21 of them in `linux-sandbox` with `block-network`.
+  - 2026-12-25, CI run 51702024005: all 34 passed on Linux x86_64 with the closed port, 21 of them in `linux-sandbox`, 19 with `block-network`.
 - [x] 2.4 A wrong digest in a list fails the fetch; a platform without a list is told so.
   - 2026-12-25, by hand: the fetch failed with "Checksum was …", naming the URL; for macOS x86_64 the rule said there is no list, and which platforms have one.
 
