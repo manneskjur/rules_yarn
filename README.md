@@ -29,6 +29,61 @@ ruleset.
 `rules_nodejs` supplies the Node.js runtime toolchain. Pick the Node.js version
 your project needs; the one above is what this ruleset is tested with.
 
+### Pinning Node.js
+
+`rules_nodejs` 6.7.5 has no digests for the version above; its newest are for
+24.18.0. For a version it lacks, it downloads `SHASUMS256.txt` from nodejs.org,
+which nothing pins, and trusts it. How often that happens depends on your
+`MODULE.bazel.lock`:
+
+- **Committed:** the lockfile holds the digests, and a build with the same Bazel
+  does not download the list again. Another Bazel version may discard the
+  lockfile's digests and download it anew. Before 8.5.0 Bazel also downloads it
+  anew when it evaluates `rules_nodejs`'s extension again, for example after you
+  add another `node.toolchain`.
+- **Not kept,** as with `--lockfile_mode=off`: Bazel downloads the list whenever
+  it evaluates the extension without an earlier result.
+
+To pin the digests yourself, whatever the lockfile does, replace the
+`node.toolchain` call above with one that names them. A second call beside it
+changes nothing: `rules_nodejs` takes the first.
+
+```starlark
+node.toolchain(
+    node_repositories = {
+        "24.21.0-darwin_amd64": [
+            "node-v24.21.0-darwin-x64.tar.gz",
+            "node-v24.21.0-darwin-x64",
+            "1462cb3b3046b815cf8ea436d3da450ec1a9f11dac7e5a46b0ada5305d7e8097",
+        ],
+        "24.21.0-darwin_arm64": [
+            "node-v24.21.0-darwin-arm64.tar.gz",
+            "node-v24.21.0-darwin-arm64",
+            "bed7eea5325e1108f32ce5228ddd6a5f0f08a499ee42aa7442aea583702f6057",
+        ],
+        "24.21.0-linux_amd64": [
+            "node-v24.21.0-linux-x64.tar.xz",
+            "node-v24.21.0-linux-x64",
+            "fd8e59d5a511510f6a298afb548f18c7d2b1be404d8b4a27d94fbe49f56cb2d6",
+        ],
+        "24.21.0-linux_arm64": [
+            "node-v24.21.0-linux-arm64.tar.xz",
+            "node-v24.21.0-linux-arm64",
+            "6ad1325edbdb5649c379b75a237147a666c95d4f9ae8d340fef2d1575d289ad2",
+        ],
+    },
+    node_version = "24.21.0",
+)
+```
+
+They come from the version's
+[`SHASUMS256.txt`](https://nodejs.org/dist/v24.21.0/SHASUMS256.txt). Node.js
+publishes a signature beside it, which `rules_nodejs` does not check; check it
+before you copy digests for another version. `rules_nodejs` then has digests for
+these platforms alone, and fetching Node.js for another one fails. Add the others
+if you build for them, or run `bazel fetch --all` or `bazel vendor`, which fetch
+Node.js for every platform `rules_nodejs` knows.
+
 ### Before the module reaches the registry
 
 `parkrevil_rules_yarn` is not in the
