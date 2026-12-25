@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:120b65dc73e5ccadfb56da2a2eed43d5d235e6c4a66de17302fbbbee77dd691c",
+  "pageVersion": "sha256:4a41e00d006dcf1f2cb3363a9c33d5e13501bfe5a23b7b78645054ffb617cb2b",
   "claims": [
     {
       "id": "claim_0d817a7a3b964d06937894529d820b10",
@@ -8,7 +8,7 @@
       "evidence": [
         {
           "resource": "repo://AGENTS.md#L1-L50",
-          "version": "repo-lines-v1:sha256:d8dbdea3c4342ffa1636dcd44b3f6306cd3c45907e0e45ffd83cd335a6467ae6:eyJzZWxlY3RlZExpbmVDb3VudCI6NTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFmOGVmMjJmOTQ0NmUyMzhkM2Q1ZDIzNzFkM2NlMGVhMmU1ZmNjN2UwNGNhNjg0NzgwODUxNjVlYmQxNGFiMjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA5Zjc4NzE0ODkzYWE3Nzk0MmNlYTFjNGEyZTAyMzFkYmI3ZmEyYTQxYTcwYzgxNDYwYTNjNjc1NjJkYTNhYWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "version": "repo-lines-v1:sha256:16180584a754bf3187452f199446e9f1b31f64235f030437b96987a19c5d9fe9:eyJzZWxlY3RlZExpbmVDb3VudCI6NTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFmOGVmMjJmOTQ0NmUyMzhkM2Q1ZDIzNzFkM2NlMGVhMmU1ZmNjN2UwNGNhNjg0NzgwODUxNjVlYmQxNGFiMjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA5Zjc4NzE0ODkzYWE3Nzk0MmNlYTFjNGEyZTAyMzFkYmI3ZmEyYTQxYTcwYzgxNDYwYTNjNjc1NjJkYTNhYWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
           "resource": "repo://CLAUDE.md#L1-L1",
@@ -87,20 +87,20 @@
       "statement": "The build-and-test gate, the pre-commit hooks, both harness hooks' contract tables and the wiki staleness gate all run in CI on every push and pull request; what remains unenforced is only the order and provenance of work — that an API was checked against pinned-version documentation, that the test was written first and watched to fail, and that an independent reviewer saw the change.",
       "evidence": [
         {
-          "resource": "repo://.github/workflows/ci.yml#L14-L77",
-          "version": "repo-lines-v1:sha256:46e102092501e50c5985dec10d7ab465a28b43c63b3da679423cf56cb7d9b816:eyJzZWxlY3RlZExpbmVDb3VudCI6NjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg5NmI1OTNjZmIyM2VlMWQ5NjQ2Y2UxNDRhNWQ5YWEyZWIwZjIxNTRkNDdmYWU2OTI1MDkwNzg0ZmVmOWYxYTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY4M2NkOTJjYzY3OWU5MWE1Mzg4MDU4OGQ2MWQ3NDYwY2RiYjY2M2JhY2NmOTZmOTFlNzI0MTkyODhkMjZkNGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU5ODFiYjdlNjE2MTg5N2U2ZmU4ZWUyNTk0MGUzMTc3ZGYzMDBiMDYzNjk0OTM3ZjgzNjNhN2U0NTE0OGY3NzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRkODQ1NDM2YmM0ZTkzYzNiODkwMDhiN2MzODA5YjA0ZDI5MjFlYThjNTkzYmNjZDA3M2U5MzZhMzhjMTk4MzcifQ"
+          "resource": "repo://.github/workflows/ci.yml#L14-L92",
+          "version": "repo-lines-v1:sha256:187e62ab4bfce68faae24b3408a69c1819544f856eec03549fad50c5af5edd43:eyJzZWxlY3RlZExpbmVDb3VudCI6NzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg5NmI1OTNjZmIyM2VlMWQ5NjQ2Y2UxNDRhNWQ5YWEyZWIwZjIxNTRkNDdmYWU2OTI1MDkwNzg0ZmVmOWYxYTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY4M2NkOTJjYzY3OWU5MWE1Mzg4MDU4OGQ2MWQ3NDYwY2RiYjY2M2JhY2NmOTZmOTFlNzI0MTkyODhkMjZkNGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU5ODFiYjdlNjE2MTg5N2U2ZmU4ZWUyNTk0MGUzMTc3ZGYzMDBiMDYzNjk0OTM3ZjgzNjNhN2U0NTE0OGY3NzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRkODQ1NDM2YmM0ZTkzYzNiODkwMDhiN2MzODA5YjA0ZDI5MjFlYThjNTkzYmNjZDA3M2U5MzZhMzhjMTk4MzcifQ"
         },
         {
-          "resource": "repo://.github/workflows/ci.yml#L181-L195",
+          "resource": "repo://.github/workflows/ci.yml#L196-L210",
           "version": "repo-lines-v1:sha256:c7635adef51f9a79b0956c7bf8980a38aa80b96f47fdc59b7ba8efe8172d9aa5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUyOWMzN2JmODQzODQ3ZTk5ZDVlZjE2NzlhNTQ1YjI0ODUwNDkzYTdmZDllNTFjZDU2MDFhZDViNTM1MmE2YjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJhZmUyZTBjNjRmN2ViOTVjN2Q5YTdmNDVhNDVlNmZjNWI0NWZkZDBiNDQ5ODk1M2Y4MmNhNzdlNGExYmQ5ODUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM4NjcxNGRkN2FjOTJiNWM4YTZlODE5ZWZiZmZhYmZkYWYyM2FjNzFkM2UxMjA5M2MzNTVlN2JlOGMzYzRjNDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA0NzQzOGVkMTBmZmU0NWIzYTQyMzM1Zjk4MTMwNjg5OWU0YzRiZWY0OWEzNTFmZmY2OWI2MjgyNTM2MGQ1NjAifQ"
         },
         {
           "resource": "repo://AGENTS.md#L27-L33",
-          "version": "repo-lines-v1:sha256:1cac767a39fa3b77b5ada17f2a4d1a5064b1d98da0b7d271abd4ee40c0e1dc4b:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGQzOGNhZjZkMTUwYmVlMGQ3ODJmNjc0ZjhkMzFlYzY5N2M4MTg5OTUyZTZhNDA2MWIwMDJkZjgzY2NmNWJkNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmNhY2Q1MTM2N2U4NGQ4OGM4YWY2OTg0NzQ5Y2FkMjYzNDY4ZmEwODkxMDVkNjM0OTVmMjdmMDEzMTdlYmE1MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWJjODYxMjc1Y2VhMDYwODk3MzY2ODU4Njc5OTZiMDk0OWNkOTc1MTE1YWY4YzMxNGIyYzM4ZjA4MzE3NGVlNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWIxYmM1YmM0YTIzN2Y1NzhlNmFmNGE0MTVkMDY0N2Y5OTEwYjAzYjM2NGUxZTI3YzFmMWRiYWE3NDNkMDNiYSJ9"
+          "version": "repo-lines-v1:sha256:1cac767a39fa3b77b5ada17f2a4d1a5064b1d98da0b7d271abd4ee40c0e1dc4b:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGQzOGNhZjZkMTUwYmVlMGQ3ODJmNjc0ZjhkMzFlYzY5N2M4MTg5OTUyZTZhNDA2MWIwMDJkZjgzY2NmNWJkNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmNhY2Q1MTM2N2U4NGQ4OGM4YWY2OTg0NzQ5Y2FkMjYzNDY4ZmEwODkxMDVkNjM0OTVmMjdmMDEzMTdlYmE1MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDdmMGRhYWE2ZGUxNGQxZDdmNTBlNTA4ZjhkNjNhODMzZjM3NGYzNGEwMDJjMzdiYmU2MzNiNjE3ZDc1M2U5OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWIxYmM1YmM0YTIzN2Y1NzhlNmFmNGE0MTVkMDY0N2Y5OTEwYjAzYjM2NGUxZTI3YzFmMWRiYWE3NDNkMDNiYSJ9"
         },
         {
           "resource": "repo://AGENTS.md#L5-L19",
-          "version": "repo-lines-v1:sha256:690cc78abc91fdb9413c943ed1c673fc70c4b7fe7d323631ea1dc5795ac3db7c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY0MzI3OWRlYjliZmRlMGZiOTU2MDQyODBhODljZTRlN2RiMzdkNTE0Y2JlZmU5MDgzYmM2NmNiNDE5ODVmMWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3NDQ5NzNkYmFmODU1NzU3YTM0NzM3ZjgyNDI3NzRkYTVhOWQ0OTBhNGQyZTgxYWFjZDA5MGJmOTRmZjQ1ZDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ4MjQ4MWMyYjU5YmYzYmJjZWMwYjEwZDI1NjkxMWNkYTg2NTQwNjNiOTRkMGVlMjQ1NWVlN2VlNDMzZTFlNGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYzMTM4Y2VkOTVmNjNmYzc4MDQ3NTUzYzUyYTEzYTg4YjIzNTYzYzNmNmQxMWQzYjgyMTM0Y2RkMGU4YjQ2NDcifQ"
+          "version": "repo-lines-v1:sha256:690cc78abc91fdb9413c943ed1c673fc70c4b7fe7d323631ea1dc5795ac3db7c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY0MzI3OWRlYjliZmRlMGZiOTU2MDQyODBhODljZTRlN2RiMzdkNTE0Y2JlZmU5MDgzYmM2NmNiNDE5ODVmMWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3NDQ5NzNkYmFmODU1NzU3YTM0NzM3ZjgyNDI3NzRkYTVhOWQ0OTBhNGQyZTgxYWFjZDA5MGJmOTRmZjQ1ZDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ4MjQ4MWMyYjU5YmYzYmJjZWMwYjEwZDI1NjkxMWNkYTg2NTQwNjNiOTRkMGVlMjQ1NWVlN2VlNDMzZTFlNGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc5OGMwODA3Yzc3ZWRlY2JmZGI5NTMzYmUxY2Q1ODk1ZmMwNmI3ZDZmYTNhNjVjNWM0MDJhMGMwMTIwNmYzOGMifQ"
         }
       ]
     },
@@ -141,7 +141,7 @@
       "statement": "tools/hooks/protect_generated_test.sh states the guard's contract as a table of cases covering generated paths, neighbouring paths that must stay editable, alternative spellings, symlinks built in a throwaway repository, payloads with no usable path and a host whose realpath lacks -m; it is a plain script with no Bazel target and CI runs it.",
       "evidence": [
         {
-          "resource": "repo://.github/workflows/ci.yml#L184-L187",
+          "resource": "repo://.github/workflows/ci.yml#L199-L202",
           "version": "repo-lines-v1:sha256:dc8e2c608068e91569b576b177065f4e50c2d95535c8d91d5d3dc011522f9b1a:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGRkNTg0YjM3NjAwYjg2MTE3NTFlZTg1NTZjOTA4ZmRiYWIyYTM0NjljZWU0YmFiMmNkMjM2YTRmYTZmMDRkOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTY3MDY5NGEyZGUwZjVkYWI5OTU2NDIyM2M5MjgyZjViNzg0Zjg5MmM1YWZhMGU2NjdjNWVkM2Q2Y2IxNzA4OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGRjOWEyZDk2ZjY4ZjAzMTY3MGQwNGI5MDUzMjgzMWYxOTgzOTRlM2U3NGYyNjI1MjAxOGVmMWJiY2NkNDM2NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWQzNjMyMzEyNjQyYTg5ZGU3ODg0YzBkNTkyM2I2OGEwOGZlOTJiYjgzZjZlNjZiMmE2MDljNGQwYjk4YTc4NCJ9"
         },
         {
@@ -201,11 +201,11 @@
       "statement": "The staleness gate compares recorded digests rather than commits, which is what lets it run in CI at all: the checkout step asks for no history, so no commit but HEAD is present and a diff against a recorded earlier one could not resolve.",
       "evidence": [
         {
-          "resource": "repo://.github/workflows/ci.yml#L159-L160",
+          "resource": "repo://.github/workflows/ci.yml#L174-L175",
           "version": "repo-lines-v1:sha256:4933f509bf554d33d4668677b94e9cfb2bef0ccde58b71b0fb575eae1983d773:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDVkNmNmN2Q0MjhjYTgxMTVmYzRiYWJiNjgwNzM5MDIzMzI3YTdhOWQ5MTYzZjcwNmEyNzY4N2RkNTE2ZjM5OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTYxZjEwMDgwYzM2NmZlMWMyYWU2MWIzMmZlZjgyMzUzZTU2ZjgxMjI3MGZhMjMxM2M5YjQzZDhiZjI1ZjdkZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjliODA2MDMxOTMxOGU1YjdkYWNmZGU3YjljZWQ3OTc0NDM5ZWU5MTQwNDFiM2VkMjg0ZmFlNTFlZGUyMGI3MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjU2ZGRiMzU3MzJmYTZjYTM3ZGM5NThlZjExYzI0NDI5MjU3MWVmNjRhOTU4ZWZiMzQyZWRkZTk3NTBjZjMzNCJ9"
         },
         {
-          "resource": "repo://.github/workflows/ci.yml#L192-L195",
+          "resource": "repo://.github/workflows/ci.yml#L207-L210",
           "version": "repo-lines-v1:sha256:13424b5bceeccde5476be50c41350e3ac774bd956001a43aac1583b038c93fbf:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDQ4YjU0OTVhNjgzMWNiZDVjMmViYWY0YmMzMDFkYzFmNDg4MjgxZjMyNzlmNTQ5YTVlZDcxYzYwY2M3ZjYxMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmFmZTJlMGM2NGY3ZWI5NWM3ZDlhN2Y0NWE0NWU2ZmM1YjQ1ZmRkMGI0NDk4OTUzZjgyY2E3N2U0YTFiZDk4NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDcwNzI4MWU4YzQyNDI1N2ExNzFjYzgyM2NiMjQ1YmZlZWQ4N2ViZDAxMzg5YzIzYzdlMmEwZGY2ZTliZTg5MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDQ3NDM4ZWQxMGZmZTQ1YjNhNDIzMzVmOTgxMzA2ODk5ZTRjNGJlZjQ5YTM1MWZmZjY5YjYyODI1MzYwZDU2MCJ9"
         },
         {
@@ -259,12 +259,12 @@
       "statement": "tools/hooks/openwiki_staleness_test.sh states the staleness gate's contract as fifty-six rows, each built in a throwaway repository laid out like this one; a row counts only when the gate exits with exactly 0 or exactly 1 and a refusal only when its message names what the row is about, and seven rows inject a failure into a command the gate depends on after that command has done its work, through a checked-in wrapper; CI runs it.",
       "evidence": [
         {
-          "resource": "repo://.github/workflows/ci.yml#L189-L190",
+          "resource": "repo://.github/workflows/ci.yml#L204-L205",
           "version": "repo-lines-v1:sha256:5323fd5ca7b79b2c31c74c315af88e8a2f9b28d09d5c4890a2c844ed2106d07a:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDUxZGU4MWU5ZmU3YzU1ZTZlYzRkYjhiMDllZmYxOGIxNjA1OWJhYzRiM2E3OTcyMjlmZWNjMjc3ZmQzN2U1YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjIwNTRmMjcwMjNjZDUzZGY3MWFjZTkyMzRiYWM3NDhiMzNmM2E4MGFmMjU0ZDIyNTVlNTY5ZGExNzgwZTZlNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTZhNzU3MjI1MTkzMmU1MmYwODBhZjc3NGQ4ODE0YTViNDQxZDUyNzA2NGQ5OTRjNjkzN2I2MDllZWNhYWZmYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzg4NWMxYmM1ZDY5MWZiM2EyNWE5NzRiMDQyOGQwZDE2N2Q1MTE3ZDNlN2NkNTY1NzA2ODk2YjgyN2RiNGNkYiJ9"
         },
         {
-          "resource": "repo://tools/hooks/fixtures/failing_tool.sh",
-          "version": "repo-file-v1:sha256:3fd254ff8bfaf039d69747c3cf858d23783bb78cbea5109c8f564df075e6b561"
+          "resource": "repo://tools/hooks/fixtures/failing_tool.sh#L1-L35",
+          "version": "repo-lines-v1:sha256:3fd254ff8bfaf039d69747c3cf858d23783bb78cbea5109c8f564df075e6b561:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4MDc2ZDNkMjhkMjFlMDIwMTJiMjBlYWY3ZGJmNzU0MDlhNjI3NzEzNDQzOTAyNWYyODJlMzY4ZTMzMDVhYmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIwNmNkZGQ5NzdhYzU5MWQ2ZTM3OWMwNGYyNzcxYjg5YTRmMTViYTdhYTliYzRjZWQ4YjJkZTk2OWRjNmMzZGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
           "resource": "repo://tools/hooks/openwiki_staleness_test.sh#L1-L12",
@@ -289,7 +289,7 @@
           "version": "repo-lines-v1:sha256:11ddcd46b68f31eb3836e8bff527aa7b4e2a8b427be1b64b9d1dd65a63a13cfa:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTFkZGNkNDZiNjhmMzFlYjM4MzZlOGJmZjUyN2FhN2I0ZTJhOGI0MjdiZTFiNjRiOWQxZGQ2NWE2M2ExM2NmYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTFkZGNkNDZiNjhmMzFlYjM4MzZlOGJmZjUyN2FhN2I0ZTJhOGI0MjdiZTFiNjRiOWQxZGQ2NWE2M2ExM2NmYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODgxNTM0ZTI2MTAwNjkzNWU3ODUwYzk3MGQzZGM4YWQxYzUwODc5MzIwODNhNmJkMmU2ZGU1NWI3MjU1ZDg2MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDA1NWJmODRkY2U5NDUzY2QzMTc1Y2Q1YzgzMWM2ZmVlZTQyZDE1ODQwM2FkNmFjYjI4YWE0ZjE4NmFlYWIyMCJ9"
         },
         {
-          "resource": "repo://tests/integration/BUILD.bazel#L282-L283",
+          "resource": "repo://tests/integration/BUILD.bazel#L302-L303",
           "version": "repo-lines-v1:sha256:887a0cf03876e04a7451802ad6effebbeb8db8d53f2f0108c294ec940a2a5cab:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2MwYzU4NjliNWNiNjUzNTE0ZGM5YWFjNjlhMzE1M2IwM2I3NDIyZTY3OTBmMjdlMTkxNTQwOTNhOTQzMjdmNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzUwMGQ0OWM2M2VlMzBhZGQwMWZkNTkyNzgyNjMyZTQ2ZGU2YzRhZGRmNzRjMjZlOGE5ZDg5ZTY1MTY0NWQwZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWFhYTZjYTRkYWRiYjQ2MTNkMGFmOGEzZjMwMGIyYjZlY2E2M2RiMjFmYjVhYmYwYmU5ODg0YTFjNmNlYmE0MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTlmZWM1ZjkwOTk0M2Y3N2MxZmVkMmNlZDg4NmFkZmViNDMwNWFjNTRkYzJhOTA3NTgwMDllMTE5NDVjYWI2MCJ9"
         }
       ]
@@ -331,10 +331,20 @@
           "version": "repo-lines-v1:sha256:383b48781373c7216a94a58689a51b4e1a37e7f255b16e3bf65a74af68f4a652:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiM2Y4YjQyY2FiNmMzYzQ0ZDcyNzE3MTE2ZjkzZGJlYzk3ZjBjZDkwMzQ0NTcwNDE0Nzg5MzAxMzExZjc4NTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdhMzZjOTM3YmQ5NDkwZDA2OTM4YjFkNzg0NjRmMzY3MTUzNmRjYmVhZjI5MjgzYWYyMWNjY2VkMTBmMmZlOTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY5ZGUyYzYxNzFmMmFlM2UzZGMwOTdlYTc5YzkzM2NlZTQyOTE3OWRlODU5NThkYTRmNWVhZTJlOTUzMGU4NDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNjMmIyMDM3YWEwZTBiMDU0ZmMwNTM3N2RiYTQ4NWM2MTc3OTAzYzhkNTU1N2I0NjE0ZGVkNTE3NzQzYzg1NmQifQ"
         }
       ]
+    },
+    {
+      "id": "claim_e7d14cf014164f1896689084c8396983",
+      "statement": "The build-and-test job keeps Bazel's downloaded archives and Bazelisk's Bazel in the Actions cache, under a key that hashes the pin files, with no fallback to an older entry.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/ci.yml#L26-L43",
+          "version": "repo-lines-v1:sha256:26b0c1ebc359ef2099417135d10ead329424193c9699af5a9e8d25b6c56081e3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFmOGUyYzQ1ODkwNThhYzVkODI1MzM5OGVlNGVhOTIzZTRlZDJjMzRjMTM3ODAzZGM0Y2Q0NGI4OTdhM2JlZjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNkNWFhNGNmZTVkMGNkNDU3NTMzNTczNWE2ZTc5NGU0MDAyNmJiZTliZDRiMDdjNmI3N2M2NjU1NDU5OWRjM2UiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRkMmJjZTlkMjAyMjYwZGI0NGRiMDJlNmEyMDQwNWY4YTkwMTdiYzYyYWNiODY4MDNhNTc2ZjAxMDdkNDNmMTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNlZDRhNDllZDM2OTRkNTBkMDBmNDAwNmFhOTA3NDM4MzZlZDk1NTAwMTJlYjlmYTAxMThkYmU0OTI5NmRlOTcifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-24T15:55:46.294Z"
+    "at": "2026-12-25T04:07:44.690Z"
   }
 }

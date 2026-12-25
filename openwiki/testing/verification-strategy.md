@@ -94,6 +94,8 @@ sources:
     resource: repo://tests/integration/install_tarballs_test.sh
   - id: openwiki-source-24cd100d0b69e38c82893ab4
     resource: repo://tests/integration/install_targets_test.sh
+  - id: openwiki-source-49a391a9f27e7d5865bc3a73
+    resource: repo://tests/integration/nested_downloads_test.sh
   - id: openwiki-source-2786bbb2f5598011b27e9081
     resource: repo://tests/launcher/BUILD.bazel
   - id: openwiki-source-8de250de58da6ab4a8a00c9f
@@ -122,10 +124,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-24T17:11:03.290Z" }
+generated: { by: "claude-code", at: "2026-12-25T04:07:44.690Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-24T17:11:03.290Z
+    at: 2026-12-25T04:07:44.690Z
 ---
 
 # Verification strategy
@@ -344,9 +346,9 @@ from inside a module that has already fetched. The tests in
 `tests/integration/` each run a Bazel of their own, inside the test, on a
 fresh copy of a consumer, the child workspace `install_consumer/`. That
 Bazel is the 9.2.0 binary `MODULE.bazel` pins by digest, not one found on the
-host (see Version pinning). Eight tests — `install_builds`, `install_checksums`,
+host (see Version pinning). Nine tests — `install_builds`, `install_checksums`,
 `install_discovery`, `install_projection`, `install_reproducible`, `install_standins`,
-`production_archive` and
+`nested_downloads`, `production_archive` and
 `run_inputs` — run again under Bazel 8.3.0,
 because what they show rests on Bazel behavior that differs between versions,
 is experimental, or, for `install_builds`, is not documented, and because nothing
@@ -358,7 +360,7 @@ pattern without that module as a dependency:
 - the root's `local_repository_files` gathers each ruleset package's
   `all_files`, so the child's `local_path_override(path = "../../..")` finds
   the ruleset in the copy;
-- the tests are `exclusive`, `manual` and `requires-network`, and the
+- the tests are `exclusive` and `manual`, and the
   `integration_tests` suite that lists them is `manual` too, so neither the
   root's `//...` nor the release workflow runs them. CI runs the suite;
 - nine of them — `declarations_test`, `hoisted_test`, `install_checksums_test`, `install_projection_test`, `install_targets_test`,
@@ -369,7 +371,16 @@ pattern without that module as a dependency:
   `darwin-sandbox`, the nested Bazel registered no `darwin-sandbox` strategy at
   all (CI run 44596357423). `install_checksums_bazel_8_test`, `install_projection_bazel_8_test`,
   `production_archive_bazel_8_test` and `run_inputs_bazel_8_test`, the same tests under Bazel 8.3.0, are `no-sandbox`
-  too. The others keep the outer sandbox.
+  too. The others keep the outer sandbox. None is `block-network`: under it, the
+  macOS 26 runner refused the nested Bazel's downloads from `127.0.0.1`.
+
+What a nested Bazel needs from other hosts — modules, Node.js, toolchains — is
+downloaded once, by the Bazel that runs the tests, from a generated list of URLs
+and digests (see Version pinning). `consumer.sh` gives it to each nested Bazel as
+a `file:` registry and `--distdir` directories, and rewrites every URL that is
+not on `127.0.0.1` to a closed port there. So a download the list lacks fails at
+once, naming its URL. That holds Bazel's downloader alone, not another program a
+test runs. Each test still starts with an empty repository cache.
 
 Each test copies the runfiles tree's `_main` into a `mktemp` directory under
 `$TMPDIR` and works there, never in the runfiles, whose links lead into the
@@ -410,6 +421,7 @@ they wrote, so when a chain of them stops, the failing step's log is printed.
 | `install_pin_file_test` | a malformed and a missing pin file repaired through `:pin`; the lockfile's checksum being the digest of Yarn's cache archive, not of the tarball the pin records; the pin target run from a copy of its runfiles; a temporary directory inside the checkout, or below another configuration file, refused |
 | `install_host_test` | a poisoned `node`, `yarn` and `corepack` first on the `PATH` repository rules see; the host home, its Yarn global folder included, unchanged in content and metadata; a plugin outside the project refused and not loaded, and a project proxy seeing nothing |
 | `install_downloader_test` | a cold fetch from the repository cache with the registry blocked; credentials from a credential helper and from `.netrc` |
+| `nested_downloads_test` | modules and Node.js from what the test was given; a file on `127.0.0.1` downloaded; a file and a module the list lacks refused at once, by name |
 | `install_discovery_test` | the workspaces found; which edits fetch again and which do not, across the forms of `workspaces` patterns; symbolic links and patterns outside the project refused |
 | `install_projection_test` | what an edit of a `package.json` runs again: a script its own run alone, a field that decides the install the install and every archive; `manifest_fields`, and a `package.json` in `plugin_inputs`; a plugin reading a field in the install, the pin target and the archives, by default and with `project_manifests` |
 | `install_workspaces_test` | a workspace's target: what it holds, workspaces that depend on each other, an edit copying only that workspace again; refused sources |

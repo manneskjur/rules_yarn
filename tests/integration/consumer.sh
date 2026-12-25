@@ -79,6 +79,28 @@ architectures() {
   grep -qF "supported_architectures = $1," "$ws/MODULE.bazel" || die "setting supported_architectures to $1 failed"
 }
 
+# Lets the consumer's Bazel download what @integration_downloads holds and what
+# the test serves on 127.0.0.1, and nothing else: any other URL is rewritten to a
+# closed port there, so that a download nobody pinned fails at once and names its
+# URL (Bazel would otherwise try a refused connection for over a minute). The one
+# exception is update_downloads.js, which gives the port of its own server to
+# learn what to pin. A test with a --downloader_config of its own adds the rule in
+# $work/downloader_rule to it.
+restrict_downloads() {
+  local list dir port=${RULES_YARN_RECORD_PORT:-9}
+  printf 'rewrite (?!127\\.0\\.0\\.1[:/])([^/]+)/(.*) http://127.0.0.1:%s/$1/$2\n' "$port" >"$work/downloader_rule"
+  printf '\ncommon --downloader_config=%s\n' "$work/downloader_rule" >>"$ws/.bazelrc" || die "configuring the downloader failed"
+  [ "$port" = 9 ] || return 0
+  list=$(rlocation integration_downloads/downloads.json)
+  [ -f "$list" ] || die "cannot find the downloads"
+  dir=${list%/downloads.json}
+  {
+    printf 'common --http_connector_attempts=1\n'
+    printf 'common --registry=file://%s/registry\n' "$dir"
+    for dir in "$dir"/distdir/*; do printf 'common --distdir=%s\n' "$dir"; done
+  } >>"$ws/.bazelrc" || die "giving the consumer the downloads failed"
+}
+
 consumer_setup() {
   bazel=$(rlocation "$1")
   [ -x "$bazel" ] || die "cannot find the Bazel binary $1"
@@ -99,6 +121,8 @@ consumer_setup() {
   fixtures="$work/src/tests/integration/fixtures"
   check_ancestors "$ws"
   plant_host "$work/home" "$work" "$work/obase"
+
+  restrict_downloads
 
   # Each command the setup depends on keeps its output in a log, which is printed
   # when the command fails, so a failure here says what Bazel said. Neither

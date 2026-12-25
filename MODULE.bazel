@@ -236,6 +236,16 @@ http_file(
     urls = ["https://github.com/bazelbuild/bazel/releases/download/8.3.0/bazel-8.3.0-linux-x86_64"],
 )
 
+# What the tests' Bazels download, for each platform CI runs them on.
+integration_downloads = use_repo_rule("//tests/integration:downloads.bzl", "integration_downloads")
+
+integration_downloads(
+    name = "integration_downloads",
+    dev_dependency = True,
+    linux_x86_64 = "//tests/integration:downloads_linux_x86_64.json",
+    macos_arm64 = "//tests/integration:downloads_macos_arm64.json",
+)
+
 node = use_extension("@rules_nodejs//nodejs:extensions.bzl", "node", dev_dependency = True)
 node.toolchain(node_version = "24.21.0")
 

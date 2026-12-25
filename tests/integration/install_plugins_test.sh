@@ -110,6 +110,8 @@ mkdir -p "$work/registry/hosts/raw.githubusercontent.com" \
   && ln -s "$work/registry/hosts/raw.githubusercontent.com" "$work/registry/static/raw.githubusercontent.com" || die "serving the hosts over plain HTTP failed"
 printf 'rewrite (versions\\.backstage\\.io|raw\\.githubusercontent\\.com)/(.*) http://127.0.0.1:%s/static/$1/$2\n' "$port" >"$work/downloader.cfg"
 printf 'rewrite (versions\\.backstage\\.io|raw\\.githubusercontent\\.com)/(.*) 127.0.0.1:9/$2\n' >"$work/offline.cfg"
+# Every other host stays as consumer.sh has it.
+sed 's/(?!/(?!versions\\.backstage\\.io|raw\\.githubusercontent\\.com|/' "$work/downloader_rule" | tee -a "$work/downloader.cfg" >>"$work/offline.cfg" || die "configuring the downloader failed"
 printf 'common --distdir=%s\ncommon --downloader_config=%s\n' "$distdir" "$work/downloader.cfg" >>"$ws/.bazelrc" || die "configuring the downloader failed"
 dist_build() { last_log="$work/build.log"; b build @npm//:node_modules >"$last_log" 2>&1; }
 offline_build() { last_log="$work/build.log"; b build @npm//:node_modules --downloader_config="$work/offline.cfg" >"$last_log" 2>&1; }

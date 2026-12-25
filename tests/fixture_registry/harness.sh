@@ -135,9 +135,10 @@ start_registry() {
 }
 
 # The project's .yarnrc.yml, pointing at the registry on $port, with any extra
-# settings given; and its package.json, with the dependencies given.
+# settings given, and without the telemetry a Yarn run on its own would send; and
+# its package.json, with the dependencies given.
 yarnrc() {
-  printf 'npmRegistryServer: "http://127.0.0.1:%s"\nunsafeHttpWhitelist: ["127.0.0.1"]\n%s' "$port" "${1:-}" >"$ws/.yarnrc.yml"
+  printf 'npmRegistryServer: "http://127.0.0.1:%s"\nunsafeHttpWhitelist: ["127.0.0.1"]\nenableTelemetry: false\n%s' "$port" "${1:-}" >"$ws/.yarnrc.yml"
 }
 project() {
   printf '{\n  "name": "scenario",\n  "packageManager": "yarn@4.18.0",\n  "dependencies": {%s}\n}\n' "$1" >"$ws/package.json"
