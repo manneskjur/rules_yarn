@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:1c108f2ea3b2268f8a15a504d32df74b49d5e523ffd07df496755fdfd7e89975",
+  "pageVersion": "sha256:266f2861ea187f394d96bdf06c3bccc5bf3bcbd3b9cd501c57bb16ea348171d1",
   "claims": [
     {
       "id": "claim_f94f369481c3466db1302dc475650602",
@@ -205,8 +205,8 @@
           "version": "repo-lines-v1:sha256:159b21422ef98a2f8239aac2169b4aaf384ad8b4a2d72825a5c30c89a297ed15:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjc0NDk3M2RiYWY4NTU3NTdhMzQ3MzdmODI0Mjc3NGRhNWE5ZDQ5MGE0ZDJlODFhYWNkMDkwYmY5NGZmNDVkNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTg2ZTA3MGI0NDhmYjQ5NDM2NDBiYTczZTNlYzgzMTY1MzYzMjdmYWIxZWY2YjIxMjk3NzhiZjIxZTI3NjNlMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjgxZGUxODM3YWRhNmM4NjYyOGU4Y2I5MzYyNGQ5NTNjN2ZjYTYyNWU5MGEwMTIwNTBhYjM0MzAyZDQzOTk4YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODgxNTM0ZTI2MTAwNjkzNWU3ODUwYzk3MGQzZGM4YWQxYzUwODc5MzIwODNhNmJkMmU2ZGU1NWI3MjU1ZDg2MiJ9"
         },
         {
-          "resource": "repo://tests/fixture_registry/harness.sh#L142-L144",
-          "version": "repo-lines-v1:sha256:efa394bc5524f2160393bb5d4c8dd55d7a0daad637a493440c0a21126bacabfd:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWYzYjUxZTBhYjA3NTQ2M2FmODU3YzNhOWU2OTRhMDllMDY5MTNkZGI5ZTI3YWY1MGViOTcyMzNiNGEwOGI0MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzY2MjRmOWRkZmQ1NjllMDI0MmFmZGI1ZjQxNzUyOGQ1ZDMyNjcwOGRkNGVlYTIxYTBjNWFmYmY2ZTZlZWQ5YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzAxZjVlNTRiNzdjOTk4YWY0YjNjOWYzZTI2YjkxYzBlYTI2ZmNiMDlmODg1ZDU3NTg4OWNlNWI0NmU0MDBhMyJ9"
+          "resource": "repo://tests/fixture_registry/harness.sh#L143-L145",
+          "version": "repo-lines-v1:sha256:efa394bc5524f2160393bb5d4c8dd55d7a0daad637a493440c0a21126bacabfd:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWYzYjUxZTBhYjA3NTQ2M2FmODU3YzNhOWU2OTRhMDllMDY5MTNkZGI5ZTI3YWY1MGViOTcyMzNiNGEwOGI0MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTk2MWU3OTM0NDdiMzFmYmMzYjQ1ZjBkOWJhOTg3MDg2ZDE0ODFmNzgwNGI2ZDY0NDFlYTQ4M2I0MDRlMjY3YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzAxZjVlNTRiNzdjOTk4YWY0YjNjOWYzZTI2YjkxYzBlYTI2ZmNiMDlmODg1ZDU3NTg4OWNlNWI0NmU0MDBhMyJ9"
         },
         {
           "resource": "repo://tests/integration/install_consumer/MODULE.bazel#L1-L58",
@@ -264,17 +264,17 @@
     },
     {
       "id": "claim_43d0d0a1e8a64e6f8f3bc7183f777e91",
-      "statement": "update_downloads writes a list whole by running the tests against a server on 127.0.0.1 that downloads each file and notes its digest; it leaves out the registry's metadata.json files, and writes nothing if a test failed or a file did not download.",
+      "statement": "update_downloads writes a list whole by running the tests against a server on 127.0.0.1 that downloads each file over https and notes its digest; it leaves out the registry's metadata.json files, and writes nothing if a test failed, a file did not download or a URL's scheme could not be told.",
       "evidence": [
         {
-          "resource": "repo://tests/integration/update_downloads.js#L2-L88",
-          "version": "repo-lines-v1:sha256:ac0e67bbfaa6e83b6884d910435d268dd57ca268a2a087f8a014ec96e4d17eb2:eyJzZWxlY3RlZExpbmVDb3VudCI6ODcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNiNDU1YjFmOTc5YWY5ODBiYzU0NWIyYTIzNGJhMmRiMTNhZGZhM2M2NjgxYTJjNDZhYzQzNjdlZDkwZjEzYmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjoxLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc3ZjVlZWMzOGM1ZWYwNzVlMTE4OTIyNDRjY2Y5ZTI0OWQ4MjkzN2UwNzQwMTM5OGRmOTgzMTk1Njg3NzVhMTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://tests/integration/update_downloads.js#L2-L97",
+          "version": "repo-lines-v1:sha256:653a4ddc115ea6f499a420f477f012aa7a6cebe9abc6f531a1dc9070be5f9dd9:eyJzZWxlY3RlZExpbmVDb3VudCI6OTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNiNDU1YjFmOTc5YWY5ODBiYzU0NWIyYTIzNGJhMmRiMTNhZGZhM2M2NjgxYTJjNDZhYzQzNjdlZDkwZjEzYmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjoxLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc3ZjVlZWMzOGM1ZWYwNzVlMTE4OTIyNDRjY2Y5ZTI0OWQ4MjkzN2UwNzQwMTM5OGRmOTgzMTk1Njg3NzVhMTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-25T00:08:28.185Z"
+    "at": "2026-12-25T01:48:11.543Z"
   }
 }

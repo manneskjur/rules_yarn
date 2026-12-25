@@ -50,10 +50,10 @@ sources:
     resource: repo://yarn/private/run/plugin.cjs
   - id: openwiki-source-847ceba95f7fcfa239c5f25b
     resource: repo://yarn/private/versions.bzl
-generated: { by: "claude-code", at: "2026-12-25T00:08:28.185Z" }
+generated: { by: "claude-code", at: "2026-12-25T01:48:11.543Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-25T00:08:28.185Z
+    at: 2026-12-25T01:48:11.543Z
 ---
 
 # Version pinning and lockfiles
@@ -190,7 +190,8 @@ It runs the tests with every download passing through a server on `127.0.0.1`,
 which notes each URL and digest, and writes the list whole. An archive is also held
 to the digest its own rule pins; a registry's file is trusted as the registry gave
 it then, as in a lockfile. The registry's `metadata.json` files are left out,
-because the registry rewrites them; Bazel reads them only to find yanked versions.
+because the registry rewrites them; Bazel reads them only to find yanked versions,
+which these tests therefore do not check for.
 
 ## Development-only pins
 
