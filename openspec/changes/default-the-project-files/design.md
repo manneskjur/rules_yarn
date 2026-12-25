@@ -22,6 +22,10 @@ Yarn reads a `.yarnrc.yml` in each directory above the project (`Configuration.f
 
 Each place searched is watched, so that a file which appears there later is refused by the next build.
 
+### `lockfileFilename` is refused when it disagrees
+
+Yarn 2 and 3 took the lockfile's name from this setting. Yarn 4.18.0 has none and refuses the file ("Unrecognized or legacy configuration settings found", seen by running it), but an install never gives Yarn the file, so it would have used a leftover `yarn.lock`. Defaulting `lockfile` to the setting would need the file parsed in the module extension, which reads no YAML, to support a file Yarn itself refuses.
+
 ### One Yarn
 
 An archive's cache files are made by the converter of the install's Yarn, from a graph that Yarn resolved. Another Yarn had no use but to fail, so the attribute goes.
@@ -48,5 +52,6 @@ An archive's cache files are made by the converter of the install's Yarn, from a
 
 ## Risks / Trade-offs
 
+- **Naming `yarnrc` makes it the only settings file read.** Others that a developer's own Yarn merges in are ignored. Where one shapes the resolution, the install fails with `YN0028`.
 - **A file a plugin reads and `plugin_inputs` leaves out cannot be found.** Yarn publishes no list of what a plugin reads. A plugin that needs the file fails; one that goes on without it does so unnoticed. The README says so.
 - **A package that needs `build` and is not named there installs without its native module.** The fetch cannot tell it from the many whose build scripts a project does not need. `require` of it fails. The README says so.

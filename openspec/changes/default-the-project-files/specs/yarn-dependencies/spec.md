@@ -24,6 +24,10 @@ An install SHALL take the `yarn.lock`, the pin file `yarn_pins.json` and the `.y
 - **WHEN** `yarnrc` is not given, and a directory above the project, up to the root of its Bazel repository, has a `.yarnrc.yml`
 - **THEN** the install and the pin target each fail, naming that file and the project's own, whether or not the project has one, and succeed once `yarnrc` names the file to use
 
+#### Scenario: Settings that name another lockfile
+- **WHEN** the `.yarnrc.yml` the install takes sets `lockfileFilename` to another file than the install's lockfile, and a `yarn.lock` is there
+- **THEN** the install and the pin target each fail, naming both files
+
 #### Scenario: A named settings file that is missing
 - **WHEN** `yarnrc` names a file that does not exist
 - **THEN** the install and the pin target each fail, naming the file and `yarnrc`

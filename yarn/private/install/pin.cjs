@@ -95,6 +95,7 @@ const path = require("node:path");
 const {OUTPUT_VERSION, credentialsIn, redacted, redactMessage} = require("./plugin.cjs");
 const driver = require("./driver.js");
 const {projected} = require("./project.js");
+const {lockfileRefusal} = require("./yarnrc.js");
 
 function fail(message) {
   console.error(`pin: ${message}`);
@@ -336,7 +337,16 @@ async function main(files) {
   // What the install refuses of the project as it stages it, which the pin
   // repository read with the install's own code (stage.bzl).
   if (!Array.isArray(config.refusals) || !Array.isArray(config.stage)) fail("the pin configuration gives `refusals` and `stage` as no lists");
-  if (config.refusals.length > 0) fail(`yarn.install(name = "${config.installName}") cannot install the project:\n  - ${config.refusals.join("\n  - ")}`);
+  const refusals = [...config.refusals];
+  if (refusals.length === 0 && config.yarnrc !== null) {
+    try {
+      const refusal = lockfileRefusal(fs.readFileSync(path.join(workspace, config.yarnrc), "utf8"), require(files.jsYaml), config);
+      if (refusal !== null) refusals.push(refusal);
+    } catch (e) {
+      refusals.push(e.message);
+    }
+  }
+  if (refusals.length > 0) fail(`yarn.install(name = "${config.installName}") cannot install the project:\n  - ${refusals.join("\n  - ")}`);
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "rules_yarn-pin-run-"));
   let pinned;
   let hashed;

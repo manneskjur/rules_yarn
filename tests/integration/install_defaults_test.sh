@@ -97,6 +97,15 @@ status=$?
 record "$status" "A directory where the settings file is looked for: the install and the pin target refuse alike"
 rmdir "$ws/.yarnrc.yml"
 
+yarnrc "${extension}lockfileFilename: berry.lock
+"
+cp "$ws/yarn.lock" "$ws/berry.lock"
+! build && refused_alike ".yarnrc.yml sets lockfileFilename to berry.lock, but the install's \`lockfile\` is yarn.lock"
+status=$?
+[ "$status" -eq 0 ] || sed 's/^/    /' "$last_log"
+record "$status" "lockfileFilename names another lockfile, with a yarn.lock left beside it: the install and the pin target refuse alike, naming both"
+rm "$ws/berry.lock"
+
 mkdir -p "$ws/.yarn/plugins" && printf 'module.exports = {name: "demo", factory: () => ({})};\n' >"$ws/.yarn/plugins/demo.cjs" || die "writing the plugin failed"
 yarnrc "${extension}plugins:
   - path: .yarn/plugins/demo.cjs

@@ -165,6 +165,15 @@ so do the runfiles and output paths built from them.
   Bazel repository, the fetch fails, naming both; see
   [Installing a project's dependencies](#installing-a-projects-dependencies).
 
+### Upgrading from an unreleased commit
+
+For a project pinned to a commit of this fork, whose rules 0.2.0 does not have:
+
+- `yarn_production_archive` no longer has `yarn`: delete `yarn = …` from each
+  archive. The Yarn that made the install makes it.
+- `yarn_declarations` with neither `srcs` nor `test_srcs` is refused, so a glob
+  that matches nothing now fails.
+
 ### Differences from upstream
 
 This is [manneskjur/rules_yarn](https://github.com/manneskjur/rules_yarn), a
@@ -240,7 +249,9 @@ one file. So one between the project and the root of its Bazel repository, the
 directory of `MODULE.bazel`, fails the fetch, naming it, until you put what the project needs into one file and name
 that in `yarnrc`. Those above that root are never read,
 since most are the host's: a project that takes settings from one has to name a
-copy inside the repository.
+copy inside the repository. A file named in `yarnrc` is the only one read, so
+others that your own Yarn merges in are ignored. A `lockfileFilename` that names
+another lockfile than the install's is refused.
 
 The pin file need not exist yet; the pin target, in a repository of its own
 named after the install, writes it:

@@ -76,6 +76,7 @@ def _yarn_pin_repository_impl(repository_ctx):
         "lockfile": workspace_path(attr.lockfile),
         "manifestFields": attr.manifest_fields,
         "pins": workspace_path(attr.pins),
+        "packageJson": workspace_path(root),
         "project": root.package,
         "refusals": refusals + staged.refusals + settings_refusals + staged.input_refusals,
         "stage": [[file.workspace, file.project, file.manifest] for file in staged.files],

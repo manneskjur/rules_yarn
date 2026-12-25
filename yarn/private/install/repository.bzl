@@ -1,7 +1,7 @@
 """Repository rule that installs a Yarn project's locked dependencies."""
 
 load(":pin_repository.bzl", "pin_label")
-load(":stage.bzl", "project_settings", "project_stage", "refusal", "run", host_node = "node")
+load(":stage.bzl", "project_settings", "project_stage", "refusal", "run", "workspace_path", host_node = "node")
 
 visibility(["//yarn/..."])
 
@@ -271,6 +271,8 @@ def _yarn_install_repository_impl(repository_ctx):
         "host": attr.host,
         "installName": attr.install_name,
         "jsYaml": str(js_yaml),
+        "lockfile": workspace_path(attr.lockfile),
+        "packageJson": workspace_path(root),
         "out": str(repository_ctx.path(".")),
         # Every absolute path given here, and the workspace's, which an error
         # message may name, with what the message says instead: a kept
