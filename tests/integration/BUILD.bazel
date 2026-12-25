@@ -125,14 +125,59 @@ sh_binary(
     deps = ["@rules_shell//shell/runfiles"],
 )
 
+# What each test needs: CPU cores, and memory in MB. Bazel schedules the tests by
+# it, and consumer.sh holds the test's own Bazel to it. To measure a new test:
+#   1. Give it an entry of all the host's cores and memory, and run it with
+#      --nocache_test_results on an otherwise idle host.
+#   2. Every half second, read with `ps` the resident memory and processor time of
+#      each of its processes: the test, its Bazel's client and server (which
+#      leaves the test's process tree; its --output_user_root names it) and all
+#      their children.
+#   3. CPU is the processor time of all of them, those that have exited included,
+#      over the elapsed time, to the nearest whole core, and at least 1. Memory is
+#      the largest sum in one reading, up to the next 500 MB, and 500 MB more if
+#      that is within 5% of it. A test that also runs under Bazel 8.3.0 has the
+#      larger of its two figures.
+# These are from macOS arm64 with 16 cores and 128 GB, with four tests at a time
+# for the CPU, and for the memory that run or one of eleven at a time. A Java heap
+# may grow further there than on a smaller host. Bazel starts a test once 60% of
+# the cores it asks for are free (ResourceManager.java, MIN_NECESSARY_RATIO), but
+# only when all of its memory is, or when no other test holds any.
+NEEDS = {
+    "declarations": (1, 2500),
+    "hoisted": (1, 2000),
+    "install_builds": (2, 4000),
+    "install_checksums": (1, 2000),
+    "install_discovery": (1, 1500),
+    "install_downloader": (1, 1500),
+    "install_fetching": (1, 2000),
+    "install_host": (1, 2000),
+    "install_pin_file": (1, 2000),
+    "install_plugins": (1, 2000),
+    "install_projection": (1, 2000),
+    "install_refusals": (1, 2000),
+    "install_reproducible": (2, 2000),
+    "install_standins": (1, 1500),
+    "install_tarballs": (1, 2000),
+    "install_targets": (2, 1500),
+    "install_workspaces": (2, 1500),
+    "nested_downloads": (2, 1500),
+    "production": (1, 2000),
+    "production_archive": (2, 3000),
+    "production_refusals": (1, 2000),
+    "run_inputs": (1, 2500),
+    "run_scripts": (1, 2500),
+}
+
 # Each test runs a Bazel inside the test, on its own fresh copy of
 # install_consumer/, a consumer of this ruleset. Each holds the cases of one
 # concern, so that no case depends on another test's.
 #
 # Nested-Bazel tests, as rules_bazel_integration_test lays them out, without
 # that module as a dependency (see .bazelrc and //:local_repository_files):
-#   exclusive  a nested Bazel is heavy, so each runs alone;
-#   manual     `//...` leaves them out; integration_tests runs them;
+#   manual       `//...` leaves them out; integration_tests runs them;
+#   resources:*  what each needs (NEEDS), so that Bazel runs as many at once as
+#                the host's --local_resources have room for.
 # None is block-network: under it a macOS 26 runner refused the nested Bazel's
 # downloads from 127.0.0.1
 # (https://github.com/manneskjur/rules_yarn/actions/runs/51708635458). consumer.sh
@@ -160,9 +205,14 @@ sh_binary(
             ["install_consumer/**"],
             exclude = ["install_consumer/bazel-*/**"],
         ),
+        env = {
+            "NEEDS_CPU": str(NEEDS[name.removesuffix("_test")][0]),
+            "NEEDS_MEMORY": str(NEEDS[name.removesuffix("_test")][1]),
+        },
         tags = [
-            "exclusive",
             "manual",
+            "resources:cpu:%d" % NEEDS[name.removesuffix("_test")][0],
+            "resources:memory:%d" % NEEDS[name.removesuffix("_test")][1],
         ] + (["no-sandbox"] if name in [
             "hoisted_test",
             "install_checksums_test",
@@ -237,9 +287,14 @@ sh_binary(
             ["install_consumer/**"],
             exclude = ["install_consumer/bazel-*/**"],
         ),
+        env = {
+            "NEEDS_CPU": str(NEEDS[name][0]),
+            "NEEDS_MEMORY": str(NEEDS[name][1]),
+        },
         tags = [
-            "exclusive",
             "manual",
+            "resources:cpu:%d" % NEEDS[name][0],
+            "resources:memory:%d" % NEEDS[name][1],
         ] + (["no-sandbox"] if name in [
             "install_checksums",
             "install_projection",
@@ -284,10 +339,15 @@ sh_test(
         ["install_consumer/**"],
         exclude = ["install_consumer/bazel-*/**"],
     ),
+    env = {
+        "NEEDS_CPU": str(NEEDS["declarations"][0]),
+        "NEEDS_MEMORY": str(NEEDS["declarations"][1]),
+    },
     tags = [
-        "exclusive",
         "manual",
         "no-sandbox",
+        "resources:cpu:%d" % NEEDS["declarations"][0],
+        "resources:memory:%d" % NEEDS["declarations"][1],
     ],
     deps = [
         ":consumer",
