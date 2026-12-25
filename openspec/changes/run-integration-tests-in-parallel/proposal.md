@@ -5,6 +5,7 @@ The tests in `tests/integration/` each run a Bazel of their own and are tagged `
 ## What Changes
 
 - **Each test says what it needs**, as `resources:cpu` and `resources:memory` tags with measured amounts, in place of `exclusive`. Bazel then runs as many at once as the host has room for.
+- **Each test's own Bazel is held to the same amounts.**
 
 ## Capabilities
 
@@ -14,4 +15,4 @@ None. Nothing here changes what the ruleset does or how a consumer uses it, so `
 
 ## Impact
 
-`tests/integration/BUILD.bazel`. Also a comment in `tests/integration/install_consumer/MODULE.bazel`, which says that the README shows the same Node.js digests.
+`tests/integration/BUILD.bazel` and `consumer.sh`. Also a comment in `tests/integration/install_consumer/MODULE.bazel`, which says that the README shows the same Node.js digests.

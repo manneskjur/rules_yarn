@@ -101,6 +101,14 @@ restrict_downloads() {
   } >>"$ws/.bazelrc" || die "giving the consumer the downloads failed"
 }
 
+# Holds the consumer's Bazel to the CPU and memory its test asked the outer Bazel
+# for (NEEDS in BUILD.bazel). Otherwise it would run as many actions at once as
+# the whole host has room for, beside other tests that do the same.
+restrict_resources() {
+  [ -n "${NEEDS_CPU:-}" ] && [ -n "${NEEDS_MEMORY:-}" ] || die "NEEDS_CPU and NEEDS_MEMORY are not set"
+  printf '\ncommon --local_resources=cpu=%s\ncommon --local_resources=memory=%s\n' "$NEEDS_CPU" "$NEEDS_MEMORY" >>"$ws/.bazelrc" || die "limiting the consumer's resources failed"
+}
+
 consumer_setup() {
   bazel=$(rlocation "$1")
   [ -x "$bazel" ] || die "cannot find the Bazel binary $1"
@@ -123,6 +131,7 @@ consumer_setup() {
   plant_host "$work/home" "$work" "$work/obase"
 
   restrict_downloads
+  restrict_resources
 
   # Each command the setup depends on keeps its output in a log, which is printed
   # when the command fails, so a failure here says what Bazel said. Neither
