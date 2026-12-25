@@ -90,12 +90,6 @@ restrict_downloads() {
   local list dir port=${RULES_YARN_RECORD_PORT:-9}
   printf 'rewrite (?!127\\.0\\.0\\.1[:/])([^/]+)/(.*) http://127.0.0.1:%s/$1/$2\n' "$port" >"$work/downloader_rule"
   printf '\ncommon --downloader_config=%s\n' "$work/downloader_rule" >>"$ws/.bazelrc" || die "configuring the downloader failed"
-  # Observed, the cause not proven: under block-network, macOS 26's
-  # darwin-sandbox refused the nested Bazel's connections to 127.0.0.1
-  # (https://github.com/manneskjur/rules_yarn/actions/runs/51708635458). Java
-  # makes them from an IPv6 socket, to the IPv6-mapped address. Node.js connected
-  # on the same runner, and macOS 27 allows both.
-  printf 'startup --host_jvm_args=-Djava.net.preferIPv4Stack=true\n' >>"$ws/.bazelrc" || die "configuring the consumer's Bazel failed"
   [ "$port" = 9 ] || return 0
   list=$(rlocation integration_downloads/downloads.json)
   [ -f "$list" ] || die "cannot find the downloads"

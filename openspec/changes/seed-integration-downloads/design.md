@@ -32,9 +32,14 @@ There are lists for macOS arm64 and Linux x86_64, which CI runs. A list for anot
 
 `block *` in the downloader's configuration refuses a URL before Bazel looks in the `--distdir`.
 
-The closed port holds Bazel's downloader, not a program that a repository rule runs. Yarn is one: it sends telemetry by itself, so the projects of the tests turn that off. The tests that run in a sandbox are `block-network` as well. Only the closed port is proven by a test, `nested_downloads_test`; no test fails if the tag is lost.
+The closed port is all that guards the nested Bazels, and `nested_downloads_test` proves it. It holds Bazel's downloader, not a program that a repository rule or a test runs. Yarn is one: it sends telemetry by itself, so the projects of the tests turn that off.
 
-On GitHub's macOS 26 runner the tag's sandbox refused the nested Bazel's connections to `127.0.0.1` with "Operation not permitted" ([run 51708635458](https://github.com/manneskjur/rules_yarn/actions/runs/51708635458)), while Node.js connected; macOS 27 allows both. Java makes such a connection from an IPv6 socket, to `::ffff:127.0.0.1`. That this is the cause is not proven. `consumer.sh` starts the nested Bazels with `-Djava.net.preferIPv4Stack=true`.
+The tests that run in a sandbox were `block-network` as well, which passed on Linux and on macOS 27 and failed on GitHub's macOS 26 runner, in two ways:
+
+- The sandbox refused the nested Bazel's connections to `127.0.0.1` with "Operation not permitted", while Node.js connected ([run 51708635458](https://github.com/manneskjur/rules_yarn/actions/runs/51708635458)).
+- With Java held to IPv4 (`-Djava.net.preferIPv4Stack=true`), no nested Bazel's server started ([run 51715617518](https://github.com/manneskjur/rules_yarn/actions/runs/51715617518)).
+
+The likely cause, not proven: Bazel's server needs the IPv6 loopback address in such a sandbox, where it "cannot bind to IPv4-localhost" (`GrpcServerImpl.java`, 9.2.0), and Java's downloads were refused there over an IPv6 socket. So neither works for both. The tag is gone from every platform, since `tags` cannot differ by platform and a second set of targets would cost more than this backstop is worth.
 
 ### The lists are recorded
 

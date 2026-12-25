@@ -18,7 +18,8 @@
 
 ## 3. CI and records
 
-- [ ] 3.1 CI keeps the downloads. Verified by a run that finds them.
+- [x] 3.1 CI keeps the downloads. Verified by a run that finds them.
+  - 2026-12-25, run 51715617518, Ubuntu: 857 MB restored under the key the run before saved.
 - [x] 3.2 AGENTS.md, wiki.
 - [x] 3.3 Independent review; findings checked against a failing test.
   - The lists held `metadata.json`, which the registry writes again; an old list with a file gone could not be replaced; the recorder kept a passing HTTP error; CI's key lacked `yarn/private/versions.bzl`. All four fixed. The recorder was checked against a stand-in for the network: it recovers from one 503, and writes no list after a lasting one.

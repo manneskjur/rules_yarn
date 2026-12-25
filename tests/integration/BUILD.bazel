@@ -133,9 +133,10 @@ sh_binary(
 # that module as a dependency (see .bazelrc and //:local_repository_files):
 #   exclusive  a nested Bazel is heavy, so each runs alone;
 #   manual     `//...` leaves them out; integration_tests runs them;
-#   block-network  the nested Bazel downloads only what @integration_downloads
-#              holds and what the test serves on 127.0.0.1. consumer.sh sees to
-#              that by itself, for the tests that are no-sandbox.
+# None is block-network: under it a macOS 26 runner refused the nested Bazel's
+# downloads from 127.0.0.1
+# (https://github.com/manneskjur/rules_yarn/actions/runs/51708635458). consumer.sh
+# alone holds the nested Bazel to what @integration_downloads has and the test serves.
 # hoisted_test, install_checksums_test, install_projection_test,
 # install_targets_test, production_archive_test, production_test,
 # run_inputs_test and run_scripts_test are also no-sandbox: their cases run actions in the nested Bazel's own
@@ -171,7 +172,7 @@ sh_binary(
             "production_test",
             "run_inputs_test",
             "run_scripts_test",
-        ] else ["block-network"]),
+        ] else []),
         deps = [
             ":consumer",
             "@rules_shell//shell/runfiles",
@@ -244,7 +245,7 @@ sh_binary(
             "install_projection",
             "production_archive",
             "run_inputs",
-        ] else ["block-network"]),
+        ] else []),
         deps = [
             ":consumer",
             "@rules_shell//shell/runfiles",
