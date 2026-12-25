@@ -10,5 +10,5 @@
 
 - [x] 2.1 Independent review; findings checked.
   - No test relies on running alone, and the table agrees with the measurements. Fixed: the design missed a second way to turn off the measurement 8.3.0 dies of, and what else `exclusive` did.
-- [ ] 2.2 The four roots; pre-commit; wiki.
+- [x] 2.2 The four roots; pre-commit; wiki.
 - [ ] 2.3 CI: the step's time before and after on both platforms. No gain, or a run out of memory, closes this change.
