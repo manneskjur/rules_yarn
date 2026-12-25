@@ -44,8 +44,8 @@
 
 ## 4. Verify and document
 
-- [ ] 4.1 Acceptance measurement, four cases with case 3's breakdown, on e2e and (after manneskjur/oja#4338) Backstage; record the times in design.md.
-  - 2026-12-10: e2e measured and recorded (design.md, Acceptance measurement). Backstage waits on manneskjur/oja#4338.
+- [ ] 4.1 Acceptance measurement, four cases with case 3's breakdown, on e2e and, once its registry mirror is there, the consumer's project; record the times in design.md.
+  - 2026-12-10: e2e measured and recorded (design.md, Acceptance measurement). The consumer's project waits on its mirror.
   - 2026-12-10, after the implementation review (6.2): e2e re-measured, three interleaved runs per arm with every case profiled; the table, the spread and the attribution replace the single-run figures.
 - [x] 4.2 `install_reproducible_test` under 9.2.0 and 8.3.0.
 - [x] 4.3 README: installs are kept in Bazel's repository contents cache, what decides it (the host, libc on Linux), and that `supported_architectures` keeps its meaning and default.

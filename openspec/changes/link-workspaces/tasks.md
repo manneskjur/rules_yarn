@@ -140,11 +140,11 @@
   workspace's target. The README describes `sources`, the workspace targets,
   `link:` and the limits in the design, and drops "linking workspaces to each
   other" from what is not supported.
-- [x] 3.5 Measure the 46-workspace Backstage project: analysis time of
+- [x] 3.5 Measure a 46-workspace project: analysis time of
   `:node_modules` with and without `sources`, the size of the generated
   `BUILD`, and the files and build time of one workspace's target against
   the whole tree.
-  - 2026-12-09, Oja's Backstage (46 workspaces, 842 source files, the
+  - 2026-12-09, that project (46 workspaces, 842 source files, the
     `link:../app` entry removed as in the earlier probe), Bazel 9.2.0 on an
     M-series Mac, local disk cache only:
     - Analysis after `shutdown`, three runs each: `:node_modules` 3.0–3.3 s
@@ -156,16 +156,16 @@
       first fetch, 312 s), since it is an attribute of the repository rule;
       editing a source does not.
     - From `clean`: `:node_modules` 48 s, 18,755 artifacts, 3,077 store
-      packages; `packages/adr-common/workspace` 21 s, 6,447 artifacts, 1,451
+      packages; a small workspace's target 21 s, 6,447 artifacts, 1,451
       store packages; `packages/app/workspace` 28 s, 13,232 and 2,309;
       `packages/backend/workspace` 28 s, 10,808 and 2,149.
-    - `packages/app/node_modules/@oja/plugin-adr` is the link `../../../adr`,
+    - `packages/app/node_modules/@scope/plugin` is the link `../../../plugin`,
       and from `packages/app/src` Node.js resolves it to the copied
-      `packages/adr` and `react` to its store package.
+      `packages/plugin` and `react` to its store package.
     - The root's part dominates a small workspace's: the root's 11 development
       dependencies (the Backstage CLI among them) reach 1,451 packages, which
       every workspace holds. That is the design (Node.js walks up to the
-      root), and Oja's planned per-package Jest, tsc and ESLint actions inherit it.
+      root), and per-package Jest, tsc and ESLint actions inherit it.
 
 ## 4. Gate
 

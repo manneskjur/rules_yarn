@@ -149,6 +149,44 @@ so do the runfiles and output paths built from them.
 - A package holding two names that differ only by case or Unicode normalisation
   is refused on every platform. Delete one of them with a patch, as described
   under [Installing a project's dependencies](#installing-a-projects-dependencies).
+- `yarn.install` no longer has `workspaces`: delete it. Yarn finds the
+  workspaces itself; see [Workspaces](#workspaces).
+- An install also downloads `@yarnpkg/core` from `registry.npmjs.org`, by a
+  recorded digest. Where that host cannot be reached, point
+  `--downloader_config` at a mirror.
+- A `workspaces` pattern that passes through a symbolic link to a directory is
+  refused, naming the link.
+
+### Differences from upstream
+
+This is [manneskjur/rules_yarn](https://github.com/manneskjur/rules_yarn), a
+fork of [parkrevil/rules_yarn](https://github.com/parkrevil/rules_yarn), whose
+module name it keeps. Upstream's `main` was last compared on 2026-12-25, at
+[`ee52fe7`](https://github.com/parkrevil/rules_yarn/commit/ee52fe7ccafc9c0bd4f95e38f6c5154554f01854),
+which this fork contains. Upstream's releases, the archive above among them, do
+not hold what this section lists. To use the fork, give a `git_override` with
+`remote = "https://github.com/manneskjur/rules_yarn.git"` and a `commit`.
+
+The fork adds:
+
+- workspaces found by Yarn, a target for each, and links between them and to
+  `link:` directories ([Workspaces](#workspaces));
+- the project's own Yarn plugins, off until enabled
+  ([Project plugins](#project-plugins));
+- native modules built by Bazel, on Linux ([Native modules](#native-modules));
+- [offline production archives](#offline-production-archives),
+  [production closures](#production-closures) and a
+  [hoisted layout](#hoisted-layout);
+- `yarn_run` and `yarn_run_test`
+  ([Running package scripts](#running-package-scripts));
+- `yarn_declarations`
+  ([Compiling TypeScript declarations](#compiling-typescript-declarations));
+- installs that run again only for the fields of a `package.json` Yarn uses,
+  and that download few of the packages
+  ([What installs again](#what-installs-again)).
+
+What it does differently, for a project that moves from upstream, is under
+[Upgrading from 0.2.0](#upgrading-from-020).
 
 ## Usage
 
@@ -424,7 +462,8 @@ archive takes a manifest given for that workspace whole too.
 ### Project plugins
 
 A project whose `.yarnrc.yml` lists Yarn plugins under `plugins` — such as the
-Backstage plugin, which gives `backstage:^` its meaning — fails to fetch,
+plugin [Backstage](https://backstage.io) publishes, which gives `backstage:^` its
+meaning — fails to fetch,
 naming the attribute to set, until you enable the kind of plugin it lists.
 Both kinds are off by default. Enabling either means trusting the plugins'
 code, with the network included: it runs in the install's repository rule,
@@ -1556,7 +1595,8 @@ Repository naming and version selection follow Bazel's
 | `distribution` | `yarn` | The `yarn.distribution` repository whose Yarn lays the packages out. |
 
 The repository provides `:node_modules`, carrying `YarnNodeModulesInfo` from
-`@parkrevil_rules_yarn//yarn:providers.bzl`, and `:pin`. It also provides a
+`@parkrevil_rules_yarn//yarn:providers.bzl`. `:pin` is in a repository of its
+own, `@<name>_pin`. The repository also provides a
 target per direct dependency of the root and of each workspace, named after
 the link Yarn writes for it — `:node_modules/<name>`,
 `:<workspace>/node_modules/<name>` — and per scope among them,
@@ -1597,7 +1637,7 @@ one below it (Yarn would take its directory as the project root); and
 naming the link for a `link:` directory holding no file among
 `sources`. A source that is a directory fails its copy action, naming it. When the install fails,
 only `:node_modules`, each production target and `:hoisted`, which report
-why, `:pin` and `production.bzl` exist.
+why, and `production.bzl` exist.
 
 ### `yarn_run` (rule)
 

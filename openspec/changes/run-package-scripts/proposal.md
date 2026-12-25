@@ -1,6 +1,6 @@
 ## Why
 
-An install gives each workspace a target holding its files, the workspaces it links and the packages they reach, but nothing runs anything in it. A project's own work is in its `package.json` scripts: on a 46-workspace Backstage project every package has `lint`, `test` and `build` scripts (`backstage-cli package lint`, `backstage-cli package test`, `backstage-cli package build`), and the root's scripts call `yarn workspace backend build` and `tsc`. Without a rule that runs those scripts as Bazel actions and tests, a consumer either runs them outside Bazel, uncached and against a tree Bazel did not build, or writes a rule per tool that imitates what `yarn run` does and drifts from it whenever the project's scripts change.
+An install gives each workspace a target holding its files, the workspaces it links and the packages they reach, but nothing runs anything in it. A project's own work is in its `package.json` scripts: on a 46-workspace project built on Backstage every package has `lint`, `test` and `build` scripts (`backstage-cli package lint`, `backstage-cli package test`, `backstage-cli package build`), and the root's scripts call `yarn workspace backend build` and `tsc`. Without a rule that runs those scripts as Bazel actions and tests, a consumer either runs them outside Bazel, uncached and against a tree Bazel did not build, or writes a rule per tool that imitates what `yarn run` does and drifts from it whenever the project's scripts change.
 
 ## What Changes
 

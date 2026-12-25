@@ -15,7 +15,7 @@ The lockfile holds `app@link:../app::locator=backend%40workspace%3Apackages%2Fba
 
 **What Node.js resolves.** Node.js resolves a module from the real path of the file requiring it, unless `--preserve-symlinks` is given: by default it "will dereference the link and use the actual on-disk 'real path' of the module as both an identifier and as a root path to locate other dependency modules" (`doc/api/cli.md`, `--preserve-symlinks`, at v24.21.0). A source file reached through a symlink to the source tree would resolve its imports from the source tree, which has no `node_modules`. So the project's files have to be real files beside the `node_modules` the install creates. `rules_js` copies them to the output tree for the same reason (`js/private/js_library.bzl` at v3.5.1 loads `copy_to_bin` from `bazel_lib` and copies every input not listed in `no_copy_to_bin`).
 
-**Scale.** On a 46-workspace Backstage project, the install records 161 links between workspaces, in 38 workspaces and the root. There are no cycles among them. Yarn allows cycles between workspaces, so the design must not rely on there being none.
+**Scale.** On a 46-workspace project, the install records 161 links between workspaces, in 38 workspaces and the root. There are no cycles among them. Yarn allows cycles between workspaces, so the design must not rely on there being none.
 
 ## Goals / Non-Goals
 

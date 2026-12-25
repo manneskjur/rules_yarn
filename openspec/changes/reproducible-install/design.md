@@ -2,12 +2,12 @@
 
 The install repository (`yarn.install`, `yarn/private/install/repository.bzl`) runs the pinned Yarn on Node.js against a loopback registry serving tarballs from the repository cache, and writes the install, its layout, `production.json`/`production.bzl` and a `BUILD` file. It does not return `repo_metadata`, so Bazel's repository contents cache never keeps it, and every new output base runs Yarn again: plan, install and one focus per production entry. The comment above the rule's return (`repository.bzl`, near line 356) gives the reasons: host platform packages, Node.js, and absolute paths into the output base.
 
-Rj's constraint for the fork: everything must be cheap when nothing has changed. The decided direction is that Yarn stays at fetch time and the install repository becomes reproducible, so the contents cache reuses it across output bases. The alternative, laying out at pin time, is rejected: it amounts to a CI step that can be forgotten.
+The repository owner's constraint: everything must be cheap when nothing has changed. The decided direction is that Yarn stays at fetch time and the install repository becomes reproducible, so the contents cache reuses it across output bases. The alternative, laying out at pin time, is rejected: it amounts to a CI step that can be forgotten.
 
-The baseline to beat, from runs on Oja's Backstage project:
+The baseline to beat, from runs on a consumer's 46-workspace project:
 
 - a plain `yarn workspaces focus backend --production` took 1 min 22 s, 1 min 6 s of it linking;
-- the fork's pin for Backstage ran for more than 15 minutes against registry.npmjs.org without finishing (stopped; it is not part of a fetch, but it bounds what a lockfile bump costs today).
+- the pin target for it ran for more than 15 minutes against registry.npmjs.org without finishing (stopped; it is not part of a fetch, but it bounds what a lockfile bump costs today).
 
 ## Evidence
 
@@ -51,8 +51,8 @@ A toy rule (reads `Label("//:input.txt")`, runs `execute`, writes files, returns
 
 **Non-Goals:**
 
-- Repository cache defaults for hosts and CI runners: manneskjur/oja#4339.
-- Incremental pinning, a separate, later fork change. It is required, because bot lockfile bumps regenerate pins and today's pin of Backstage did not finish in 15 minutes: reuse keyed on each entry's lockfile checksum, so an unchanged entry costs no request, and fetching through whatever registry the project configures (the rack mirror, manneskjur/oja#4338). It is not designed here.
+- Repository cache defaults for hosts and CI runners, which are the consumer's.
+- Incremental pinning, a separate, later fork change. It is required, because bot lockfile bumps regenerate pins and today's pin of the consumer's project did not finish in 15 minutes: reuse keyed on each entry's lockfile checksum, so an unchanged entry costs no request, and fetching through whatever registry the project configures (such as a mirror). It is not designed here.
 - The remote contents cache (experimental in 9.2.0).
 - Moving Yarn out of the fetch (rejected; see Context).
 
@@ -112,14 +112,14 @@ The consumer's Bazel in `tests/integration/consumer.sh` (`b()`) runs with `--rep
 
 ## Acceptance measurement
 
-Wall time of `bazelisk build @npm//:packages/app/production` in e2e/install (its install uses `current` for all three keys, so it is reproducible under this change), and of the Backstage backend's production target, each in four cases, recorded in this file:
+Wall time of `bazelisk build @npm//:packages/app/production` in e2e/install (its install uses `current` for all three keys, so it is reproducible under this change), and of the consumer's backend's production target, each in four cases, recorded in this file:
 
 1. cold: empty repository cache, contents cache, disk cache and output base;
 2. a fresh output base with a warm repository cache and the contents cache disabled: Yarn runs (today's best case);
 3. a fresh output base with a warm contents cache and disk cache: no Yarn, every spawn a disk-cache hit;
 4. an unchanged rebuild in the same output base.
 
-Case 3 is broken down into validating the recorded inputs (fetching `@nodejs_*`, `@bsd_tar_*`, `js_yaml` and the distribution from the repository cache), and the build. The baseline for case 2 is re-taken as this build on today's code; the spike's 4.77 s timed a query. Backstage waits on manneskjur/oja#4338.
+Case 3 is broken down into validating the recorded inputs (fetching `@nodejs_*`, `@bsd_tar_*`, `js_yaml` and the distribution from the repository cache), and the build. The baseline for case 2 is re-taken as this build on today's code; the spike's 4.77 s timed a query. The consumer's project waits on its registry mirror.
 
 Measured 2026-12-10 on e2e/install (macOS 27.2 arm64, Bazel 9.2.0 through bazelisk), a copy of the module with `local_path_override` to the checkout measured, every case with its own output base under one output user root, one `--repository_cache` and one `--disk_cache`, all new for each run, `--lockfile_mode=off`, and every case with a `--profile`. Wall time of the client command, server start included. Three runs per arm, interleaved (before, after, before, …) so that both see the same load: another Bazel gate ran on the host, with a 5-minute load average from 30 falling to 8. Median, with the range:
 
@@ -137,14 +137,14 @@ Every run built with 7 processes: cold, 6 sandboxed and 1 internal; otherwise 6 
 - Case 3, broken down from its profile: the fetch phase ("Evaluate target patterns") took 3,070–3,699 ms before and 446–489 ms after, and the build phase after it 1,147–1,606 ms and 1,161–1,195 ms. The install repository's fetch took 2,681–3,240 ms before (Yarn's install) and 67–70 ms after (reuse, with its recorded inputs validated).
 - Case 4's 1.02 s after is one run; its profile's phases total 90 ms, so the second was spent outside the server, and the other two runs took 0.11 and 0.13 s.
 
-Backstage, where the install is the 1 min 22 s focus plus the full install, is still to be measured.
+The consumer's project, where the install is the 1 min 22 s focus plus the full install, is still to be measured.
 
 ## Risks / Trade-offs
 
 - **Case-insensitive filesystems.** Yarn extracts on the host's filesystem; a package shipping `README` and `readme` extracts differently on APFS (case-insensitive by default) and ext4. `host` ends in `_cs` or `_ci`, probed in the output base by the extension and checked by the driver in the repository's directory, so differently configured volumes do not share a key (the implementation review, 2026-12-10). Where the repository is fetched on a volume other than the extension's, the driver's probe of the directory it installs in decides, and a mismatch is not kept.
 - **libc not decided by the header.** A Linux host whose `/usr/bin/ldd` names neither libc is not reproducible under `current`; correct, and only slower.
 - **The 8.3.0 semantics hash.** `starlarkSemantics.hashCode()` is in 8.3.0's key; the toy showed hits across separate servers on one host, but stability across Bazel builds is not established. A miss costs a refetch, not a wrong tree.
-- **Cache size.** Each distinct install keeps a full tree under the repository cache until 14 days unused. Defaults are manneskjur/oja#4339.
+- **Cache size.** Each distinct install keeps a full tree under the repository cache until 14 days unused. Defaults are the consumer's.
 
 ## Open Questions
 

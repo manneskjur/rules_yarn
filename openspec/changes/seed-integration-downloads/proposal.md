@@ -2,8 +2,6 @@
 
 Each test in `tests/integration/` runs a Bazel of its own from an empty cache. It downloads the modules, Node.js and toolchains it needs on every run, about 400 MB for one that builds with llvm. A short network failure then fails a test that has nothing to do with it. That happened twice, on macOS runners, to `install_builds_bazel_8_test`: runs [51637764142](https://github.com/manneskjur/rules_yarn/actions/runs/51637764142) ("Unknown host: bcr.bazel.build") and [51648787439](https://github.com/manneskjur/rules_yarn/actions/runs/51648787439) ("Unknown host: github.com"). Bazel 8.3.0 never downloads again after a failed DNS lookup; 9.2.0 can.
 
-Tracked as manneskjur/oja#5127.
-
 ## What Changes
 
 - **What the tests' Bazels download is pinned**, by URL and SHA-256, in a generated list. The Bazel that runs the tests downloads it, and each test gets it as read-only inputs.

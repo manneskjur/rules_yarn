@@ -5,7 +5,7 @@ of them (`layout.js`, `workspaceLinks`: "held apart because their target is a
 source directory, which the next change links"). A workspace that depends on
 another therefore cannot be built or tested from the installed tree: the
 dependency is simply absent from its `node_modules`. On a 46-workspace
-Backstage project (2,732 pinned packages, Yarn 4.18.0) the install records 161
+project (2,732 pinned packages, Yarn 4.18.0) the install records 161
 such links across 38 workspaces and the root, and creates none, so not one
 of its workspace packages can run its tests from the tree.
 

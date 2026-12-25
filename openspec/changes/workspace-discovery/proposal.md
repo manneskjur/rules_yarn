@@ -1,6 +1,6 @@
 ## Why
 
-`yarn.install` required `workspaces`, the label of every workspace's `package.json`: a hand-kept list of what the root manifest's `workspaces` field already says, which Yarn itself expands. A project with many workspaces keeps dozens of labels in step with its globs by hand (Oja's Backstage lists about 46), and the install's own plan only refused a list that disagreed with Yarn after the fact. The repository owner's rules: tools support upstream conventions fully and never through hand-kept lists, and take what Yarn decides from Yarn's published interface.
+`yarn.install` required `workspaces`, the label of every workspace's `package.json`: a hand-kept list of what the root manifest's `workspaces` field already says, which Yarn itself expands. A project with many workspaces keeps dozens of labels in step with its globs by hand (a consumer's lists about 46), and the install's own plan only refused a list that disagreed with Yarn after the fact. The repository owner's rules: tools support upstream conventions fully and never through hand-kept lists, and take what Yarn decides from Yarn's published interface.
 
 ## What Changes
 
