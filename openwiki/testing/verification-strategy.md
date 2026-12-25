@@ -124,10 +124,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-25T03:10:24.297Z" }
+generated: { by: "claude-code", at: "2026-12-25T04:07:44.690Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-25T03:10:24.297Z
+    at: 2026-12-25T04:07:44.690Z
 ---
 
 # Verification strategy
@@ -371,17 +371,16 @@ pattern without that module as a dependency:
   `darwin-sandbox`, the nested Bazel registered no `darwin-sandbox` strategy at
   all (CI run 44596357423). `install_checksums_bazel_8_test`, `install_projection_bazel_8_test`,
   `production_archive_bazel_8_test` and `run_inputs_bazel_8_test`, the same tests under Bazel 8.3.0, are `no-sandbox`
-  too. The others keep the outer sandbox, and are `block-network`.
+  too. The others keep the outer sandbox. None is `block-network`: under it, the
+  macOS 26 runner refused the nested Bazel's downloads from `127.0.0.1`.
 
 What a nested Bazel needs from other hosts — modules, Node.js, toolchains — is
 downloaded once, by the Bazel that runs the tests, from a generated list of URLs
 and digests (see Version pinning). `consumer.sh` gives it to each nested Bazel as
 a `file:` registry and `--distdir` directories, and rewrites every URL that is
 not on `127.0.0.1` to a closed port there. So a download the list lacks fails at
-once, naming its URL. Each test still starts with an empty repository cache. The
-nested Bazels are started with `-Djava.net.preferIPv4Stack=true`: under
-`block-network`, the macOS 26 runner's sandbox refused their connections to
-`127.0.0.1`, for a reason suspected and not proven, which `consumer.sh` states.
+once, naming its URL. That holds Bazel's downloader alone, not another program a
+test runs. Each test still starts with an empty repository cache.
 
 Each test copies the runfiles tree's `_main` into a `mktemp` directory under
 `$TMPDIR` and works there, never in the runfiles, whose links lead into the
