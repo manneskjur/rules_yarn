@@ -30,6 +30,8 @@
 // (miscUtils.replaceEnvVariables), and the install does not share the
 // developer's.
 
+const path = require("node:path").posix;
+
 const {parseSyml} = require("./syml.js");
 
 const SHAPING = ["packageExtensions", "enableTransparentWorkspaces", "defaultProtocol", "compressionLevel"];
@@ -144,4 +146,19 @@ function carriedFiles(text, yaml) {
   return {alone: write(kept, yaml), layered: write(layered, yaml), shaping: write(shaping, yaml), notices};
 }
 
-module.exports = {carriedFiles, carriedDocument, CARRIED};
+// Why `.yarnrc.yml` names another lockfile than the install's, or null.
+// Yarn 2 and 3 took the lockfile's name from `lockfileFilename`. Yarn 4.18.0 has
+// no such setting and refuses a file that sets it, but the install never gives
+// Yarn the file, and would use a `yarn.lock` left beside the one named.
+// `packageJson` and `lockfile` are paths from the repository's root.
+function lockfileRefusal(text, yaml, {packageJson, lockfile}) {
+  const document = carriedDocument(parseSyml(text, yaml, ".yarnrc.yml"), (key) => key === "lockfileFilename");
+  const settings = isConflictMarker(document) && Object.hasOwn(document, "value") ? document.value : document;
+  if (!isObject(settings) || !Object.hasOwn(settings, "lockfileFilename")) return null;
+  const given = settings.lockfileFilename;
+  const name = isConflictMarker(given) ? given.value : given;
+  if (typeof name === "string" && path.join(path.dirname(packageJson), name) === lockfile) return null;
+  return `.yarnrc.yml sets lockfileFilename to ${typeof name === "string" ? name : JSON.stringify(name)}, but the install's \`lockfile\` is ${lockfile}. Yarn 4 has no such setting: keep one lockfile, and delete the setting`;
+}
+
+module.exports = {carriedFiles, carriedDocument, lockfileRefusal, CARRIED};

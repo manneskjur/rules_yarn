@@ -524,7 +524,6 @@ function planWith(urls, requests, rc = "", unfetchedRequests = {}) {
     plugin: PLUGIN,
     installName: "npm",
     workspaces: ["packages/a"],
-    patches: [],
     build: [],
     production: [],
     hoisted: false,

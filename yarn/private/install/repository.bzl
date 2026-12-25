@@ -1,7 +1,7 @@
 """Repository rule that installs a Yarn project's locked dependencies."""
 
 load(":pin_repository.bzl", "pin_label")
-load(":stage.bzl", "project_stage", "refusal", "run", host_node = "node")
+load(":stage.bzl", "project_settings", "project_stage", "refusal", "run", "workspace_path", host_node = "node")
 
 visibility(["//yarn/..."])
 
@@ -69,7 +69,7 @@ def _project_plugins(repository_ctx, node, driver, plugin, yarn, source, yarnrc,
         repository_ctx.watch(repository_ctx.path(entry["source"]))
     return [], read["plugins"]
 
-def _stage_project_plugins(repository_ctx, node, driver, plugin, yarn, source, project, plugin_labels):
+def _stage_project_plugins(repository_ctx, node, driver, plugin, yarn, source, settings, project, plugin_labels):
     """Stages the project's plugins whose kind is enabled, and refuses the rest.
 
     The plugins are read first with no download, which decides their kinds;
@@ -83,14 +83,14 @@ def _stage_project_plugins(repository_ctx, node, driver, plugin, yarn, source, p
         the file's order.
     """
     attr = repository_ctx.attr
-    yarnrc = repository_ctx.path(attr.yarnrc) if attr.yarnrc else None
+    settings = repository_ctx.path(settings) if settings else None
     paths = [
         [str(repository_ctx.path(".")), "<install repository>"],
         [str(repository_ctx.workspace_root), "<workspace>"],
         [str(plugin), "<rules_yarn plugin>"],
         [str(yarn), "<Yarn bundle>"],
     ]
-    errors, listed = _project_plugins(repository_ctx, node, driver, plugin, yarn, source, yarnrc, {}, paths)
+    errors, listed = _project_plugins(repository_ctx, node, driver, plugin, yarn, source, settings, {}, paths)
     if errors:
         return errors, []
 
@@ -103,7 +103,7 @@ def _stage_project_plugins(repository_ctx, node, driver, plugin, yarn, source, p
         if uses and entry["spec"] and entry["spec"] in plugin_labels and entry["spec"] not in needed:
             needed[entry["spec"]] = str(repository_ctx.path(plugin_labels[entry["spec"]]))
     if needed:
-        errors, listed = _project_plugins(repository_ctx, node, driver, plugin, yarn, source, yarnrc, needed, paths)
+        errors, listed = _project_plugins(repository_ctx, node, driver, plugin, yarn, source, settings, needed, paths)
         if errors:
             return errors, []
 
@@ -200,14 +200,14 @@ def _yarn_install_repository_impl(repository_ctx):
     _copy(repository_ctx, Label("//yarn/private/install:node_modules.bzl"), "node_modules.bzl")
 
     # What is staged in the project, as the pin target stages it too
-    # (stage.bzl): the lockfile, the patches, the plugins' inputs and each
+    # (stage.bzl): the lockfile, the plugins' inputs and each
     # workspace's manifest, as the project repository wrote it, projected or
     # whole: that one watches the checkout's, and this one only the copies it
     # takes, so that an edit of a field those leave out installs nothing again.
-    # A refusal of the patches fails the fetch itself rather than becoming the
-    # repository's error targets: a failed fetch is never kept, so the next
-    # build stages again whatever was fixed, wherever it was, with no recorded
-    # input to have missed it.
+    # A refusal of the lockfile or the settings fails the fetch itself rather
+    # than becoming the repository's error targets: a failed fetch is never
+    # kept, so the next build stages again whatever was fixed, wherever it was,
+    # with no recorded input to have missed it.
     project = "stage/project"
     source = repository_ctx.path(root).dirname
     listed = repository_ctx.path(attr.workspaces)
@@ -217,21 +217,20 @@ def _yarn_install_repository_impl(repository_ctx):
         repository_ctx,
         root = root,
         lockfile = attr.lockfile,
-        patches = attr.patches,
         plugin_inputs = attr.plugin_inputs,
         workspaces = workspaces,
         manifests = listed.dirname.get_child("projected" if attr.project_manifests else "whole"),
         projected = attr.project_manifests,
     )
-    if staged.refusals:
-        fail(refusal(attr.install_name, staged.refusals))
+    settings, settings_refusals = project_settings(repository_ctx, root = root, yarnrc = attr.yarnrc)
+    if staged.refusals or settings_refusals:
+        fail(refusal(attr.install_name, staged.refusals + settings_refusals))
     for file in staged.files:
         _copy_path(repository_ctx, file.source, project + "/" + file.project)
-    patches = staged.patches
     whole_manifests = [file.project for file in staged.files if not file.manifest]
     yarnrc = None
-    if attr.yarnrc:
-        _copy(repository_ctx, attr.yarnrc, "stage/yarnrc.yml")
+    if settings:
+        _copy(repository_ctx, settings, "stage/yarnrc.yml")
         yarnrc = str(repository_ctx.path("stage/yarnrc.yml"))
     pins = repository_ctx.path(attr.pins)
     repository_ctx.watch(pins)
@@ -243,7 +242,7 @@ def _yarn_install_repository_impl(repository_ctx):
     # A pinned download is fetched only when it is used, so that a pin the
     # install does not need never fails it.
     plugin_labels = {url: label for label, url in attr.plugin_files.items()}
-    plugin_errors, project_plugins = _stage_project_plugins(repository_ctx, node_path, driver, plugin, yarn, source, project, plugin_labels)
+    plugin_errors, project_plugins = _stage_project_plugins(repository_ctx, node_path, driver, plugin, yarn, source, settings, project, plugin_labels)
     plugin_errors.extend(staged.input_refusals)
 
     # The pinned answers to the project plugins' requests, fetched only for
@@ -272,8 +271,9 @@ def _yarn_install_repository_impl(repository_ctx):
         "host": attr.host,
         "installName": attr.install_name,
         "jsYaml": str(js_yaml),
+        "lockfile": workspace_path(attr.lockfile),
+        "packageJson": workspace_path(root),
         "out": str(repository_ctx.path(".")),
-        "patches": patches,
         # Every absolute path given here, and the workspace's, which an error
         # message may name, with what the message says instead: a kept
         # install's text holds no path of the host that fetched it.
@@ -314,6 +314,16 @@ def _yarn_install_repository_impl(repository_ctx):
         run(repository_ctx, node_path, [driver, "plan", "plan_config.json"], timeout = 600)
         plan = json.decode(repository_ctx.read("plan.json"))
         errors = plan["errors"]
+    if not errors:
+        # The patches the lockfile applies, which the plan needs none of and the
+        # install reads. Each is watched, so one that appears fetches again.
+        for relative, resolution in plan["patches"].items():
+            patch = source.get_child(relative)
+            repository_ctx.watch(patch)
+            if not patch.exists or patch.is_dir:
+                errors.append("yarn.lock entry {} applies the patch {}, which is not in the project".format(resolution, relative))
+                continue
+            _copy_path(repository_ctx, patch, project + "/" + relative)
     if not errors:
         for notice in plan["notices"]:
             # buildifier: disable=print
@@ -383,7 +393,7 @@ def _yarn_install_repository_impl(repository_ctx):
             # Each production target too, and the hoisted one, so that
             # building one reports why. An entry given twice is one of the
             # refusals, so each is named once.
-            names = repr(["node_modules"] + (["production_inputs"] if attr.production_cache else []) + (["hoisted"] if attr.hoisted else []) + sorted({"production" if w == "." else w + "/production": True for w in attr.production}.keys())),
+            names = repr(["node_modules", "production_inputs"] + (["hoisted"] if attr.hoisted else []) + sorted({"production" if w == "." else w + "/production": True for w in attr.production}.keys())),
         ))
         return None
 
@@ -576,10 +586,12 @@ offline_production_inputs(
     requests = {requests},
     settings = "yarnrc_carried.yml",
     tarballs = {offline_tarballs},
+    yarn = {yarn},
     zip_worker = {zip_worker},
     visibility = ["//visibility:public"],
 )
 """.format(
+            yarn = repr("@{}//:yarn".format(attr.distribution)),
             architectures = repr(offline["architectures"]),
             conditional = repr(offline["conditional"]),
             graph = repr(json.encode(offline["graph"])),
@@ -592,7 +604,14 @@ offline_production_inputs(
             plugins = repr(project_plugins),
             project = repr(offline["files"]),
             requests = repr({str(label): url for label, url in attr.request_files.items() if url in requests} | {str(status).rsplit(":", 1)[0] + ":file": url for status, url in attr.optional_request_files.items() if url in requests}),
-        ) if offline else "",
+        ) if offline else """
+yarn_install_error(
+    name = "production_inputs",
+    message = {message},
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)
+""".format(message = repr("yarn.install(name = \"{}\") has no `production_cache = True`, which :production_inputs needs".format(attr.install_name))),
         hoisted = _hoisted_target(hoisted, tree),
         distribution = repr("@{}//:yarn".format(attr.distribution)),
     ))
@@ -767,7 +786,6 @@ yarn_install_repository = repository_rule(
         "local_plugins": attr.bool(mandatory = True, doc = "Whether the project's Yarn plugins whose files are in the project are loaded."),
         "lockfile": attr.label(mandatory = True, allow_single_file = True),
         "package_json": attr.label(mandatory = True, allow_single_file = True),
-        "patches": attr.label_list(allow_files = True),
         "pins": attr.label(mandatory = True, allow_single_file = True),
         "plugin_files": attr.label_keyed_string_dict(allow_files = True, doc = "Each external plugin's pinned download, to the URL it was pinned for."),
         "plugin_inputs": attr.label_list(allow_files = True, doc = "Files of the project the project's Yarn plugins read, staged at their paths."),

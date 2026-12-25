@@ -64,7 +64,8 @@
 // The project is staged for that exactly as the install stages it, from the
 // list `pin_config.json` holds, which the pin repository wrote with the
 // install's own code (stage.bzl) — the root manifest, the lockfile, each
-// workspace's manifest, the patches and the plugins' inputs — and the
+// workspace's manifest and the plugins' inputs, the patches apart, which
+// resolving from the lockfile does not read — and the
 // plugins at their paths, from what the install loads them from. What the
 // install refuses of those, the pin target refuses with the same words.
 //
@@ -94,6 +95,7 @@ const path = require("node:path");
 const {OUTPUT_VERSION, credentialsIn, redacted, redactMessage} = require("./plugin.cjs");
 const driver = require("./driver.js");
 const {projected} = require("./project.js");
+const {lockfileRefusal} = require("./yarnrc.js");
 
 function fail(message) {
   console.error(`pin: ${message}`);
@@ -335,7 +337,16 @@ async function main(files) {
   // What the install refuses of the project as it stages it, which the pin
   // repository read with the install's own code (stage.bzl).
   if (!Array.isArray(config.refusals) || !Array.isArray(config.stage)) fail("the pin configuration gives `refusals` and `stage` as no lists");
-  if (config.refusals.length > 0) fail(`yarn.install(name = "${config.installName}") cannot install the project:\n  - ${config.refusals.join("\n  - ")}`);
+  const refusals = [...config.refusals];
+  if (refusals.length === 0 && config.yarnrc !== null) {
+    try {
+      const refusal = lockfileRefusal(fs.readFileSync(path.join(workspace, config.yarnrc), "utf8"), require(files.jsYaml), config);
+      if (refusal !== null) refusals.push(refusal);
+    } catch (e) {
+      refusals.push(e.message);
+    }
+  }
+  if (refusals.length > 0) fail(`yarn.install(name = "${config.installName}") cannot install the project:\n  - ${refusals.join("\n  - ")}`);
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "rules_yarn-pin-run-"));
   let pinned;
   let hashed;
@@ -385,7 +396,7 @@ function tarballCredentials(packages, secrets) {
   }
 }
 
-// Stages the project into `staged` exactly as the install stages it: each
+// Stages the project into `staged` as the install stages it for its plan: each
 // file of `config.stage`, which the pin repository wrote from the install's
 // own code (stage.bzl), from its path relative to `workspace` to its path in
 // the project, a package.json the install projects with only the fields it

@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts �
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-25T12:47:13.649Z
+    at: 2026-12-25T13:41:37.476Z
 sources:
   - id: openwiki-source-6baa3bd517a8e6434ec03836
     resource: repo://e2e/install/BUILD.bazel
@@ -61,6 +61,8 @@ sources:
     resource: repo://tests/integration/install_builds_test.sh
   - id: openwiki-source-e2e99d3eb3cf1145a3ed3982
     resource: repo://tests/integration/install_checksums_test.sh
+  - id: openwiki-source-2f089f7584e76281bcd306ba
+    resource: repo://tests/integration/install_defaults_test.sh
   - id: openwiki-source-dfd323321c7dcb1ab1899410
     resource: repo://tests/integration/install_discovery_test.sh
   - id: openwiki-source-ca2861281fbd246dd3d023e8
@@ -141,7 +143,7 @@ sources:
     resource: repo://yarn/private/native/native.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-25T12:47:13.649Z" }
+generated: { by: "claude-code", at: "2026-12-25T13:41:37.476Z" }
 ---
 
 # Installing a project's dependencies
@@ -208,7 +210,7 @@ as npm and pnpm lockfiles record theirs.
 The pin target is a `yarn_binary` in a repository of its own, which depends
 on no pinned file, so it builds even when a pin is stale or the install
 cannot be fetched. It stages the project with the install's own code, so it
-refuses the same workspaces and patches with the same message, and Yarn sees the
+refuses the same workspaces, settings file and missing lockfile with the same message, and Yarn sees the
 same fields of each `package.json` there.
 
 ## Step 2 — one repository per tarball
@@ -269,11 +271,14 @@ value, or one that other code of Yarn's reads from the raw manifest.
 ### Staging and running the driver
 
 The install repository copies the project's inputs into a staged
-project — `yarn.lock`, each patch file, each file in `plugin_inputs`, and the
+project — `yarn.lock`, each patch file the plan finds that it applies, each file in `plugin_inputs`, and the
 root's and each workspace's `package.json` as `<name>___project` projected it —
 and watches each, so changing any of them installs again. The project's `.yarnrc.yml`, if
 there is one, is copied beside the staged project and watched, and the pin file
-is watched where it is. The repository also watches the driver and
+is watched where it is. The three default to `yarn.lock`, `.yarnrc.yml` and
+`yarn_pins.json` beside `package_json`. When `yarnrc` is not given, a
+`.yarnrc.yml` between the project and the root of its Bazel repository fails the
+fetch, since Yarn would read it too and the install takes one file. The repository also watches the driver and
 every module the driver loads, because changing only JavaScript in a
 rules_yarn upgrade must reinstall too, and `repository_ctx.path` alone does
 not watch a file; a test checks that list against what the driver actually
@@ -335,9 +340,12 @@ name:
 - workspaces in the staged copy, as Yarn reads it, that are not those found in
   the checkout;
 - an entry carrying its own archive URL;
-- a patch file that `patches` does not list, or that is outside the project;
+- a patch file that is outside the project, or, as the repository stages it after
+  the plan, missing;
 - a pin file that is malformed or does not match the lockfile, each with the
   command that fixes it;
+- a `lockfileFilename` in `.yarnrc.yml` that names another file than the
+  install's lockfile, a setting of Yarn 2 and 3 that Yarn 4.18.0 refuses;
 - a setting in `.yarnrc.yml` that belongs to a loaded project plugin, since the
   install does not carry it and the plugin would run without it;
 - conditions Yarn cannot read, with Yarn's reason.
@@ -753,7 +761,8 @@ the reasons. Loading `production.bzl` fails with them too.
 directories instead. It is a rule, so the focus runs in a build action, and
 one install serves several platforms, workspace sets and manifests. The
 install needs `production_cache = True`, which keeps what an archive is made of and gives
-`:production_inputs`. With it the install requires `supported_architectures`
+`:production_inputs`; without it, that target fails, naming the attribute. The
+Yarn that made the install makes the archive. With it the install requires `supported_architectures`
 to name `os`, `cpu` and `libc`, and refuses a `node-modules` linker setting in
 `.yarnrc.yml`.
 

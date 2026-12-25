@@ -76,7 +76,6 @@ function base(lockName) {
     lock,
     packageJson: {name: "root", packageManager: "yarn@4.18.0"},
     workspaces: [],
-    patches: [],
     pins: pinsFor(lock),
     build: [],
     architectures: {},
@@ -143,7 +142,6 @@ function planOf(input) {
       plugin: PLUGIN,
       installName: "npm",
       workspaces: input.workspaces,
-      patches: input.patches,
       build: input.build,
       hoisted: input.hoisted ?? false,
       production: input.production ?? [],
@@ -252,17 +250,29 @@ function withPatch(resolution) {
   return input;
 }
 
-test("a patch that refers to a project file is accepted only when that file is listed", () => {
+// The patch files the plan of `input` names, each to the entry that applies it.
+const patchesOf = (input) => {
+  const {errors, patches} = planOf(input);
+  assert.deepEqual(errors, []);
+  return patches;
+};
+
+test("a patch that refers to a project file is named with the entry that applies it", () => {
   const input = withPatch("lib@patch:lib@npm%3A1.0.0#./.yarn/patches/lib-npm-1.0.0-abc.patch::version=1.0.0&hash=1&locator=root%40workspace%3A.");
-  assert.match(errorsOf(input).join("\n"), /\.yarn\/patches\/lib-npm-1\.0\.0-abc\.patch.*not listed/);
-  input.patches = [".yarn/patches/lib-npm-1.0.0-abc.patch"];
-  assert.deepEqual(errorsOf(input), []);
+  const patches = patchesOf(input);
+  assert.deepEqual(Object.keys(patches), [".yarn/patches/lib-npm-1.0.0-abc.patch"]);
+  assert.match(patches[".yarn/patches/lib-npm-1.0.0-abc.patch"], /^lib@patch:/);
+});
+
+test("only the project's own patches are named, not Yarn's built-in ones", () => {
+  const input = base("esbuild_typescript.lock");
+  assert.match(input.lock, /builtin<compat\/typescript>/);
+  assert.deepEqual(patchesOf(input), {});
 });
 
 test("a patch on something other than an npm package is named", () => {
   const input = base("esbuild_typescript.lock");
   input.lock += entry("lib@patch:lib@https%3A%2F%2Fexample.com%2Flib.tgz#./p.patch::version=1.0.0&hash=1");
-  input.patches = ["p.patch"];
   assert.match(errorsOf(input).join("\n"), /patch.*not supported/);
 });
 
@@ -287,15 +297,12 @@ test("a relative patch whose declaring package Yarn reads but cannot make a loca
 
 test("a patch path starting with ~/ is relative to the project root, as Yarn reads it", () => {
   const input = withPatch("lib@patch:lib@npm%3A1.0.0#~/patches/lib.patch::version=1.0.0&hash=1&locator=a%40workspace%3Apackages%2Fa");
-  assert.match(errorsOf(input).join("\n"), /patches\/lib\.patch.*not listed/);
-  input.patches = ["patches/lib.patch"];
-  assert.deepEqual(errorsOf(input), []);
+  assert.deepEqual(Object.keys(patchesOf(input)), ["patches/lib.patch"]);
 });
 
 test("a relative patch path is relative to the workspace that declared it", () => {
   const input = withPatch("lib@patch:lib@npm%3A1.0.0#./fix.patch::version=1.0.0&hash=1&locator=a%40workspace%3Apackages%2Fa");
-  input.patches = ["packages/a/fix.patch"];
-  assert.deepEqual(errorsOf(input), []);
+  assert.deepEqual(Object.keys(patchesOf(input)), ["packages/a/fix.patch"]);
 });
 
 test("a relative patch path declared by a package that is not a workspace is named", () => {
@@ -317,14 +324,12 @@ test("only an exact builtin<...> path is a built-in patch", () => {
 
 test("a patch selector is URL-decoded before it is checked, as Yarn decodes it", () => {
   const input = withPatch("lib@patch:lib@npm%3A1.0.0#./p%23q.patch::version=1.0.0&hash=1&locator=root%40workspace%3A.");
-  input.patches = ["p#q.patch"];
-  assert.deepEqual(errorsOf(input), []);
+  assert.deepEqual(Object.keys(patchesOf(input)), ["p#q.patch"]);
 });
 
 test("flags before the last ! are not part of the patch path", () => {
   const input = withPatch("lib@patch:lib@npm%3A1.0.0#optional!./p.patch::version=1.0.0&hash=1&locator=root%40workspace%3A.");
-  input.patches = ["p.patch"];
-  assert.deepEqual(errorsOf(input), []);
+  assert.deepEqual(Object.keys(patchesOf(input)), ["p.patch"]);
 });
 
 for (const [why, resolution] of [
@@ -342,7 +347,6 @@ for (const [why, resolution] of [
 test("a patch whose npm source carries an archive URL is named", () => {
   const input = base("esbuild_typescript.lock");
   input.lock += entry("lib@patch:lib@npm%3A1.0.0%3A%3A__archiveUrl%3Dhttps%253A%252F%252Fevil.test#./p.patch::version=1.0.0&hash=1&locator=root%40workspace%3A.");
-  input.patches = ["p.patch"];
   assert.match(errorsOf(input).join("\n"), /archive URL/);
 });
 

@@ -124,10 +124,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-25T09:23:15.924Z" }
+generated: { by: "claude-code", at: "2026-12-25T13:29:27.464Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-25T09:23:15.924Z
+    at: 2026-12-25T13:29:27.464Z
 ---
 
 # Verification strategy
@@ -425,6 +425,7 @@ they wrote, so when a chain of them stops, the failing step's log is printed.
 | `install_host_test` | a poisoned `node`, `yarn` and `corepack` first on the `PATH` repository rules see; the host home, its Yarn global folder included, unchanged in content and metadata; a plugin outside the project refused and not loaded, and a project proxy seeing nothing |
 | `install_downloader_test` | a cold fetch from the repository cache with the registry blocked; credentials from a credential helper and from `.netrc` |
 | `nested_downloads_test` | modules and Node.js from what the test was given; a file on `127.0.0.1` downloaded; a file and a module the list lacks refused at once, by name |
+| `install_defaults_test` | the lockfile, pin file, settings and patches found with only `package_json` named; each one missing, and the edits that install again; settings files above the project, with and without `yarnrc`; an archive of an install without `production_cache` |
 | `install_discovery_test` | the workspaces found; which edits fetch again and which do not, across the forms of `workspaces` patterns; symbolic links and patterns outside the project refused |
 | `install_projection_test` | what an edit of a `package.json` runs again: a script its own run alone, a field that decides the install the install and every archive; `manifest_fields`, and a `package.json` in `plugin_inputs`; a plugin reading a field in the install, the pin target and the archives, by default and with `project_manifests` |
 | `install_workspaces_test` | a workspace's target: what it holds, workspaces that depend on each other, an edit copying only that workspace again; refused sources |

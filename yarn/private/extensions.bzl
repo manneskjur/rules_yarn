@@ -4,6 +4,7 @@ load("//yarn/private/install:pin_repository.bzl", "pin_repository_name", "yarn_p
 load("//yarn/private/install:pinned_file.bzl", "yarn_pinned_file")
 load("//yarn/private/install:project_repository.bzl", "project_repository_name", "yarn_project_repository")
 load("//yarn/private/install:repository.bzl", "yarn_install_repository")
+load("//yarn/private/install:stage.bzl", "beside")
 load("//yarn/private/install:tarball.bzl", "yarn_tarball")
 load(":repositories.bzl", "yarn_distribution", "yarn_zip_worker")
 load(":versions.bzl", "YARN_CORE_URL_TEMPLATE", "YARN_URL_TEMPLATE", "YARN_VERSIONS")
@@ -343,7 +344,9 @@ def _create_install(module_ctx, name, tag, version, host):
     # the install repository then reports why, and the pin target, which
     # writes the file, still runs from its own repository. `watch` (Bazel 8.3.0
     # StarlarkBaseExternalContext.java) covers the file starting to exist.
-    pins_path = module_ctx.path(tag.pins)
+    lockfile = tag.lockfile or beside(tag.package_json, "yarn.lock")
+    pins_file = tag.pins or beside(tag.package_json, "yarn_pins.json")
+    pins_path = module_ctx.path(pins_file)
     module_ctx.watch(pins_path)
     text = module_ctx.read(pins_path) if pins_path.exists else ""
     pins = json.decode(text, default = None) if text.strip() else None
@@ -377,12 +380,11 @@ def _create_install(module_ctx, name, tag, version, host):
         external_plugins = tag.external_plugins,
         install_name = name,
         local_plugins = tag.local_plugins,
-        lockfile = tag.lockfile,
+        lockfile = lockfile,
         manifest_fields = tag.manifest_fields,
         package_json = tag.package_json,
         project_manifests = project_manifests,
-        patches = tag.patches,
-        pins = tag.pins,
+        pins = pins_file,
         plugin_inputs = tag.plugin_inputs,
         supported_architectures = tag.supported_architectures,
         yarn = "@{}//:yarn.js".format(tag.distribution),
@@ -404,12 +406,11 @@ def _create_install(module_ctx, name, tag, version, host):
         host = host,
         install_name = name,
         local_plugins = tag.local_plugins,
-        lockfile = tag.lockfile,
+        lockfile = lockfile,
         manifest_fields = tag.manifest_fields,
         package_json = tag.package_json,
         project_manifests = project_manifests,
-        patches = tag.patches,
-        pins = tag.pins,
+        pins = pins_file,
         plugin_files = downloads["plugin"],
         plugin_inputs = tag.plugin_inputs,
         production = tag.production,
@@ -498,15 +499,13 @@ The project's workspaces are the ones the selected Yarn discovers from its `work
             mandatory = True,
         ),
         "lockfile": attr.label(
-            doc = "The project's yarn.lock.",
-            mandatory = True,
+            doc = "The project's yarn.lock. By default, the `yarn.lock` beside `package_json`. Fetching fails, naming it, when there is no such file.",
         ),
         "pins": attr.label(
-            doc = "The pin file `bazel run @<name>_pin//:pin` writes, recording a tarball URL and SHA-512 integrity for every npm: entry of the lockfile, and, for a project whose `.yarnrc.yml` lists Yarn plugins, under `external_plugins` the SHA-256 of what each plugin entry's `spec` serves, and, when the install loads every listed plugin, of the answer to each network request Yarn makes resolving the project under the install's conditions, checked by resolving again with only those answers, each fetched only when the install uses it (see the README's \"Project plugins\").",
-            mandatory = True,
+            doc = "The pin file `bazel run @<name>_pin//:pin` writes, by default the `yarn_pins.json` beside `package_json`, recording a tarball URL and SHA-512 integrity for every npm: entry of the lockfile, and, for a project whose `.yarnrc.yml` lists Yarn plugins, under `external_plugins` the SHA-256 of what each plugin entry's `spec` serves, and, when the install loads every listed plugin, of the answer to each network request Yarn makes resolving the project under the install's conditions, checked by resolving again with only those answers, each fetched only when the install uses it (see the README's \"Project plugins\").",
         ),
         "yarnrc": attr.label(
-            doc = "The project's .yarnrc.yml, if it has one. Only the settings that shape a locked install are taken from it, and the plugins its `plugins` lists when `local_plugins` or `external_plugins` enables them; the file itself never reaches Yarn.",
+            doc = "The project's .yarnrc.yml. By default, the one beside `package_json`, if there is one. Yarn itself also reads one in each directory above the project, and the install takes one file: without this attribute, one between the project and the root of its Bazel repository fails the fetch, naming both, and with it, the file it names is the only one read. Only the settings that shape a locked install are taken from it, and the plugins its `plugins` lists when `local_plugins` or `external_plugins` enables them; the file itself never reaches Yarn.",
         ),
         "local_plugins": attr.bool(
             doc = """Whether to load the project's local Yarn plugins: each entry of `.yarnrc.yml`'s `plugins` whose path, resolved against the file's directory, is inside the project and has a file there, which is what Yarn loads (as `yarn plugin import` leaves a plugin under `.yarn/plugins`). The file is an input of the install, loaded by the install's Yarn as Yarn loads it, after rules_yarn's own plugin, with its entry's `checksum`, when given, checked. Off, a project that lists one fails to fetch, naming this attribute. Each request the plugin makes through Yarn's `httpUtils` is answered from the pin file (see the README's "Project plugins"); one it makes another way is not gated, and the repository rule is not sandboxed, so enabling this trusts the plugin's code, the network included. The pin target holds to it as the install does, running and downloading only the plugins the install would load. Off by default.""",
@@ -529,9 +528,6 @@ The project's workspaces are the ones the selected Yarn discovers from its `work
             doc = """A target whose files are the project's own files, typically a `filegroup` globbing the project.
 
 When given, the install repository copies them into its tree at their paths relative to the directory of `package_json`, creates the links Yarn writes from the root or a workspace to another workspace or to a `link:` directory, and gives the root and each workspace a target, `:workspace` and `:<workspace>/workspace`, holding what it reaches. The install repository's name is not stable, so the target must be visible to every package (`//visibility:public`). A file outside the project, in another repository, or under a `node_modules` or `.yarn` directory is refused. Without it nothing is copied, those links are not created, and building a workspace's target fails naming this attribute.""",
-        ),
-        "patches": attr.label_list(
-            doc = "Every patch file a patch: entry of the lockfile applies, other than Yarn's built-in ones.",
         ),
         "build": attr.string_list(
             doc = """Packages whose native module is built, Linux only: each name's every installed version is built by its locked node-gyp in an action whose Python, make, C/C++ toolchain and Node.js headers come from Bazel. The package's own lifecycle scripts never run. See the README's "Native modules".""",

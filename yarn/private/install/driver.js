@@ -72,7 +72,7 @@ const {readManifest, withoutInstallScripts} = require("./scripts.js");
 const {leftover, makeStandIns, withChecksums} = require("./standins.js");
 const {collision, collisionError, holdTo, packageFiles, readZip} = require("./unpack.js");
 const {parseSyml} = require("./syml.js");
-const {CARRIED, carriedFiles} = require("./yarnrc.js");
+const {CARRIED, carriedFiles, lockfileRefusal} = require("./yarnrc.js");
 
 const crypto = require("node:crypto");
 
@@ -178,7 +178,10 @@ function load(config) {
   let carried = null;
   if (config.yarnrc) {
     try {
-      carried = carriedFiles(fs.readFileSync(config.yarnrc, "utf8"), yaml);
+      const text = fs.readFileSync(config.yarnrc, "utf8");
+      carried = carriedFiles(text, yaml);
+      const refusal = lockfileRefusal(text, yaml, config);
+      if (refusal !== null) return {errors: [refusal]};
     } catch (e) {
       return {errors: [e.message]};
     }
@@ -304,7 +307,6 @@ function plan(config) {
   const output = path.join(work, "output.json");
   fs.writeFileSync(input, JSON.stringify({
     workspaces: config.workspaces,
-    patches: config.patches,
     pins: loaded.pins,
     build: config.build,
     production: config.production,
@@ -334,7 +336,7 @@ function plan(config) {
   }
   const errors = [...loaded.errors, ...planned.errors];
   if (errors.length > 0) return {errors};
-  return {errors: [], notices: loaded.carried?.notices ?? [], tarballs: planned.tarballs, paths: planned.paths, standIns: planned.standIns, whole: planned.whole, checksums: planned.checksums, cacheKey: planned.cacheKey};
+  return {errors: [], notices: loaded.carried?.notices ?? [], tarballs: planned.tarballs, paths: planned.paths, patches: planned.patches, standIns: planned.standIns, whole: planned.whole, checksums: planned.checksums, cacheKey: planned.cacheKey};
 }
 
 // The project's workspaces, which Yarn discovers in its checkout

@@ -159,7 +159,7 @@ BUILD
 sources() {
   { echo 'load("@parkrevil_rules_yarn//yarn:defs.bzl", "yarn_run_test")'
     for script in list lock yarn-list; do echo "yarn_run_test(name = \"${script}_test\", script = \"$script\", workspace = \"@npm//:workspace\")"; done
-    echo 'exports_files(["package.json", ".yarnrc.yml", "pins.json", "yarn.lock"] + glob(["patches/*"]))'
+    echo 'exports_files(["package.json", ".yarnrc.yml", "pins.json", "yarn.lock"])'
     echo 'filegroup(name = "sources", visibility = ["//visibility:public"], srcs = ["package.json", "list.cjs", "made.cjs", "yarn.config.cjs", "//proj/elsewhere/far:files"] + ['
     for w in "$@"; do echo "    \"//proj/packages/$w:files\","; done
     echo '])'; } >"$p/BUILD.bazel"
@@ -170,7 +170,7 @@ edit "$ws/MODULE.bazel" "(s) => s
   .replace('lockfile = \"//:yarn.lock\"', 'lockfile = \"//proj:yarn.lock\"')
   .replace('package_json = \"//:package.json\"', 'package_json = \"//proj:package.json\"')
   .replace('pins = \"//:pins.json\"', 'pins = \"//proj:pins.json\"')
-  .replace('yarnrc = \"//:.yarnrc.yml\",', 'yarnrc = \"//proj:.yarnrc.yml\",\n    sources = \"//proj:sources\",\n    patches = [\"//proj:patches/left.patch\"],')"
+  .replace('yarnrc = \"//:.yarnrc.yml\",', 'yarnrc = \"//proj:.yarnrc.yml\",\n    sources = \"//proj:sources\",')"
 grep -qF 'sources = "//proj:sources",' "$ws/MODULE.bazel" || die "pointing the install at proj/ failed"
 relock() { last_log="$work/lock.log"; b run //:yarn -- --cwd "$p" install --mode=update-lockfile >"$last_log" 2>&1 && pin; }
 relock || fail_with "$last_log" "locking and pinning the project failed"

@@ -92,6 +92,18 @@ test("a limit on Yarn's work is the install's alone, and is left out where an en
   assert.deepEqual(read(yarnrc.carriedFiles("onConflict: reset\nvalue:\n  taskPoolConcurrency: 2\n  compressionLevel: 0\n", yaml).shaping), {onConflict: "reset", value: {compressionLevel: "0"}});
 });
 
+test("a lockfileFilename that is not the install's lockfile is refused, naming both", () => {
+  const refusal = (text, lockfile = "yarn.lock", packageJson = "package.json") => yarnrc.lockfileRefusal(text, yaml, {packageJson, lockfile});
+  assert.match(refusal("lockfileFilename: berry.lock\n"), /sets lockfileFilename to berry\.lock, but the install's `lockfile` is yarn\.lock/);
+  assert.match(refusal("onConflict: reset\nvalue:\n  lockfileFilename: berry.lock\n"), /berry\.lock.*yarn\.lock/);
+  assert.match(refusal("lockfileFilename:\n  onConflict: reset\n  value: berry.lock\n"), /berry\.lock.*yarn\.lock/);
+  assert.match(refusal('lockfileFilename: "${LOCK:-yarn.lock}"\n'), /LOCK.*yarn\.lock/);
+  assert.match(refusal("lockfileFilename: yarn.lock\n", "yarn.lock", "apps/site/package.json"), /`lockfile` is yarn\.lock/);
+  assert.equal(refusal("lockfileFilename: berry.lock\n", "apps/site/berry.lock", "apps/site/package.json"), null);
+  assert.equal(refusal("lockfileFilename: ./yarn.lock\n"), null);
+  for (const text of ["", "compressionLevel: 0\n", "onConflict: reset\nvalue: []\n"]) assert.equal(refusal(text), null);
+});
+
 test("a carried setting that depends on an environment variable is refused, since the install runs without the developer's environment", () => {
   assert.throws(() => yarnrc.carriedFiles("enableTransparentWorkspaces: ${FLAG:-false}\n", yaml), /sets enableTransparentWorkspaces from an environment variable/);
   assert.throws(() => yarnrc.carriedFiles('packageExtensions:\n  "a@*":\n    dependencies:\n      b: "${RANGE}"\n', yaml), /sets packageExtensions from an environment variable/);

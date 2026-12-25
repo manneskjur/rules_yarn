@@ -766,7 +766,7 @@ module.exports = {
           return 0;
         }
         const {configuration, project, metadata, entries} = read;
-        const errors = check.refusals(api, {configuration, project, metadata, input});
+        const {errors, patches} = check.refusals(api, {configuration, project, metadata, input});
         // With another cache key for the whole lockfile, that is what to say.
         const {cacheKey} = Cache.getCacheKey(configuration);
         if (metadata.cacheKey === cacheKey) errors.push(...check.checksumErrors(entries, cacheKey));
@@ -782,7 +782,7 @@ module.exports = {
         } catch (e) {
           errors.push(...check.unresolvable(api, project, e));
         }
-        writeOutput(this.output, errors.length > 0 ? {errors} : {errors: [], tarballs: fetched.tarballs, paths: fetched.paths, cacheKey, whole, ...sources});
+        writeOutput(this.output, errors.length > 0 ? {errors} : {errors: [], tarballs: fetched.tarballs, paths: fetched.paths, patches, cacheKey, whole, ...sources});
         return 0;
       }
     }

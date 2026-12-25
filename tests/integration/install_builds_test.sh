@@ -95,8 +95,6 @@ BZL
 # native 1.0.0, patched, at the root; native 2.0.0 through native-user.
 mkdir -p "$ws/patches"
 printf -- '--- a/main.c\n+++ b/main.c\n@@ -1 +1,2 @@\n int main(void) { return 0; }\n+/* patched */\n' >"$ws/patches/native.patch"
-printf '\nexports_files(["patches/native.patch"])\n' >>"$ws/BUILD.bazel"
-edit "$ws/MODULE.bazel" "(s) => s.replace('    yarnrc = \"//:.yarnrc.yml\",\n', '    yarnrc = \"//:.yarnrc.yml\",\n    patches = [\"//:patches/native.patch\"],\n')"
 project '"native": "patch:native@npm%3A1.0.0#~/patches/native.patch", "native-user": "1.0.0", "left": "1.0.0", "native-broken": "1.0.0", "native-unbound": "1.0.0", "native-aix-user": "1.0.0"'
 # Workspace w depends on native-user too, so that its own target is one that
 # holds a built package, and gives one to peerer as its peer, @fx/scoped;

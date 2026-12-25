@@ -18,6 +18,7 @@ OfflineProductionInputsInfo = provider(
         "project": "Mapping from project-relative path to input file.",
         "requests": "Mapping from request URL to its pinned response file.",
         "settings": "The settings the install carries from `.yarnrc.yml`.",
+        "yarn": "The bundle of the Yarn the install ran, which makes the archive.",
         "whole_manifests": "Those of `manifests` that `project` gives whole, for the plugins that read them.",
     },
 )
@@ -39,6 +40,7 @@ def _inputs_impl(ctx):
         requests = {url: target.files.to_list()[0] for target, url in ctx.attr.requests.items()},
         settings = ctx.file.settings,
         tarballs = tarballs,
+        yarn = ctx.file.yarn,
         zip_worker = ctx.file.zip_worker,
         whole_manifests = ctx.attr.whole_manifests,
     )]
@@ -60,6 +62,7 @@ offline_production_inputs = rule(
         "tarballs": attr.label_keyed_string_dict(allow_files = [".tgz"], doc = "Pinned tarball to the name of the cache file made from it."),
         "zip_worker": attr.label(allow_single_file = True, mandatory = True),
         "whole_manifests": attr.string_list(),
+        "yarn": attr.label(allow_single_file = True, mandatory = True),
     },
 )
 
@@ -276,7 +279,7 @@ def _archive_impl(ctx):
     args.set_param_file_format("multiline")
     args.use_param_file("@%s", use_always = True)
     args.add("--output", archive)
-    args.add("--yarn", ctx.file.yarn)
+    args.add("--yarn", inputs.yarn)
     args.add("--tar", tar.binary)
     args.add("--plugin", ctx.file._plugin)
     args.add("--settings", inputs.settings)
@@ -303,7 +306,7 @@ def _archive_impl(ctx):
         executable = node,
         arguments = [ctx.file._driver.path, args],
         inputs = depset(
-            cache + [one.tarball for one in tarballs.values()] + [inputs.zip_worker] + inputs.project.values() + manifests.values() + inputs.requests.values() + ctx.files._modules + [inputs.settings, ctx.file.yarn, ctx.file._driver, ctx.file._plugin],
+            cache + [one.tarball for one in tarballs.values()] + [inputs.zip_worker] + inputs.project.values() + manifests.values() + inputs.requests.values() + ctx.files._modules + [inputs.settings, inputs.yarn, ctx.file._driver, ctx.file._plugin],
             transitive = [tar_toolchain.default.files],
         ),
         tools = [tar.binary],
@@ -325,7 +328,6 @@ yarn_production_archive = rule(
         "manifests": attr.label_keyed_string_dict(allow_files = True, doc = "Manifests to use in place of the project's, each a target giving one file, to the project-relative path of the `package.json` it replaces. Only the fields an install reads and those in its `manifest_fields` count, and there one may only leave dependencies out; any other difference fails the build. Where the install reads the workspace's `package.json` whole, for the project's Yarn plugins, every field counts."),
         "production": attr.bool(default = True, doc = "Whether development dependencies are left out."),
         "workspaces": attr.string_list(doc = "Workspaces to archive the dependencies of, by package name. Empty, all of them."),
-        "yarn": attr.label(mandatory = True, allow_single_file = True, doc = "The pinned Yarn release bundle, `@<distribution>//:yarn`."),
         # The constraints of platforms 1.1.0 that Node.js 24 documents a name
         # for (https://nodejs.org/docs/latest-v24.x/api/process.html,
         # `process.arch` and `process.platform`), which is what a package's

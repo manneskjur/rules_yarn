@@ -45,7 +45,6 @@ exports_files([
     libc = "" if libc == "none" else libc,
     tags = ["manual"],
     workspaces = workspaces,
-    yarn = "@yarn",
 ) for name, workspaces in [
     ("archive", []),
     ("optional", ["w"]),
@@ -59,7 +58,7 @@ genrule(
     tags = ["manual"],
 )
 BUILD
-edit "$ws/MODULE.bazel" "(s) => s.replace('yarnrc = \"//:.yarnrc.yml\",', 'yarnrc = \"//:.yarnrc.yml\",\n    patches = [\"//:cyc-a.patch\"],\n    production_cache = True,\n    build = [],')"
+edit "$ws/MODULE.bazel" "(s) => s.replace('yarnrc = \"//:.yarnrc.yml\",', 'yarnrc = \"//:.yarnrc.yml\",\n    production_cache = True,\n    build = [],')"
 grep -qF 'build = [],' "$ws/MODULE.bazel" || die "changing the install failed"
 libc=none
 [ "$(uname -s)" = Darwin ] || libc=glibc

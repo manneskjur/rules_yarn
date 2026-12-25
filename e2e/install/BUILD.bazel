@@ -6,7 +6,6 @@ load(":provider_root.bzl", "provider_root")
 exports_files([
     ".yarnrc.yml",
     "package.json",
-    "patches/is-number.patch",
     "tsconfig.json",
     "yarn.lock",
     "yarn_pins.json",
@@ -267,7 +266,6 @@ yarn_production_archive(
         "//conditions:default": "",
     }),
     manifests = {":production_manifest_input": "package.json"},
-    yarn = "@yarn",
 )
 
 # Another workspace's build output, at a path of this rule's choosing.

@@ -66,7 +66,7 @@ class Checker {
     this.metadata = metadata;
     this.input = input;
     this.workspaces = new Set([".", ...input.workspaces]);
-    this.patches = new Set(input.patches);
+    this.patches = new Map();
     this.errors = [];
     this.pinCommand = `bazel run @${input.installName}_pin//:pin`;
   }
@@ -167,7 +167,7 @@ class Checker {
       if (inside === null) {
         this.errors.push(`yarn.lock entry ${resolution} applies the patch ${read.written}, which is not inside the project`);
       } else if (!this.patches.has(inside)) {
-        this.errors.push(`yarn.lock entry ${resolution} applies the patch ${inside}, which is not listed in the install's \`patches\``);
+        this.patches.set(inside, resolution);
       }
     }
   }
@@ -324,10 +324,14 @@ function workspaces(api, project) {
 }
 
 // The refusals of the project as Yarn read it (`Project.find`, before any
-// resolution). input: {workspaces, patches, pins, build, installName,
-// yarnVersion}; metadata: the lockfile's `__metadata`.
+// resolution), as `errors`, and as `patches` the patch files its lockfile
+// applies, other than Yarn's built-in ones: each path in the project to an entry
+// that applies it. input: {workspaces, pins, build, installName, yarnVersion};
+// metadata: the lockfile's `__metadata`.
 function refusals(api, {configuration, project, metadata, input}) {
-  return new Checker(api, {configuration, project, metadata, input}).run();
+  const checker = new Checker(api, {configuration, project, metadata, input});
+  const errors = checker.run();
+  return {errors, patches: Object.fromEntries([...checker.patches].sort(([a], [b]) => byString(a, b)))};
 }
 
 // Why Yarn's lockfile-only resolution failed: each entry whose conditions

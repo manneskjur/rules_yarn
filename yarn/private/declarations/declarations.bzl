@@ -85,6 +85,8 @@ def _yarn_declarations_impl(ctx):
     for relative, (_, file) in given_manifests.items():
         if relative != manifest_path and (relative.removesuffix("/package.json") if "/" in relative else ".") not in dependencies:
             data.append([relative, file])
+    if not (srcs or test_srcs or errors):
+        errors.append("neither `srcs` nor `test_srcs` gives a source")
     if errors:
         fail("{} cannot compile workspace {}:\n  - {}".format(ctx.label, workspace, "\n  - ".join(errors)))
 

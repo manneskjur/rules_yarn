@@ -35,7 +35,7 @@ sources:
 generated: { by: "claude-code", at: "2026-12-25T00:08:28.185Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-25T09:23:15.924Z
+    at: 2026-12-25T13:29:27.464Z
 ---
 
 # Development workflow
