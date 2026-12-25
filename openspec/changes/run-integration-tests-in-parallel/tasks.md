@@ -13,4 +13,5 @@
 - [x] 2.1 Independent review; findings checked.
   - No test relies on running alone, and the table agrees with the measurements. Fixed: the design missed a second way to turn off the measurement 8.3.0 dies of, and what else `exclusive` did.
 - [x] 2.2 The four roots; pre-commit; wiki.
-- [ ] 2.3 CI: the step's time before and after on both platforms. No gain, or a run out of memory, closes this change.
+- [x] 2.3 CI: the step's time before and after on both platforms. No gain, or a run out of memory, closes this change.
+  - 2026-12-25: before (run 51752434387), macOS 46:57 and Ubuntu 49:28. After, as merged (run 51770605696), 40:36 and 32:36; at 107e06e, before the nested Bazels kept to their tests' limits (run 51760392033), 37:08 and 24:54. None ran out of memory.

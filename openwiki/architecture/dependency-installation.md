@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts â
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-25T09:23:15.924Z
+    at: 2026-12-25T12:47:13.649Z
 sources:
   - id: openwiki-source-6baa3bd517a8e6434ec03836
     resource: repo://e2e/install/BUILD.bazel
@@ -141,7 +141,7 @@ sources:
     resource: repo://yarn/private/native/native.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-24T21:06:26.053Z" }
+generated: { by: "claude-code", at: "2026-12-25T12:47:13.649Z" }
 ---
 
 # Installing a project's dependencies
@@ -689,8 +689,8 @@ Files the plugins read are named in `plugin_inputs`. They see each
 `package.json` whole unless `project_manifests` is set; see [What installs
 again](#what-installs-again).
 
-A plugin may ask the network for something while Yarn resolves, as the
-Backstage plugin does for its release manifest. The pin target records those
+A plugin may ask the network for something while Yarn resolves, as
+Backstage's published plugin does for its release manifest. The pin target records those
 requests, under the install's own settings and environment, then resolves
 again with only the recorded answers. If the install would refuse any of the
 listed plugins, the pin target runs none of them, records no requests and says

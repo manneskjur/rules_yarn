@@ -348,8 +348,8 @@ test("the recorder reaches the network with the developer's transport settings, 
 test("a request that fails while recording fails the pin when Yarn makes it again resolving with the recorded answers, as the install would, even though the plugin recovers from it; one it does not recover from fails Yarn's resolution", async () => {
   const s = await server({"/a.json": "a"});
   try {
-    // The Backstage case: its manifest request failing once, it goes on
-    // with its fallback, and only the fallback would be pinned.
+    // As a published third-party plugin (Backstage's) does: its request
+    // failing once, it goes on with its fallback, and only the fallback would be pinned.
     const recovered = recordIn(recordingProject([{url: `${s.origin}/missing.json`, optional: true}, `${s.origin}/a.json`]));
     assert.equal(recovered.errors.length, 1, recovered.errors.join("\n"));
     assert.match(recovered.errors[0], /^resolving the project again with only the answers it recorded, Yarn, or a Yarn plugin of the project, requested http:\/\/127\.0\.0\.1:\d+\/missing\.json, which failed when the pin target made it \(.*\); the install would refuse it, so the pin target pins nothing\./);

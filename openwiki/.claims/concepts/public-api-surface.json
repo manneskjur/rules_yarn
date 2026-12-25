@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:c5d106bee183c5c1d74a2230ee768e34d8f7c7c262fa354b60688c50a63b289c",
+  "pageVersion": "sha256:971e33e2106a900e40fddced46df7d8eb5ccfa26121eccd995f836b5cfd2d278",
   "claims": [
     {
       "id": "claim_982785d0fd074cf9afca2ef0e4673dd2",
@@ -84,7 +84,7 @@
         },
         {
           "resource": "repo://yarn/private/extensions.bzl#L477-L562",
-          "version": "repo-lines-v1:sha256:37b2ad53c56cb35c78ca150e2f473666ee60e10c0f0b01b9b2a277f2a26c64b2:eyJzZWxlY3RlZExpbmVDb3VudCI6ODYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJiOGQzMTQyODZjYzEwOTA0OGEzZjE2NmZjNGQzMTdmY2VkZWVmZmM3ZjNhZjU4YWNhNWU4YjFhYWM1OWE5Y2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5YTYwY2YwNGYzZjg0N2MyOTg5N2FiNDAzMGE2Mjc1Y2QwZmMxMzJhY2MyMDgxYWYzOGFkMDMzZWJjZDI5NGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ1ZmFlZDk4ZmNjMmU5MmFjMTBhYmY5MzFhN2E2ODNjZGM5MTJhNDA5YmQwNzBiNTZhMjZjYTUxZWFmMGYxMDYifQ"
+          "version": "repo-lines-v1:sha256:ec88ea9c3b5042256d6906783dbca74ea0c87da873d9d511df6d870a5f4c3b07:eyJzZWxlY3RlZExpbmVDb3VudCI6ODYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJiOGQzMTQyODZjYzEwOTA0OGEzZjE2NmZjNGQzMTdmY2VkZWVmZmM3ZjNhZjU4YWNhNWU4YjFhYWM1OWE5Y2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5YTYwY2YwNGYzZjg0N2MyOTg5N2FiNDAzMGE2Mjc1Y2QwZmMxMzJhY2MyMDgxYWYzOGFkMDMzZWJjZDI5NGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ1ZmFlZDk4ZmNjMmU5MmFjMTBhYmY5MzFhN2E2ODNjZGM5MTJhNDA5YmQwNzBiNTZhMjZjYTUxZWFmMGYxMDYifQ"
         },
         {
           "resource": "repo://yarn/private/yarn_binary.bzl#L80-L118",
@@ -437,7 +437,7 @@
       "statement": "yarn.install takes project_manifests, off by default, by which an install that loads the project's Yarn plugins reads only some fields of each package.json, and manifest_fields, further fields to keep, which needs it.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1546-L1547",
+          "resource": "repo://README.md#L1585-L1586",
           "version": "repo-lines-v1:sha256:9dfb789bcaf40c6ac9c2bbcb6bf466fd8b259a0887b1db64959d8f7f6b7ecd7b:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTBiZWE1OGM4ODBmODc1ZDZiOTdmYmQxNzdkMmQ0Y2ViMzRjNzg0NWUxMGRjMmRlZjUyNmYwNzQyOGQ5NDMyNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTYyNDBiNWE2YzBhYmRjNGRkOTEyNDM5ZjUyY2RiMTNmZmJkYzU0MDBkOGY2ZjI5YjcxNzQ2OTMyZGRmNjQ2OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2Q4MzA2YTI4MzM2ZjYwZTUxNTRkZjgzZWUzOTA0MTc4ZDVkMDZkOWQ4ZDY5MmQyOTQ2YzM5NDNiNzI1MWMwMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzE0Mzg0MjdkNDNmMGFkYzZkMTAwZmNlMDI1ZTk0NDE0MDY2NGQwN2ZiZTA5OTU1NzY0NDFjOWVmMDc3YzI1NSJ9"
         },
         {
@@ -459,6 +459,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-25T08:05:39.584Z"
+    "at": "2026-12-25T12:47:13.649Z"
   }
 }

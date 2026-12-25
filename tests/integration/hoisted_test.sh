@@ -31,7 +31,7 @@ source "$(rlocation _main/tests/integration/consumer.sh)" || { echo >&2 "cannot 
 consumer_setup "$@"
 
 # The project, in proj/: workspace `backend` depends on workspace `app`
-# through `link:` (the Backstage shape), on pb-one and pb-two, which need
+# through `link:`, on pb-one and pb-two, which need
 # right 1 and right 2 (a hoisting conflict, so right 2 is nested), and on
 # peerer, whose optional peer app satisfies from a dev dependency, so the
 # install has two instances of peerer and the layout one location; backend

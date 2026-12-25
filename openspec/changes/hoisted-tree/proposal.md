@@ -1,6 +1,6 @@
 ## Why
 
-Oja's Backstage bundle actions and its Jest test actions run on Linux x86-64 remote executors, and each takes a `node_modules.tar` built on the host by a plain `yarn install` with the `node-modules` linker. That tarball is host-built, so it is neither checked against the pinned tarballs nor the same on every host, and it is rebuilt outside Bazel's cache. The install's own targets are the wrong shape for these actions: `@npm//:node_modules` is the pnpm layout, strict, where Backstage loads packages its manifests do not declare, and it keeps one copy of a package per peer set, which webpack would bundle twice. The production closure (`production`) is hoisted, but holds one workspace's production dependencies, not the whole project with its dev dependencies.
+A consumer's bundle and Jest test actions run on Linux x86-64 remote executors, and each takes a `node_modules.tar` built on the host by a plain `yarn install` with the `node-modules` linker. That tarball is host-built, so it is neither checked against the pinned tarballs nor the same on every host, and it is rebuilt outside Bazel's cache. The install's own targets are the wrong shape for these actions: `@npm//:node_modules` is the pnpm layout, strict, where Backstage, which the project is built on, loads packages its manifests do not declare, and it keeps one copy of a package per peer set, which webpack would bundle twice. The production closure (`production`) is hoisted, but holds one workspace's production dependencies, not the whole project with its dev dependencies.
 
 ## What Changes
 
@@ -27,4 +27,4 @@ None.
 - `driver.js`: the hoisted Yarn run after the production focuses; `hoisted.json`. `production.js`: `deriveTree`, `deriveHoisted`, `hoistedRefusals`, `contentDigest`, `hoistedListing`, and `architectureRefusals` and `linkerRefusals` shared with `productionRefusals`.
 - `node_modules.bzl`: `yarn_hoisted`, which runs no action; `yarn/providers.bzl`: `YarnHoistedInfo`.
 - Tests: `tests/install/hoisted_test.js`; `tests/integration/hoisted_test.sh` in `integration_tests`.
-- README and the `yarn.install` attribute docs. The consumer's Backstage and Jest actions, and how they stage the layout, are Oja's, not this change's.
+- README and the `yarn.install` attribute docs. The consumer's bundle and Jest actions, and how they stage the layout, are its own, not this change's.

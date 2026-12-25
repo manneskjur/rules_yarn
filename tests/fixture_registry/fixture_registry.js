@@ -25,7 +25,7 @@
 // <state-dir>/hosts/<host>/<path>, recorded as `GET https://<host>/<path>`,
 // and anything else with 404. A client given that certificate as its
 // certificate authority and this server as its HTTPS proxy reaches no real
-// host: so a test can serve a real URL, such as a Backstage manifest's.
+// host: so a test can serve a real URL, such as one a published plugin requests.
 
 const crypto = require("node:crypto");
 const fs = require("node:fs");
@@ -101,11 +101,10 @@ const PACKAGES = [
   // dependency, so that Yarn installs no version of it.
   {name: "native-aix", version: "1.0.0", os: ["aix"], scripts: {install: "node-gyp rebuild"}, files: {"index.js": "", "binding.gyp": "{}\n"}},
   {name: "native-aix-user", version: "1.0.0", optionalDependencies: {"native-aix": "1.0.0"}, files: {"index.js": ""}},
-  // A package a Backstage release manifest names, at the version the
-  // 1.58.0 manifest gives it, which the project plugin case resolves
-  // through the Backstage Yarn plugin's `backstage:^`
-  // (tests/integration/install_plugins_test.sh). A stand-in, not the
-  // published package.
+  // What a published third-party plugin (Backstage's) resolves `backstage:^`
+  // to in the project plugin case (tests/integration/install_plugins_test.sh):
+  // a package its 1.58.0 release manifest names, at the version given there.
+  // A stand-in, not the published package.
   {name: "@backstage/errors", version: "1.4.1", files: {"index.js": "module.exports = 'backstage errors 1.4.1';\n"}},
   // The production closure's cases (tests/integration/production_test.sh).
   // A package with an optional peer, which a workspace's dev dependency

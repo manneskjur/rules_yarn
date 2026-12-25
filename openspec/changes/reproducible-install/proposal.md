@@ -1,6 +1,6 @@
 ## Why
 
-Everything must be cheap when nothing has changed. Today a fresh output base runs Yarn again for every install, even with every tarball in the repository cache: the install repository is not marked reproducible, so Bazel's repository contents cache never keeps it. Oja builds images in fresh output bases on shared machines and CI runners, where that costs a full Yarn install and production focus per build; on Backstage a plain `yarn workspaces focus backend --production` alone took 1 min 22 s. Bazel 8.3.0 and 9.2.0 both keep a reproducible repository's contents under the repository cache and reuse them in any output base, keyed on the rule, its attributes and the inputs it recorded (design.md, Evidence). The install repository can qualify once its contents depend only on what that key covers.
+Everything must be cheap when nothing has changed. Today a fresh output base runs Yarn again for every install, even with every tarball in the repository cache: the install repository is not marked reproducible, so Bazel's repository contents cache never keeps it. A consumer builds images in fresh output bases on shared machines and CI runners, where that costs a full Yarn install and production focus per build; on its 46-workspace project a plain `yarn workspaces focus backend --production` alone took 1 min 22 s. Bazel 8.3.0 and 9.2.0 both keep a reproducible repository's contents under the repository cache and reuse them in any output base, keyed on the rule, its attributes and the inputs it recorded (design.md, Evidence). The install repository can qualify once its contents depend only on what that key covers.
 
 ## What Changes
 
@@ -9,7 +9,7 @@ Everything must be cheap when nothing has changed. Today a fresh output base run
 - The host is in the key: the module extension passes the install repository a `host` attribute (system, CPU and, on Linux, libc), because Bazel 8.3.0 does not key repository contents on the host and 9.2.0 does not key libc; an install whose `host` is not the one it runs on (an output base kept across a change of libc) installs for the real host and is not reproducible. Node.js, bsdtar and the Yarn bundle are watched explicitly, since `path(label)` watches nothing by default.
 - A test fetches one project in two output bases and from two project paths with the contents cache off, requires the trees byte-identical, and scans them for every absolute root it used; it is red on today's code. An acceptance measurement covers four cases (cold, fresh output base with a warm repository cache, fresh output base with a warm contents cache, unchanged rebuild), and an acceptance test fetches in a second fresh output base sharing the repository and disk caches, and requires that the repository is the cached one and every spawn a disk-cache hit. The existing integration tests run with the contents cache disabled, so that a cached tree does not make them vacuous. The reproducibility test also runs under Bazel 8.3.0, through a second pinned binary.
 
-Not in this change: repository cache defaults for hosts and runners (manneskjur/oja#4339), and incremental pinning, a separate later change (design.md, Non-Goals).
+Not in this change: repository cache defaults for hosts and runners, which are the consumer's, and incremental pinning, a separate later change (design.md, Non-Goals).
 
 ## Capabilities
 

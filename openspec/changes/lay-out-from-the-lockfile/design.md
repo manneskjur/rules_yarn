@@ -198,3 +198,4 @@ If the trees differ for any package of the consumer's project, or the fetch take
 - **Turning checksums off in the install** and checking only in actions: patched packages would go unchecked.
 - **Keeping `bsdtar` and adding a checksum check**: `bsdtar`'s tree is not what the checksum covers, so the comparison would have to stay.
 - **A cache file from every package's action**, for archives: 1.7 GB more in remote storage, and the archives' inputs no smaller.
+- **Fetching only the tarballs a build reaches**: designed, measured and shelved in `fetch-tarballs-per-package`.

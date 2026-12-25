@@ -1,32 +1,32 @@
 #!/usr/bin/env bash
-# yarn.install and the project's own Yarn plugins, with the real Backstage
-# Yarn plugin: off by default and refused naming the attribute; loaded from
-# the project when `local_plugins` is on, and from a pinned download when
-# `external_plugins` is on; the request it makes for a Backstage release
-# manifest pinned by the pin target as the install makes it, whatever the
-# developer's environment says, and answered from Bazel's download; an
-# unpinned request refused, during resolution, after it, in a production
-# focus and in the hoisted run; a changed manifest or checksum refetched or
-# refused; a pinned download fetched only when the install uses it; one
-# Bazel cannot fetch by its pinned digest, stale or unreachable, failing the
-# fetch naming the URL, the digest and the pin target, which, in a
-# repository of its own, still builds and repairs it, nothing kept so that
-# the next build tries again; the pin target holding to the trust gate and
-# writing nothing to the checkout; `plugin_inputs` that are not source files
-# of the project refused.
+# yarn.install and the project's own Yarn plugins, with a published
+# third-party plugin (Backstage's), as it was published: off by default and
+# refused naming the attribute; loaded from the project when `local_plugins`
+# is on, and from a pinned download when `external_plugins` is on; the request
+# it makes for a release manifest pinned by the pin target as the install
+# makes it, whatever the developer's environment says, and answered from
+# Bazel's download; an unpinned request refused, during resolution, after it,
+# in a production focus and in the hoisted run; a changed manifest or checksum
+# refetched or refused; a pinned download fetched only when the install uses
+# it; one Bazel cannot fetch by its pinned digest, stale or unreachable,
+# failing the fetch naming the URL, the digest and the pin target, which, in a
+# repository of its own, still builds and repairs it, nothing kept so that the
+# next build tries again; the pin target holding to the trust gate and writing
+# nothing to the checkout; `plugin_inputs` that are not source files of the
+# project refused.
 #
 # The plugin is the bundle `yarn plugin import
 # https://versions.backstage.io/v1/tags/main/yarn-plugin` wrote with Yarn
-# 4.18.0 on 2026-12-16 (fixtures/backstage_yarn_plugin.cjs; the checksum below
+# 4.18.0 on 2026-12-16 (fixtures/third_party_plugin.cjs; the checksum below
 # is the one that import recorded), and the manifest is
 # https://versions.backstage.io/v1/releases/1.58.0/manifest.json as served
-# then (fixtures/backstage_manifest_1.58.0.json). Nothing here reaches either
+# then (fixtures/third_party_plugin_manifest.json). Nothing here reaches either
 # host: the fixture registry is the developer's HTTPS proxy, which terminates
 # TLS with a certificate made here, which the developer's Yarn is given as
 # its certificate authority, and serves both URLs; Bazel's downloader, in
 # every Bazel command here, the pin target's included, takes their files
 # from a distdir, and otherwise from the registry, its URLs for both hosts
-# rewritten to the registry's plain-HTTP copy of them. The Backstage package
+# rewritten to the registry's plain-HTTP copy of them. The package
 # the manifest names is the registry's stand-in.
 #
 # Usage: install_plugins_test.sh <rlocation of the Bazel binary> <of Node.js>
@@ -57,14 +57,14 @@ MANIFEST_URL=https://versions.backstage.io/v1/releases/1.58.0/manifest.json
 # proxy (fixture_registry.js): the manifest, and the plugin at its spec.
 command -v openssl >/dev/null || die "openssl, which makes the proxy's certificate, is not on PATH"
 tls="$work/registry/tls"
-backstage="$work/registry/hosts/versions.backstage.io"
-manifest="$backstage/v1/releases/1.58.0/manifest.json"
-served_spec="$backstage/v1/tags/main/yarn-plugin"
+plugin_host="$work/registry/hosts/versions.backstage.io"
+manifest="$plugin_host/v1/releases/1.58.0/manifest.json"
+served_spec="$plugin_host/v1/tags/main/yarn-plugin"
 mkdir -p "$tls" "$(dirname "$manifest")" "$(dirname "$served_spec")" || die "creating the served hosts failed"
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=rules_yarn test proxy" \
   -addext "subjectAltName=DNS:versions.backstage.io,DNS:raw.githubusercontent.com" \
   -keyout "$tls/key.pem" -out "$tls/cert.pem" >"$work/openssl.log" 2>&1 || fail_with "$work/openssl.log" "making the proxy's certificate failed"
-cp "$fixtures/backstage_manifest_1.58.0.json" "$manifest" && cp "$fixtures/backstage_yarn_plugin.cjs" "$served_spec" || die "serving the manifest and the plugin failed"
+cp "$fixtures/third_party_plugin_manifest.json" "$manifest" && cp "$fixtures/third_party_plugin.cjs" "$served_spec" || die "serving the manifest and the plugin failed"
 
 # The developer's Yarn reaches HTTPS hosts through the registry, trusting its
 # certificate: settings of the developer's own, in their home, which the pin
@@ -130,10 +130,10 @@ https_requests() { grep -c -e ' https://' -e ' /static/' "$work/registry/request
 spec_fetched() { ls -d "$output_base"/external/*tags_main_yarn-plugin* >/dev/null 2>&1; }
 
 # The project: the plugin committed as `yarn plugin import` left it, a
-# workspace depending on a Backstage package through `backstage:^`, and
+# workspace depending on a package the manifest names through `backstage:^`, and
 # backstage.json, which the plugin reads.
 mkdir -p "$ws/$(dirname "$PLUGIN_PATH")" "$ws/packages/app" || die "creating the project failed"
-cp "$fixtures/backstage_yarn_plugin.cjs" "$ws/$PLUGIN_PATH" || die "committing the plugin failed"
+cp "$fixtures/third_party_plugin.cjs" "$ws/$PLUGIN_PATH" || die "committing the plugin failed"
 yarnrc "$(plugin_entry "$CHECKSUM" "$IMPORTED_SPEC")"
 printf '{\n  "version": "1.58.0"\n}\n' >"$ws/backstage.json"
 printf '{\n  "name": "scenario",\n  "private": true,\n  "packageManager": "yarn@4.18.0",\n  "workspaces": ["packages/*"]\n}\n' >"$ws/package.json"
@@ -144,7 +144,7 @@ grep -qF 'plugin_inputs = ["//:backstage.json"]' "$ws/MODULE.bazel" || die "decl
 
 dev_lock && grep -qF '"@backstage/errors@backstage:^::backstage=1.58.0&npm=1.4.1' "$ws/yarn.lock" || fail_with "$last_log" "locking the project through the plugin failed"
 "$node" -e 'fetch(process.argv[1]).then(async (r) => { if (!r.ok) process.exit(1); require("fs").writeFileSync(process.argv[2], Buffer.from(await r.arrayBuffer())); })' \
-  "http://127.0.0.1:$port/@backstage/errors/-/errors-1.4.1.tgz" "$distdir/errors-1.4.1.tgz" || die "adding the Backstage package to the distdir failed"
+  "http://127.0.0.1:$port/@backstage/errors/-/errors-1.4.1.tgz" "$distdir/errors-1.4.1.tgz" || die "adding the manifest's package to the distdir failed"
 
 echo "# pinning"
 
@@ -258,7 +258,7 @@ record $? "The plugin's spec serving other bytes, local_plugins on: the install,
 
 attribute local_plugins False
 attribute external_plugins True
-! dist_build && log_has "needs $IMPORTED_SPEC with the SHA-256 the pin file records for it, $(sha256 "$fixtures/backstage_yarn_plugin.cjs"), and Bazel could not fetch it so" && log_has "\`bazel run @npm_pin//:pin\` pins what it serves now"
+! dist_build && log_has "needs $IMPORTED_SPEC with the SHA-256 the pin file records for it, $(sha256 "$fixtures/third_party_plugin.cjs"), and Bazel could not fetch it so" && log_has "\`bazel run @npm_pin//:pin\` pins what it serves now"
 record $? "... with external_plugins alone, which compares the file with its spec's pinned download: the install fails naming the URL, the digest and the pin target"
 
 # The pin target only warns when it cannot download a local plugin's spec,
@@ -273,7 +273,7 @@ dev_pin && grep -qF "the Yarn plugin $PLUGIN_PATH in the checkout is not what $I
   && ! dist_build && log_has "only with \`local_plugins = True\`, or with \`external_plugins = True\` when the file is the download the pin file pins for $IMPORTED_SPEC"
 record $? "... pinned again: the pin target pins what the spec serves now, warning that the checkout's file is not it, and the install refuses the file unless local_plugins is on"
 
-cp "$fixtures/backstage_yarn_plugin.cjs" "$served_spec" && dev_pin || fail_with "$last_log" "pinning the plugin's spec again failed"
+cp "$fixtures/third_party_plugin.cjs" "$served_spec" && dev_pin || fail_with "$last_log" "pinning the plugin's spec again failed"
 attribute external_plugins False
 attribute local_plugins True
 
@@ -345,7 +345,7 @@ echo "# external plugins"
 # The plugin no longer committed: Yarn would download it from its spec,
 # here the registry.
 served_plugin="$work/registry/static/plugin-backstage.cjs"
-mkdir -p "$(dirname "$served_plugin")" && cp "$fixtures/backstage_yarn_plugin.cjs" "$served_plugin" && cp "$served_plugin" "$distdir/" || die "serving the plugin failed"
+mkdir -p "$(dirname "$served_plugin")" && cp "$fixtures/third_party_plugin.cjs" "$served_plugin" && cp "$served_plugin" "$distdir/" || die "serving the plugin failed"
 spec="http://127.0.0.1:$port/static/plugin-backstage.cjs"
 rm "$ws/$PLUGIN_PATH"
 yarnrc "$(plugin_entry "$CHECKSUM" "$spec")"

@@ -1,6 +1,6 @@
 // A Yarn plugin for tests/install/project_plugins_test.js, standing for a
 // project's own plugin that makes network requests through Yarn's
-// `httpUtils`, as the Backstage Yarn plugin does:
+// `httpUtils`, as a published third-party plugin (Backstage's) does:
 //
 // - `yarn test-request --url <url> [--method <m>] [--body <text>]
 //   [--header <name>=<value>] [--json]` makes one request with
