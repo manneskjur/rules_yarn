@@ -18,6 +18,7 @@ node = use_extension("@rules_nodejs//nodejs:extensions.bzl", "node")
 # rules_nodejs 6.7.5 has no digests for this version, and given none downloads
 # https://nodejs.org/dist/v24.21.0/SHASUMS256.txt and trusts it
 # (nodejs/private/fetch_node_repositories.bzl). These are that file's.
+# README.md's "Pinning Node.js" shows the same digests: change both together.
 node.toolchain(
     node_repositories = {
         "24.21.0-darwin_amd64": [
