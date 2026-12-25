@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:f3fa48996b839380640a2b8948b268bf6ddfc0bbdf0e33360bc44cd9739874b2",
+  "pageVersion": "sha256:0dad8e0fb86cfd2007eeda41ab245252435aa56e16738e21faa14553ecd2aba7",
   "claims": [
     {
       "id": "claim_8726f27a9d394749af7f84cf2e263861",
       "statement": "yarn_binary runs the Yarn CLI with no caching, sandboxing or dependency-installation guarantees from Bazel; yarn.install is the part with guarantees, and yarn_run and yarn_run_test run a workspace's own package.json scripts as Bazel actions and tests.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1671-L1684",
+          "resource": "repo://README.md#L1726-L1739",
           "version": "repo-lines-v1:sha256:6fccd8f5db7025e9154dcc28f984f2f13bc25782d5c1328b19093e5585af8c9b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1OTE3N2E0ZTk2NjZkOTk2N2Y2ZWIxMzA1NWIzMDg0ODgxYmYwMDZmOWQ0OGY3MmM1ZjJjM2IyOTI0YWJlNGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEyYmJkNzljOTMyN2VlZWRiYTVlOTZiN2UxZjZmMTgwMzg4NTIzZDI4MzE0ZjkyMDIyYjUxZGIxNTUyMmRmNWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcyZmE2NjFlZjk0ZDcwOTdhYjFlYzc3YTI3OGJlZWExMmMxNWY3NmNjYzI5NmJhM2YwNWIwMWZjMWViMGY2NjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYxN2ZkY2E1MzQ1ZGVlNTdlZjlmYWE3ZDgxOTFjODBlNTk3ODc2NDhmOGExZjMxNmM5MDFlNDFjNjkyZDhmYWUifQ"
         },
         {
@@ -25,7 +25,7 @@
           "version": "repo-lines-v1:sha256:60172ed565ce6a9420bed2cfee6c416c74f0f16844c7ff9e42a1a2ae7348a139:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjAxNzJlZDU2NWNlNmE5NDIwYmVkMmNmZWU2YzQxNmM3NGYwZjE2ODQ0YzdmZjllNDJhMWEyYWU3MzQ4YTEzOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjAxNzJlZDU2NWNlNmE5NDIwYmVkMmNmZWU2YzQxNmM3NGYwZjE2ODQ0YzdmZjllNDJhMWEyYWU3MzQ4YTEzOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjIsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDU5YWQwYmU2YjQ0NWE4OGM4YjIyNDU4NmUzMDc1MmU5MTk4YmMwYzA2ODk3ZmUwOGQwOTQ1ZGVmODk4NzJlMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWQxMGZiM2EzM2VjNzIwZDc1MTQyMDhmYjViMTYzNTllMDAwM2E0YmIyMGJlZDc4YzgyMzg1YWE4MTZlYTNmZiJ9"
         },
         {
-          "resource": "repo://README.md#L1661-L1663",
+          "resource": "repo://README.md#L1716-L1718",
           "version": "repo-lines-v1:sha256:410a77f15a4c1412bc56ba1f449d49882fd71640746912c7c73922d58c671518:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTI2MGRkZWE0YjgyNDJjZWRmZGExMzI0ODgyNzAwZjcxMDBiNDc5MmFjYWU5OWI3YjljZTFmNzdkZTYxNDBkOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWQ0ZjIxODhkODU5ZThkMDdlMmI5Nzk1YjVlZDQ1NWM2ODY4MTJiYTEyMjk4MjVhODU5NGNmMzUyYTNlMGEzYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzBkODVlYTBjYzE5ZWEwNDNhNjUwNzRhOGVhMzlmNWVlODlkYjY3MzhlNTc0OGJlNWZlNGIyZTdjZTBiMzYxMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTIxMTJhYTExZDIwZDhkMWJiMThmOGEwZjMxYzNjMjI0M2Y1NGM4NTA2NTc5YjdkYWZjMWRiNTM5ZjJhZjFmMSJ9"
         }
       ]
@@ -49,8 +49,8 @@
       "statement": "The ruleset is not in the Bazel Central Registry yet, so a consumer depends on it through a non-registry override — archive_override on a release archive, git_override, or local_path_override — and because an override only takes effect in the root module, every root module downstream has to repeat it.",
       "evidence": [
         {
-          "resource": "repo://README.md#L32-L57",
-          "version": "repo-lines-v1:sha256:7bad17626cf4f1246ba279978f35f2f8692f4c2382c5d0e98f2001b30ce36620:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM3MzkwYTgzYWJhMWY2YzMyNjZiZGRkMjk5MzRjNTc0NDAwODgyMjEwYzk1OWY5YjAyZTk4NGFkZDVjZTZjNTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUzMTNmODkxZDIzZDA2MzA3MDcxNDU4MDE0YmNlZGI2NmNmOGFkZDE1ZmExZTBlZDZmZDA1ODhkYmU4YzgzODEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmNjlhNTg4NDlhZTlkMjE0ZWNiNGQyOWFmNTAyNGEwOGM0ODI4OWM5NTI2MDE3MjVlMzNmNTNmOGYwMjAzOWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEwZDQwYjY3YTUyMTIxZTU3NWJiYWM0ZTZmNTM3ODc5NjU5NGI5MTc0NThjYTEzNGI0NjZhZGU5YTc3NzU3NzQifQ"
+          "resource": "repo://README.md#L87-L112",
+          "version": "repo-lines-v1:sha256:7bad17626cf4f1246ba279978f35f2f8692f4c2382c5d0e98f2001b30ce36620:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM3MzkwYTgzYWJhMWY2YzMyNjZiZGRkMjk5MzRjNTc0NDAwODgyMjEwYzk1OWY5YjAyZTk4NGFkZDVjZTZjNTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUzMTNmODkxZDIzZDA2MzA3MDcxNDU4MDE0YmNlZGI2NmNmOGFkZDE1ZmExZTBlZDZmZDA1ODhkYmU4YzgzODEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZmM2Q5MjZhYzM2MTJiYjQzZTJkOTk2ODMzMGNhZWJmYjA0NGUyM2YyNjAyOTQ4ZGNhYzI2ZmVkMDQxMDY5OGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEwZDQwYjY3YTUyMTIxZTU3NWJiYWM0ZTZmNTM3ODc5NjU5NGI5MTc0NThjYTEzNGI0NjZhZGU5YTc3NzU3NzQifQ"
         },
         {
           "resource": "repo://e2e/smoke/MODULE.bazel#L3-L9",
@@ -63,7 +63,7 @@
       "statement": "Under bazel run, arguments after -- reach Yarn unchanged and Yarn executes in the directory Bazel was invoked from.",
       "evidence": [
         {
-          "resource": "repo://README.md#L111-L117",
+          "resource": "repo://README.md#L166-L172",
           "version": "repo-lines-v1:sha256:e13652f18525fddcaa63f0ac1ddafa2cc476516a745b28eef6d068923f9857b2:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmU4NTM4NWU4OGY2NzBiYTFhYTYyYjYzNzcwNDlmYTM5NTMzY2U3OWRhMDkyNmUxZTA1ZTVmYmI2NmYxNTRkOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDdjMDZjNTYxZDVjMzI3MzQzNjg1MjY4YTQ2YjMzOTFmMzk5OGVlZTg5MGQyYmU1MWYwZDIxY2M0YTUzYWU2ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWRhNzY5MWM4MTdiMTNhNWI0MTViN2UyYTNjY2Q5YzQwYTJiNTlkOTYwZGVhZDA1NWMzMzlkY2IwYzBkMWUxOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2NlNTAyNjEzNzFjOWE3ZGM5NTU2MmIwOTZmMGIyM2FmZTE0ZWZjNjY5YTJjM2YzZWI2M2U4MGY1YjJjNDljNyJ9"
         },
         {
@@ -77,7 +77,7 @@
       "statement": "A consumer needs Bazel 8.3.0 or newer, which the ruleset declares so that an older Bazel is turned away while the module graph resolves rather than failing inside the ruleset.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1656-L1659",
+          "resource": "repo://README.md#L1711-L1714",
           "version": "repo-lines-v1:sha256:9d504f99336056235226a1c4834684384de4edb7304873fa91d0276e87b69f3f:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTM5NDBiNjRmYWNhODdiZTlkNDA1YzY3N2JlNDVlYmIyMzIzNWI2ZjY1MzY1ZjIxMDk1MGVhMzMxYjRkN2E3NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTMwNjAxNDVmNjdlYjdmNjhiNWQ1OTc3NjM2ODY0MDcyNmYwOTY5MmMyMGJhN2YyODk3Y2E5ZmI5MzY1MGU2YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzY3ODZmYWIzOTU5YmQ3MzVhYjJlMmM4ZjkzZDAwYWM5ZDc0MTAxNjU3MWZjOTI0OTUxNTE3ZTFhN2RhNjFiNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTU4YTM0YjFmODE3NTIxOWEyZjkwYWI2ODI4MWI2Yzk3NjY2MjE0MTBjZWE0ODU1NTMxYjM0M2M4MmMzYmY5ZCJ9"
         },
         {
@@ -109,7 +109,7 @@
       "statement": "yarn.install fetches every registry package through Bazel with a pinned integrity, installs exactly the lockfile's versions offline, runs no dependency build scripts, makes each package its own artifact, and gives each direct dependency a target holding only what it reaches.",
       "evidence": [
         {
-          "resource": "repo://README.md#L119-L261",
+          "resource": "repo://README.md#L174-L316",
           "version": "repo-lines-v1:sha256:e5533ea8f96f7bc95e5d5789f0f738099738d6d99c3e79d200a9ad4d65763017:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI3YzAzM2QwNzVkZGM5MWQ0NGRmNzY0MzNhN2RlODlkZDhhZGM1MDVkYWQ4NDQzZDQzYjliMzI3YmY5ZTJkZGM1IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI2NThiNzRhNTE3ZTYwNmQ5NTZhN2QyYjJlZWQ5MzMzMGU3NTg4MjljOTI4NjgxMzc3ZWM2OTM2ZTVkN2Y1YmVjIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI2NjIyZmViM2Q3NTJhMGRjZTllYmFmYzk0NjI4OTA2OWY5M2M5OGQ0NWI0YmRkZDcxY2VlZTZjMDgxOGE4YjkwIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJjYzk4ZWE5ODU3ZTViZjgwZTRiMWM1MzM2MWEzNTRiY2YyYjA4ZjJlMDFlMjBkM2NiNmYyZDAxYTgxMmM0ZDcwIn0"
         }
       ]
@@ -123,8 +123,8 @@
           "version": "repo-lines-v1:sha256:efad10e6cd3055722b8c8073b34f629a373bca95c10c89931ef23e9540a10205:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmQ5YWE4ZjBjN2VjMTI4MmY1OGYzYmY0OGQyNTcyMDAzNjM0NzE1MWJjODIzZjgxNjA4NDRlZmM2Y2UzY2M5MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmFmYmEwNTI3YzM5NTNjNGI2ZTBlNWI1NzM5YmE4MzYxMmY4MDUzYmNkYzk0NjY3MzAxOTNjZDFkNTkwYjQwOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDY2ZGMyYTEwOGM3MDlkYWM1Y2ZlYTM4YjA0YTI2MDU3MDlkYzk5MDE1ZDFlMWZjYzU5ZmJjMGZmNDY5YTgyOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMGI2NDhjNWVkYWMyNjE3NDRlY2UxZjhkMzk2YWIzY2I0Y2Y1NjcwNTUwMjIzNDFlYTM4Y2I3ZGNmNzliYmM4MyJ9"
         },
         {
-          "resource": "repo://README.md#L59-L72",
-          "version": "repo-lines-v1:sha256:ae46d446651d863f9610bef93cbd18636be91a905b893d1a9cfb3069a7c19d8c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhZDIwYTJmYjFlNWZhNTNjOTMxMDU4N2RiZDBkMTQ0NDQwNWQxMGY0MTZkY2Y5ZTgzYzUzMjdmMDZmYTVlYTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJlMzNkYmI5Y2NhODMwYzUwMDY5ODQ0NTYyMzVjMzE2YThhYzU4M2MxMDQxYmU2MjQyMzMwMWQ3ZTBkNzhiYzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNjMTFkNmE5YWIzNWE2ODBmMzIzZGVhYWIyMDMxOWU3ZTcwNzE2M2VlMThmOGI3ZjJiZjBiMWQ3YWNjM2QzOGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY1MTkwYmIxNDY4YTMxNTM4YTE5YTg5MWQ4NDUyZTM3YWNiYmQzZjA1MTFlNDM4NWVhMTAwNjgxOGI1MWY1ZjkifQ"
+          "resource": "repo://README.md#L114-L127",
+          "version": "repo-lines-v1:sha256:ae46d446651d863f9610bef93cbd18636be91a905b893d1a9cfb3069a7c19d8c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhZDIwYTJmYjFlNWZhNTNjOTMxMDU4N2RiZDBkMTQ0NDQwNWQxMGY0MTZkY2Y5ZTgzYzUzMjdmMDZmYTVlYTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJlMzNkYmI5Y2NhODMwYzUwMDY5ODQ0NTYyMzVjMzE2YThhYzU4M2MxMDQxYmU2MjQyMzMwMWQ3ZTBkNzhiYzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNjMTFkNmE5YWIzNWE2ODBmMzIzZGVhYWIyMDMxOWU3ZTcwNzE2M2VlMThmOGI3ZjJiZjBiMWQ3YWNjM2QzOGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU0YmYwZDBhYTg1NjIyZDZjMTNmYjg5ZjA0YzRiZGIzZTEyMGVjNmIwNGY1ZTZkNGE1ZmRhNzNlYzAzZmM0YTQifQ"
         },
         {
           "resource": "repo://README.md#L9-L23",
@@ -159,6 +159,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-25T01:48:11.543Z"
+    "at": "2026-12-25T08:05:39.584Z"
   }
 }

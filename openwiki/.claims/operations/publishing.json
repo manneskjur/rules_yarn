@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:697cb76a9db5ef9c6f31bfda31d50c67b0fe3532776266b348c39581b61906d0",
+  "pageVersion": "sha256:091a2ee044f03d95bbae6f9332723b0b1116cb45012feb5b185611a267d4fa6a",
   "claims": [
     {
       "id": "claim_4937ff2c7dfc4c0bb7a1f0824afbd578",
       "statement": "v0.1.0 was released on GitHub as the module rules_yarn; from 0.2.0 the module is parkrevil_rules_yarn, a user-prefixed name as the registry asked, while the repository and its release archives keep rules_yarn. Until the registry merges an entry, a consumer adds a non-registry override, and because an override only takes effect in the root module, a module depending on parkrevil_rules_yarn cannot pass it on.",
       "evidence": [
         {
-          "resource": "repo://README.md#L32-L72",
-          "version": "repo-lines-v1:sha256:746026bfd153013a19746421803d8bbdfc172b334de5afcc8ef8fdbb98d28fdf:eyJzZWxlY3RlZExpbmVDb3VudCI6NDEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM3MzkwYTgzYWJhMWY2YzMyNjZiZGRkMjk5MzRjNTc0NDAwODgyMjEwYzk1OWY5YjAyZTk4NGFkZDVjZTZjNTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJlMzNkYmI5Y2NhODMwYzUwMDY5ODQ0NTYyMzVjMzE2YThhYzU4M2MxMDQxYmU2MjQyMzMwMWQ3ZTBkNzhiYzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmNjlhNTg4NDlhZTlkMjE0ZWNiNGQyOWFmNTAyNGEwOGM0ODI4OWM5NTI2MDE3MjVlMzNmNTNmOGYwMjAzOWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY1MTkwYmIxNDY4YTMxNTM4YTE5YTg5MWQ4NDUyZTM3YWNiYmQzZjA1MTFlNDM4NWVhMTAwNjgxOGI1MWY1ZjkifQ"
+          "resource": "repo://README.md#L87-L127",
+          "version": "repo-lines-v1:sha256:746026bfd153013a19746421803d8bbdfc172b334de5afcc8ef8fdbb98d28fdf:eyJzZWxlY3RlZExpbmVDb3VudCI6NDEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM3MzkwYTgzYWJhMWY2YzMyNjZiZGRkMjk5MzRjNTc0NDAwODgyMjEwYzk1OWY5YjAyZTk4NGFkZDVjZTZjNTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJlMzNkYmI5Y2NhODMwYzUwMDY5ODQ0NTYyMzVjMzE2YThhYzU4M2MxMDQxYmU2MjQyMzMwMWQ3ZTBkNzhiYzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZmM2Q5MjZhYzM2MTJiYjQzZTJkOTk2ODMzMGNhZWJmYjA0NGUyM2YyNjAyOTQ4ZGNhYzI2ZmVkMDQxMDY5OGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU0YmYwZDBhYTg1NjIyZDZjMTNmYjg5ZjA0YzRiZGIzZTEyMGVjNmIwNGY1ZTZkNGE1ZmRhNzNlYzAzZmM0YTQifQ"
         },
         {
-          "resource": "repo://openspec/changes/archive/2026-10-08-automate-releases/tasks.md",
-          "version": "repo-file-v1:sha256:2434b64257e580151a256595691707de940095551d5caa9b37b5c8539e1321d4"
+          "resource": "repo://openspec/changes/archive/2026-10-08-automate-releases/tasks.md#L55-L70",
+          "version": "repo-lines-v1:sha256:c8ab6ea33810d2472053a170d3725ae4f0aa9597b785bfa5a013b120d5d073b8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjczNDY1YWFkZjdkNGQ4OWM3ZmRkNjA1NjM2OWJlYzg4Yzk1MWQzMTMwZmMwMWFlMmY0ODRkMmUzOGEzNTRhMGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYxODkwNTlkOWEzMmIwOTlmY2Q2ZmM1OTA2Y2MyYWU2ZmEwNzViNDNhZDA5Mjc4NzcwOTlhZDU4NDI2OWI5NmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM1OTM2NmE1MTRhMzgzYjM4MWFkY2M0YjNiYzlmYzk1NWEzMjQ5MDAyYmQxZmMzZTA5YjI2ZWFkMDE5ODBhYmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
     },
@@ -167,7 +167,7 @@
       "statement": "Only the root module may declare yarn.install, which is where the ruleset's dependency-installation guarantees come from.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1676-L1678",
+          "resource": "repo://README.md#L1731-L1733",
           "version": "repo-lines-v1:sha256:6546fc6c9f9e6103973acb8a4e5677392d8fe9e249cbdb530e4e322a4bbbbc42:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjZkNjFkNmRjOTQyOGM5NTA0Y2U3NGZiNTQ0YjUxNmQ5ZmM0NmZlMmNmYTY4NTAyOTg1MTQ3ZDdhZTBiZTM2NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjRlMjI5OWY3NjUyYTBhNGY0YzBjNzVlNmY0MmEyMzU2MDQwYmNjYmU1MTJiMzQxMTYzYTdhMTA5ZjNiMGZlYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTQ1NmNlMGQwNjBhMjA5MmM1OWVmZTg0Njk4ZjE4NjFhZmJkNjhhYTg3MTBhY2ZlMDMxYzIyMDQ0ODZmYmQ5OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjg5ZjY4NjU5YzEyMTg5NmMxZmM1MDkyNWZiOTk2MTliZmEwMzljMjI3YWVlYjM5NzE5ZTAyYmU1MDIwNmU2YyJ9"
         },
         {
@@ -305,6 +305,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-25T00:08:28.185Z"
+    "at": "2026-12-25T08:05:39.584Z"
   }
 }
