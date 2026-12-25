@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:af08df306fd8cfc21d6348f07874e92f1e2dc1f2fdd2feac05a33e11221841cd",
+  "pageVersion": "sha256:c5d106bee183c5c1d74a2230ee768e34d8f7c7c262fa354b60688c50a63b289c",
   "claims": [
     {
       "id": "claim_982785d0fd074cf9afca2ef0e4673dd2",
@@ -437,7 +437,7 @@
       "statement": "yarn.install takes project_manifests, off by default, by which an install that loads the project's Yarn plugins reads only some fields of each package.json, and manifest_fields, further fields to keep, which needs it.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1491-L1492",
+          "resource": "repo://README.md#L1546-L1547",
           "version": "repo-lines-v1:sha256:9dfb789bcaf40c6ac9c2bbcb6bf466fd8b259a0887b1db64959d8f7f6b7ecd7b:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTBiZWE1OGM4ODBmODc1ZDZiOTdmYmQxNzdkMmQ0Y2ViMzRjNzg0NWUxMGRjMmRlZjUyNmYwNzQyOGQ5NDMyNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTYyNDBiNWE2YzBhYmRjNGRkOTEyNDM5ZjUyY2RiMTNmZmJkYzU0MDBkOGY2ZjI5YjcxNzQ2OTMyZGRmNjQ2OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2Q4MzA2YTI4MzM2ZjYwZTUxNTRkZjgzZWUzOTA0MTc4ZDVkMDZkOWQ4ZDY5MmQyOTQ2YzM5NDNiNzI1MWMwMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzE0Mzg0MjdkNDNmMGFkYzZkMTAwZmNlMDI1ZTk0NDE0MDY2NGQwN2ZiZTA5OTU1NzY0NDFjOWVmMDc3YzI1NSJ9"
         },
         {
@@ -445,10 +445,20 @@
           "version": "repo-lines-v1:sha256:81800bb5e10485e0b7df17c549beb7d1b87d1af6599156fccd870ef9df6c603e:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGQ1M2VjMGU5NDVhOTJhMWQ3ZjAxOTNiM2YzZWU1M2QyYWRkZTg3NmZhMWI1Y2Q0NWUyMDk5ZTM0ODY3ZWZlZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGE1NzM4MzJkMTUzZGU0YWI2NzdkYzE2NzBhMmZhM2JkYWZjYjRkZWQ5NmEyYWQzZTcyOTNmODczNDQxMjU1OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWZkYjY3Y2ZlNWI1OTk4YmI4MmM2OWYzODEwNzY0ZDVmY2UzMWJhMTUxMDk5NGFhZWI0YTE0MzU2MzM0NjQ4OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMGQ5MDQyN2U5ZmMwODY1ZDVjNGNiN2I4MGQ2MTUzYjgzOTZjNjkyMGIyODQ2M2U1ZjUyOTM3YWM0NTUxNTk1MSJ9"
         }
       ]
+    },
+    {
+      "id": "claim_08c0cd97841d47108211b2b101ad7dd0",
+      "statement": "rules_nodejs 6.7.5 has no digests for Node.js 24.21.0 and downloads an unpinned SHASUMS256.txt for it, unless a committed lockfile holds the digests; naming them in node.toolchain's node_repositories pins them whatever the lockfile does.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L32-L50",
+          "version": "repo-lines-v1:sha256:14cbe44f5819dd319223cde546e5654f2aca9f2346b51df914466ee521da2cff:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMxMjM0ZmE5MjNmNjJiMWVkOWZhODA5MGI3OWE1NDZiYjdlYjExYmNjZDY2NzQ2MzQ4NjdjN2ZmYzI4YzU0ZTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmNjlhNTg4NDlhZTlkMjE0ZWNiNGQyOWFmNTAyNGEwOGM0ODI4OWM5NTI2MDE3MjVlMzNmNTNmOGYwMjAzOWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY4MzVkNmNjZWJhYTI3ZTI5MzIyNDdlOGQ1Y2I3YzAwNjU3NmM1M2Q4MjlhZTQ5ZDM0YTg4YWI2N2Q5NTJmM2YifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-24T21:06:26.053Z"
+    "at": "2026-12-25T08:05:39.584Z"
   }
 }
