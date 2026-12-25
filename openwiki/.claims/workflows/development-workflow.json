@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:93c8ce5ce087d2781d5bc3324c211c0866cd1446d5c55b28165f5e4fc141223f",
+  "pageVersion": "sha256:3f4ef43fcdc4059fbed147a1c2f17a31098acb3358949ba697bdffaf7e36cca6",
   "claims": [
     {
       "id": "claim_0d817a7a3b964d06937894529d820b10",
@@ -289,7 +289,7 @@
           "version": "repo-lines-v1:sha256:11ddcd46b68f31eb3836e8bff527aa7b4e2a8b427be1b64b9d1dd65a63a13cfa:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTFkZGNkNDZiNjhmMzFlYjM4MzZlOGJmZjUyN2FhN2I0ZTJhOGI0MjdiZTFiNjRiOWQxZGQ2NWE2M2ExM2NmYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTFkZGNkNDZiNjhmMzFlYjM4MzZlOGJmZjUyN2FhN2I0ZTJhOGI0MjdiZTFiNjRiOWQxZGQ2NWE2M2ExM2NmYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODgxNTM0ZTI2MTAwNjkzNWU3ODUwYzk3MGQzZGM4YWQxYzUwODc5MzIwODNhNmJkMmU2ZGU1NWI3MjU1ZDg2MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDA1NWJmODRkY2U5NDUzY2QzMTc1Y2Q1YzgzMWM2ZmVlZTQyZDE1ODQwM2FkNmFjYjI4YWE0ZjE4NmFlYWIyMCJ9"
         },
         {
-          "resource": "repo://tests/integration/BUILD.bazel#L338-L339",
+          "resource": "repo://tests/integration/BUILD.bazel#L362-L363",
           "version": "repo-lines-v1:sha256:887a0cf03876e04a7451802ad6effebbeb8db8d53f2f0108c294ec940a2a5cab:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2MwYzU4NjliNWNiNjUzNTE0ZGM5YWFjNjlhMzE1M2IwM2I3NDIyZTY3OTBmMjdlMTkxNTQwOTNhOTQzMjdmNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzUwMGQ0OWM2M2VlMzBhZGQwMWZkNTkyNzgyNjMyZTQ2ZGU2YzRhZGRmNzRjMjZlOGE5ZDg5ZTY1MTY0NWQwZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWFhYTZjYTRkYWRiYjQ2MTNkMGFmOGEzZjMwMGIyYjZlY2E2M2RiMjFmYjVhYmYwYmU5ODg0YTFjNmNlYmE0MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTlmZWM1ZjkwOTk0M2Y3N2MxZmVkMmNlZDg4NmFkZmViNDMwNWFjNTRkYzJhOTA3NTgwMDllMTE5NDVjYWI2MCJ9"
         }
       ]
@@ -345,6 +345,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-25T09:07:16.884Z"
+    "at": "2026-12-25T09:23:15.924Z"
   }
 }

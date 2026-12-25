@@ -124,10 +124,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-25T09:07:16.884Z" }
+generated: { by: "claude-code", at: "2026-12-25T09:23:15.924Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-25T09:07:16.884Z
+    at: 2026-12-25T09:23:15.924Z
 ---
 
 # Verification strategy
@@ -361,7 +361,8 @@ pattern without that module as a dependency:
   `all_files`, so the child's `local_path_override(path = "../../..")` finds
   the ruleset in the copy;
 - each test is tagged with the CPU and memory it was measured to use (`NEEDS`),
-  so Bazel runs as many at once as the host has room for;
+  so Bazel runs as many at once as the host has room for, and `consumer.sh`
+  holds the test's own Bazel to the same amounts;
 - the tests are `manual`, and the
   `integration_tests` suite that lists them is `manual` too, so neither the
   root's `//...` nor the release workflow runs them. CI runs the suite;
