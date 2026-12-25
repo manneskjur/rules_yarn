@@ -58,10 +58,10 @@ sources:
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-24T15:55:46.294Z" }
+generated: { by: "claude-code", at: "2026-12-25T08:05:39.584Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-24T21:06:26.053Z
+    at: 2026-12-25T08:05:39.584Z
 ---
 
 # Public API surface
@@ -227,7 +227,10 @@ arrives, which the repository rule uses.
 
 A Node.js runtime toolchain, from `rules_nodejs`, has to be registered. The
 rule takes the runtime from `@rules_nodejs//nodejs:runtime_toolchain_type` and
-fails analysis if the resolved toolchain carries only a host path. An install
+fails analysis if the resolved toolchain carries only a host path. `rules_nodejs`
+6.7.5 has no digests for Node.js 24.21.0: unless the consumer's lockfile holds
+them, it trusts a list it downloads. `node_repositories` pins them (see the README,
+"Pinning Node.js"). An install
 unpacks its packages with actions on `@rules_nodejs//nodejs:toolchain_type`,
 the exec toolchain, and refuses a host-path toolchain the same way.
 `yarn_production_archive` also takes `tar.bzl`'s bsdtar toolchain, the
