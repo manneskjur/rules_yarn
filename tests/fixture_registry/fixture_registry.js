@@ -54,6 +54,8 @@ const PACKAGES = [
     optionalDependencies: {"prebuilt-linux-x64": "1.0.0", "prebuilt-linux-arm64": "1.0.0", "prebuilt-darwin-x64": "1.0.0", "prebuilt-darwin-arm64": "1.0.0"}},
   ...[["linux", "x64"], ["linux", "arm64"], ["darwin", "x64"], ["darwin", "arm64"]].map(([os, cpu]) => (
     {name: `prebuilt-${os}-${cpu}`, version: "1.0.0", os: [os], cpu: [cpu], files: {}, extra: [{name: "package/bin/prebuilt", data: `\x7fELF ${os}-${cpu}\n`, mode: 0o755}]})),
+  {name: "elsewhere-user", version: "1.0.0", files: {"index.js": ""}, optionalDependencies: {"elsewhere": "1.0.0"}},
+  {name: "elsewhere", version: "1.0.0", os: ["!linux"], files: {"index.js": ""}},
   // One for each libc, as sharp has.
   {name: "by-libc", version: "1.0.0", files: {"index.js": ""}, optionalDependencies: {"by-libc-glibc": "1.0.0", "by-libc-musl": "1.0.0"}},
   ...["glibc", "musl"].map((libc) => ({name: `by-libc-${libc}`, version: "1.0.0", os: ["linux"], libc: [libc], files: {"index.js": ""}})),

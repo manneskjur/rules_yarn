@@ -173,6 +173,12 @@ For a project pinned to a commit of this fork, whose rules 0.2.0 does not have:
   archive. The Yarn that made the install makes it.
 - `yarn_declarations` with neither `srcs` nor `test_srcs` is refused, so a glob
   that matches nothing now fails.
+- A target now fails when it holds a package that its target platform would use
+  and that `supported_architectures` left out, where it built without it. Name
+  that platform there, beside the host's, and for Linux its libc. A `yarn_run`
+  built for Linux on a Mac, whose workspace holds such a package, needs both
+  platforms, even where it writes only JavaScript; see
+  [Installing a project's dependencies](#installing-a-projects-dependencies).
 - A `yarn.lock` with a `checksum` on a workspace's own entry, left by an older
   Yarn or a merge by hand, is refused: Yarn drops it, and an install now fails
   when Yarn changes the lockfile it was given. Run `yarn install`, then
@@ -371,6 +377,42 @@ missing, or outside the project, fails the fetch, naming it.
 Platform-specific packages are installed for the host unless `supported_architectures` names others, with Yarn's meaning:
 `os`, `cpu` and `libc` each a set, so naming two systems and two CPUs admits
 all four combinations.
+
+Of an optional package for a platform the install does not name, Yarn lays out
+a directory holding only a `package.json`. So when the target platform is one
+the package is for, each target that holds the package fails when it is built,
+naming the package, the platform and `supported_architectures`; the others build.
+A build for Linux on a Mac fails this way where `supported_architectures` is left
+out, rather than give a tree with the Mac's `esbuild` in it. Name every platform
+you build for beside the host, which `current` names, and the libc of the Linux
+you build for, since a Mac has none:
+
+```starlark
+supported_architectures = {
+    "cpu": ["current", "x64"],
+    "libc": ["current", "glibc"],
+    "os": ["current", "linux"],
+},
+```
+
+- This holds for a `yarn_run` or `yarn_declarations` too, which takes the target
+  platform's tree though its action may run on another, even where what it writes
+  is the same for every platform. Name both, so that the tree has the packages of
+  the platform the action runs on as well.
+- It holds for a package the project could do without, such as `fsevents` in a
+  build for macOS on Linux: Yarn does not say which those are.
+- A package that excludes a platform, with `"os": ["!linux"]`, Yarn leaves out of
+  an install that names that one, for its other platforms too. A target that holds
+  it then fails for those, saying so: give each platform an install of its own.
+- A project with no optional package for some platforms only needs none named.
+
+Known limits of that check:
+
+- It cannot see the target's libc, which no constraint of `@platforms` names:
+  where the install has one for Linux, named or the host's, a package left out
+  for being for another does not fail a target.
+- It needs the target platform to have an `os` and a `cpu` constraint of
+  `@platforms` that Node.js has a name for; for any other, nothing fails.
 
 Not supported yet, each refused with its reason: dependency resolution through
 `git:`, `exec:`, `file:`, `portal:` or tarball URLs, or through `link:` to a
@@ -1029,6 +1071,10 @@ whatever the consumer calls it, and its bytes do not depend on the output
 base. It is always there: `PRODUCTION = {}` without `production`, and, when
 the install failed, a `fail()` with the install's message.
 
+A production target is for the platforms the install names, which it must, and
+builds whatever the target platform, so that a tree for Linux can go into an image
+made on a Mac. Its `architectures` say what it is for.
+
 The modes are data, not artifact bits: Bazel gives every file of an
 installed package mode 555, so a consumer that wants Yarn's tree applies
 `executables` (and 644 to every other file) as it places the packages.
@@ -1631,7 +1677,7 @@ Repository naming and version selection follow Bazel's
 | `project_manifests` | `False` | Whether an install that loads the project's Yarn plugins reads only the fields of each `package.json` it needs itself and those in `manifest_fields`. One that loads none always does; see [What installs again](#what-installs-again). |
 | `manifest_fields` | `[]` | With `project_manifests = True`, which it needs, further fields of each `package.json` to keep, for the project's Yarn plugins that read them. |
 | `sources` | none | A target holding the project's own files, typically a `filegroup` globbing the project. It must be `//visibility:public`, since the install repository's name is not stable. Needed for the workspace targets. |
-| `supported_architectures` | host | Yarn's `supportedArchitectures`: lists under `os`, `cpu` and `libc`. |
+| `supported_architectures` | host | Yarn's `supportedArchitectures`: lists under `os`, `cpu` and `libc`. A target fails when it holds a package left out by these that its target platform would use. |
 | `build` | `[]` | Packages whose native module node-gyp builds, on Linux; see [Native modules](#native-modules). |
 | `production` | `[]` | Workspace directories (`.` for the root) to give a production closure, which requires `supported_architectures` to name `os`, `cpu` and `libc`; see [Production closures](#production-closures). |
 | `production_cache` | `False` | Whether to give `:production_inputs`, what `yarn_production_archive` archives from, which requires `supported_architectures` to name `os`, `cpu` and `libc`; see [Offline production archives](#offline-production-archives). |

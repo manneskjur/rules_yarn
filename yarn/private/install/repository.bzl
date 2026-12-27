@@ -1,6 +1,7 @@
 """Repository rule that installs a Yarn project's locked dependencies."""
 
 load(":pin_repository.bzl", "pin_label")
+load(":platforms.bzl", "PLATFORMS")
 load(":stage.bzl", "project_settings", "project_stage", "refusal", "run", "workspace_path", host_node = "node")
 
 visibility(["//yarn/..."])
@@ -272,6 +273,7 @@ def _yarn_install_repository_impl(repository_ctx):
         "jsYaml": str(js_yaml),
         "lockfile": workspace_path(attr.lockfile),
         "packageJson": workspace_path(root),
+        "platforms": PLATFORMS,
         "out": str(repository_ctx.path(".")),
         # Every absolute path given here, and the workspace's, which an error
         # message may name, with what the message says instead: a kept
@@ -426,6 +428,7 @@ def _yarn_install_repository_impl(repository_ctx):
     tarballs = {}
     extracted = {}
     archives = {}
+    left_out = {}
 
     # The store directory of each package named for building, to its
     # `name@version`. Only then is the rule the one that builds, since its
@@ -440,6 +443,8 @@ def _yarn_install_repository_impl(repository_ctx):
             extracted[package["path"]] = [str(tarballs[label]), package["tarball"], package["checksum"]]
         else:
             archives[package["archive"]] = package["path"]
+            if package.get("leftOutFor"):
+                left_out[package["path"]] = [package["locator"], " ".join(package["leftOutFor"])]
 
     # The files of Yarn's cache that archives take, by their names. The tree has
     # no directory for some of the packages: the originals of patched ones.
@@ -473,6 +478,7 @@ yarn_packages(
     bins = {bins},
     dependencies = {dependencies},
     dependency_bins = {dependency_bins},
+    left_out = {left_out},
     links = {links},
     node_version = {node},
     packages = {packages},
@@ -559,6 +565,7 @@ yarn_project(
         packages_name = repr(_PACKAGES),
         unbuilt = repr(builds.keys()),
         zips = repr(zips),
+        left_out = repr(left_out),
         links = repr({link["path"]: link["target"] for link in layout["links"]}),
         node = repr(layout["node"]),
         tarballs = repr(tarballs.keys()),

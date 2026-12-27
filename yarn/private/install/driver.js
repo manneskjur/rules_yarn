@@ -638,6 +638,9 @@ function serve(tarballs, paths) {
 // - runLockfiles: with `layout`, the directory the hook writes the lockfile of
 //   each workspace's package-script runs to, reporting the workspaces each
 //   reaches; null where no script can run, without the project's `sources`;
+// - platforms: with `layout`, the platforms, each `<os>-<cpu>`, of which the
+//   hook reports those each package Yarn left out is for (platforms.bzl); it
+//   needs them, so that no install forgets to say what its tree lacks;
 // - standIns: with `layout`, the file naming the packages Yarn is given
 //   stand-ins for, with what yarn.lock records of each (standins.js); null
 //   where Yarn is given every package's own files;
@@ -649,7 +652,7 @@ function serve(tarballs, paths) {
 // - requests: with project plugins, the file that says how rules_yarn's
 //   hook handles their requests: answered (servedRequests) or, for the pin
 //   target, recorded (record); it needs `plugin`. Without, null.
-function installSettings({loopback, architectures, plugin, layout, verifyLinks, archives = false, runLockfiles = null, standIns = null, projectPlugins, requests}) {
+function installSettings({loopback, architectures, plugin, layout, verifyLinks, archives = false, runLockfiles = null, standIns = null, platforms = null, projectPlugins, requests}) {
   if (!Array.isArray(projectPlugins)) throw new Error("installSettings needs `projectPlugins` as a list");
   if (requests !== null && typeof requests !== "string") throw new Error("installSettings needs `requests` as a string or null");
   if ((projectPlugins.length > 0) !== (requests !== null)) throw new Error("installSettings needs `requests` exactly when it loads project plugins");
@@ -665,6 +668,7 @@ function installSettings({loopback, architectures, plugin, layout, verifyLinks, 
   if (layout !== null && plugin === null) throw new Error("installSettings cannot have the layout written without the plugin");
   if (layout !== null && typeof verifyLinks !== "boolean") throw new Error("installSettings needs `verifyLinks` as true or false when the layout is written");
   if (layout === null && verifyLinks !== null) throw new Error("installSettings needs `verifyLinks` as null when no layout is written");
+  if (layout !== null && !Array.isArray(platforms)) throw new Error("installSettings needs `platforms` as a list when the layout is written");
   const rc = {enableNetwork: false};
   if (loopback !== null) {
     rc.networkSettings = {"127.0.0.1": {enableNetwork: true}};
@@ -679,6 +683,7 @@ function installSettings({loopback, architectures, plugin, layout, verifyLinks, 
     rc.rulesYarnLayoutPath = layout;
     rc.rulesYarnVerifyLinks = verifyLinks;
     if (archives) rc.rulesYarnArchives = true;
+    rc.rulesYarnPlatforms = platforms;
     if (runLockfiles !== null) rc.rulesYarnRunLockfiles = runLockfiles;
     if (standIns !== null) rc.rulesYarnStandIns = standIns;
   }
@@ -796,6 +801,7 @@ async function install(config) {
       archives: config.productionCache === true,
       runLockfiles: config.runs ? path.join(config.out, RUN_LOCKFILES) : null,
       standIns: standInsFile,
+      platforms: config.platforms,
       ...projectPluginSettings(config, dir, requests),
     });
     // The requests the project's plugins made that the install refused.
@@ -1020,7 +1026,7 @@ async function install(config) {
     } catch (e) {
       return {errors: [`${pkg.locator}: ${e.message}`]};
     }
-    packages.push({path: dir, archive: file, ...build});
+    packages.push({path: dir, archive: file, ...build, ...(pkg.leftOutFor?.length > 0 ? {locator: resolution, leftOutFor: pkg.leftOutFor} : {})});
   }
   if (unchecked.size > 0) return {errors: [`the install gave Yarn stand-ins for packages it then installed nowhere, so nothing would check them: ${[...unchecked].join(", ")}`]};
   const archived = packages.filter((p) => p.archive).length;

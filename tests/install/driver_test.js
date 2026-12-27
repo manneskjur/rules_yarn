@@ -45,6 +45,7 @@ function configFor({packageJson = '{"name": "root"}', pins = "", lock = LOCK, wr
     unfetchedRequests: {},
     yarnVersion: "4.18.0",
     architectures: {},
+    platforms: [],
     out: dir,
     paths: [[dir, "<install repository>"]],
   };
@@ -137,12 +138,12 @@ test("the plugin's output is taken only when it is there and of this plugin's ve
 const {installSettings} = require("../../yarn/private/install/driver.js");
 
 test("the install's settings list the plugin and the layout path only when given, and refuse either left unsaid", () => {
-  const given = installSettings({projectPlugins: [], requests: null, loopback: "http://127.0.0.1:9", architectures: {}, plugin: "/p.cjs", layout: "/l.json", verifyLinks: true});
+  const given = installSettings({projectPlugins: [], requests: null, loopback: "http://127.0.0.1:9", architectures: {}, plugin: "/p.cjs", layout: "/l.json", platforms: [], verifyLinks: true});
   assert.deepEqual(given.plugins, [{path: "/p.cjs"}]);
   assert.equal(given.rulesYarnLayoutPath, "/l.json");
   assert.equal(given.rulesYarnVerifyLinks, true);
   assert.equal("rulesYarnRunLockfiles" in given, false);
-  assert.equal(installSettings({projectPlugins: [], requests: null, loopback: null, architectures: {}, plugin: "/p.cjs", layout: "/l.json", verifyLinks: true, runLockfiles: "/runs"}).rulesYarnRunLockfiles, "/runs");
+  assert.equal(installSettings({projectPlugins: [], requests: null, loopback: null, architectures: {}, plugin: "/p.cjs", layout: "/l.json", platforms: [], verifyLinks: true, runLockfiles: "/runs"}).rulesYarnRunLockfiles, "/runs");
   const none = installSettings({projectPlugins: [], requests: null, loopback: null, architectures: {}, plugin: null, layout: null, verifyLinks: null});
   assert.equal("plugins" in none, false);
   assert.equal("rulesYarnLayoutPath" in none, false);
@@ -152,15 +153,16 @@ test("the install's settings list the plugin and the layout path only when given
   assert.throws(() => installSettings({projectPlugins: [], requests: null, loopback: null, architectures: {}, plugin: "/p.cjs", verifyLinks: null}), /`layout` as a string or null/);
   assert.throws(() => installSettings({projectPlugins: [], requests: null, loopback: null, architectures: {}, layout: null, verifyLinks: null}), /`plugin` as a string or null/);
   assert.throws(() => installSettings({projectPlugins: [], requests: null, architectures: {}, plugin: null, layout: null, verifyLinks: null}), /`loopback` as a string or null/);
-  assert.throws(() => installSettings({projectPlugins: [], requests: null, loopback: null, architectures: {}, plugin: null, layout: "/l.json", verifyLinks: true}), /without the plugin/);
+  assert.throws(() => installSettings({projectPlugins: [], requests: null, loopback: null, architectures: {}, plugin: null, layout: "/l.json", platforms: [], verifyLinks: true}), /without the plugin/);
 });
 
 test("the install's settings say whether the hook checks the links whenever the layout is written, and refuse it left unsaid", () => {
   for (const verifyLinks of [true, false]) {
-    assert.equal(installSettings({projectPlugins: [], requests: null, loopback: null, architectures: {}, plugin: "/p.cjs", layout: "/l.json", verifyLinks}).rulesYarnVerifyLinks, verifyLinks);
+    assert.equal(installSettings({projectPlugins: [], requests: null, loopback: null, architectures: {}, plugin: "/p.cjs", layout: "/l.json", platforms: [], verifyLinks}).rulesYarnVerifyLinks, verifyLinks);
   }
   assert.throws(() => installSettings({projectPlugins: [], requests: null, loopback: null, architectures: {}, plugin: "/p.cjs", layout: "/l.json"}), /`verifyLinks` as true or false when the layout is written/);
-  assert.throws(() => installSettings({projectPlugins: [], requests: null, loopback: null, architectures: {}, plugin: "/p.cjs", layout: "/l.json", verifyLinks: null}), /`verifyLinks` as true or false when the layout is written/);
+  assert.throws(() => installSettings({projectPlugins: [], requests: null, loopback: null, architectures: {}, plugin: "/p.cjs", layout: "/l.json", platforms: [], verifyLinks: null}), /`verifyLinks` as true or false when the layout is written/);
+  assert.throws(() => installSettings({projectPlugins: [], requests: null, loopback: null, architectures: {}, plugin: "/p.cjs", layout: "/l.json", verifyLinks: true}), /`platforms` as a list when the layout is written/);
   assert.throws(() => installSettings({projectPlugins: [], requests: null, loopback: null, architectures: {}, plugin: "/p.cjs", layout: null, verifyLinks: false}), /`verifyLinks` as null when no layout is written/);
 });
 

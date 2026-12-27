@@ -552,7 +552,9 @@ The installed tree is read from disk, which is what Node.js resolves through. Ya
         "supported_architectures": attr.string_list_dict(
             doc = """Yarn's `supportedArchitectures`: lists under `os`, `cpu` and `libc`, each value a Node.js platform, architecture or C library name, or `current` for the host's.
 
-As in Yarn, each list is a set on its own, so naming two systems and two CPUs admits all four combinations. Empty means the host's.""",
+As in Yarn, each list is a set on its own, so naming two systems and two CPUs admits all four combinations. Empty means the host's.
+
+A target that holds an optional package these leave out fails when it is built for a platform the package is for, naming both.""",
         ),
     },
 )
