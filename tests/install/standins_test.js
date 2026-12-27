@@ -76,6 +76,11 @@ test("a yarn.lock that Yarn changed is told, but for the checksums it writes or 
   assert.match(lockfileChange(LOCK, without(LOCK, sum("left")), parse), /left@npm:1\.0\.0/);
   assert.match(lockfileChange(kept, kept.replace(sum("other"), sum("left")), parse), /other-platform@npm:1\.0\.0/);
   for (const other of [`${LOCK}\n`, LOCK.replace("version: 10\n", "version: 9\n"), LOCK.replace(/\n"left@[^]*?hard\n/, ""), LOCK.replaceAll("\n", "\r\n")]) assert.equal(typeof lockfileChange(LOCK, other, parse), "string");
+  // A checksum on a workspace's own entry, which Yarn writes none for and drops.
+  const root = `${LOCK}\n"root@workspace:.":\n  version: 0.0.0-use.local\n  resolution: "root@workspace:."\n  languageName: unknown\n  linkType: soft\n`;
+  const marked = root.replace('"root@workspace:."\n  lang', `"root@workspace:."\n  checksum: ${sum("root")}\n  lang`);
+  assert.notEqual(marked, root);
+  assert.equal(lockfileChange(marked, root, parse), "the checksum of root@workspace:.");
   // A change beside one that is allowed.
   assert.equal(typeof lockfileChange(without(LOCK, sum("left")), LOCK.replace("version: 10\n", "version: 9\n"), parse), "string");
 });

@@ -173,6 +173,10 @@ For a project pinned to a commit of this fork, whose rules 0.2.0 does not have:
   archive. The Yarn that made the install makes it.
 - `yarn_declarations` with neither `srcs` nor `test_srcs` is refused, so a glob
   that matches nothing now fails.
+- A `yarn.lock` with a `checksum` on a workspace's own entry, left by an older
+  Yarn or a merge by hand, is refused: Yarn drops it, and an install now fails
+  when Yarn changes the lockfile it was given. Run `yarn install`, then
+  `bazel run @<name>_pin//:pin`.
 
 ### Differences from upstream
 
