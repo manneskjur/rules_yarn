@@ -38,7 +38,7 @@ plain=$?
 cp "$work/build.log" "$work/first.log"
 [ "$plain" = 0 ] && [ "$(source_of left)" = tarball ] && [ "$(source_of right)" = tarball ] && [ "$(source_of @fx-scoped)" = tarball ]
 record $? "Package built from its tarball: plain packages are unpacked at build time, and the install keeps no archive of them"
-grep -qE 'yarn\.install\(name = "npm"\) downloaded 0 of [0-9]+ packages, and took [0-9.]+ s: stand-ins [0-9.]+ s \([0-9]+ packages\), configuration [0-9.]+ s, Yarn.s install [0-9.]+ s.*, each package.s files [0-9.]+ s \([0-9]+ packages, 3 archived\), ' "$work/first.log" \
+grep -qE 'yarn\.install\(name = "npm"\) downloaded 0 of [0-9]+ packages, and took [0-9.]+ s: configuration [0-9.]+ s \([0-9]+ stand-ins\), Yarn.s install [0-9.]+ s.*, each package.s files [0-9.]+ s \([0-9]+ packages, 3 archived\), ' "$work/first.log" \
   && [ ! -e "$output_base/external/$npm_repo/took.json" ]
 timed=$?; [ "$timed" = 0 ] || grep -F 'yarn.install(' "$work/first.log"
 record "$timed" "What the install downloaded and how long it took: the log says both, the time by phase, and no file of the install repository does"

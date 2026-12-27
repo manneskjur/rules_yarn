@@ -44,10 +44,10 @@ sources:
     resource: repo://tests/bcr/MODULE.bazel
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-27T10:48:01.951Z" }
+generated: { by: "claude-code", at: "2026-12-27T11:10:20.410Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T11:02:00.250Z
+    at: 2026-12-27T11:12:40.383Z
 ---
 
 # Releasing and publishing

@@ -24,10 +24,10 @@ sources:
     resource: repo://yarn/private/extensions.bzl
   - id: openwiki-source-c20b05d8b903795173b9a3b2
     resource: repo://yarn/private/yarn_binary.sh.tpl
-generated: { by: "claude-code", at: "2026-12-27T11:02:00.250Z" }
+generated: { by: "claude-code", at: "2026-12-27T11:10:20.410Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T11:02:00.250Z
+    at: 2026-12-27T11:12:40.383Z
 ---
 
 # Quickstart
