@@ -372,13 +372,15 @@ test("the hook writes a lockfile for each workspace's runs, which Yarn takes as 
     // and by a range so long that Yarn writes its key in another form.
     "packages/d": {name: "d", devDependencies: {c: "workspace:*"}, dependencies: {"pb-one": "1.0.0", "right": LONG}},
     // Through the directory that holds it.
-    "packages/outer": {name: "outer", dependencies: {"@fx/scoped": "1.0.0"}},
+    "packages/outer": {name: "outer", dependencies: {"@fx/scoped": "1.0.0", right: "1.0.0"}},
     "packages/outer/inner": {name: "inner"},
     // Declared by a workspace that neither holds it nor is the root, and
     // reached by another through a dependency.
     "packages/declares": {name: "declares", workspaces: ["../../elsewhere/*"]},
     "elsewhere/declared": {name: "declared"},
-    "packages/user": {name: "user", dependencies: {declared: "workspace:*"}},
+    "packages/user": {name: "user", dependencies: {declared: "workspace:*", right: "2.0.0"}},
+    // A patch of its own, beside its manifest.
+    "packages/patches": {name: "patches", dependencies: {right: "patch:right@npm%3A2.0.0#./own.patch"}},
   };
   const write = (at, workspaces, lockfile) => {
     for (const workspace of workspaces) {
@@ -389,7 +391,9 @@ test("the hook writes a lockfile for each workspace's runs, which Yarn takes as 
       fs.mkdirSync(path.join(at, "packages/c/vendored"));
       fs.writeFileSync(path.join(at, "packages/c/vendored/index.js"), "");
     }
-    fs.writeFileSync(path.join(at, "left.patch"), "diff --git a/index.js b/index.js\n--- a/index.js\n+++ b/index.js\n@@ -1 +1 @@\n-module.exports = 'left';\n+module.exports = 'patched';\n");
+    const patch = (was) => `diff --git a/index.js b/index.js\n--- a/index.js\n+++ b/index.js\n@@ -1 +1 @@\n-module.exports = '${was}';\n+module.exports = 'patched';\n`;
+    fs.writeFileSync(path.join(at, "left.patch"), patch("left"));
+    if (workspaces.includes("packages/patches")) fs.writeFileSync(path.join(at, "packages/patches/own.patch"), patch("right 2"));
     fs.writeFileSync(path.join(at, "yarn.lock"), lockfile);
   };
   write(root, Object.keys(manifests), "");
@@ -405,6 +409,11 @@ test("the hook writes a lockfile for each workspace's runs, which Yarn takes as 
   assert.deepEqual(same, Object.fromEntries(Object.keys(reached).map((workspace) => [workspace, true])));
   assert.deepEqual(twice, [], "an entry is written once for all the lockfiles it is in");
   assert.ok(fs.readFileSync(path.join(lockfiles, "packages/d/yarn.lock"), "utf8").includes("\n? \"right@npm:"), "the long range's key is not written in the other form");
+  // One package at a version, or patched, for one workspace and not another,
+  // and a patch of the project's.
+  const rights = (workspace) => [...fs.readFileSync(path.join(lockfiles, workspace, "yarn.lock"), "utf8").matchAll(/^ {2}resolution: "(right@(?:npm:[^"]*|patch:.*(?=#)))/gm)].map((m) => m[1]);
+  assert.deepEqual(["packages/outer", "packages/user", "packages/patches"].map(rights), [["right@npm:1.0.0"], ["right@npm:2.0.0"], ["right@npm:2.0.0", "right@patch:right@npm%3A2.0.0"]]);
+  assert.match(fs.readFileSync(path.join(lockfiles, "packages/c/yarn.lock"), "utf8"), /^ {2}resolution: "left@patch:left@npm%3A1\.0\.0#/m);
   assert.deepEqual(reached, {
     ".": ["."],
     "elsewhere/declared": [".", "elsewhere/declared", "packages/declares"],
@@ -415,6 +424,7 @@ test("the hook writes a lockfile for each workspace's runs, which Yarn takes as 
     "packages/declares": [".", "packages/declares"],
     "packages/outer": [".", "packages/outer"],
     "packages/outer/inner": [".", "packages/outer", "packages/outer/inner"],
+    "packages/patches": [".", "packages/patches"],
     "packages/peers": [".", "packages/peers"],
     "packages/user": [".", "elsewhere/declared", "packages/declares", "packages/user"],
   });

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:e3ccf4d4ddac28f848b61d9fd19fec44143742253e945d16b704dcc9415538e2",
+  "pageVersion": "sha256:36f82b007c3404aee97711947773880f9b4c484b1529e56967abda686d09c2ca",
   "claims": [
     {
       "id": "claim_54350d03825b4543a2e34ff911ba1463",
@@ -107,7 +107,7 @@
           "version": "repo-lines-v1:sha256:7433e1c5df6177742a590a9fa31836d03a3e46119a1ec554d929e7e970b86153:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZmNmU3NmVlZWE0MzdmM2M1MGRhNWM2NmI4MzY2MWI3ODA1MmM2YzUwM2I5NDliYzg5YzdiZWI0ODdmNzUyOTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEzMGIyZTRiOWYxMGVkMmEyOWFiN2I4MTljNmE5YWIwN2FkZmM0MDYyMmE2N2VjMWM1MTk1MmZkYjdmNzI1MTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZkOGVmNTI5ZGQ3NzE3YzFjYzEwYTAzYjc5MGNhNTQ5ZDI5N2U4MWU3NWYyMGEyN2RkMjc1OTJkZTVlYTc5MWYifQ"
         },
         {
-          "resource": "repo://tests/install/driver_test.js#L385-L397",
+          "resource": "repo://tests/install/driver_test.js#L395-L407",
           "version": "repo-lines-v1:sha256:de3ecae93504648b162529b6ffda62032dc4700b88a8b3b6f39d6c23ca8c95d4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNkN2UzZTgzODk3YTVkNGQ2Y2ZiZWI0YjY5OTc5NjRlZTBiNmUzODFmYWE5MmNkNTYxOGQ5MGMzNzJlM2JiODQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVhZjE3YzJjM2Q4N2EyYjIxMTA5ZmNmYWM4NTY4MTIyMTI1MGRhZmRkMjBkZDIyMTJhMTE3NmY5ZDU1YzQxZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBkMGUwYmZmMDNjNTlmMGJlODg5Mzg3OTVmODJhZDIwMzMzOWY5ZTVlMTcyNDQ4NDI1ZWZhMmY2NTFmNzNhMGUifQ"
         },
         {
@@ -725,8 +725,8 @@
       "statement": "The plugin holds each dependency link on disk to the one Yarn's resolved project gives and fails the install when they differ; verify_links = False turns the check off.",
       "evidence": [
         {
-          "resource": "repo://tests/install/driver_test.js#L206-L353",
-          "version": "repo-lines-v1:sha256:9cfd056724835a910a3bd1fe456e4835636033374e88740f0d3adbcc7b680cc8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQ4LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJiNWU3Y2EyOWY5ZmMzYjAwOWY5Mjg0YzI2NzExNWQ4MTI0NWRjZjlmMmI4YzdhYTE0NzBlZTg5ZjYyMTk4Y2Q1IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJmNmY1YjQwYjE1ODQ1N2QxNzg2NGYyMTc5MDc4NmRkNWEyZWNkYjY0YjY2YTY1MWY3ODhkNGUyNWNkMzMwM2QyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI1NjNlNTY1OTc3Mjc1NWVjOGI1YWM4ZTk2MGM1MGM5NmQxMGEwNWRiZjY3NWI4MDk3MDY2ZTAyMTgwMDdiOTYzIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIyNGI5MWJhYTY4MmYxMTJmN2RjYWQzMDE2ZTVkZDgzNzk2MDY4MjQ1YzQzNWQ0YzljOTIyYjRmNzE0YjMyMWRiIn0"
+          "resource": "repo://tests/install/driver_test.js#L206-L363",
+          "version": "repo-lines-v1:sha256:43cca8ca7acc2a361a6fae96903adc3e2a6f4be6f98534bc2683dc7646e21af4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTU4LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJiNWU3Y2EyOWY5ZmMzYjAwOWY5Mjg0YzI2NzExNWQ4MTI0NWRjZjlmMmI4YzdhYTE0NzBlZTg5ZjYyMTk4Y2Q1IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJmNmY1YjQwYjE1ODQ1N2QxNzg2NGYyMTc5MDc4NmRkNWEyZWNkYjY0YjY2YTY1MWY3ODhkNGUyNWNkMzMwM2QyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI1NjNlNTY1OTc3Mjc1NWVjOGI1YWM4ZTk2MGM1MGM5NmQxMGEwNWRiZjY3NWI4MDk3MDY2ZTAyMTgwMDdiOTYzIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIyNGI5MWJhYTY4MmYxMTJmN2RjYWQzMDE2ZTVkZDgzNzk2MDY4MjQ1YzQzNWQ0YzljOTIyYjRmNzE0YjMyMWRiIn0"
         },
         {
           "resource": "repo://yarn/private/extensions.bzl#L478-L558",
@@ -1159,7 +1159,7 @@
       "statement": "When a signal ends a Yarn that the install, the pin target or a production archive runs, the failure names the signal, unless the plan, an archive or an install asked for registry metadata reports a refused request instead; where the install, or the pin target recording plugin requests, ran Yarn with the project's carried settings, it also names each limit left out because an environment variable sets it.",
       "evidence": [
         {
-          "resource": "repo://tests/install/driver_test.js#L365-L383",
+          "resource": "repo://tests/install/driver_test.js#L375-L393",
           "version": "repo-lines-v1:sha256:5b30ad50bbb95c80c2222e03d1f932dcea3b64cd0cdd9f373bbcd901f8951710:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgzZGVhZGFhMTc5MjUxMTQyZTQ5MjkxM2RjYjQ0NDIzYThmMTMxNzkwOTg2NzA4ZDU5OGM1Mzk5MWJmZDhjZGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ1NDJhOTQ0MWQ3MDAzYjlmZjA2MWY5NDUzZTA5M2M5NWMzYzEwYTUxOWVhNTZlMTc1ZTFiMjQ4NDI1YWJmMzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRjMDQ2MWVmYTcxY2ZlZmQ2M2UwNjA2OWI1MDBkNjFjNjNjZTRlYWEzNjZkODFlYWFmZTI2ZDk2MWI0ZGU5MDYifQ"
         },
         {
@@ -1257,7 +1257,7 @@
       "statement": "Analysis of every target of an install that names packages in build fails where no registered C/C++ toolchain builds for the execution platform of node-gyp's exec group, for which GNU make is built, and where a resolved toolchain cannot serve node-gyp: a Node.js one with only a host path, a Python one without an interpreter file, or a C/C++ one that names no tool for an action or sets a variable differently for two.",
       "evidence": [
         {
-          "resource": "repo://README.md#L804-L807",
+          "resource": "repo://README.md#L808-L811",
           "version": "repo-lines-v1:sha256:f2c6129f32bb61ecfb49f0fe16e86fd402402cb44ec5b8a380beffc67874f685:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTJjZDM5Y2U1OTI3ZWVkMjI3ZmMzNzZlMGFiMzE2MzRhMTQ5NjFkMWJiOGNkMWZkNjdkZTg4ZWU1YmI2NzEyNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWI4YmQyZjQ5ZmRlMGU5ZTc1MDg2ZTIzZGI4MWRiZmY2ODk4MTRjYjkxNDkzYTNiZTY1MWZlOGU5NzdiMGJjOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTUyNWYwZjA4ZmJhN2QxNjIwMTkxYzk5MDY3MzAxYTI3MzdkZDk0MTg1YTFiNTA5MDM5NjA5Y2M4OWYwMmE0ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTQ4MjM2N2JhMjA3NWQ5ZDZjN2E3MGE0MTliOGNjNWY2MDg4Yzk3NDg1NjJjMTJhNmU2MjgyNWM4ZGViM2JiOCJ9"
         },
         {
@@ -1279,7 +1279,7 @@
       "statement": "That node-gyp's action takes a suitable execution platform registered after others rests on Bazel ranking platforms by how many of an action's optional toolchains each has, which Bazel's documentation does not promise; install_builds_test checks it under both pinned Bazel versions.",
       "evidence": [
         {
-          "resource": "repo://README.md#L795-L800",
+          "resource": "repo://README.md#L799-L804",
           "version": "repo-lines-v1:sha256:4a9b65feccbf097dd9d9d69f36502445d8c53b3cc7ad477cdda8e7ef547018d1:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGFiNGU2Mzg3Mzc3NzhmOWJlNmQ0ZGQxNjU3NWY2ZDNjYjdhY2Q5M2QwMmViNzlhMTVhNjllNmZhODE0NDYzNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTExY2Y5Nzc3ZDI4MWM2ODA1ZGQxNmM4YTFkNzQ2N2JhN2ZkOTVkZWI0MmFmMmViZTk1MmY3YWNhZTU5NjlmZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2UzNDhhMzExNDExYTg1MmU3NjliZWE2Y2U3MmIxYTIwYzE1ODkwOGFkNWUzOTY4YWM4MzAzZGQxZDk3N2I4NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTUyNWYwZjA4ZmJhN2QxNjIwMTkxYzk5MDY3MzAxYTI3MzdkZDk0MTg1YTFiNTA5MDM5NjA5Y2M4OWYwMmE0ZSJ9"
         },
         {
@@ -1297,8 +1297,8 @@
       "statement": "The plugin works out the workspaces each workspace reaches: itself, the root, those enclosing or declaring a reached one, those it or its packages depend on, and those holding a directory reached through link:.",
       "evidence": [
         {
-          "resource": "repo://tests/install/plugin_test.js#L359-L428",
-          "version": "repo-lines-v1:sha256:e65278e4096aa43a4e1fe31e8ce002606956e2b2c25f56e54ad957182faabaed:eyJzZWxlY3RlZExpbmVDb3VudCI6NzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI0Y2ZiMzk2ZmE4MTQ3NjFiMDcyNjU1NzJiNGNmZTQ1M2IzZTI5YTE1NTAwNmZkNGM2YjllYjI5MTMxMDMzMmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2MDg2NjliNmRhNWVjNjRmZmVlODNlOGNkYTEwOGUwYmQ0ZmQ1ZGRkMDJjMGQ2MTdjMmExZTFhMWFhYWRjMTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNjZDEzOWExOWQ5NTIxZTQ5MjM3YzdhODVkZTYxM2VmNTZiZjQ3YzRiNmU1MjYzNzZiM2FiZjA3YjJiYmVmN2IiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImViMWVhMTVhMGY3YjFkNzc0MWMwOTJkZTgwMmQzOWZkYTQ0MzRlY2YwNWY5NDM1OGM2ZjM2OWNhOTExNmUyMmYifQ"
+          "resource": "repo://tests/install/plugin_test.js#L359-L438",
+          "version": "repo-lines-v1:sha256:2001176965d4db55e0a5accaebbf1d0d27464f448b79bf47ee8466296993a58c:eyJzZWxlY3RlZExpbmVDb3VudCI6ODAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI0Y2ZiMzk2ZmE4MTQ3NjFiMDcyNjU1NzJiNGNmZTQ1M2IzZTI5YTE1NTAwNmZkNGM2YjllYjI5MTMxMDMzMmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2MDg2NjliNmRhNWVjNjRmZmVlODNlOGNkYTEwOGUwYmQ0ZmQ1ZGRkMDJjMGQ2MTdjMmExZTFhMWFhYWRjMTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNjZDEzOWExOWQ5NTIxZTQ5MjM3YzdhODVkZTYxM2VmNTZiZjQ3YzRiNmU1MjYzNzZiM2FiZjA3YjJiYmVmN2IiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImViMWVhMTVhMGY3YjFkNzc0MWMwOTJkZTgwMmQzOWZkYTQ0MzRlY2YwNWY5NDM1OGM2ZjM2OWNhOTExNmUyMmYifQ"
         },
         {
           "resource": "repo://yarn/private/install/plugin.cjs#L1187-L1257",
@@ -1311,8 +1311,8 @@
       "statement": "With sources, the plugin writes a lockfile for each workspace's runs under _rules_yarn/lockfiles, joined from entries that Yarn's own Project.generateLockfile wrote once each; each is the one Yarn writes in one go for the resolutions reached, and Yarn takes it unchanged for a project of those workspaces alone.",
       "evidence": [
         {
-          "resource": "repo://tests/install/plugin_test.js#L359-L428",
-          "version": "repo-lines-v1:sha256:e65278e4096aa43a4e1fe31e8ce002606956e2b2c25f56e54ad957182faabaed:eyJzZWxlY3RlZExpbmVDb3VudCI6NzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI0Y2ZiMzk2ZmE4MTQ3NjFiMDcyNjU1NzJiNGNmZTQ1M2IzZTI5YTE1NTAwNmZkNGM2YjllYjI5MTMxMDMzMmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2MDg2NjliNmRhNWVjNjRmZmVlODNlOGNkYTEwOGUwYmQ0ZmQ1ZGRkMDJjMGQ2MTdjMmExZTFhMWFhYWRjMTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNjZDEzOWExOWQ5NTIxZTQ5MjM3YzdhODVkZTYxM2VmNTZiZjQ3YzRiNmU1MjYzNzZiM2FiZjA3YjJiYmVmN2IiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImViMWVhMTVhMGY3YjFkNzc0MWMwOTJkZTgwMmQzOWZkYTQ0MzRlY2YwNWY5NDM1OGM2ZjM2OWNhOTExNmUyMmYifQ"
+          "resource": "repo://tests/install/plugin_test.js#L359-L438",
+          "version": "repo-lines-v1:sha256:2001176965d4db55e0a5accaebbf1d0d27464f448b79bf47ee8466296993a58c:eyJzZWxlY3RlZExpbmVDb3VudCI6ODAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI0Y2ZiMzk2ZmE4MTQ3NjFiMDcyNjU1NzJiNGNmZTQ1M2IzZTI5YTE1NTAwNmZkNGM2YjllYjI5MTMxMDMzMmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2MDg2NjliNmRhNWVjNjRmZmVlODNlOGNkYTEwOGUwYmQ0ZmQ1ZGRkMDJjMGQ2MTdjMmExZTFhMWFhYWRjMTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNjZDEzOWExOWQ5NTIxZTQ5MjM3YzdhODVkZTYxM2VmNTZiZjQ3YzRiNmU1MjYzNzZiM2FiZjA3YjJiYmVmN2IiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImViMWVhMTVhMGY3YjFkNzc0MWMwOTJkZTgwMmQzOWZkYTQ0MzRlY2YwNWY5NDM1OGM2ZjM2OWNhOTExNmUyMmYifQ"
         },
         {
           "resource": "repo://yarn/private/install/driver.js#L89-L91",
@@ -1381,7 +1381,7 @@
       "statement": "The README says the archive action needs room in TMPDIR or /tmp for all the dependencies and for a copy of the packages Yarn takes them from, and that a large archive needs a remote worker that puts no limit on the files there, or a higher one.",
       "evidence": [
         {
-          "resource": "repo://README.md#L869-L875",
+          "resource": "repo://README.md#L873-L879",
           "version": "repo-lines-v1:sha256:d007af9dae95a662f6d03b8af389a1ea63caafd88c794d9b37e901db5b4be544:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWNmYTRhOTQ5Y2JkNWEyZGM1YzUwMGIzMmE4NDFkNDE3MzI5ZjI0M2M4YTFiMDA1ZmRhOTg3NjFjOTE2OWE4MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjFhYzMzZDI3MGU2NGFiYWViN2UwYjRmMjQ1ZGZjNDkyOWQzY2NjMmQ0Mjk4ZjYyYjU1YjNlYzQ2OTEwNmZhYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjkyN2MxZjgxZjQ1YzA1ZTAwMjVjYmQ0NjM4YjRjMTU4OWY0NzdlOTk3OWRiZGJjMjcxYTk0MWY4NDMxNDBhMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDUxZWU4NzI4ZTQ2Y2VlYzY2ZDc4MTdjNTI0MzFkNDY2ZDJlMDI4MDBmNjhjNDA3YWE1NmExNzE5OTA3MjBkOCJ9"
         }
       ]
@@ -1427,7 +1427,7 @@
       "statement": "An install with local_plugins or external_plugins reads each package.json whole, as do its pin target and archives, unless project_manifests is set; manifest_fields then names further fields to keep, a package.json named in plugin_inputs is staged whole, and a plugin finds any other field missing.",
       "evidence": [
         {
-          "resource": "repo://README.md#L448-L487",
+          "resource": "repo://README.md#L452-L491",
           "version": "repo-lines-v1:sha256:8ae9c7d71dfdbc1989b023a98e362d2f1af34fb61fa021fad0d2eee4aace298d:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk4OGM4OWFmMTRhZWM2YjRiOWY3MjBlMTk1NmVmMGEzNjE4ZDY4NDNiYWJjM2RmOWNhNDBmNTBiZDA1YzIzMGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM3ODAwZDk1NjNmZTA2NTU3NzAzZTE3NGJlOTQ5MjFjOTc3ZTU3ZWJlOWViYzQ0ODhhNDMzNzVjNGNiODk2ODAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE2YTcxMzU3YTdlZTRkNDNmYzdhYWVlYTFhY2VmODU2OWU0YTg4N2JkNzY5MzQyOTc3YzQ2ZWRkNWI5ZmFlM2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZmNmE3YWNmODhmODlmNzBhYWQ5Y2RkNGYyMmUxMmY3YzIzZmRiNGZjZDBmZmRlMjNkMzI4MGI4ZTQ3MzFjODIifQ"
         },
         {
@@ -1453,7 +1453,7 @@
       "statement": "A manifest given to yarn_production_archive is projected as the project's own by a YarnProjectManifest action, unless the install reads the package.json it replaces whole, which leaves it whole.",
       "evidence": [
         {
-          "resource": "repo://README.md#L923-L928",
+          "resource": "repo://README.md#L927-L932",
           "version": "repo-lines-v1:sha256:7df0ea50320a2e23645392d4425bbcd4c21b3e5aca21ebef30db67efefbe8e67:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTdkOWNmM2RkMjQwNTE0ZDczOGY1YmQ0YjMzYWJkYWJlMzkwY2E3NDU2NTFhMzlhNDhiOGRhZTliNTI0YzM4OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjhmYmYyMzFhOGMyMzQ4NWNhNzFlMDJkZDkxNWU1ODFkNDliNzk2NDgyZjIwYWQyYmYxMzkzNWQ2NTIzOWYyOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmE1NjM1YjQzNjUyNTZhMjUzNmRkNTM5ZTViMzc4MGVmNDJmYmRiNDZhYzg0MDBhZTRjOGUzNTUzZTg0ZmNjYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjQ4OTFmYmVhYTY5MmNlNjllMGFkOTc0ZjY2Y2ZmYTNhZWUyY2M1OGE0ZjJjY2MxMWU3MWQwYWVhZTk1YmFhNCJ9"
         },
         {
@@ -1547,7 +1547,7 @@
       "statement": "An install with production_cache fails for any other error a plugin throws on such a dependency, and for a package with no file in Yarn's cache that is not a directory, a workspace or of no declared platform.",
       "evidence": [
         {
-          "resource": "repo://tests/install/plugin_test.js#L516-L551",
+          "resource": "repo://tests/install/plugin_test.js#L526-L561",
           "version": "repo-lines-v1:sha256:cc2ecfcdd06873590507b2c2714ccb44712a31b7da33ffab9282592a73e20f14:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5N2ZkZmFjNTk1NDVmMDRmNzgwYThmZTNjMzZlNjkyYjdjNGNmODdiMjJhZGFmYTkwZWUzMjMwNmE5Zjk0NzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYxZGQ5MDQ4MDEzODQ3MDZmYTA1NjlmMDliYzQ4M2FkNzA2ZWRjYzhkNmQ2MjYwZmFjYzM1YWY4ODE5YjIxYmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBlYThjOGFhMjY4NmNhYzRlZTAyNGY1YmMzYmRmNDAxNDY4M2E0ZDQ1NGZhNmU4ODk2YzZjMTZlY2UyNTVmZjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJhZWFmYTBlMDU0MTg0MmI1MmQ3YzZlZWUwNzFmZTQyYWQ1OTkzNmY1NzFiZDNkMmVjNGU2NDJmNzU3Nzc1MmEifQ"
         },
         {
@@ -1704,15 +1704,23 @@
     },
     {
       "id": "claim_477f063171024286a590126de8bd4165",
-      "statement": "The install, and the hoisted install, fails if Yarn changed the yarn.lock it was given, except where Yarn wrote a checksum for an entry that had none or dropped one from an entry with conditions.",
+      "statement": "The install, and the hoisted install, fails if Yarn changed the yarn.lock it was given, except where Yarn wrote a checksum for an entry that had none or dropped one from an entry with conditions; a checksum on a workspace's own entry, which Yarn drops too, is refused.",
       "evidence": [
         {
-          "resource": "repo://tests/install/driver_test.js#L345-L352",
-          "version": "repo-lines-v1:sha256:9a499b87623254e436da4ec15d83304fe595788bfc46a3b1335213be41307eb1:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2RhYTZmZTliNzNkMmQ0ODk0N2NlODA5NmE0NWFjZTk0NjA3MjgzNjllNTVlNzVlMDZiNmZhMjAxYTVlMDBiYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzg4ZDgwYjM5YThmNmI3YjFlM2M1YjJkYThkNDVmMTA2OTkxNGM1Njk4YmY5MDI3MzY3NWM1ZTJiY2U5Yzk2MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmQwZjJkM2EzYWFkYTI3NTg2NDU3OGQwYTQzOTE1NjM4ZDU0M2ZlY2EyYzk0ODU4ZGI5NDEyMTFlODZjZWYyYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGJiNjVkYmFlN2NiN2Y3YjczOTM1MzBjNjEwZDVhNDRjYjUyNmFhMjUwMThmZjA5MDNjZWQ2OGE5NDRmMDk0MiJ9"
+          "resource": "repo://README.md#L176-L179",
+          "version": "repo-lines-v1:sha256:9abfecdd32af8a2e2f050a570de28957df321c916a72c09c48ea6728084ab477:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzU5MzcwNTU2YzgyMjAyMmUzYTYwODY1ZGIyOWM1YWE1ODNkY2M1ZDAzMTU5N2ViYmU1ZDNkZmM3MDczNmI5YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTEzNmYyZDgzN2Q4M2FmOWU3MTA4MGVmZTJhNThjYTY2ZmMzYTUwNzczYTkwZTdjOWI1OGJiN2FjYzY3YWM2OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGEzMGE1ZjIyZjk3YWM1MzVmOGZmNWI3MTBkNGRkMDFjMjFhZjk1Nzg5ZjEzMTYwOGUyOGY1M2ViMGZmYzAwYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDU4YmFhYzU2MjNhZjlmMDEyZmZkZmZhYTBiYzNjNDZhYzM2Njc0NDg3ZTkzMjdkYzI0YjEzNTAzYjY4MTllYyJ9"
         },
         {
-          "resource": "repo://tests/install/standins_test.js#L65-L81",
-          "version": "repo-lines-v1:sha256:074fbb66cd8692f11f6cbc8b883032c1bb2fd0b32307ad15a865fc143c0573f8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZmYzY1ZmFiYzFlMzU2OGI5OWZiZTY2MTgwYTU4ZGFlNTg2ZGMzZWRkYTI4ZmNkMGViZjg5YmRlYzJiNmIyN2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNlNTIxZTNiYmI0MmZkYjYyMjIyM2JhNjhmMzA4NTBjM2Y2MzdhNjU2ZWViMmE0Mjc3NzEyNzg0YzA4ZTM4YzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUyY2UzOGRlZWNlNmRlMWUxMGI2NmYwZDkzZDg0ZGMzYmNkNzA2ZjQ2ZGFmZDQ1MWY0Nzk5MjllMzMwYzRhOTQifQ"
+          "resource": "repo://tests/install/driver_test.js#L345-L353",
+          "version": "repo-lines-v1:sha256:3999e9224a1fb7a631afe17ec2370e44f23abb23b61b76a60a719b3a1b7e313b:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWUyMzUxZmM2MzJjMzE4MTY4YTM1Yzk2ODcxODNjMTRkMmEzNzJjODlhZTc2N2E5M2E3N2JkNGM5MGI5MGE4OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjZmNWI0MGIxNTg0NTdkMTc4NjRmMjE3OTA3ODZkZDVhMmVjZGI2NGI2NmE2NTFmNzg4ZDRlMjVjZDMzMDNkMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmQwZjJkM2EzYWFkYTI3NTg2NDU3OGQwYTQzOTE1NjM4ZDU0M2ZlY2EyYzk0ODU4ZGI5NDEyMTFlODZjZWYyYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjMzOWNiZTFjZDcwYmViZTYyNTNiMjMxYjBhNzQ4NWJiNTAwNDQ4MzQzY2NmZjE5NWU0ZWRmY2U4MzFlMDhkOSJ9"
+        },
+        {
+          "resource": "repo://tests/install/driver_test.js#L355-L362",
+          "version": "repo-lines-v1:sha256:9a499b87623254e436da4ec15d83304fe595788bfc46a3b1335213be41307eb1:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2RhYTZmZTliNzNkMmQ0ODk0N2NlODA5NmE0NWFjZTk0NjA3MjgzNjllNTVlNzVlMDZiNmZhMjAxYTVlMDBiYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzg4ZDgwYjM5YThmNmI3YjFlM2M1YjJkYThkNDVmMTA2OTkxNGM1Njk4YmY5MDI3MzY3NWM1ZTJiY2U5Yzk2MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGQzZDMzNTY3NWVhYTNlZDVhOTQ1MmY2NDU4MjVlZGYzZmVjNDljYTA5MjQyYTMxMzc3NTRiYmYzN2M2ZTE0OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGJiNjVkYmFlN2NiN2Y3YjczOTM1MzBjNjEwZDVhNDRjYjUyNmFhMjUwMThmZjA5MDNjZWQ2OGE5NDRmMDk0MiJ9"
+        },
+        {
+          "resource": "repo://tests/install/standins_test.js#L65-L86",
+          "version": "repo-lines-v1:sha256:e81cf3c937ccd80ea02a366c4bb8895082d86ef8cb3ba7efef3c715436451466:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZmYzY1ZmFiYzFlMzU2OGI5OWZiZTY2MTgwYTU4ZGFlNTg2ZGMzZWRkYTI4ZmNkMGViZjg5YmRlYzJiNmIyN2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNlNTIxZTNiYmI0MmZkYjYyMjIyM2JhNjhmMzA4NTBjM2Y2MzdhNjU2ZWViMmE0Mjc3NzEyNzg0YzA4ZTM4YzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUyY2UzOGRlZWNlNmRlMWUxMGI2NmYwZDkzZDg0ZGMzYmNkNzA2ZjQ2ZGFmZDQ1MWY0Nzk5MjllMzMwYzRhOTQifQ"
         },
         {
           "resource": "repo://yarn/private/install/driver.js#L888-L893",
@@ -1727,6 +1735,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-27T09:49:54.427Z"
+    "at": "2026-12-27T10:08:36.906Z"
   }
 }
