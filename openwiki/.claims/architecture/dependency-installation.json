@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:4a1a85fe0a5d02970a5ed9d8363704168480472e8ea3e8e97e95f25226e7c314",
+  "pageVersion": "sha256:ee7614366f972901551ef0d7eb52f8e494a9355508035baac652c18596695f4b",
   "claims": [
     {
       "id": "claim_54350d03825b4543a2e34ff911ba1463",
@@ -1005,15 +1005,15 @@
       "statement": "hoisted = True gives the whole project's node-modules layout, dev dependencies included, as data over the install's own artifacts, for exactly one named os, cpu and libc; it is refused with build, node-modules linker settings, installConfig in a manifest, or a workspace that declares bin.",
       "evidence": [
         {
-          "resource": "repo://tests/integration/hoisted_test.sh#L356-L359",
+          "resource": "repo://tests/integration/hoisted_test.sh#L369-L372",
           "version": "repo-lines-v1:sha256:749c437f41b1bdfa4d41cf342361d6ab712d551a3e27f88adf3a10d11ed4c5e1:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWY0OWVkNzNkNTU2ZmRhMTNmMzI2ODcyNjBmZjc4OGJjOTdmZjc4MjU4YjcxMzliNDVkNzdmZmVmZDNiOWZmOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjk2MTc2ZDE1ZDZmMzM5MmRkMDM3NDg0OTkwMTM3NDk1NjYxYjczMTUxNDFkNzQxYmJjZjM4MTY5NTVmZTE2NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODZjMDM3Y2QwMzIyYjA5NWUxY2M5M2Y5NWM2MDg3ZWRlODM5N2QzYTJmOGVmMjM3NTlhZmEwZjY5MmM3ZTg0OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWYxYzhkMmI1MTNiMTBiYjc3NmM4OTRmZjA5NzhkYWNmY2RiMDAwMGYxMmNlNWZkNzU1YzA4NzQ4NzQ0Nzg1OSJ9"
         },
         {
-          "resource": "repo://tests/integration/hoisted_test.sh#L362-L374",
+          "resource": "repo://tests/integration/hoisted_test.sh#L375-L387",
           "version": "repo-lines-v1:sha256:cd248ed279f355cf5dc5df467c1988ec7e1ffaf2431a0164baaa34ccf53d47aa:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY4NGFiNTUwZjU4MmNiOGMxZTI1OWQ2YTA3YjY0YzU3ZmQ2ZDhhZTQzN2Q0NDg3ZDA1ODg2OTM3MGE1Y2YxZGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI4ZTBjZWM1MmFhNTE0ODFkY2RlOWI1ZTNhMDcyODM2ZGVhODc3ZWZlMjA3NDU0NzgzMDc1YjE1YWZhY2M5MjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMyOGU3NzhhYzMyMTJkOTVkY2M2YjI2YWI1YTlhMGEyODBhMTdiNjdkMWQzMjg2NWU2NjE4YmRkMzk5NjkzYmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBhMGMwM2NhNzRmNmEwZGVjNzA2YjNlYTU5NDY2OTM4YzIwY2EyNjg2NDhiY2QzNjBkZmNjYzYyM2IwODRmZmQifQ"
         },
         {
-          "resource": "repo://tests/integration/hoisted_test.sh#L446-L448",
+          "resource": "repo://tests/integration/hoisted_test.sh#L459-L461",
           "version": "repo-lines-v1:sha256:defff077bcffd51e2af078bf3d24725e9579f91ca2c23a020dd7155ab910587b:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjc0MTgxOWVlZjMxMWJjMzQ0ZjkwODg3ZDA4ZTVhOGM1NGNiMTNkZmQ4ZjBlNTdhY2E0NjVjNmE1ZmZkM2RkMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWFmNzY0YzM4MDE0ZDc2YjMwZWFlMGFjM2Q3NjNhZDA4NTU4NTMxMGNmMWM5MmE3YTY1ZDkxNDIwMTJlN2E1OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjA0YmU0MTc3ZThiNzgwM2IwZDVhMDcyM2RlMmNhMGU4MTVlMTBhZjUzZjEwMWE1MjcwNGU3NGM4ODQxYjJlZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2JhNzU0MGU2YTYxMDgxYzQzNTI4MzI3YjViMTRkMDUxNTMyYTQxNWJmMGZkNTlkMWY2MjJkZGZlMDJhYzUyMCJ9"
         },
         {
@@ -1835,6 +1835,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-27T13:14:51.611Z"
+    "at": "2026-12-27T15:31:06.935Z"
   }
 }
