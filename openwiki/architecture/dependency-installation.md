@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts â
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T09:49:05.775Z
+    at: 2026-12-27T09:49:54.427Z
 sources:
   - id: openwiki-source-6baa3bd517a8e6434ec03836
     resource: repo://e2e/install/BUILD.bazel
@@ -147,7 +147,7 @@ sources:
     resource: repo://yarn/private/native/native.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-27T09:49:05.775Z" }
+generated: { by: "claude-code", at: "2026-12-27T09:49:54.427Z" }
 ---
 
 # Installing a project's dependencies

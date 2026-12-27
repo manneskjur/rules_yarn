@@ -124,10 +124,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-27T09:49:05.775Z" }
+generated: { by: "claude-code", at: "2026-12-27T09:49:54.427Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T09:49:05.775Z
+    at: 2026-12-27T09:49:54.427Z
 ---
 
 # Verification strategy
