@@ -44,6 +44,10 @@ sources:
     resource: repo://tests/extensions/extensions_tests.bzl
   - id: openwiki-source-cbb7c78690cd64711a0bd498
     resource: repo://tests/fixture_registry/harness.sh
+  - id: openwiki-source-a3ee418333a604db151c54f7
+    resource: repo://tests/host_parity/.bazelrc
+  - id: openwiki-source-daa708651d889b0f3f9b9631
+    resource: repo://tests/host_parity/digest.sh
   - id: openwiki-source-225340f64cde50bf1db88e14
     resource: repo://tests/install/BUILD.bazel
   - id: openwiki-source-f45ade4089a2193f7ab45fab
@@ -124,10 +128,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-27T11:10:20.410Z" }
+generated: { by: "claude-code", at: "2026-12-27T11:21:48.141Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T11:12:40.383Z
+    at: 2026-12-27T11:21:48.141Z
 ---
 
 # Verification strategy
@@ -336,7 +340,10 @@ to re-run this suite.
 `tests/host_parity` is the project CI installs on each host. Its `digest.sh`
 writes a digest of every file of the install and of the command and inputs of
 each action for Linux, so that a difference between hosts names the file or the
-action. Actions that make a runfiles tree on the host are left out. It shows
+action. It does so for a build with `--cpu` and for one with
+`--experimental_platform_in_output_dir`, the two flags the README offers to keep the
+host's CPU out of the output directory's name. Actions that make a runfiles tree
+on the host are left out. It shows
 that a build started on Windows asks for the actions Linux asks for; no remote
 executor has run them.
 
