@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts â
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T12:42:31.881Z
+    at: 2026-12-27T13:14:51.611Z
 sources:
   - id: openwiki-source-6baa3bd517a8e6434ec03836
     resource: repo://e2e/install/BUILD.bazel
@@ -147,7 +147,7 @@ sources:
     resource: repo://yarn/private/native/native.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-27T12:42:31.881Z" }
+generated: { by: "claude-code", at: "2026-12-27T13:14:51.611Z" }
 ---
 
 # Installing a project's dependencies
@@ -510,6 +510,10 @@ unpack the package, and fails naming the package, the platform and what to name 
 built, a `yarn_run` that takes the tree included, whatever platform its action runs
 on, and the others build. This is how a Linux build on a Mac fails when
 `supported_architectures` is left out.
+
+A target platform with no `os` or no `cpu` constraint that Node.js has a name for
+cannot be compared, so a target that holds a package left out for another reason than
+its libc fails for it, naming the platform and the constraint it lacks.
 
 A package left out for its libc alone fails nothing where the install has a libc
 for Linux, because no `@platforms` constraint says the target's. Where it has none,

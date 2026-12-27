@@ -124,10 +124,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-27T12:42:31.881Z" }
+generated: { by: "claude-code", at: "2026-12-27T13:14:51.611Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T12:42:31.881Z
+    at: 2026-12-27T13:14:51.611Z
 ---
 
 # Verification strategy
@@ -419,7 +419,7 @@ they wrote, so when a chain of them stops, the failing step's log is printed.
 | `install_checksums_test` | one digit of a checksum in `yarn.lock` changed, for each way a package is used: plain, with a peer, used for its `.bin` link alone, in an archive, patched, named in `build`, and for one platform; checksums of another cache key and another compression level; one that is missing, and one Yarn leaves behind |
 | `install_standins_test` | the same install repository, file for file, from stand-ins and from every package's own files; what each install downloads, and why one downloads everything |
 | `install_tarballs_test` | plain packages unpacked at build time with no archive kept; eight tarballs shaped the way some registry tarballs are — directories without an execute bit, a mode-0000 file, a hard link, a contiguous file, an absolute path, a `./package/` prefix, a `..` entry, a FIFO — each giving Yarn's tree; names differing only by case refused on every file system, and a patch that deletes one; what the install downloaded and the time it took, in the log and in no file |
-| `install_targets_test` | building one dependency's target builds only its package's directory; a cycle held whole by one package's target; a scope's target holding both its packages; a dependency cycle and a file named `col:on.js` used from an action in the host's own sandbox; a target that holds a package left out for its target platform failing, for a platform not named, one named without a libc and one a package is left out of with another, and what holds none building |
+| `install_targets_test` | building one dependency's target builds only its package's directory; a cycle held whole by one package's target; a scope's target holding both its packages; a dependency cycle and a file named `col:on.js` used from an action in the host's own sandbox; a target that holds a package left out for its target platform failing, for a platform not named, one named without a libc, one with no `os` or no `cpu`, and one a package is left out of with another, and what holds none building |
 | `install_refusals_test` | integrity, checksum, unreadable-configuration, out-of-date-lockfile and link refusals; a limit on Yarn's work from an environment variable left out, and said so; no dependency's target after a failed install; `packageExtensions` and the immutable install; a changed checksum on a patched entry; a patch outside the project |
 | `install_pin_file_test` | a malformed and a missing pin file repaired through `:pin`; the lockfile's checksum being the digest of Yarn's cache archive, not of the tarball the pin records; the pin target run from a copy of its runfiles; a temporary directory inside the checkout, or below another configuration file, refused |
 | `install_host_test` | a poisoned `node`, `yarn` and `corepack` first on the `PATH` repository rules see; the host home, its Yarn global folder included, unchanged in content and metadata; a plugin outside the project refused and not loaded, and a project proxy seeing nothing |
