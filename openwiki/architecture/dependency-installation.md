@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts â
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T13:58:53.312Z
+    at: 2026-12-27T14:40:39.145Z
 sources:
   - id: openwiki-source-6baa3bd517a8e6434ec03836
     resource: repo://e2e/install/BUILD.bazel
@@ -147,7 +147,7 @@ sources:
     resource: repo://yarn/private/native/native.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-27T13:58:53.312Z" }
+generated: { by: "claude-code", at: "2026-12-27T14:40:39.145Z" }
 ---
 
 # Installing a project's dependencies
@@ -367,7 +367,8 @@ failure also names each limit left out because an environment variable sets it;
 see [the carried settings](#six-settings-carried-nothing-else). An archive's
 names only the signal. There is one exception: when Yarn was also refused a
 request, the plan, an archive, and an install that was asked for registry
-metadata report the refused request and not the signal.
+metadata report the refused request and not the signal. An archive does the same
+with a patch that does not apply, once Yarn has asked for the package's file.
 
 ### Install
 
@@ -834,9 +835,9 @@ when a workspace reaches it by no surely optional dependency. A workspace's own 
 not surely one where it has the same package by that name without the optional
 entry, unless `dependenciesMeta` marks the name as optional. The file of a package
 of the registry is made from its pinned tarball; a patched one's, Yarn makes
-during the install. If the patch does not apply, the install succeeds and an
-archive that needs the package fails with Yarn's `Cache entry required but
-missing`.
+during the install. If the patch does not apply, the install succeeds and records
+Yarn's reason, and an archive that needs the package fails with that reason. Any
+other error as Yarn makes the file fails the install.
 
 The action takes files of Yarn's cache and makes none. They are the zips that
 extraction checked its packages with, so an archive of an installed tree's
