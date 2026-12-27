@@ -1,6 +1,7 @@
 "use strict";
-// Makes an installed package from its tarball, in the action that builds its
-// store directory and in the one that archives a project's dependencies.
+// Makes an installed package from its tarball: its store directory, the file
+// Yarn's cache would hold of it, which an archive of a project's dependencies
+// takes, or both in one action.
 //
 // The checksum yarn.lock records for a package is not the tarball's: it is the
 // SHA-512 of the zip Yarn makes from it, after the key of the cache that zip
@@ -18,7 +19,8 @@
 //   node unpack.js @<file>
 //
 // where the file gives, a line each: the worker's file, the tarball, the
-// package's locator, its checksum or `none`, and the directory to write.
+// package's locator, its checksum or `none`, and then `--directory` and the
+// directory to write, `--zip` and the cache file to write, or both.
 
 const crypto = require("node:crypto");
 const fs = require("node:fs");
@@ -349,23 +351,27 @@ function identOf(locator) {
   return match[1];
 }
 
-// Writes a package's store directory, which must not hold anything.
+// Writes a package's store directory, which must not hold anything, its file in
+// Yarn's cache, or both.
 //
 // - worker: as Converter takes it
 // - tarball: the file
 // - locator: the package, as yarn.lock's `resolution` names it
 // - checksum: yarn.lock's, or null when it records none
-// - out: the directory
-// - platform: the host's, whose names the files must be
-async function unpack({worker, tarball, locator, checksum, out, limit, platform = process.platform}) {
+// - out: the directory, or undefined
+// - cached: the cache file, or undefined
+// - platform: the host's, whose names the directory's files must be
+async function unpack({worker, tarball, locator, checksum, out, cached, limit, platform = process.platform}) {
   let converter = null;
   try {
     converter = new Converter(worker, {limit});
-    const {files} = await checked(converter, {tarball: fs.readFileSync(tarball), ident: identOf(locator), checksum});
+    const {zip, files} = await checked(converter, {tarball: fs.readFileSync(tarball), ident: identOf(locator), checksum});
     // As archive.js refuses it: a separator on Windows is `\` too, and what
     // follows a `:` is a drive's path or a file's stream.
-    const unnameable = platform === "win32" ? files.find((file) => /[\\:]/.test(file.path)) : undefined;
+    const unnameable = platform === "win32" && out !== undefined ? files.find((file) => /[\\:]/.test(file.path)) : undefined;
     if (unnameable !== undefined) throw new Error(`the package holds ${JSON.stringify(unnameable.path)}, which cannot be a file's name on Windows; unpack it on Linux or macOS`);
+    if (cached !== undefined) fs.writeFileSync(cached, zip);
+    if (out === undefined) return;
     fs.mkdirSync(out, {recursive: true});
     for (const file of files) {
       const target = path.join(out, file.path);
@@ -392,9 +398,16 @@ const checksumArgument = (checksum) => (checksum === "none" ? null : checksum);
 async function main([argument, ...rest]) {
   if (rest.length > 0 || !argument?.startsWith("@")) throw new Error("usage: unpack.js @<arguments>");
   const lines = fs.readFileSync(argument.slice(1), "utf8").split("\n");
-  if (lines.length !== 6 || lines.pop() !== "") throw new Error("unpack.js takes five arguments");
-  const [worker, tarball, locator, checksum, out] = lines;
-  await unpack({worker, tarball, locator, checksum: checksumArgument(checksum), out});
+  const [worker, tarball, locator, checksum, ...outputs] = lines;
+  if (outputs.pop() !== "" || outputs.length === 0) throw new Error("unpack.js takes four arguments, and what to write");
+  const written = {};
+  while (outputs.length > 0) {
+    const flag = outputs.shift();
+    const key = {"--directory": "out", "--zip": "cached"}[flag];
+    if (key === undefined || outputs.length === 0 || Object.hasOwn(written, key)) throw new Error(`unpack.js cannot take ${flag} here`);
+    written[key] = outputs.shift();
+  }
+  await unpack({worker, tarball, locator, checksum: checksumArgument(checksum), ...written});
 }
 
 module.exports = {BLOCK, Converter, checkComplete, checked, checksumArgument, checksumOf, collision, collisionError, holdTo, identOf, levelOf, packageFiles, readZip, unpack};

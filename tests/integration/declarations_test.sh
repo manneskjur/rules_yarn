@@ -289,27 +289,14 @@ first=$(mapped YarnDeclarations //packages/top:types) && [ "$first" = "ran ran r
   && [ "$(mapped YarnDeclarationsManifest -c dbg //packages/top:types)" = "cached cached cached cached" ]
 record $? "Another compilation mode, under --experimental_output_paths=strip: every compilation comes from the cache"
 
-mkdir -p "$ws/executors" && : >"$ws/executors/node.exe" || die "creating the executor failed"
-# The Node.js of Windows is only named, by the install's own actions that may run there: nothing runs it.
-cat >"$ws/executors/BUILD.bazel" <<'BUILD' || die "writing the executor's package failed"
-load("@rules_nodejs//nodejs:toolchain.bzl", "nodejs_toolchain")
+windows_executor
+cat >>"$ws/executors/BUILD.bazel" <<'BUILD' || die "writing the other executor failed"
 
 constraint_setting(name = "kind")
 
 constraint_value(name = "chosen", constraint_setting = ":kind", visibility = ["//visibility:public"])
 
 platform(name = "chosen_host", constraint_values = [":chosen"], parents = ["@platforms//host"])
-
-platform(name = "windows_x64", constraint_values = ["@platforms//cpu:x86_64", "@platforms//os:windows"])
-
-nodejs_toolchain(name = "node", node = "node.exe")
-
-[toolchain(
-    name = name,
-    exec_compatible_with = ["@platforms//os:windows"],
-    toolchain = ":node",
-    toolchain_type = "@rules_nodejs//nodejs:" + type,
-) for name, type in [("node_toolchain", "toolchain_type"), ("node_runtime_toolchain", "runtime_toolchain_type")]]
 BUILD
 cat >>"$ui/../BUILD.bazel" <<'BUILD' || die "writing the targets for the executors failed"
 

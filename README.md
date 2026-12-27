@@ -177,6 +177,11 @@ For a project pinned to a commit of this fork, whose rules 0.2.0 does not have:
   Yarn or a merge by hand, is refused: Yarn drops it, and an install now fails
   when Yarn changes the lockfile it was given. Run `yarn install`, then
   `bazel run @<name>_pin//:pin`.
+- Every package a build needs is extracted once more after the upgrade, with or
+  without `production_cache`, because the action that extracts it changed. The
+  installed files are the same, so what depends on them does not run again.
+- An install with `production_cache = True` also downloads and stores more; see
+  [what it costs](#offline-production-archives).
 
 ### Differences from upstream
 
@@ -863,8 +868,11 @@ yarn_production_archive(
 ```
 
 The action runs `yarn workspaces focus` with the install's Yarn on the project's
-manifests and lockfile and the packages the install fetched, without network
-or lifecycle scripts. The archive holds the root's and each workspace's
+manifests and lockfile and the files of Yarn's cache for the packages it needs,
+without network or lifecycle scripts. The action that extracts a package for the
+installed tree also makes that file, so where the tree is built for the same
+platform and configuration, the archive makes no package again. Elsewhere it
+extracts each package it takes. The archive holds the root's and each workspace's
 `node_modules`, with Yarn's links and execute bits. A link to a workspace leads
 to where its directory is in the project; place the workspace's files there. No
 file of a workspace but its manifest is an input, so an edit of a source builds
@@ -874,9 +882,17 @@ The action lays the dependencies out in its temporary directory, `TMPDIR` or
 `/tmp`, which needs room for all of them and for a copy of the packages Yarn
 takes them from, and writes nothing beside the archive. The copy is so that each
 package is read once from the action's inputs, which a remote worker may fetch
-each time they are read; Yarn reads each two or three times. Where a remote worker
-counts that directory's files against a limit, a large archive needs a worker
-whose temporary directory is outside it, or a higher one.
+each time they are read; Yarn reads each two or three times. The action reads
+eight at a time. Where a remote worker counts that directory's files against a
+limit, a large archive needs a worker whose temporary directory is outside it,
+or a higher one.
+
+`production_cache = True` has two costs, whether or not an archive is built:
+
+- Building the installed tree also downloads the tarballs that only an archive
+  takes: the original of each patched package.
+- The file made for Yarn's cache is kept beside each extracted package, in the
+  remote cache too if there is one: about 1.7 GB for a project of 3,000 packages.
 
 The operating system and CPU are those of the target platform, so a transition
 or `--platforms` gives each platform its own archive. Any system and CPU whose
@@ -922,7 +938,7 @@ An install with `production_cache` refuses a `.yarnrc.yml` that sets
 `yarn.lock` has no checksum for a package that only some platforms use. What
 holds those is the integrity Bazel checks each tarball against as it downloads
 it, from the pin file. The action checks the others against `yarn.lock` before
-Yarn reads any.
+Yarn starts.
 
 `manifests` gives a manifest to use in place of a workspace's, to leave
 dependencies out of the archive. Any other difference from the project's own
@@ -948,8 +964,8 @@ refuses one, and an archive has it as it was published, unbuilt.
 Every configuration's action for one platform is the same but for the paths of
 its files. With Bazel's `--experimental_output_paths=strip`, which Bazel marks
 experimental, and a sandboxed or remote strategy, the paths are the same too,
-so what `-c opt` builds is found in the cache for a `fastbuild` build. The rule
-does not need the flag.
+so what `-c opt` builds is found in the cache for a `fastbuild` build. So are the
+packages extracted for either. The rules do not need the flag.
 
 ### Production closures
 

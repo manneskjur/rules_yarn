@@ -5,7 +5,7 @@
 //   node offline_production.js @<arguments, one a line>
 //
 // It stages the project the install staged, with the manifests given in place
-// of its own, makes Yarn's cache from the pinned tarballs, runs `yarn workspaces
+// of its own, fills Yarn's cache with the files the rule gives, runs `yarn workspaces
 // focus` there from it, with the network, lifecycle scripts and every build off,
 // and writes what it finds as a tar whose bytes depend on nothing else.
 
@@ -16,6 +16,7 @@ const {execFileSync, spawnSync} = require("node:child_process");
 const {isDeepStrictEqual} = require("node:util");
 
 const {readManifest, withoutInstallScripts} = require("./scripts.js");
+const {holdTo, levelOf} = require("./unpack.js");
 
 const DEPENDENCY_FIELDS = new Set(["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]);
 
@@ -84,8 +85,8 @@ function archive(project, tar, output) {
   ], {cwd: project, stdio: "inherit"});
 }
 
-const ONE = {"--output": "output", "--yarn": "yarn", "--tar": "tar", "--plugin": "plugin", "--settings": "settings", "--os": "os", "--cpu": "cpu", "--libc": "libc", "--zip-worker": "zipWorker"};
-const MANY = {"--workspace": "workspaces", "--workspace-manifest": "workspaceManifests", "--project-plugin": "projectPlugins", "--cache": "cache"};
+const ONE = {"--output": "output", "--yarn": "yarn", "--tar": "tar", "--plugin": "plugin", "--settings": "settings", "--os": "os", "--cpu": "cpu", "--libc": "libc"};
+const MANY = {"--workspace": "workspaces", "--workspace-manifest": "workspaceManifests", "--project-plugin": "projectPlugins"};
 const NAMED = {"--project": "project", "--manifest": "manifests", "--request": "requests"};
 
 // The rule's arguments: files each as their own, so that Bazel can rewrite
@@ -93,11 +94,11 @@ const NAMED = {"--project": "project", "--manifest": "manifests", "--request": "
 function parseArguments([file, ...rest]) {
   if (rest.length > 0 || !file?.startsWith("@")) throw new Error("usage: offline_production.js @<arguments>");
   const lines = fs.readFileSync(file.slice(1), "utf8").split("\n").slice(0, -1);
-  const options = {production: true, workspaces: [], workspaceManifests: [], projectPlugins: [], cache: [], tarballs: [], project: {}, manifests: {}, requests: {}};
+  const options = {production: true, workspaces: [], workspaceManifests: [], projectPlugins: [], cache: [], project: {}, manifests: {}, requests: {}};
   while (lines.length > 0) {
     const flag = lines.shift();
     if (flag === "--development") options.production = false;
-    else if (flag === "--tarball") options.tarballs.push(Object.fromEntries(["name", "tarball", "locator", "checksum"].map((key) => [key, lines.shift()])));
+    else if (flag === "--cache") options.cache.push({file: lines.shift(), checksum: lines.shift()});
     else if (Object.hasOwn(ONE, flag)) options[ONE[flag]] = lines.shift();
     else if (Object.hasOwn(MANY, flag)) options[MANY[flag]].push(lines.shift());
     else if (Object.hasOwn(NAMED, flag)) options[NAMED[flag]][lines.shift()] = lines.shift();
@@ -106,38 +107,46 @@ function parseArguments([file, ...rest]) {
   return options;
 }
 
-// The most tarballs, in bytes, that one process converts, but for one that is
-// larger by itself. Yarn's converter keeps the memory it took until its process
-// ends, and Yarn runs after it in the same action.
-const BATCH = 32 * 1024 * 1024;
-
-// Makes the cache files of `tarballs` under `work`, each checked before Yarn
-// reads any (cache.js). Yarn checks them again as it reads them, but not one that
-// is for some platforms only and optional for all its dependents in this run
-// (Cache.ts and Project.ts, `conditionalLocators`).
-function makeCache(tarballs, zipWorker, work) {
-  const run = (batch) => {
-    const file = path.join(work, "cache-arguments");
-    fs.writeFileSync(file, [zipWorker, ...batch.flatMap(({name, tarball, locator, checksum}) => [tarball, locator, checksum, path.join(work, "cache", name)])].join("\n") + "\n");
-    const {status, signal, stderr, error} = spawnSync(process.execPath, [path.join(__dirname, "cache.js"), `@${file}`], {encoding: "utf8", env: {...process.env, TMPDIR: path.join(work, "tmp")}});
-    if (error) throw error;
-    if (status !== 0) throw new Error(`${stderr.trim()}${signal ? `\nYarn's converter was ended by ${signal}` : ""}`);
-  };
-  let batch = [];
-  let size = 0;
-  for (const one of tarballs) {
-    const bytes = fs.statSync(one.tarball).size;
-    if (batch.length > 0 && size + bytes > BATCH) {
-      run(batch);
-      [batch, size] = [[], 0];
+// Puts the files the rule gives in Yarn's cache, `directory`, each once its bytes
+// are seen to be those yarn.lock records; the first that is not fails the
+// archive before Yarn starts. Yarn checks them again as it reads them, but not
+// one that is for some platforms only and optional for all its dependents in
+// this run (Cache.ts and Project.ts, `conditionalLocators`).
+//
+// Copies, not links: Yarn opens a file of its cache two or three times and reads
+// the whole of it each time, for its checksum if yarn.lock has one
+// (`Cache.fetchPackageFromCache`), for its package.json (the linker's
+// `installPackage`) and for its files (the linker's `finalizeInstall`). A remote
+// worker may fetch an input each time it is opened, and here each is read once.
+//
+// As many at a time as Node.js has threads for its file API to wait on, since a
+// remote worker may fetch each input only when it is read
+// (offline_production.bzl, `_READERS`).
+async function fillCache(files, directory) {
+  const readers = Number(process.env.UV_THREADPOOL_SIZE);
+  if (!Number.isInteger(readers) || readers < 1) throw new Error("the archive's action must set UV_THREADPOOL_SIZE");
+  const waiting = [...files];
+  const errors = [];
+  await Promise.all(Array.from({length: readers}, async () => {
+    while (waiting.length > 0 && errors.length === 0) {
+      const {file, checksum} = waiting.shift();
+      const name = path.basename(file);
+      try {
+        const zip = await fs.promises.readFile(file);
+        if (checksum !== "none") {
+          levelOf(checksum);
+          holdTo(zip, checksum);
+        }
+        await fs.promises.writeFile(path.join(directory, name), zip, {flag: "wx"});
+      } catch (e) {
+        errors.push(new Error(`${name}: ${e.message}`));
+      }
     }
-    batch.push(one);
-    size += bytes;
-  }
-  if (batch.length > 0) run(batch);
+  }));
+  if (errors.length > 0) throw errors[0];
 }
 
-function prepare({output, yarn, tar, plugin, settings, os, cpu, libc, production, workspaces, workspaceManifests, projectPlugins, cache, tarballs, zipWorker, project: files, manifests, requests}) {
+async function prepare({output, yarn, tar, plugin, settings, os, cpu, libc, production, workspaces, workspaceManifests, projectPlugins, cache, project: files, manifests, requests}) {
   // Never beside the output: a remote worker may limit how many files an action
   // writes there (Buildbarn's `maximumFilePoolFileCount`), while a project's
   // dependencies can be hundreds of thousands. A worker that keeps the temporary
@@ -146,13 +155,7 @@ function prepare({output, yarn, tar, plugin, settings, os, cpu, libc, production
   try {
     const project = path.join(work, "project");
     for (const directory of ["project", "cache", "home", "global", "tmp"]) fs.mkdirSync(path.join(work, directory), {recursive: true});
-    // Copies, not links: Yarn opens a file of its cache two or three times and
-    // reads the whole of it each time, for its checksum if yarn.lock has one
-    // (`Cache.fetchPackageFromCache`), for its package.json (the linker's
-    // `installPackage`) and for its files (the linker's `finalizeInstall`). A
-    // remote worker may fetch an input each time it is opened.
-    for (const file of cache) fs.copyFileSync(file, path.join(work, "cache", path.basename(file)));
-    makeCache(tarballs, zipWorker, work);
+    await fillCache(cache, path.join(work, "cache"));
     for (const [relative, source] of Object.entries(files)) {
       if (relative.split("/").some((part) => part === "" || part === "." || part === "..")) {
         throw new Error(`Invalid staged path: ${relative}`);
@@ -236,11 +239,9 @@ function prepare({output, yarn, tar, plugin, settings, os, cpu, libc, production
 }
 
 if (require.main === module) {
-  try {
-    prepare(parseArguments(process.argv.slice(2)));
-  } catch (e) {
+  (async () => prepare(parseArguments(process.argv.slice(2))))().catch((e) => {
     process.stderr.write(`rules_yarn: ${e.message}\n`);
     process.exit(1);
-  }
+  });
 }
 module.exports = {parseArguments, prepare};

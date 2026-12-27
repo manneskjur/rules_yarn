@@ -200,13 +200,16 @@ test("links, colliding names and what is outside the package are refused", async
 test("a name that is a path on Windows is refused there, and nothing is written", async () => {
   for (const name of ["a\\..\\..\\x.js", "x.js:stream"]) {
     const tarball = tgz([MANIFEST, {name: `package/${name}`, data: "x"}]);
-    const at = (platform) => ({worker: WORKER, tarball, locator: "p@npm:1.0.0", checksum: null, out: path.join(scratch(), "out"), platform});
+    const at = (platform) => ({worker: WORKER, tarball, locator: "p@npm:1.0.0", checksum: null, out: path.join(scratch(), "out"), cached: path.join(scratch(), "p.zip"), platform});
     const windows = at("win32");
     await assert.rejects(unpack(windows), /cannot be a file's name on Windows/, name);
-    assert.ok(!fs.existsSync(windows.out), name);
+    assert.ok(!fs.existsSync(windows.out) && !fs.existsSync(windows.cached), name);
+    // Its file in Yarn's cache holds the name as any zip does.
+    await unpack({...windows, out: undefined});
+    assert.ok(fs.existsSync(windows.cached), name);
     const linux = at("linux");
     await unpack(linux);
-    assert.ok(fs.existsSync(path.join(linux.out, name)), name);
+    assert.ok(fs.existsSync(path.join(linux.out, name)) && fs.existsSync(linux.cached), name);
   }
 });
 
@@ -246,8 +249,8 @@ test("a converter goes on after a package it refused", async () => {
 test("the program takes its arguments from a file", async () => {
   const dir = scratch();
   fs.writeFileSync(path.join(dir, "p.tgz"), PLAIN);
-  const run = (checksum, out) => {
-    fs.writeFileSync(path.join(dir, "args"), [WORKER, path.join(dir, "p.tgz"), "p@npm:1.0.0", checksum, path.join(dir, out)].join("\n") + "\n");
+  const run = (checksum, out, what = (o) => ["--directory", path.join(dir, o)]) => {
+    fs.writeFileSync(path.join(dir, "args"), [WORKER, path.join(dir, "p.tgz"), "p@npm:1.0.0", checksum, ...what(out)].join("\n") + "\n");
     return cp.spawnSync(process.execPath, [PROGRAM, `@${path.join(dir, "args")}`], {encoding: "utf8"});
   };
   assert.equal(run(sum(await convert(PLAIN)), "ok").status, 0);
@@ -258,4 +261,18 @@ test("the program takes its arguments from a file", async () => {
   assert.match(bad.stderr, /^rules_yarn: p@npm:1\.0\.0: /);
   // Neither an empty nor a missing checksum stands for having none.
   assert.equal(run("", "empty").status, 1);
+
+  // The file of Yarn's cache, by itself or with the directory.
+  const zip = await convert(PLAIN);
+  const cached = (o) => ["--zip", path.join(dir, `${o}.zip`)];
+  assert.equal(run(sum(zip), "alone", cached).status, 0);
+  assert.ok(fs.readFileSync(path.join(dir, "alone.zip")).equals(zip));
+  assert.ok(!fs.existsSync(path.join(dir, "alone")));
+  assert.equal(run(sum(zip), "both", (o) => ["--directory", path.join(dir, o), ...cached(o)]).status, 0);
+  assert.ok(fs.readFileSync(path.join(dir, "both.zip")).equals(zip));
+  assert.deepEqual(tree(path.join(dir, "both")), PLAIN_TREE);
+  // One that does not match writes neither.
+  assert.equal(run(`10c0/${"0".repeat(128)}`, "wrong", (o) => ["--directory", path.join(dir, o), ...cached(o)]).status, 1);
+  assert.deepEqual(fs.readdirSync(dir).filter((f) => f.startsWith("wrong")), []);
+  for (const outputs of [[], ["--zip"], ["--what", "x"], [...cached("a"), ...cached("b")]]) assert.equal(run(sum(zip), "", () => outputs).status, 1, outputs.join(" "));
 });

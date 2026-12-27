@@ -130,10 +130,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-27T11:57:02.084Z" }
+generated: { by: "claude-code", at: "2026-12-27T13:04:47.329Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T11:57:02.084Z
+    at: 2026-12-27T13:04:47.329Z
 ---
 
 # Verification strategy
@@ -241,7 +241,7 @@ Yarn, its converter, or the host's bsdtar from `tar.bzl`.
 | `builds_test` | which packages node-gyp may build, and each refusal; a build run on another platform than the one it is for refused before node-gyp runs |
 | `production_test` | a production closure derived from Yarn's records and matched to the install's packages, and each refusal |
 | `hoisted_test` | the hoisted layout, its refusals, its content digests and its listing |
-| `offline_production_test` | an archive's contents, its bytes being the same each time, no scripts run, and what fails it |
+| `offline_production_test` | an archive's contents, its bytes being the same each time, no scripts run, how many cache files are read at a time, and what fails it, a cache file that is not the one locked among them |
 | `layout_test` | links and `.bin` entries derived from what the plugin reports, compared with the links Yarn itself wrote for captured projects; each direct dependency's store packages and `.bin` entries, through cycles, scopes and workspaces; a link a target name cannot hold refused |
 | `yarnrc_test` | which settings are carried, a limit on Yarn's work left out when the environment sets it, and the YAML cases reviews found, each stating what Yarn reads |
 | `yarnrc_yarn_test` | the pinned Yarn's own effective configuration: the same carried values from the project's file and from the file the driver writes |
@@ -452,7 +452,7 @@ they wrote, so when a chain of them stops, the failing step's log is printed.
 | `install_builds_test` | the refusals of `build`; for a platform no package is built for, each target that reaches a named package skipped and the others built; where a build cannot run, each target that holds a named package failing with the reason and the others building, a Linux executor with no Python toolchain included, also after a macOS one that has it; node-gyp's action on a Linux execution platform registered after others; on Linux, native modules built with Bazel's Python, make and C/C++ toolchain |
 | `install_reproducible_test` | byte-identical install repositories in two output bases and at two project paths, naming no path; a successful install reused from the contents cache, a failed one not kept |
 | `production_test`, `production_refusals_test` | a closure compared with Yarn's own run; no install script run, a workspace's own or a package's; `production.bzl` agreeing with the provider; each refusal |
-| `production_archive_test` | one target built for three platforms; no source among its inputs; the same bytes in a second output base; the refusals |
+| `production_archive_test` | one target built for three platforms; no source or tarball among its inputs; a patched package's original made as `yarn.lock` records it; no package extracted again after the tree; the same bytes in a second output base; the refusals |
 | `hoisted_test` | the hoisted layout compared with Yarn's own install; the same listing from two fetches; the refusals |
 | `run_scripts_test` | scripts run as actions and as tests: their environment, what they resolve, inputs at the paths `placed` names, the test protocol, results taken from the cache in another compilation mode, and the refusals |
 | `run_inputs_test` | which workspaces and lockfile entries a run's project holds, with and without `reached_workspaces_only` and for a workspace that holds others; that Yarn's whole-project commands see every workspace by default and are refused with it; which actions a change to another workspace, to a dependency or to the set of workspaces executes again; the refusal of an input at the `package.json` of a workspace the run leaves out |
