@@ -457,7 +457,19 @@ test("the driver refuses to run with a temporary directory outside the repositor
   assert.equal(ok.status, 0, ok.stderr);
 });
 
-const {executablesOf, yarnEnvironment: environmentOf} = require("../../yarn/private/install/driver.js");
+test("on Windows each variable Node.js finds its temporary directory by has to name one inside the repository", () => {
+  const out = path.join(os.tmpdir(), "out");
+  const inside = path.join(out, "_tmp");
+  const all = {TMPDIR: inside, TEMP: inside, TMP: inside};
+  assert.equal(temporaryDirectoryError(out, all, "win32"), null);
+  assert.equal(temporaryDirectoryError(out, {TMPDIR: inside}, "linux"), null);
+  for (const name of Object.keys(all)) {
+    assert.match(temporaryDirectoryError(out, {...all, [name]: undefined}, "win32"), new RegExp(`^${name} must be .*it is unset`));
+    assert.match(temporaryDirectoryError(out, {...all, [name]: os.tmpdir()}, "win32"), new RegExp(`^${name} must be`));
+  }
+});
+
+const {executablesOf, temporaryDirectoryError, yarnEnvironment: environmentOf} = require("../../yarn/private/install/driver.js");
 
 test("on Windows Yarn's folders are all in its scratch directory, and nothing of the host's but SystemRoot is there", () => {
   const work = path.join(os.tmpdir(), "work");

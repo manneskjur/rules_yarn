@@ -154,6 +154,18 @@ function identity(directory) {
   return `${dev}:${ino}`;
 }
 
+// Refuses a project path the host would not read as it is written, before it
+// is joined to anything: the rules split paths at `/` alone. To Windows `\` is a
+// separator too, `:` follows a drive or names a file's stream, and a dot or a
+// space at the end of a name is dropped
+// (https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file).
+function checkName(relative, platform = process.platform) {
+  if (platform !== "win32") return;
+  if (/[\\:]/.test(relative) || relative.split("/").some((name) => /[. ]$/.test(name))) {
+    throw new RunError(`${JSON.stringify(relative)} holds a \`\\\`, a \`:\`, or a name ending in a dot or a space, which Windows takes for another path`);
+  }
+}
+
 // Refuses a project path inside a directory that is not its to write in.
 // `directories` has each that is an extra input, by identity.
 function refuseInside(project, relative, directories) {
@@ -164,7 +176,10 @@ function refuseInside(project, relative, directories) {
   if (!`${fs.realpathSync(above)}${path.sep}`.startsWith(`${root}${path.sep}`)) throw new RunError(`${relative} leads out of the project`);
   // In capitals, since a file system that ignores case takes a long s for an s,
   // whose lower case is itself.
-  if (relative.split("/").some((name) => name.toUpperCase() === "NODE_MODULES")) {
+  // The disk's own names too: Windows can have a short one for a directory
+  // (`NODE_M~1`), which only the system's own call resolves.
+  const onDisk = path.relative(fs.realpathSync.native(project), fs.realpathSync.native(above)).split(path.sep);
+  if ([...relative.split("/"), ...onDisk].some((name) => name.toUpperCase() === "NODE_MODULES")) {
     throw new RunError(`${relative} is, or is under, a node_modules directory, which holds only what the install put there`);
   }
   for (let dir = above; dir !== project; dir = path.dirname(dir)) {
@@ -177,6 +192,7 @@ function refuseInside(project, relative, directories) {
 // has and one under node_modules; what they compare is text, and a file
 // system may take two spellings for one path, so the disk is asked too.
 function addExtra(file, project, relative, directories) {
+  checkName(relative);
   const to = path.join(project, relative);
   refuseInside(project, relative, directories);
   if (fs.existsSync(to)) throw new RunError(`${relative} is already in the project, where an extra input would replace it`);
@@ -292,6 +308,7 @@ function buildProject({project, entries, manifests, lockfile, extras, locate, mo
 // directory of refuseInside's.
 function checkOutputs(project, outputs, directories) {
   for (const [relative] of outputs) {
+    checkName(relative);
     if (fs.existsSync(path.join(project, relative))) throw new RunError(`${relative} is already in the project before the script runs, so it cannot be an output`);
     refuseInside(project, relative, directories);
   }
@@ -340,7 +357,7 @@ function windowsEnvironment(scratch, host) {
 // _TEST_PROTOCOL_PASSED, where the variables withheld are named too). A
 // `--test_env` variable is not passed on: Bazel sets it in the test's
 // environment as it sets the host's, so the driver cannot tell them apart.
-function runEnvironment({scratch, rcName, statePath, ci, env, mode, testProtocol, platform = process.platform, host = process.env}) {
+function runEnvironment({scratch, rcName, statePath, ci, env, fixedInAnyCase, mode, testProtocol, platform = process.platform, host = process.env}) {
   if (mode !== "action" && mode !== "test") throw new RunError(`runEnvironment needs the run's mode, "action" or "test", not ${JSON.stringify(mode)}`);
   if (mode === "test" && !(Array.isArray(testProtocol) && testProtocol.length > 0)) {
     throw new RunError("a test's run needs the test protocol variables to pass on, which yarn_run_test gives in its configuration");
@@ -373,11 +390,11 @@ function runEnvironment({scratch, rcName, statePath, ci, env, mode, testProtocol
     fs.mkdirSync(path.join(scratch, dir), {recursive: true});
   }
   // The rules refuse every fixed name in `env` at analysis but those Windows
-  // alone has, which mean nothing elsewhere; and Windows takes names that differ
-  // in case for one.
+  // alone has, which mean nothing elsewhere, and `fixedInAnyCase`, those only
+  // their case tells from a fixed name; Windows takes such names for one.
   if (platform === "win32") {
     const taken = new Set(Object.keys(fixed).map((name) => name.toUpperCase()));
-    const refused = Object.keys(env).filter((name) => taken.has(name.toUpperCase()));
+    const refused = Object.keys(env).filter((name) => taken.has(name.toUpperCase()) || fixedInAnyCase.includes(name));
     if (refused.length > 0) throw new RunError(`\`env\` sets ${refused.join(" and ")}, which the run fixes on Windows`);
   }
   // This keeps the fixed values should one get through.
@@ -529,7 +546,7 @@ function run(config, extraArgs) {
 
     if (typeof config.reachedWorkspacesOnly !== "boolean") throw new RunError("the configuration does not say whether the run has only the workspaces its own reaches");
     const refusals = config.reachedWorkspacesOnly ? path.join(scratch, "refused-commands") : null;
-    const env = runEnvironment({scratch, rcName, statePath, ci: config.ci, env: config.env, mode, testProtocol: config.testProtocol});
+    const env = runEnvironment({scratch, rcName, statePath, ci: config.ci, env: config.env, fixedInAnyCase: config.fixedInAnyCase, mode, testProtocol: config.testProtocol});
     fs.writeFileSync(path.join(env.HOME, ".yarnrc.yml"), homeSettings(plugin, refusals === null ? null : {project, refusals}));
     const cwd = config.workspace === "." ? project : path.join(project, config.workspace);
     const result = cp.spawnSync(process.execPath, [locate(config.yarn), "rules-yarn-run", config.workspace, config.script, ...config.args, ...extraArgs], {cwd, env, stdio: "inherit"});
@@ -578,4 +595,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = {buildProject, checkOutputs, copyExtra, copyOutputs, copyWritable, homeSettings, makeLink, readArguments, readConfig, readListing, removeTree, rlocation, run, runEnvironment, RunError, storeOf};
+module.exports = {buildProject, checkName, checkOutputs, copyExtra, copyOutputs, copyWritable, homeSettings, makeLink, readArguments, readConfig, readListing, removeTree, rlocation, run, runEnvironment, RunError, storeOf};

@@ -137,7 +137,7 @@ test("a link's kind is that of what it leads to, and an account Windows does not
 
 test("on Windows the environment has what its programs need, in place of a POSIX host's", () => {
   const scratch = tmp("env");
-  const options = {scratch, rcName: ".rc.yml", statePath: "/s", ci: true, mode: "action", platform: "win32"};
+  const options = {scratch, rcName: ".rc.yml", statePath: "/s", ci: true, fixedInAnyCase: [], mode: "action", platform: "win32"};
   const env = driver.runEnvironment({...options, env: {EXTRA: "1"}, host: {SystemRoot: "C:\\Windows", SECRET: "x"}});
   assert.equal(env.PATH, `${path.dirname(process.execPath)};C:\\Windows\\System32;C:\\Windows`);
   assert.equal(env.ComSpec, "C:\\Windows\\System32\\cmd.exe");
@@ -146,8 +146,36 @@ test("on Windows the environment has what its programs need, in place of a POSIX
   for (const name of ["TEMP", "TMP", "USERPROFILE", "APPDATA", "LOCALAPPDATA"]) assert.ok(fs.statSync(env[name]).isDirectory() && env[name].startsWith(scratch), name);
   assert.throws(() => driver.runEnvironment({...options, env: {Temp: "x", extra: "1"}, host: {SystemRoot: "C:\\Windows"}}), /`env` sets Temp, which the run fixes on Windows/);
   assert.throws(() => driver.runEnvironment({...options, env: {}, host: {}}), /SystemRoot is not set/);
+  // What the rules take because only its case is not a fixed name's.
+  const spelled = {...options, ci: false, env: {node_options: "--inspect", ci: "1"}, fixedInAnyCase: ["node_options", "ci"], host: {SystemRoot: "C:\\Windows"}};
+  assert.throws(() => driver.runEnvironment(spelled), /`env` sets node_options and ci, which the run fixes on Windows/);
+  assert.equal(driver.runEnvironment({...spelled, platform: "linux"}).ci, "1");
   // A name that means nothing elsewhere is the script's own there.
   assert.equal(driver.runEnvironment({...options, platform: "linux", env: {Temp: "x"}, host: {}}).Temp, "x");
+});
+
+test("a project path Windows would read as another is refused there", () => {
+  for (const name of ["assets\\..\\config.json", "a\\b", "C:x", "a/file:stream", "node_modules./x", "a /b", "a/b."]) {
+    assert.throws(() => driver.checkName(name, "win32"), /which Windows takes for another path/, name);
+    driver.checkName(name, "linux");
+  }
+  for (const name of ["a/b.txt", ".config/x", "a/..b"]) driver.checkName(name, "win32");
+});
+
+test("a path that the disk leads into node_modules under another name is refused", () => {
+  // As a short name does on Windows (`NODE_M~1`); a link here.
+  const project = tmp("short");
+  fs.mkdirSync(path.join(project, "node_modules"));
+  fs.symlinkSync("node_modules", path.join(project, "NODE_M~1"), "junction");
+  assert.throws(() => driver.checkOutputs(project, [["NODE_M~1/x", "o", "file"]], new Map()), /is, or is under, a node_modules directory/);
+});
+
+test("an extra input and an output are held to the names of the host", (t) => {
+  const file = path.join(tmp("name"), "x");
+  fs.writeFileSync(file, "x");
+  t.mock.property(process, "platform", "win32");
+  assert.throws(() => build(installTree(), {extras: [["packages/a/gen\\x", file]]}), /which Windows takes for another path/);
+  assert.throws(() => driver.checkOutputs("/nowhere", [["gen\\x", "o", "file"]], new Map()), /which Windows takes for another path/);
 });
 
 test("in a test, each entry is found by its runfiles path", () => {

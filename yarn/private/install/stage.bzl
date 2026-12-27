@@ -122,7 +122,8 @@ def run(repository_ctx, node, arguments, timeout):
     Nothing from Bazel's environment reaches the driver; it gives Yarn an
     environment of its own. Its temporary directory is inside the
     repository, which the driver requires: the host's, `/tmp` with TMPDIR
-    cleared, is a path the install could carry into its tree. On Windows it
+    cleared, is a path the install could carry into its tree. Node.js reads
+    TEMP and TMP for it on Windows (24.21.0, lib/os.js, `tmpdir`). There it
     keeps `SystemRoot`, the directory of the system itself, without which
     Windows starts no program that opens a socket.
 
@@ -135,7 +136,10 @@ def run(repository_ctx, node, arguments, timeout):
     environment = {name: None for name in repository_ctx.os.environ if name.upper() != "SYSTEMROOT"}
     tmp = repository_ctx.path("_tmp")
     repository_ctx.file("_tmp/.keep", "")
-    environment["TMPDIR"] = str(tmp)
+    for name in environment.keys() + ["TEMP", "TMP", "TMPDIR"]:
+        # Windows takes a host's `Temp` for the same variable.
+        if name.upper() in ["TEMP", "TMP", "TMPDIR"]:
+            environment[name] = str(tmp)
     result = repository_ctx.execute(
         [node] + arguments,
         environment = environment,

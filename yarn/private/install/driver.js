@@ -1264,17 +1264,28 @@ function withoutPaths(message, named) {
   return text;
 }
 
+// What is wrong with the variables Node.js finds its temporary directory by
+// (24.21.0, lib/os.js, `tmpdir`: on Windows TEMP, then TMP, and not TMPDIR),
+// or null when each names a directory inside `out`.
+function temporaryDirectoryError(out, env, platform = process.platform) {
+  for (const name of platform === "win32" ? ["TMPDIR", "TEMP", "TMP"] : ["TMPDIR"]) {
+    const tmp = env[name];
+    const relative = tmp ? path.relative(out, tmp) : null;
+    if (!tmp || !path.isAbsolute(tmp) || relative === "" || relative.startsWith("..") || path.isAbsolute(relative)) {
+      return `${name} must be a directory inside the install repository, ${out}; it is ${tmp === undefined ? "unset" : tmp}`;
+    }
+  }
+  return null;
+}
+
 async function main() {
   const [mode, configFile] = process.argv.slice(2);
   const config = readJson(configFile, "The driver configuration");
   // Temporary files stay inside the repository, which the repository rule
   // arranges (`_run`): with the environment cleared, Node.js would use
   // `/tmp`, a path of the host the install could carry into its tree.
-  const tmp = process.env.TMPDIR;
-  const relative = tmp ? path.relative(config.out, tmp) : null;
-  if (!tmp || !path.isAbsolute(tmp) || relative === "" || relative.startsWith("..") || path.isAbsolute(relative)) {
-    throw new Error(`TMPDIR must be a directory inside the install repository, ${config.out}; it is ${tmp === undefined ? "unset" : tmp}`);
-  }
+  const misplaced = temporaryDirectoryError(config.out, process.env);
+  if (misplaced !== null) throw new Error(misplaced);
   // Whatever either step throws is reported like any other error. A driver
   // that exits with an exception fails the repository fetch, and with it the
   // pin target and the error message the repository would otherwise build.
@@ -1334,4 +1345,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = {archiveOf, colliding, recorded, workspaces, plugins, outputOf, plan, record, install, yarnSteps, phaseClock, servedRequests, refusedRequests, pluginOutput, hostOf, caseSensitive, reproducibility, withoutPaths, executablesOf, installSettings, yarnEnvironment};
+module.exports = {archiveOf, colliding, recorded, workspaces, plugins, outputOf, plan, record, install, yarnSteps, phaseClock, servedRequests, refusedRequests, pluginOutput, hostOf, caseSensitive, reproducibility, withoutPaths, executablesOf, installSettings, temporaryDirectoryError, yarnEnvironment};

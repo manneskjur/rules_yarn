@@ -18,7 +18,7 @@ The archives take the bits from the zip on every host. The hoisted and productio
 
 Each CI host writes a digest of every file and link of the install, of the key of every action of a Linux build that uses it (a package script, a test, declarations, an archive, the hoisted tree and a production closure), and of every source file those actions take, the ruleset's programs included. A job compares them. With the same commands and inputs a remote cache gives the same results. The build is analysed for a platform named in the module, so no executor is needed.
 
-Three settings keep the host out of a test's action, and the README gives them: Bazel turns runfiles off on Windows and takes `PATH` from the system it runs on (`BazelRuleClassProvider.java`, `SHELL_ACTION_ENV`, 9.2.0, which names `--action_env=PATH` as the way round), and `rules_shell` 0.8.0 looks for Bash on a host that is the target's system.
+Three settings keep the host out of a test's action, and the README gives them: Bazel turns runfiles off on Windows and takes `PATH` from the system it runs on (`BazelRuleClassProvider.java`, `SHELL_ACTION_ENV`, 9.2.0, which names `--action_env=PATH` as the way round), and `rules_shell` 0.8.0 looks for Bash on a host that is the target's system. Every action's command names the output directory, which Bazel calls after the host's CPU unless `--cpu` and `--host_cpu` say another, so the README gives those too. Bazel 9.2.0 calls `--cpu` deprecated in favour of `--platforms` (CoreOptions.java), but `--platforms` alone does not rename the directory: only `--experimental_platform_in_output_dir` does, and it is experimental. Of the two the README names the flag that has long been stable. The ruleset itself needs neither.
 
 ### The run is told where links lead
 
@@ -40,7 +40,9 @@ A link on Windows is to a file or to a directory, and its target may not exist y
 
 ### Windows' own environment
 
-Yarn and scripts get Windows' names for the home, temporary and application data folders, all in scratch space, and `SystemRoot`, which programs there need to start. A script also gets `ComSpec`, `PATHEXT` and a `PATH` of Node.js and the system's directories. `env` may not set those on Windows. Elsewhere they mean nothing and stay a script's own.
+Yarn and scripts get Windows' names for the home, temporary and application data folders, all in scratch space, and `SystemRoot`, which programs there need to start. A script also gets `ComSpec`, `PATHEXT` and a `PATH` of Node.js and the system's directories. `env` may not set those on Windows, nor a name that only its case tells from one fixed on every host, since Windows takes the two for one: the rule passes such names to the driver, which knows the host. Elsewhere they mean nothing and stay a script's own.
+
+The install's own temporary directory is named by `TEMP` and `TMP` as well as `TMPDIR`, because Node.js reads those on Windows (24.21.0, `lib/os.js`, `tmpdir`). The driver refuses to start if one of them leads out of the repository.
 
 ### Line endings
 
@@ -48,7 +50,7 @@ Git for Windows may check files out with CRLF, and the ruleset's programs are in
 
 ### Names Windows reads as paths
 
-`\` and `:` may be in a file's name on Linux. On Windows they lead elsewhere, so a package that holds such a name is refused when it is unpacked there.
+`\` and `:` may be in a file's name on Linux. On Windows they lead elsewhere, so a package that holds such a name is refused when it is unpacked there. So is a path of `placed`, an extra input or an output, which the rules check by splitting at `/` alone, and for these a name ending in a dot or a space too, which Windows drops ([Naming files](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file)).
 
 ## Risks / Trade-offs
 

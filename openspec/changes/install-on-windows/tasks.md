@@ -12,6 +12,8 @@
 - [x] 2.5 The run told where links lead, and links made of their kind (`run.bzl`, `node_modules.bzl`, the run's `driver.js`); `tests/run:driver_test`, and the CI build on Windows.
 - [x] 2.6 Bazel before 8.6.0 refused on Windows; the CI step that builds with 8.6.0 and is refused by 8.5.1.
 
+- [x] 2.7 From review: `TEMP` and `TMP` inside the repository, names in another case than a fixed one, paths Windows takes for another, and the pinned Node.js in `digest.sh`; `tests/install:driver_test`, `tests/run:driver_test` and `run_test`, each seen to fail before the code.
+
 ## 3. Documentation
 
 - [x] 3.1 The README's section on Windows, AGENTS.md and the presubmit's comment.
@@ -21,4 +23,5 @@
 - [x] 4.1 The five roots, the integration tests and pre-commit pass, and a reviewer without the conversation has reviewed the change.
   - 2026-12-27, macOS arm64: the roots pass, one test of `e2e/install` skipped because its native module is built only on Linux; all 34 integration tests pass.
   - 2026-12-27, GitHub Actions run 52093614191: the same install, inputs and action keys on Linux, macOS and Windows on both CPUs, and the package script built on each.
+  - 2026-12-27, after 2.7: the roots and all 34 integration tests pass on macOS arm64, the two that run `yarn_run` again after its last edit. GitHub Actions run 52098685975 passes on Linux and both Windows hosts, and their digests equal the one made on that Mac, since no macOS runner was free.
 - [x] 4.2 The wiki is regenerated.

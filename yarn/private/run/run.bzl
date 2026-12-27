@@ -90,6 +90,20 @@ _FIXED_PREFIXES = ["COREPACK_", "XDG_", "npm_"]
 # name before testing for `yarn_`), and `PATH` (`makeScriptEnv` copies any
 # spelling of it to `PATH`).
 _FIXED_NAMES_ANY_CASE = ["PATH"]
+
+# What of `_FIXED_PREFIXES` is fixed on Windows in any case. Of `npm_`, only
+# what Yarn 4.18.0 sets (`makeScriptEnv`, and `npm_package_*` and
+# `npm_config_user_agent` for a script): NPM_TOKEN is none of those, and is a
+# script's own on every host.
+_FIXED_PREFIXES_ON_WINDOWS = [
+    "COREPACK_",
+    "NPM_CONFIG_USER_AGENT",
+    "NPM_EXECPATH",
+    "NPM_LIFECYCLE_EVENT",
+    "NPM_NODE_EXECPATH",
+    "NPM_PACKAGE_",
+    "XDG_",
+]
 _FIXED_PREFIXES_ANY_CASE = ["YARN_"]
 
 def _fixed(name):
@@ -103,6 +117,26 @@ def _fixed(name):
         bool([p for p in _FIXED_PREFIXES if name.startswith(p)]) or
         bool([p for p in _FIXED_PREFIXES_ANY_CASE if upper.startswith(p)])
     )
+
+def fixed_in_any_case(names):
+    """Finds the names of `env` that only their case keeps from being fixed ones.
+
+    Windows takes names that differ in case for one variable (Node.js 24.21.0,
+    `process.env`), so the driver refuses these there. Which host the run is on
+    is not known here.
+
+    Args:
+      names: the names `env` sets.
+
+    Returns:
+      Those of them.
+    """
+    fixed = [name.upper() for name in _FIXED_NAMES + _TEST_PROTOCOL_PASSED + _TEST_PROTOCOL_WITHHELD]
+    return [
+        name
+        for name in names
+        if not _fixed(name) and (name.upper() in fixed or [p for p in _FIXED_PREFIXES_ON_WINDOWS if name.upper().startswith(p)])
+    ]
 
 # Yarn 4.18.0 takes the nearest directory above its working directory that
 # holds a yarn.lock as the project root (`findProjectCwd`:
@@ -458,6 +492,7 @@ def _config(ctx, info, mode):
         "args": ctx.attr.args if mode == "action" else [],
         "ci": ctx.attr.ci,
         "env": ctx.attr.env,
+        "fixedInAnyCase": fixed_in_any_case(ctx.attr.env),
         "mode": mode,
         "prefix": info.prefix,
         "reachedWorkspacesOnly": not _whole(ctx, info),
@@ -553,7 +588,7 @@ _COMMON_ATTRS = {
         doc = "Whether `CI` is `true` in the script's environment, as it is by default; `False` leaves it unset.",
     ),
     "env": attr.string_dict(
-        doc = "Variables added to the script's environment, which otherwise holds only what the run sets. Names the run, Yarn or Bazel's test protocol sets are refused: `BERRY_BIN_FOLDER`, `CI`, `HOME`, `INIT_CWD`, `LANG`, `NODE_OPTIONS`, `PROJECT_CWD`, `PWD`, `SHLVL`, `TMPDIR`, `TZ`, `BAZEL_TEST`, `JAVA_RUNFILES`, `XML_OUTPUT_FILE`, `TESTBRIDGE_TEST_ONLY`, every `TEST_*` variable of the Test Encyclopedia, `TEST_BINARY` and `TEST_UNUSED_RUNFILES_LOG_FILE`, and every name starting `COREPACK_`, `XDG_` or `npm_`, as written; `PATH` and every name starting `YARN_`, in any case. On Windows the run also fails if one is, in any case, `APPDATA`, `ComSpec`, `LOCALAPPDATA`, `PATHEXT`, `SystemRoot`, `TEMP`, `TMP`, `USERPROFILE` or `windir`, which it sets there.",
+        doc = "Variables added to the script's environment, which otherwise holds only what the run sets. Names the run, Yarn or Bazel's test protocol sets are refused: `BERRY_BIN_FOLDER`, `CI`, `HOME`, `INIT_CWD`, `LANG`, `NODE_OPTIONS`, `PROJECT_CWD`, `PWD`, `SHLVL`, `TMPDIR`, `TZ`, `BAZEL_TEST`, `JAVA_RUNFILES`, `XML_OUTPUT_FILE`, `TESTBRIDGE_TEST_ONLY`, every `TEST_*` variable of the Test Encyclopedia, `TEST_BINARY` and `TEST_UNUSED_RUNFILES_LOG_FILE`, and every name starting `COREPACK_`, `XDG_` or `npm_`, as written; `PATH` and every name starting `YARN_`, in any case. On Windows the run also fails if one is, in any case, `APPDATA`, `ComSpec`, `LOCALAPPDATA`, `PATHEXT`, `SystemRoot`, `TEMP`, `TMP`, `USERPROFILE` or `windir`, which it sets there, or is a refused name but for its case; a name starting `npm_` only if Yarn sets it, so `NPM_TOKEN` is allowed.",
     ),
     "placed": attr.label_keyed_string_dict(
         allow_files = True,

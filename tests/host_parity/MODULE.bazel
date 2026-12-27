@@ -12,6 +12,9 @@ local_path_override(
 node = use_extension("@rules_nodejs//nodejs:extensions.bzl", "node")
 node.toolchain(node_version = "24.21.0")
 
+# For digest.sh, which runs it on the host.
+use_repo(node, "nodejs_host")
+
 yarn = use_extension("@parkrevil_rules_yarn//yarn:extensions.bzl", "yarn")
 yarn.distribution(version = "4.18.0")
 

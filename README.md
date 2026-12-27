@@ -1385,7 +1385,12 @@ What it does not isolate, and known limits:
   it is in.
 - On Windows the run also sets `APPDATA`, `ComSpec`, `LOCALAPPDATA`, `PATHEXT`,
   `SystemRoot`, `TEMP`, `TMP`, `USERPROFILE` and `windir`, in any case, and fails
-  there if `env` sets one. Elsewhere they are the script's own.
+  there if `env` sets one, or sets one of the names above in another case, such as
+  `node_options` or `ci`; of those starting `npm_`, only the ones Yarn sets, so
+  `NPM_TOKEN` is allowed there too. Elsewhere they are the script's own.
+- On Windows a path in `placed`, an extra input or an output fails the run if it
+  holds a `\` or a `:`, or a name ending in a dot or a space, which Windows takes
+  for another path.
 - The network is blocked only where Bazel's strategy can block it; elsewhere
   only Yarn's own network is off.
 - Packages in the store are reached through a link to the installed tree; a
@@ -1813,10 +1818,16 @@ executor, some things must not be left to the host:
 
 - Line endings. Git for Windows may check files out with CRLF, and Bazel then sees
   other files. Put `* text=auto eol=lf` in the project's `.gitattributes`.
-- The environment and shell of tests, which Bazel and `rules_shell` otherwise take
-  from the host's system. In the configuration of a build for Linux:
+- The name of the output directory, which is in every command and which Bazel takes
+  from the host's CPU, and the environment and shell of tests, which Bazel and
+  `rules_shell` take from the host's system. In the configuration of a build for
+  Linux, with the `--cpu` of the hosts it shares a cache with (`k8` is x86-64).
+  Bazel calls that flag deprecated, but its only other way to name the directory is
+  experimental (9.2.0):
 
   ```
+  build:linux-remote --cpu=k8
+  build:linux-remote --host_cpu=k8
   build:linux-remote --enable_runfiles
   build:linux-remote --action_env=PATH=/bin:/usr/bin:/usr/local/bin
   build:linux-remote --repo_env=BAZEL_SH=/bin/bash

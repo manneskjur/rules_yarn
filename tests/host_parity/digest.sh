@@ -12,9 +12,14 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 # Git's Bash on Windows would take a label for a path, and rewrite it.
 export MSYS_NO_PATHCONV=1
 
+output_base="$(bazelisk info output_base)"
+# The Node.js MODULE.bazel pins, for this host; the path is relative to the
+# directory Bazel runs actions in, whose external/ is the output base's.
+node="$output_base/$(bazelisk cquery --output=files @nodejs_host//:node_bin)"
+
 graph=digest_graph.json
 trap 'rm -f "$graph"' EXIT
 bazelisk aquery --config=linux --output=jsonproto \
   'deps(//packages/app:build + //packages/app:test + //packages/lib:declarations + //:archive + @npm//:hoisted + @npm//:packages/app/production + @npm//:production_inputs)' >"$graph"
-repository="$(bazelisk mod dump_repo_mapping "" | node -p 'JSON.parse(fs.readFileSync(0, "utf8")).npm')"
-node digest.js "$(bazelisk info output_base)" "$repository" "$graph" "$1"
+repository="$(bazelisk mod dump_repo_mapping "" | "$node" -p 'JSON.parse(fs.readFileSync(0, "utf8")).npm')"
+"$node" digest.js "$output_base" "$repository" "$graph" "$1"

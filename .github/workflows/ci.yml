@@ -9,7 +9,8 @@ permissions:
   contents: read
 
 jobs:
-  # The gate AGENTS.md asks for before every commit, on every build root.
+  # The gate AGENTS.md asks for before every commit, on every build root
+  # but tests/host_parity, which `install-on-host` runs.
   # `.bazelignore` keeps the others out of the root run, so each needs its own.
   build-and-test:
     name: build and test (${{ matrix.os }})
