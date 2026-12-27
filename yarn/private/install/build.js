@@ -2,7 +2,7 @@
 // Builds a package's native module with its locked node-gyp, in an action of
 // yarn_node_modules_built, and writes the package as Yarn would leave it.
 //
-//   node build.js <config.json>
+//   build.sh <node> build.js <config.json>
 //
 // The configuration names the unpacked package, the directory of its store
 // links, the output directory, and the Node.js, Python, make and C/C++ tools
@@ -149,8 +149,14 @@ function build(config, scratch) {
     const {tool, flags} = config.tools[name];
     return [abs(tool), ...flags.filter((f) => !drop.includes(f)).map(absolutise)].join(" ");
   };
+  // MAKE is only what node-gyp itself runs. A package's own command that names
+  // make finds this one too, ahead of any the host has.
+  const bin = path.join(scratch, "bin");
+  fs.mkdirSync(bin);
+  fs.symlinkSync(abs(config.make), path.join(bin, "make"));
+
   const env = {
-    PATH: `${path.dirname(abs(config.node))}:/usr/bin:/bin`,
+    PATH: `${bin}:${path.dirname(abs(config.node))}:/usr/bin:/bin`,
     HOME: scratch,
     TMPDIR: scratch,
     NODE_GYP_FORCE_PYTHON: abs(config.python),
@@ -166,6 +172,12 @@ function build(config, scratch) {
   for (const [name, value] of Object.entries(config.env)) {
     if (Object.prototype.hasOwnProperty.call(env, name)) fail(`the C/C++ toolchain sets ${name}, which the build sets itself`);
     env[name] = value.split(":").map(absolutise).join(":");
+  }
+
+  // node-gyp's own failure would not say whose make it is.
+  const made = cp.spawnSync(env.MAKE, ["--version"], {env, encoding: "utf8"});
+  if (made.status !== 0) {
+    fail(`the make of the native build toolchain, ${config.make}, does not run here: ${made.error?.message ?? `it ended with ${made.status ?? made.signal}\n${made.stderr}`}. The likely cause is an execution platform with musl, where the one rules_yarn pins does not run: give the platform the constraint @parkrevil_rules_yarn//yarn/native:musl, and register a yarn_native_build_toolchain with one that does`);
   }
 
   const result = cp.spawnSync(abs(config.node), [

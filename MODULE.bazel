@@ -22,12 +22,31 @@ bazel_dep(name = "tar.bzl", version = "0.10.9")
 # What yarn_node_modules_built, used only when an install names packages for
 # building, needs: the C/C++ toolchain API and its toolchain type, rules_python's
 # exec-tools toolchain type (PyExecToolsInfo.exec_runtime, first in 1.9.0),
-# GNU make built from source, and the constraints of the platforms it builds on.
+# and the constraints of the platforms it builds on.
 # The consumer registers the C/C++ toolchain.
-bazel_dep(name = "make", version = "4.4.1.bcr.3")
 bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "rules_cc", version = "0.2.17")
 bazel_dep(name = "rules_python", version = "1.9.0")
+
+# GNU make 4.4.1, which conda-forge builds from the release tarball GNU
+# publishes. It needs glibc 2.17 or later and nothing else. Fetched only where a
+# build of a native module takes it from the toolchains below.
+# https://github.com/conda-forge/make-feedstock
+conda_package = use_repo_rule("//yarn/private/native:conda.bzl", "conda_package")
+
+conda_package(
+    name = "make_linux_arm64",
+    sha256 = "d243aea768e6fa360b7eda598340f43d2a41c9fc169d9f97f505410be68815f8",
+    url = "https://conda.anaconda.org/conda-forge/linux-aarch64/make-4.4.1-h2a6d0cb_2.conda",
+    exports = ["bin/make"],
+)
+
+conda_package(
+    name = "make_linux_x64",
+    sha256 = "d652c7bd4d3b6f82b0f6d063b0d8df6f54cc47531092d7ff008e780f3261bdda",
+    url = "https://conda.anaconda.org/conda-forge/linux-64/make-4.4.1-hb9d3cd8_2.conda",
+    exports = ["bin/make"],
+)
 
 # Which platforms build a native module: each for itself.
 register_toolchains(

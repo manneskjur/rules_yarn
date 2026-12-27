@@ -1,0 +1,22 @@
+## 1. Tests, failing first
+
+- [ ] 1.1 `install_builds_test`: the pinned make, no autoconf, a consumer's make, an executor of musl, a make that does not run, no C/C++ toolchain.
+  - 2026-12-27: failed before the change, on macOS arm64: the first five for want of the labels and the pin, the last since every target of the install failed. Pass with it on 9.2.0 and 8.3.0. That a make does not run is checked on Linux alone, in CI.
+- [ ] 1.3 `build_start_test`: Node.js that does not start. On Alpine the message names musl and the constraint, where the system said only `not found`; on Ubuntu the build starts (2026-12-28, arm64 containers).
+- [ ] 1.2 `docs_test`: the rule is public and documented.
+
+## 2. Code and documents
+
+- [ ] 2.1 The pins, each fetched and its SHA-256 compared (2026-12-27): https://conda.anaconda.org/conda-forge/linux-64/make-4.4.1-hb9d3cd8_2.conda and https://conda.anaconda.org/conda-forge/linux-aarch64/make-4.4.1-h2a6d0cb_2.conda.
+- [ ] 2.2 The rule, the toolchains, the constraint, the action. Locks of the roots, and the integration tests' downloads.
+- [ ] 2.3 README.
+
+- [x] 2.4 `better-sqlite3` built and loaded in an Ubuntu 24.04 arm64 container with no make, compiler or Python of its own, since CI has no Linux arm64 runner (2026-12-27, Bazel 9.2.0, and the first with 8.3.0 too): with the pinned make; with `@make//:make`, built from source, as the README shows; and refused, naming it, with a make that does not run.
+
+## 3. Checks
+
+- [x] 3.1 Review by a reader without the implementation's history.
+  - 2026-12-27: a package's own command that names `make` still found the host's; the lists of downloads were edited by hand; the case without a C/C++ toolchain took a message that was not its own; the README overstated which toolchain comes first, what a platform of musl that does not say so meets, and when the make was checked; three citations led nowhere. All fixed. `dependency-build-scripts` still describes the module this replaces, and stays, as the record of that change.
+  - 2026-12-28, second: the constraint was said to keep a Node.js that needs glibc off a platform of musl, which it does not; on executors all of musl the action that unpacks a package fails first, which is now said; the script's `echo` changed backslashes in the system's message; a package can get the host's make in more ways than one. Fixed.
+- [ ] 3.2 Wiki regenerated.
+- [ ] 3.3 CI green on Linux, macOS and both other Bazel versions.
