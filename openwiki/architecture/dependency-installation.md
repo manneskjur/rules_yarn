@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts â
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T10:13:13.410Z
+    at: 2026-12-27T10:56:48.813Z
 sources:
   - id: openwiki-source-6baa3bd517a8e6434ec03836
     resource: repo://e2e/install/BUILD.bazel
@@ -145,7 +145,7 @@ sources:
     resource: repo://yarn/private/native/native.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-27T10:13:13.410Z" }
+generated: { by: "claude-code", at: "2026-12-27T10:56:48.813Z" }
 ---
 
 # Installing a project's dependencies
@@ -623,8 +623,10 @@ per `.bin` entry. A package built from its tarball is filled by a `YarnExtract`
 action, which runs `unpack.js` to make Yarn's zip of the pinned tarball, hold it
 to the checksum and write the package, failing and naming the package and both
 checksums if they differ. With `production_cache = True` it has the zip for a
-second output, and a package that an archive may take but no tree holds, such as
-the original of a patched one, has a `YarnZip` action that makes its zip alone.
+second output, and the original of a patched package, which an archive takes but
+no tree holds, has a `YarnZip` action that makes its zip alone. One rule makes
+both, so building the tree downloads those originals too, and a remote cache
+holds each zip beside its tree.
 Both run on the exec Node.js toolchain and support path mapping. The
 check is in the action rather than in a validation action because Bazel does
 not run validation actions for a target used as a tool. An archived package is
