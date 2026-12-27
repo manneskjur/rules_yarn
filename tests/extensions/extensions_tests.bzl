@@ -2,7 +2,7 @@
 
 load("@rules_testing//lib:analysis_test.bzl", "analysis_test")
 load("//yarn/private:extensions.bzl", "pinned_file_repository_name", "pinned_files", "projects_manifests", "root_repositories", "select_distributions", "select_installs")
-load("//yarn/private/install:stage.bzl", "beside")
+load("//yarn/private/install:stage.bzl", "beside", "platform_of")
 
 _SUPPORTED_VERSIONS = ["1.0.0", "2.0.0"]
 
@@ -400,9 +400,23 @@ def _small_test(name, impl):
         attr_values = {"size": "small"},
     )
 
+def _test_a_host_is_named_as_its_node_js_is(env):
+    # As `os.name` and `os.arch` are in Java, which Bazel gives
+    # (StarlarkOS.java, 9.2.0). The Windows ones are those GitHub's runners gave.
+    for os, arch, expected in [
+        ("linux", "amd64", ("linux", "amd64")),
+        ("mac os x", "aarch64", ("darwin", "arm64")),
+        ("windows server 2025", "amd64", ("windows", "amd64")),
+        ("windows 11", "aarch64", ("windows", "arm64")),
+        ("freebsd", "amd64", None),
+        ("linux", "s390x", None),
+    ]:
+        env.expect.that_str(str(platform_of(os, arch))).equals(str(expected))
+
 def extensions_test_suite(name):
     tests = {
         "test_a_default_file_is_beside_package_json": _test_a_default_file_is_beside_package_json,
+        "test_a_host_is_named_as_its_node_js_is": _test_a_host_is_named_as_its_node_js_is,
         "test_closest_dependency_decides_without_root_declaration": _test_closest_dependency_decides_without_root_declaration,
         "test_conflict_in_deciding_module_fails": _test_conflict_in_deciding_module_fails,
         "test_dependency_custom_name_fails": _test_dependency_custom_name_fails,

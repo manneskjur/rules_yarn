@@ -1,0 +1,38 @@
+# Settings for the module that shows an install is the same from every host.
+
+# Keep MODULE.bazel.lock complete and committed, as e2e/install does. After
+# changing dependencies, run:
+#     bazel mod deps --lockfile_mode=update
+common --lockfile_mode=error
+
+# Links on Windows, which this ruleset's need: Bazel makes a file's only with
+# this (https://bazel.build/versions/9.2.0/reference/command-line-reference).
+startup --windows_enable_symlinks
+
+# The Linux build whose actions digest.js compares between hosts. The output
+# directory is in every command, and is named after the host's CPU unless one of
+# two flags says otherwise, so digest.sh compares a build with each: `--cpu`,
+# which Bazel calls deprecated, and `--experimental_platform_in_output_dir`, which
+# names it after the platform (CoreOptions.java, 9.2.0).
+build:linux --platforms=//:linux
+build:linux --host_platform=//:linux
+build:linux --extra_execution_platforms=//:linux
+build:linux-cpu --config=linux
+build:linux-cpu --cpu=k8
+build:linux-cpu --host_cpu=k8
+build:linux-platform --config=linux
+build:linux-platform --experimental_platform_in_output_dir
+
+# What else of a test's action is the host's: whether it has a runfiles tree,
+# off on Windows by default; its PATH, which Bazel gives as that of the host's
+# system (BazelRuleClassProvider.java, `SHELL_ACTION_ENV`, 9.2.0); and the shell
+# of its launcher, which rules_shell looks for on the host (sh_config.bzl, 0.8.0).
+common:linux --enable_runfiles
+build:linux --action_env=PATH=/bin:/usr/bin:/usr/local/bin
+common:linux --repo_env=BAZEL_SH=/bin/bash
+# The default from Bazel 9 on: that PATH is not for the programs a repository rule
+# starts on the host.
+common:linux --incompatible_repo_env_ignores_action_env
+
+# Per-user settings; keep this import last so it can override the settings above.
+try-import %workspace%/.bazelrc.user

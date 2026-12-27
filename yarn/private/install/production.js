@@ -35,7 +35,8 @@
 
 const crypto = require("node:crypto");
 const fs = require("node:fs");
-const path = require("node:path").posix;
+const native = require("node:path");
+const path = native.posix;
 const {parseSyml} = require("./syml.js");
 const {TARGET_NAME} = require("./layout.js");
 
@@ -44,7 +45,10 @@ const byBytes = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 // `.yarn-state.yml` as Yarn 4.18.0's NodeModulesLinker writes it
 // (`__metadata: {version: 1, nmMode}`, then each locator with `locations`),
 // read by the parser Yarn reads it with. The root's location, the empty
-// string, is the project itself and is left out.
+// string, is the project itself and is left out. The root's entry also has the
+// `.bin` entries Yarn made (`bin`: a location, then each name to its target,
+// relative to that location's `node_modules`): `bins`, as the links Yarn writes
+// for them where it writes links.
 function parseYarnState(text, yaml) {
   const doc = parseSyml(text, yaml, ".yarn-state.yml");
   const meta = doc.__metadata;
@@ -52,6 +56,7 @@ function parseYarnState(text, yaml) {
   if (meta.version !== "1") throw new Error(`.yarn-state.yml has __metadata.version ${meta.version}, and only version 1 is read`);
   if (meta.nmMode !== "classic") throw new Error(`.yarn-state.yml has nmMode ${meta.nmMode}, and only classic is read`);
   const locations = [];
+  const bins = {};
   for (const [locator, entry] of Object.entries(doc)) {
     if (locator === "__metadata") continue;
     if (!entry || typeof entry !== "object" || !Array.isArray(entry.locations)) {
@@ -61,8 +66,15 @@ function parseYarnState(text, yaml) {
       if (typeof location !== "string") throw new Error(`.yarn-state.yml gives ${locator} a location that is not a string`);
       if (location !== "") locations.push({locator, path: location});
     }
+    for (const [location, targets] of Object.entries(entry.bin ?? {})) {
+      const modules = path.join(location, "node_modules");
+      for (const [name, target] of Object.entries(targets)) {
+        if (typeof target !== "string") throw new Error(`.yarn-state.yml gives the .bin entry ${name} a target that is not a string`);
+        bins[`${modules}/.bin/${name}`] = path.relative(path.join(modules, ".bin"), path.join(modules, target));
+      }
+    }
   }
-  return {locations: locations.sort((a, b) => byBytes(a.path, b.path))};
+  return {locations: locations.sort((a, b) => byBytes(a.path, b.path)), bins};
 }
 
 // A locator without its virtual part: Yarn writes a package resolved with
@@ -196,7 +208,21 @@ const YARN_RECORDS = ["node_modules/.yarn-state.yml", "node_modules/.package-map
 // and is named in `errors` rather than walked; so is any file, but Yarn's two
 // records in the root's `node_modules`, which a tree would otherwise leave
 // out without a word.
-function linksUnder(root, dirs, locations, errors) {
+//
+// On Windows Yarn's link to a directory is a junction, whose target is
+// absolute, and its `.bin` entry two files that start the target: `<name>` and
+// `<name>.cmd` (NodeModulesLinker.ts, `symlinkPromise` and
+// `persistBinSymlinks`, Yarn 4.18.0). They are given as the links Yarn writes
+// elsewhere, the entries from its record of them, `bins`, null for a tree that
+// has links.
+function linksUnder(root, dirs, locations, errors, bins) {
+  const shims = new Set(Object.keys(bins ?? {}).flatMap((bin) => [bin, `${bin}.cmd`]));
+  const targetOf = (r) => {
+    const target = fs.readlinkSync(path.join(root, r));
+    if (bins === null) return target;
+    const from = native.dirname(native.resolve(root, r));
+    return native.relative(from, native.resolve(from, target)).split(native.sep).join("/");
+  };
   const out = {};
   // kind: "node_modules", which holds scopes, `.bin`, locations and links;
   // "scope" or "bin", which hold only locations and links.
@@ -210,8 +236,10 @@ function linksUnder(root, dirs, locations, errors) {
     for (const name of names.sort(byBytes)) {
       const r = `${rel}/${name}`;
       const st = fs.lstatSync(path.join(root, r));
-      if (st.isSymbolicLink()) out[r] = fs.readlinkSync(path.join(root, r));
-      else if (!st.isDirectory()) {
+      if (st.isSymbolicLink()) out[r] = targetOf(r);
+      else if (kind === "bin" && shims.has(r)) {
+        if (Object.hasOwn(bins, r)) out[r] = bins[r];
+      } else if (!st.isDirectory()) {
         if (!YARN_RECORDS.includes(r)) errors.push(`${r} is a file Yarn's node-modules linker does not write: only its records ${YARN_RECORDS.join(" and ")} are files there`);
       }
       else if (locations.has(r)) walk(`${r}/node_modules`);
@@ -266,8 +294,12 @@ function deriveHoisted(args) {
 // every workspace's directory, `.` for the root. linkDirectories: every
 // `link:` directory of the project. build: the names of the packages the
 // install builds. kind: one of KINDS. focus: for `production`, the focused
-// workspace's directory.
-function deriveTree({root, installRoot, installLocators, workspaces, linkDirectories, focus, build, yaml, kind}) {
+// workspace's directory. executables: null where the trees' files have modes.
+// Windows gives them none, and there it is each of the install's store package
+// directories to the files Yarn's zip of the package has executable; Yarn's
+// linker makes the targets of `.bin` entries so too.
+function deriveTree({root, installRoot, installLocators, workspaces, linkDirectories, focus, build, yaml, kind, executables}) {
+  if (executables === undefined) throw new Error("deriving a tree needs `executables`, null where its files have modes");
   if (!KINDS.includes(kind)) throw new Error(`deriveTree needs kind, one of ${KINDS.join(", ")}; it was given ${kind}`);
   if (kind === "production" && typeof focus !== "string") throw new Error("a production tree needs the focused workspace's directory");
   if (!Array.isArray(build)) throw new Error(`deriving the ${kind} tree needs the names of the packages the install builds, as a list`);
@@ -327,7 +359,7 @@ function deriveTree({root, installRoot, installLocators, workspaces, linkDirecto
     return found;
   };
 
-  const links = linksUnder(root, [".", ...workspaces], locations, errors);
+  const links = linksUnder(root, [".", ...workspaces], locations, errors, executables === null ? null : state.bins);
   const workspaceSet = new Set(workspaces);
   const directorySet = new Set([...workspaces, ...linkDirectories]);
   const binTargets = new Set();
@@ -444,6 +476,12 @@ function deriveTree({root, installRoot, installLocators, workspaces, linkDirecto
     const nested = (r) => locations.has(`${location}/${r}`) || (/(^|\/)node_modules\/\.bin$/.test(r) && [...locations].some((l) => l.startsWith(`${location}/${r.slice(0, -".bin".length)}`)));
     const mine = listing(full, nested);
     const theirs = listing(path.join(installRoot, install.dir), () => false);
+    if (executables !== null) {
+      const zipped = executables[install.dir];
+      if (zipped === undefined) throw new Error(`the install does not say which files of ${install.dir} are executable`);
+      for (const [key, entry] of theirs) if (entry.kind === "file") entry.exec = zipped.has(key);
+      for (const [key, entry] of mine) if (entry.kind === "file") entry.exec = zipped.has(key) || binTargets.has(`${location}/${key}`);
+    }
     for (const key of [...mine.keys()]) {
       if (key.endsWith("/") && !theirs.has(key) && ![...mine.keys()].some((k) => k !== key && k.startsWith(key) && !k.endsWith("/"))) mine.delete(key);
     }

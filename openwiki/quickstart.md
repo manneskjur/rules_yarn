@@ -24,10 +24,10 @@ sources:
     resource: repo://yarn/private/extensions.bzl
   - id: openwiki-source-c20b05d8b903795173b9a3b2
     resource: repo://yarn/private/yarn_binary.sh.tpl
-generated: { by: "claude-code", at: "2026-12-23T20:09:39.316Z" }
+generated: { by: "claude-code", at: "2026-12-27T11:57:02.084Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T14:40:39.145Z
+    at: 2026-12-27T16:46:15.768Z
 ---
 
 # Quickstart
@@ -36,9 +36,13 @@ verified:
 with a Bazel-managed Node.js runtime, so nobody needs Node.js, Yarn or Corepack
 installed. It also installs a Yarn project's locked dependencies as Bazel
 artifacts, every registry package fetched by Bazel with a pinned integrity, and
-runs the project's own package scripts over them. Linux and macOS are supported; the launcher is a Bash script and the
-shell toolchain points at Bash on both, so Windows would need work the ruleset
-does not do.
+runs the project's own package scripts over them. All of it runs on Linux and
+macOS. On Windows itself only the install, its packages and `yarn_run` do:
+`yarn_binary`, `yarn_run_test` and the pin target start through a Bash script, and
+the actions of `yarn_declarations` and `yarn_production_archive` ask Bazel for an
+executor of Linux or macOS. A
+build started on Windows for Linux asks for the actions Linux asks for, when the
+install names its architectures and the settings the README lists are made.
 
 The parts make different promises. `yarn_binary` runs the Yarn CLI and
 nothing more: a command run through it gets no caching, sandboxing or
@@ -102,11 +106,12 @@ publishing removes, and the apparatus for it is already in place.
 `e2e/smoke` is a working consumer that uses only the public API, and
 `e2e/install` one that installs a real project with `yarn.install`.
 
-## Four build roots
+## Five build roots
 
-The repository root, `e2e/smoke`, `e2e/install` and `tests/bcr` are separate
-Bazel modules, and the root excludes the other three from package discovery.
-Building or testing everything means four invocations, one in each directory,
-plus `bazel test //tests/integration:integration_tests` in the root, the
-nested-Bazel tests, which are `manual` and so outside `//...` — which is also
-what CI does, on Linux and macOS.
+The repository root, `e2e/smoke`, `e2e/install`, `tests/host_parity` and
+`tests/bcr` are separate Bazel modules, and the root excludes the other four from
+package discovery. Building or testing everything means five invocations, one in
+each directory, plus `bazel test //tests/integration:integration_tests` in the root, the
+nested-Bazel tests, which are `manual` and so outside `//...`. CI does it on
+Linux and macOS, but for `tests/host_parity`, where it builds and tests one
+workspace on those two and builds it on Windows.

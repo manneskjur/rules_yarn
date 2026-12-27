@@ -360,11 +360,16 @@ function identOf(locator) {
 // - checksum: yarn.lock's, or null when it records none
 // - out: the directory, or undefined
 // - cached: the cache file, or undefined
-async function unpack({worker, tarball, locator, checksum, out, cached, limit}) {
+// - platform: the host's, whose names the directory's files must be
+async function unpack({worker, tarball, locator, checksum, out, cached, limit, platform = process.platform}) {
   let converter = null;
   try {
     converter = new Converter(worker, {limit});
     const {zip, files} = await checked(converter, {tarball: fs.readFileSync(tarball), ident: identOf(locator), checksum});
+    // As archive.js refuses it: a separator on Windows is `\` too, and what
+    // follows a `:` is a drive's path or a file's stream.
+    const unnameable = platform === "win32" && out !== undefined ? files.find((file) => /[\\:]/.test(file.path)) : undefined;
+    if (unnameable !== undefined) throw new Error(`the package holds ${JSON.stringify(unnameable.path)}, which cannot be a file's name on Windows; unpack it on Linux or macOS`);
     if (cached !== undefined) fs.writeFileSync(cached, zip);
     if (out === undefined) return;
     fs.mkdirSync(out, {recursive: true});

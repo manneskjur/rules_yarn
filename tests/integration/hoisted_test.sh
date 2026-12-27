@@ -64,6 +64,19 @@ grep -qF 'hoisted = True,' "$ws/MODULE.bazel" || die "pointing the install at pr
 # host fetching for Linux executors, and Linux itself.
 linux_architectures='{"os": ["linux"], "cpu": ["x64"], "libc": ["glibc"]}'
 architectures "$linux_architectures"
+# The platform to build the install's tree for, which holds none of another's.
+for_linux=--platforms=//:linux_x86_64
+cat >>"$ws/BUILD.bazel" <<'BUILD'
+
+platform(
+    name = "linux_x86_64",
+    constraint_values = [
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+)
+BUILD
+grep -qF 'bazel_dep(name = "platforms"' "$ws/MODULE.bazel" || printf '\nbazel_dep(name = "platforms", version = "1.1.0")\n' >>"$ws/MODULE.bazel"
 
 # The consumer's view of :hoisted: YarnHoistedInfo as JSON, each File by its
 # execution path.
@@ -383,7 +396,7 @@ record $? "A dev dependency's bin: node_modules/.bin/fx-tool is a bin with Yarn'
   && grep -q "right 1" "$stage/node_modules/right/index.js" && grep -q "right 2" "$stage/node_modules/pb-two/node_modules/right/index.js" \
   && [ -d "$stage/node_modules/pb-two" ] && [ ! -L "$stage/node_modules/pb-two" ]
 record $? "Hoisting conflict: right 1 at node_modules/right, right 2 nested under pb-two, which is staged as a directory to hold it"
-peerer_stores=$(b build @npm//:node_modules >"$work/build.log" 2>&1 && ls -d "$(built)"/.store/peerer-* 2>/dev/null | grep -c .)
+peerer_stores=$(b build "$for_linux" @npm//:node_modules >"$work/build.log" 2>&1 && ls -d "$(b info "$for_linux" bazel-bin 2>"$work/query.log")/external/$npm_repo/node_modules"/.store/peerer-* 2>/dev/null | grep -c .)
 [ "$peerer_stores" = 2 ] && [ "$(q main 'Object.keys(d.packages).filter((k) => k.endsWith("/peerer")).length')" = 1 ]
 record $? "A package with two peer sets: the install has two instances of peerer ($peerer_stores), the layout one location"
 [ -f "$stage/node_modules/tool-linux-x64/package.json" ] && [ "$(find "$stage/node_modules/" -maxdepth 1 -name 'tool-*' | grep -c .)" = 1 ]
@@ -467,7 +480,7 @@ echo "# without hoisted"
 
 relock || fail_with "$last_log" "relocking the project failed"
 edit "$ws/MODULE.bazel" "(s) => s.replace('\n    hoisted = True,', '')"
-b build @npm//:node_modules >"$work/build.log" 2>&1 \
+b build "$for_linux" @npm//:node_modules >"$work/build.log" 2>&1 \
   && [ -z "$(b query 'filter("hoisted|store/", @npm//:all)' 2>"$work/query.log")" ] \
   && [ ! -e "$output_base/external/$npm_repo/hoisted.json" ] && [ ! -e "$output_base/external/$npm_repo/_rules_yarn/hoisted" ]
 record $? "Without hoisted: no hoisted target, no store target and no listing exist"
