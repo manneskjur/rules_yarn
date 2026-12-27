@@ -76,9 +76,13 @@ On Linux, installation SHALL build the native module of each package the install
 - **WHEN** the only Linux execution platform of the target's CPU says it is of musl, and a dependency that does not reach a named package is built, and one that does
 - **THEN** the first builds, and the second fails, naming the package and the target platform and saying to register a toolchain with a make that runs there; with one registered, node-gyp runs on that platform with its make
 
-#### Scenario: A make that does not run
-- **WHEN** the make of the toolchain does not run where the package is built
+#### Scenario: The pinned make does not run
+- **WHEN** the pinned make does not run where the package is built, as on a platform of musl that does not say so
 - **THEN** the build of the package fails, naming that make, musl as the likely cause and the constraint for it
+
+#### Scenario: A consumer's make does not run
+- **WHEN** the make of a toolchain the consumer registers does not run where the package is built
+- **THEN** the build of the package fails, naming that make and saying that it is the registered toolchain's, and does not name musl as the cause
 
 #### Scenario: Node.js that does not start
 - **WHEN** the Node.js toolchain's program does not start where the package is built, as on a platform of musl that does not say so

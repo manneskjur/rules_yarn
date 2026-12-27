@@ -174,10 +174,15 @@ function build(config, scratch) {
     env[name] = value.split(":").map(absolutise).join(":");
   }
 
-  // node-gyp's own failure would not say whose make it is.
+  // node-gyp's own failure would not say whose make it is. That the platform
+  // has musl is a guess that holds for the pinned make alone, which needs glibc.
   const made = cp.spawnSync(env.MAKE, ["--version"], {env, encoding: "utf8"});
   if (made.status !== 0) {
-    fail(`the make of the native build toolchain, ${config.make}, does not run here: ${made.error?.message ?? `it ended with ${made.status ?? made.signal}\n${made.stderr}`}. The likely cause is an execution platform with musl, where the one rules_yarn pins does not run: give the platform the constraint @parkrevil_rules_yarn//yarn/native:musl, and register a yarn_native_build_toolchain with one that does`);
+    const why = made.error?.message ?? `it ended with ${made.status ?? made.signal}\n${made.stderr}`;
+    const advice = config.pinnedMake
+      ? "The likely cause is an execution platform with musl, where this one, which rules_yarn pins, does not run: give the platform the constraint @parkrevil_rules_yarn//yarn/native:musl, and register a yarn_native_build_toolchain with one that does"
+      : "It is the make of a yarn_native_build_toolchain registered in place of the ruleset's: give that toolchain a GNU make that runs on its execution platform";
+    fail(`the make of the native build toolchain, ${config.make}, does not run here: ${why.trimEnd()}\n${advice}`);
   }
 
   const result = cp.spawnSync(abs(config.node), [

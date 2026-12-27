@@ -299,17 +299,27 @@ makes() {
   grep -c '^  Mnemonic: YarnNodeGyp$' "$work/build.log"
   sed -n 's/^  Inputs: \[\(.*\)\]$/\1/p' "$work/build.log" | tr ',' '\n' | sed 's/^ *//' | grep -E '/(own_)?make$' | sed 's|^external/[^/]*make_linux_|make_linux_|' | sort -u
 }
+# pinned <flag>...: whether the builds are told that their make is the pinned one,
+# which build.js names musl for if it does not run.
+pinned() {
+  local contents
+  b aquery "$@" --include_file_write_contents 'mnemonic("FileWrite", deps(@npm//:node_modules))' >"$work/build.log" 2>&1 || { cat "$work/build.log"; return 1; }
+  sed -n 's/^  FileWriteContents: \[\(.*\)\]$/\1/p' "$work/build.log" | while read -r contents; do
+    printf '%s' "$contents" | base64 --decode | grep -o '"pinnedMake":[a-z]*'
+  done | sort -u
+}
 # is <expected> <found>
 is() { [ "$2" = "$1" ] || { printf 'expected:\n%s\nfound:\n%s\n' "$1" "$2"; return 1; }; }
 on_linux=("--platforms=//:linux_$cpu" "--extra_execution_platforms=@platforms//host,//:linux_$cpu")
 is "2
-make_linux_$arch/package/bin/make" "$(makes "${on_linux[@]}")"
+make_linux_$arch/package/bin/make" "$(makes "${on_linux[@]}")" && is '"pinnedMake":true' "$(pinned "${on_linux[@]}")"
 record $? "GNU make: node-gyp takes the pinned binary for the platform it runs on"
 b cquery "${on_linux[@]}" 'deps(@npm//:node_modules)' >"$work/build.log" 2>&1 \
   && grep -q 'make_linux_' "$work/build.log" && ! grep -E 'rules_cc_autoconf|@@make\+' "$work/build.log" | head -3 | grep .
 record $? "GNU make: an install with a native build reaches nothing that builds or configures one"
 is "2
-own/own_make" "$(makes "${on_linux[@]}" --extra_toolchains=//own:on_glibc)"
+own/own_make" "$(makes "${on_linux[@]}" --extra_toolchains=//own:on_glibc)" \
+  && is '"pinnedMake":false' "$(pinned "${on_linux[@]}" --extra_toolchains=//own:on_glibc)"
 record $? "GNU make: that of a toolchain the consumer registers is taken for the pinned one"
 on_musl=("--platforms=//own:musl" "--extra_execution_platforms=@platforms//host,//own:musl")
 refused "A Linux executor of musl" "which is done on the operating system and CPU it is for, and for the target platform, @@//own:musl, no registered execution platform is Linux with glibc .* register a yarn_native_build_toolchain" "${on_musl[@]}"
@@ -393,8 +403,9 @@ loads native 1.0.0 && loads native-user 2.0.0 \
 record $? "Every target holds the built package: the root's link, a dependent's link, the dependent's own target and a workspace's target, none of them the unbuilt one"
 
 ! b build --extra_toolchains=//own:on_glibc @npm//:node_modules/native >"$work/build.log" 2>&1 \
-  && log_has "the make of the native build toolchain, " && log_has "own/own_make, does not run here" && log_has "@parkrevil_rules_yarn//yarn/native:musl"
-record $? "A make that does not run: the build fails, naming it, and takes no other"
+  && log_has "the make of the native build toolchain, " && log_has "own/own_make, does not run here" \
+  && log_has "a yarn_native_build_toolchain registered in place of the ruleset's" && ! log_has "likely cause"
+record $? "A consumer's make that does not run: the build fails, naming it and not musl, and takes no other"
 
 builds '["native", "native-broken"]'
 ! build && log_has "building native-broken@1.0.0: node-gyp failed" && log_has "asks the build to fail"

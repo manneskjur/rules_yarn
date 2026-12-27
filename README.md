@@ -952,8 +952,10 @@ It then never gets the pinned make: without a toolchain of yours, a target that
 holds a package named for building fails, saying that no registered platform can
 build it. A platform that names no C library this way counts as one with glibc,
 even if it names one with a constraint of another module's. What needs a built
-package then fails only when the build runs, for want of a Node.js or a make that
-starts, and the error names musl as the likely cause and the constraint to give.
+package then fails only when the build runs, for want of a Node.js or a pinned make
+that starts, and the error names musl as the likely cause and the constraint to give.
+Where a make of your own does not run, the error names it and says that it is your
+toolchain's.
 
 The constraint is about make alone. No native module has been built on musl with
 these rules; only the choice of toolchain is tested. Such a platform also needs:

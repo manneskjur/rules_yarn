@@ -8,10 +8,18 @@ toolchain may build for another. This toolchain type says so.
 
 visibility(["//yarn", "//yarn/private/native"])
 
+# The GNU make MODULE.bazel pins for each CPU, which needs glibc.
+PINNED_MAKES = {
+    "arm64": Label("@make_linux_arm64//:package/bin/make"),
+    "x64": Label("@make_linux_x64//:package/bin/make"),
+}
+
 def _yarn_native_build_toolchain_impl(ctx):
     return [platform_common.ToolchainInfo(
         arch = ctx.attr.arch,
         make = ctx.attr.make[DefaultInfo].files_to_run,
+        # What to say where it does not run depends on whose it is (build.js).
+        pinned_make = ctx.attr.make.label in PINNED_MAKES.values(),
     )]
 
 yarn_native_build_toolchain = rule(

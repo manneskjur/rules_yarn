@@ -1,14 +1,14 @@
 load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
-load(":native.bzl", "yarn_native_build_toolchain")
+load(":native.bzl", "PINNED_MAKES", "yarn_native_build_toolchain")
 
 # The platforms the ruleset runs on that node-gyp builds for (see native.bzl),
-# each with the GNU make MODULE.bazel pins for it, which needs glibc.
+# each with the GNU make pinned for it, which needs glibc.
 [
     [
         yarn_native_build_toolchain(
             name = "linux_" + arch,
             arch = arch,
-            make = "@make_linux_{}//:package/bin/make".format(arch),
+            make = PINNED_MAKES[arch],
         ),
         toolchain(
             name = "linux_{}_toolchain".format(arch),
