@@ -44,10 +44,10 @@ sources:
     resource: repo://tests/bcr/MODULE.bazel
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-23T16:04:19.307Z" }
+generated: { by: "claude-code", at: "2026-12-27T10:48:01.951Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-25T13:41:37.476Z
+    at: 2026-12-27T11:02:00.250Z
 ---
 
 # Releasing and publishing
@@ -197,9 +197,9 @@ configuration and wrong for a presubmit that runs several Bazel versions. So
 `tests/bcr` has its own `.bazelrc` setting `--lockfile_mode=off` and keeps no
 lockfile, resolving from scratch every time.
 
-The matrix is Linux and macOS, the platforms this ruleset claims, across
-Bazel 8.x and 9.x — the declared floor and the line it is developed on. Both
-were run against `tests/bcr` before being written down.
+The matrix is Linux and macOS, the platforms on which all of this ruleset runs,
+across Bazel 8.x and 9.x — the declared floor and the line it is developed on.
+Both were run against `tests/bcr` before being written down.
 
 The platforms are named as Bazel CI names them — `debian13`, `ubuntu2404` and
 `macos` — and the comment above the list says where those names come from:
@@ -236,5 +236,5 @@ through a dependency rather than only from a root module — but changes nothing
 about what it does. A Yarn command run through `yarn_binary` still gets no
 caching, sandboxing or dependency-installation guarantees from Bazel; those
 come from `yarn.install`, which only a root module may declare, and from the
-rules that use what it installs. Windows
-is still unsupported, and the version table still records one Yarn version.
+rules that use what it installs. On Windows itself only the install and
+`yarn_run` run, and the version table still records one Yarn version.

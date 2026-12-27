@@ -58,10 +58,10 @@ sources:
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-25T08:05:39.584Z" }
+generated: { by: "claude-code", at: "2026-12-27T10:31:06.711Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-25T13:41:37.476Z
+    at: 2026-12-27T11:02:00.250Z
 ---
 
 # Public API surface
@@ -240,8 +240,8 @@ that names packages in `build`. It has to run on an execution platform of the
 target's operating system and CPU, and build for it. `rules_yarn` registers its
 own toolchains that say which platforms those are. The install
 repository itself runs before toolchain resolution exists, so it takes Node.js
-from the four per-platform repositories `rules_nodejs` creates for its default
-toolchain, which `rules_yarn` names itself.
+from the six per-platform repositories `rules_nodejs` creates for its default
+toolchain, for Linux, macOS and Windows, which `rules_yarn` names itself.
 
 ## Stability consequences
 

@@ -5,8 +5,10 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts â
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-25T13:41:37.476Z
+    at: 2026-12-27T11:02:00.250Z
 sources:
+  - id: openwiki-source-164e2da859b5277df81c7d94
+    resource: repo://.github/workflows/ci.yml
   - id: openwiki-source-6baa3bd517a8e6434ec03836
     resource: repo://e2e/install/BUILD.bazel
   - id: openwiki-source-9c4e78980d8d26ff68f9e119
@@ -143,7 +145,7 @@ sources:
     resource: repo://yarn/private/native/native.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-25T13:41:37.476Z" }
+generated: { by: "claude-code", at: "2026-12-27T10:48:01.951Z" }
 ---
 
 # Installing a project's dependencies
@@ -283,7 +285,9 @@ every module the driver loads, because changing only JavaScript in a
 rules_yarn upgrade must reinstall too, and `repository_ctx.path` alone does
 not watch a file; a test checks that list against what the driver actually
 loads. The Yarn bundle, its converter, Node.js and js-yaml are watched for the same
-reason. Bazel's whole environment is removed before the driver runs.
+reason. Bazel's whole environment is removed before the driver runs, but for
+`SystemRoot` on Windows, and each variable Node.js finds its temporary directory
+by names one inside the repository, which the driver checks.
 
 The driver has four modes, run in this order: `workspaces` finds the
 project's workspaces, `plugins` lists the Yarn plugins its configuration
@@ -313,9 +317,9 @@ glob segment could enter and the `package.json` of every directory it could
 match, whether or not it exists. A symbolic link to a directory anywhere a
 pattern could pass through is refused: Yarn's glob would follow it, and a
 change behind it would go unseen. A link to a file outside the project is
-refused as well. So is a pattern that is absolute, leaves the project, or goes
-up (`..`) after a glob. The cost falls on `**` patterns, which watch every
-file below them.
+refused as well. So is a pattern that is absolute, on a Windows drive (`C:/`)
+too, leaves the project, or goes up (`..`) after a glob. The cost falls on `**`
+patterns, which watch every file below them.
 
 A refused workspace or patch fails the fetch itself rather than becoming an
 error target. So does a manifest or a lockfile Yarn cannot read, since finding
@@ -389,7 +393,9 @@ with a plugin.
 The environment is a fixed table: the Node.js directory as the whole `PATH`,
 private global and cache folders, the global cache and the mirror off,
 immutable installs, checksum mismatches thrown, the `pnpm` linker, scripts off,
-hardened mode off, `yarnPath` ignored, telemetry off. The configuration file
+hardened mode off, `yarnPath` ignored, telemetry off. On Windows it also holds
+the names Windows gives the home and temporary folders, and `SystemRoot`, the
+one variable kept from the host. The configuration file
 turns the network off except for 127.0.0.1, points the registry at the
 loopback server, injects no environment files, and lists the ruleset's plugin,
 then the project's own when they are enabled.
@@ -951,5 +957,23 @@ project, building `:node_modules/react` wrote 3 store packages (339 KB) in
 `BUILD` file grew from 403 KB to 476 KB, and analysis time did not change.
 These figures were recorded when each part was built, and have not been
 measured again.
-Installation runs on Linux and macOS, x86-64 and ARM64, and remote execution
-is not established by any measurement.
+Installation runs on Linux, macOS and Windows, x86-64 and ARM64, and remote
+execution is not established by any measurement.
+
+### On Windows
+
+With `supported_architectures` naming the platforms, an install made on Windows
+is the one Linux and macOS make. CI installs `tests/host_parity` on Linux,
+macOS and both Windows architectures and compares the install's files, and the
+commands and inputs of its actions for Linux. Windows differs in ways the driver
+has to make up for:
+
+- Its files have no execute bits. For an archived package they come from Yarn's
+  zip on every host. For the production and hoisted layouts they do on Windows,
+  where the targets of Yarn's `.bin` entries are executable too.
+- A link to a directory is another thing than a link to a file, and the target
+  may not exist when Bazel writes the link. The rule says which it is through
+  `target_type` of `actions.symlink`, which Bazel has from 8.6.0. On an older
+  Bazel, a build on Windows is refused.
+- `\` separates directories, and `:` follows a drive or names a file's stream,
+  so a package holding a file with either in its name is refused there.

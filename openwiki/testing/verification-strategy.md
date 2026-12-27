@@ -124,10 +124,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-25T13:29:27.464Z" }
+generated: { by: "claude-code", at: "2026-12-27T10:48:01.951Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-25T13:29:27.464Z
+    at: 2026-12-27T11:02:00.250Z
 ---
 
 # Verification strategy
@@ -295,7 +295,7 @@ string emptied.
 ## Layer 4 — the consumer modules
 
 Consumption through a module boundary cannot be observed from inside the module
-being consumed, so there are modules outside it. There are three, because they
+being consumed, so there are modules outside it. There are four, because they
 answer different questions.
 
 `e2e/smoke` depends on the ruleset the way a consumer does, uses only the
@@ -333,11 +333,21 @@ is deliberately minimal — build a Yarn target through the public API and run
 it — since its job is to show the published module works as a dependency, not
 to re-run this suite.
 
-The repository root excludes all three from its own package discovery through
+`tests/host_parity` is the project CI installs on each host. Its `digest.sh`
+writes a digest of every file of the install and of the command and inputs of
+each action for Linux, so that a difference between hosts names the file or the
+action. Actions that make a runfiles tree on the host are left out. It shows
+that a build started on Windows asks for the actions Linux asks for; no remote
+executor has run them.
+
+The repository root excludes all four from its own package discovery through
 `.bazelignore`, so each is built and tested by its own invocation in its own
 directory rather than being swept into `//...`. The floor job runs `e2e/smoke`
 and `e2e/install` again under the oldest Bazel `MODULE.bazel` accepts — the
 folders-by-Bazel-version arrangement of bazel-contrib's reusable test workflow.
+
+The unit tests of what the drivers do only on Windows pass them that platform, so
+they run on every host; the Windows runners of CI run the drivers themselves.
 
 ## Layer 5 — what only a fresh consumer in a hostile host can show
 
@@ -457,11 +467,10 @@ used, recorded in the install change's task list with its times and sizes.
 
 ## On top: what runs without being asked
 
-`.github/workflows/ci.yml` runs on every push and pull request, over Linux and
-macOS:
+`.github/workflows/ci.yml` runs on every push and pull request:
 
-- **build and test** — all four roots and the nested-Bazel suite, on both
-  platforms. This is where the platform claim stops being a claim.
+- **build and test** — the root, `e2e/smoke`, `e2e/install`, `tests/bcr` and the
+  nested-Bazel suite, on Linux and macOS. This is where the platform claim stops being a claim.
 - **oldest supported Bazel** — reads the floor from `bazel_compatibility` in
   `MODULE.bazel` and exports it as `USE_BAZEL_VERSION`. Under it, `e2e/smoke`
   and `e2e/install` are tested with the lock off, as a consumer resolving from
@@ -472,6 +481,12 @@ macOS:
   asks for; the step runs under `bash` with `pipefail`, so a failed run fails
   it. The repository's own roots cannot be tested at the floor as they are:
   their lockfiles are written by a newer Bazel and set `--lockfile_mode=error`.
+- **install on each host** — `tests/host_parity` installed, its packages unpacked
+  and a package script run on Linux, macOS, Windows x86-64 and Windows ARM64,
+  and a `yarn_run_test` run on the two that are not Windows. On Windows x86-64
+  Bazel 8.6.0 builds it too, and Bazel 8.5.1 has to be refused by name.
+- **the same install from every host** — the digests of those four, which have to
+  be equal.
 - **next release** — `smlx/ccv` with `write-tag: false`, which writes to the
   job summary the version `tag.yaml` would give the next release, so a change
   in how commits are written shows before the schedule acts on it.

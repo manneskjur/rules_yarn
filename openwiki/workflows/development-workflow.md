@@ -32,10 +32,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-1182253f19cc7fc5a1a4410d
     resource: repo://tools/hooks/protect_generated.sh
-generated: { by: "claude-code", at: "2026-12-25T00:08:28.185Z" }
+generated: { by: "claude-code", at: "2026-12-27T10:31:06.711Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-25T13:29:27.464Z
+    at: 2026-12-27T11:02:00.250Z
 ---
 
 # Development workflow
@@ -57,7 +57,7 @@ against the defining ruleset at the pinned version and cited; a missing release
 or API is reported rather than worked around; the launcher template is the only
 generated script; generated directories are not hand-edited.
 
-Before committing, five things: the build-and-test gate across all four roots
+Before committing, five things: the build-and-test gate across all five roots
 and the nested-Bazel suite, `bazel test //tests/integration:integration_tests`,
 which is `manual` and so not part of the root's `//...`;
 a reviewer who was not in the implementation conversation, **including for a
@@ -224,9 +224,10 @@ repository's configuration before relying on automatic updates.
 ## CI
 
 `.github/workflows/ci.yml` runs on every push and pull request, with read-only
-permissions, in four jobs.
+permissions, in six jobs.
 
-**build and test** runs the gate `AGENTS.md` asks for — all four roots, each
+**build and test** runs the gate `AGENTS.md` asks for, but for
+`tests/host_parity`, which has a job of its own — four roots, each
 in its own invocation because `.bazelignore` keeps three of them out of the root
 run, and the nested-Bazel suite — on `ubuntu-latest` and `macos-latest`, with `fail-fast` off so one
 platform's failure does not hide the other's result. Both runner images ship
@@ -240,6 +241,11 @@ a run downloads it only after a pin changes.
 target there with `bazel run`. The repository's own roots cannot be tested at
 the floor as they stand: their lockfiles are written by a newer Bazel and set
 `--lockfile_mode=error`.
+
+**install on each host** installs `tests/host_parity` on Linux, macOS, Windows
+x86-64 and Windows ARM64, builds with the install there, and, except on Windows,
+tests with it. **the same install from every host** then requires the four
+installs, and their actions for Linux, to be the same.
 
 **next release** works out the version `tag.yaml` would give, without writing
 a tag.

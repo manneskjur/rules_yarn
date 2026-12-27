@@ -52,10 +52,10 @@ sources:
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-c20b05d8b903795173b9a3b2
     resource: repo://yarn/private/yarn_binary.sh.tpl
-generated: { by: "claude-code", at: "2026-12-23T21:29:07.771Z" }
+generated: { by: "claude-code", at: "2026-12-27T11:02:00.250Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-25T13:41:37.476Z
+    at: 2026-12-27T11:02:00.250Z
 ---
 
 # Launcher and execution model
@@ -139,7 +139,8 @@ streams are the target's.
 and `yarn_run_test` runs one as a test. Both take a workspace's target from
 `yarn.install`, which needs `sources`. The test starts through the same
 launcher as `yarn_binary`; the action runs Node.js directly. Both then run the
-same driver, `yarn/private/run/driver.js`.
+same driver, `yarn/private/run/driver.js`. So `yarn_run` works on a Windows
+host, and `yarn_run_test`, whose launcher is a Bash script, does not.
 
 The driver builds a project root in scratch space. It holds the `package.json`
 and writable copies of the files of each workspace the run's workspace reaches,
@@ -147,7 +148,11 @@ the `package.json` of every other workspace, `yarn.lock`, the rule's extra
 inputs, and the links Yarn wrote between the workspaces. A rule can leave the
 other workspaces out; see [What a run reaches](#what-a-run-reaches). The only
 link out of it is `node_modules/.store`, which leads to the installed
-packages. The driver then starts the install's Yarn with `rules-yarn-run
+packages. The driver makes each link from the relative target the rule's listing
+gives it, and does not read the link Bazel wrote, whose target Bazel on Windows
+makes absolute. On Windows a link to a directory is a junction, and a `.bin`
+entry is a symbolic link, which the account must be allowed to make. The driver
+then starts the install's Yarn with `rules-yarn-run
 <workspace> <script> <args>`, a command of the ruleset's own Yarn plugin. The
 plugin runs the script through Yarn's script API. It also registers a linker
 that reads the installed tree, so Yarn finds each package without an install
@@ -155,9 +160,12 @@ state. The project's own Yarn plugins are not loaded.
 
 The script's environment is built from nothing. Yarn's own network is off,
 home, temporary and cache folders are in the scratch space, and `CI` is `true`
-unless the target says otherwise. `env` adds variables, but not one the run
-sets itself. A test's script also gets the variables of Bazel's test protocol
-that mean something in the project root.
+unless the target says otherwise. On Windows the run also sets the variables
+Windows programs look for, and puts the system's directories, found through
+`SystemRoot`, on `PATH` in place of `/usr/bin` and `/bin`. `env` adds variables,
+but not one the run sets itself; on Windows, where names that differ in case are
+one variable, not one in another case either. A test's script also gets the
+variables of Bazel's test protocol that mean something in the project root.
 
 For `yarn_run`, each declared output is copied out after the script succeeds.
 A missing output, or a symbolic link in one, fails the action. The rule has to
@@ -178,7 +186,9 @@ their own paths. The driver asks the file system too. It refuses:
 - a path that is already in the project, under whatever spelling;
 - a path inside a `node_modules`, or inside a directory that is itself an
   extra input;
-- a path that leads out of the project through a link.
+- a path that leads out of the project through a link;
+- on Windows, a path, an output's too, that holds a `\` or a `:`, or a name ending
+  in a dot or a space, since Windows takes it for another path.
 
 The actions name every file as an argument Bazel can map, so under
 `--experimental_output_paths=strip` and a sandboxed or remote strategy the
@@ -258,7 +268,8 @@ Two known limits run a script again though nothing it loads changed:
 
 Three things are not isolated:
 
-- `PATH` holds the host's `/usr/bin` and `/bin` after Node.js's directory.
+- `PATH` holds the host's `/usr/bin` and `/bin` after Node.js's directory, or on
+  Windows `System32` and the directory it is in.
 - The network is blocked only where Bazel's execution strategy can block it.
 - The scratch directory's path differs on every run, so an output that records
   it differs too.
