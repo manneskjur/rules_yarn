@@ -287,7 +287,7 @@ What it guarantees:
   fetch.
 - **Yarn lays the packages out, offline.** The selected Yarn runs on the
   Bazel-managed Node.js against a loopback server that serves only
-  verified tarballs and stand-ins for the rest (see below), so peer dependencies, `packageExtensions` and patches —
+  verified tarballs, with stand-ins for the rest in its cache (see below), so peer dependencies, `packageExtensions` and patches —
   your own and Yarn's built-in ones — work as Yarn does them. Yarn sees none of
   the host's configuration, and nothing from your `.yarnrc.yml` but
   `packageExtensions`, `enableTransparentWorkspaces`, `defaultProtocol`,
@@ -329,7 +329,7 @@ What it guarantees:
   package's files with, and only a patched package is kept as an archive of
   the tree Yarn made of it.
 - **Fetching an install downloads little.** `yarn.lock` says where Yarn puts
-  each package, so Yarn is given a stand-in for most: a tarball with a
+  each package, so Yarn's cache is given a stand-in for most: a
   `package.json` of the name and version alone. The install itself downloads
   the sources of patched packages, those named in `build`, and any package
   `yarn.lock` should have a checksum for and has none. It downloads every

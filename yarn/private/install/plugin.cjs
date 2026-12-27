@@ -7,7 +7,7 @@
 // `installSettings`). Yarn requires a plugin listed by path from that path
 // (Configuration.find) and hands its factory a `require` that resolves to the
 // running bundle's own modules: `@yarnpkg/core`, `@yarnpkg/fslib`,
-// `@yarnpkg/parsers`, `@yarnpkg/cli`, `clipanion` and the bundled
+// `@yarnpkg/libzip`, `@yarnpkg/parsers`, `@yarnpkg/cli`, `clipanion` and the bundled
 // `@yarnpkg/plugin-*` packages. So every function used here is the one the
 // pinned Yarn itself runs, with no copy of it to drift; this file's own
 // `require`, Node's, loads the ruleset's policy (check.js).
@@ -28,6 +28,11 @@
 //   lockfile alone (`Project.resolveEverything` with `lockfileOnly`, which
 //   neither fetches nor writes) to take the tarballs Yarn fetches for the
 //   configured architectures.
+// - `yarn rules-yarn-prepare --input <file> --output <file>`: before the
+//   install, what Yarn reads of each setting the install carries, and a cache
+//   that holds a stand-in, made with `@yarnpkg/libzip`, for each package given
+//   one, under the name Yarn looks for (`Cache.getLocatorPath`), with the
+//   checksum Yarn will hold it to.
 // - `yarn rules-yarn-lockfile --output <file>`: the lockfile's `npm:` entries
 //   as Yarn reads them, for the pin target.
 // - `yarn rules-yarn-plugins --input <file> --output <file>`: the plugins
@@ -305,8 +310,9 @@ module.exports = {
   transportSettingsOf,
   factory: (yarnRequire) => {
     const {BaseCommand} = yarnRequire("@yarnpkg/cli");
-    const {BuildDirectiveType, Cache, Configuration, InstallMode, LEGACY_PLUGINS, LinkType, Manifest, Project, ReportError, SettingsType, ThrowReport, hashUtils, httpUtils, nodeUtils, structUtils} = yarnRequire("@yarnpkg/core");
-    const {npath, xfs} = yarnRequire("@yarnpkg/fslib");
+    const {BuildDirectiveType, Cache, Configuration, InstallMode, LEGACY_PLUGINS, LinkType, Manifest, Project, ReportError, SettingsType, ThrowReport, hashUtils, httpUtils, miscUtils, nodeUtils, structUtils} = yarnRequire("@yarnpkg/core");
+    const {constants, npath, ppath, xfs} = yarnRequire("@yarnpkg/fslib");
+    const {ZipFS} = yarnRequire("@yarnpkg/libzip");
     const {jsInstallUtils} = yarnRequire("@yarnpkg/plugin-pnp");
     const {parseSyml} = yarnRequire("@yarnpkg/parsers");
     const {patchUtils} = yarnRequire("@yarnpkg/plugin-patch");
@@ -782,9 +788,54 @@ module.exports = {
         } catch (e) {
           errors.push(...check.unresolvable(api, project, e));
         }
-        writeOutput(this.output, errors.length > 0 ? {errors} : {errors: [], tarballs: fetched.tarballs, paths: fetched.paths, patches, cacheKey, whole, ...sources});
+        writeOutput(this.output, errors.length > 0 ? {errors} : {errors: [], tarballs: fetched.tarballs, paths: fetched.paths, patches, whole, ...sources});
         return 0;
       }
+    }
+
+    // Reads the settings an install carries, and fills its cache, in one run of
+    // Yarn. The input gives `settings`, their names, and `standIns`, the version
+    // of each package Yarn is given a stand-in for (standins.js), by its locator.
+    // The output gives `settings`, each as `yarn config get --json` prints it
+    // (`yarn config --json` prints a map such as `packageExtensions` as `{}`),
+    // and `checksums`, by locator, those of the cache files it wrote.
+    class PrepareCommand extends BaseCommand {
+      static paths = [["rules-yarn-prepare"]];
+      input = Option.String("--input", {required: true});
+      output = Option.String("--output", {required: true});
+
+      async execute() {
+        const input = JSON.parse(fs.readFileSync(this.input, "utf8"));
+        const configuration = await Configuration.find(this.context.cwd, this.context.plugins);
+        const settings = {};
+        for (const key of input.settings) {
+          settings[key] = String(JSON.stringify(miscUtils.convertMapsToIndexableObjects(configuration.getSpecial(key, {hideSecrets: true, getNativePaths: true}))));
+        }
+        const cache = await Cache.find(configuration);
+        const checksums = {};
+        for (const [name, version] of Object.entries(input.standIns)) {
+          const locator = structUtils.parseLocator(name, true);
+          const zip = standIn(configuration, locator, version);
+          fs.writeFileSync(npath.fromPortablePath(cache.getLocatorPath(locator, null)), zip, {flag: "wx"});
+          checksums[name] = `${cache.cacheKey}/${hashUtils.makeHash(zip)}`;
+        }
+        writeOutput(this.output, {settings, checksums});
+        return 0;
+      }
+    }
+
+    // The zip in Yarn's cache of a package of a package.json with the name and
+    // version alone, made as Yarn makes one of a tarball (tgzUtils.ts,
+    // `extractArchiveTo`): the same bytes for the same package at any time.
+    function standIn(configuration, locator, version) {
+      const zip = new ZipFS(null, {level: configuration.get("compressionLevel")});
+      const times = [constants.SAFE_TIME, constants.SAFE_TIME];
+      const directory = structUtils.getIdentVendorPath(locator);
+      const file = ppath.join(directory, "package.json");
+      zip.mkdirpSync(directory, {chmod: 0o755, utimes: times});
+      zip.writeFileSync(file, JSON.stringify({name: structUtils.stringifyIdent(locator), version}), {mode: 0o644});
+      zip.utimesSync(file, ...times);
+      return zip.getBufferAndClose();
     }
 
     // The project's workspaces, discovered by Yarn in the checkout at
@@ -1154,6 +1205,24 @@ module.exports = {
         for (let at = directory; at !== "."; at = path.posix.dirname(at)) if (byDirectory.has(at)) found.push(at);
         return [...found, "."];
       };
+      // The descriptors a package declares, each with what it resolves to.
+      const declaredBy = new Map();
+      const declaredOf = (locator, pkg) => {
+        if (declaredBy.has(locator)) return declaredBy.get(locator);
+        const found = [];
+        const pending = [...pkg.dependencies.values()].map(structUtils.ensureDevirtualizedDescriptor);
+        while (pending.length > 0) {
+          const descriptor = pending.pop();
+          const resolution = project.storedResolutions.get(descriptor.descriptorHash);
+          if (resolution === undefined) throw new Error(`Yarn resolved no package for ${structUtils.stringifyDescriptor(descriptor)}, a dependency of ${structUtils.stringifyLocator(pkg)}`);
+          found.push([descriptor.descriptorHash, resolution]);
+          // What Yarn resolves to resolve this one: the package a patch is of.
+          pending.push(...Object.values(resolver.getResolutionDependencies(descriptor, {project, resolver})));
+        }
+        declaredBy.set(locator, found);
+        return found;
+      };
+      const lockfileOf = lockfiles(project, storedChecksums);
       for (const directory of [...byDirectory.keys()].sort()) {
         const workspaces = new Set();
         const descriptors = new Set();
@@ -1177,34 +1246,61 @@ module.exports = {
           const workspace = project.tryWorkspaceByLocator(pkg);
           if (workspace !== null) enter(relative(npath.fromPortablePath(workspace.cwd)));
           else if (pkg.linkType === LinkType.SOFT && directoryOf(pkg) !== undefined) enter(directoryOf(pkg));
-          const declared = [...pkg.dependencies.values()].map(structUtils.ensureDevirtualizedDescriptor);
-          while (declared.length > 0) {
-            const descriptor = declared.pop();
-            const resolution = project.storedResolutions.get(descriptor.descriptorHash);
-            if (resolution === undefined) throw new Error(`Yarn resolved no package for ${structUtils.stringifyDescriptor(descriptor)}, a dependency of ${structUtils.stringifyLocator(pkg)}`);
-            descriptors.add(descriptor.descriptorHash);
+          for (const [descriptor, resolution] of declaredOf(locator, pkg)) {
+            descriptors.add(descriptor);
             pending.push(resolution);
-            // What Yarn resolves to resolve this one: the package a patch is of.
-            declared.push(...Object.values(resolver.getResolutionDependencies(descriptor, {project, resolver})));
           }
         }
         // A workspace's own descriptor, which `yarn.lock` records for it.
         for (const workspace of workspaces) descriptors.add(byDirectory.get(workspace).anchoredDescriptor.descriptorHash);
 
-        // `Project.generateLockfile` takes the lockfile's entries from
-        // `this.storedResolutions` alone, and each one's content from the
-        // project's other maps (Project.ts:1934, `for (const [descriptorHash,
-        // locatorHash] of this.storedResolutions.entries())`, Yarn 4.18.0). So
-        // it writes those of a project that differs in that map, and in the
-        // checksums, `storedChecksums`, only. Yarn
-        // documents neither; tests/install/plugin_test.js has Yarn take each
-        // lockfile unchanged (`--immutable`), and fails if that changes.
-        const reached = Object.create(project, {
-          storedResolutions: {value: new Map([...project.storedResolutions].filter(([hash]) => descriptors.has(hash)))},
-          storedChecksums: {value: storedChecksums},
-        });
-        yield {directory, workspaces: [...workspaces].sort(), lockfile: reached.generateLockfile()};
+        yield {directory, workspaces: [...workspaces].sort(), lockfile: lockfileOf(descriptors)};
       }
+    }
+
+    // Gives the lockfile of any of the project's descriptors, by their hashes,
+    // as Yarn writes it, having Yarn write each entry once for all of them.
+    //
+    // `Project.generateLockfile` takes the lockfile's entries from
+    // `this.storedResolutions` alone, and each one's content from the
+    // project's other maps (Project.ts:1934, `for (const [descriptorHash,
+    // locatorHash] of this.storedResolutions.entries())`, Yarn 4.18.0). So
+    // it writes those of a project that differs in that map, and in the
+    // checksums, `storedChecksums`, only. An entry is the same whichever others
+    // are beside it: its key is of its own descriptors, and entries are in the
+    // order of their keys, an empty line between two. Yarn documents none of
+    // it; tests/install/plugin_test.js holds each lockfile to the one Yarn
+    // writes in one go, and has Yarn take it unchanged (`--immutable`).
+    function lockfiles(project, storedChecksums) {
+      const write = (resolutions) => Object.create(project, {
+        storedResolutions: {value: new Map(resolutions)},
+        storedChecksums: {value: storedChecksums},
+      }).generateLockfile();
+      // What comes before the first entry.
+      const head = write([]);
+      const entries = new Map();
+      const entryOf = (locator, descriptors) => {
+        const id = [locator, ...descriptors].join();
+        if (!entries.has(id)) {
+          const text = write(descriptors.map((descriptor) => [descriptor, locator]));
+          if (!text.startsWith(`${head}\n`)) throw new Error("Yarn writes a lockfile's entry in a way rules_yarn does not know");
+          const entry = text.slice(head.length + 1);
+          const [key] = Object.keys(parseSyml(entry));
+          entries.set(id, {key, text: entry});
+        }
+        return entries.get(id);
+      };
+      return (descriptors) => {
+        const byLocator = new Map();
+        for (const [descriptor, locator] of project.storedResolutions) {
+          if (!descriptors.has(descriptor)) continue;
+          if (byLocator.has(locator)) byLocator.get(locator).push(descriptor);
+          else byLocator.set(locator, [descriptor]);
+        }
+        const written = [...byLocator].map(([locator, own]) => entryOf(locator, own));
+        written.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+        return [head, ...written.map(({text}) => text)].join("\n");
+      };
     }
 
     // The declared architectures of each package only some have, by its file in
@@ -1475,7 +1571,7 @@ module.exports = {
           writeOutput(npath.fromPortablePath(file), await layoutOf(project, options.cache));
         },
       },
-      commands: [WorkspacesCommand, PlanCommand, LockfileCommand, PluginsCommand, RecordCommand, ResolveCommand, TransportCommand, NpmInfoCommand, SecretsCommand, DownloadCommand],
+      commands: [WorkspacesCommand, PlanCommand, PrepareCommand, LockfileCommand, PluginsCommand, RecordCommand, ResolveCommand, TransportCommand, NpmInfoCommand, SecretsCommand, DownloadCommand],
     };
   },
 };

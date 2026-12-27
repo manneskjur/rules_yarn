@@ -203,6 +203,7 @@ sh_test(
     ],
     data = [
         "driver_test.js",
+        "tarballs.js",
         "//yarn/private/install:archive.js",
         "//yarn/private/install:builds.js",
         "//yarn/private/install:check.js",

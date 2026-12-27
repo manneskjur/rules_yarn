@@ -186,13 +186,12 @@ def _yarn_install_repository_impl(repository_ctx):
 
     # `path(label)` watches nothing unless --incompatible_no_implicit_watch_label
     # is turned off (StarlarkBaseExternalContext.getPathFromLabel, 8.3.0 and
-    # 9.2.0), so Node.js, the Yarn bundle and its converter, which decide the
-    # installed tree, are watched here: another of any installs again, an
-    # `override_repo` of the distribution whose bundle changes included.
+    # 9.2.0), so Node.js and the Yarn bundle, which decide the installed tree,
+    # are watched here: another of either installs again, an `override_repo` of
+    # the distribution whose bundle changes included. Yarn's converter is only
+    # named, for the actions that run it.
     yarn = repository_ctx.path(attr.yarn)
-    zip_worker = repository_ctx.path(attr.zip_worker)
-    for program in [yarn, zip_worker]:
-        repository_ctx.watch(program)
+    repository_ctx.watch(yarn)
     root = attr.package_json
 
     # The rules the BUILD file loads, as a copy: node_modules.bzl is private
@@ -285,7 +284,6 @@ def _yarn_install_repository_impl(repository_ctx):
             [str(plugin), "<rules_yarn plugin>"],
             [str(pins), "<pins file>"],
             [str(yarn), "<Yarn bundle>"],
-            [str(zip_worker), "<Yarn's converter>"],
         ],
         "pins": str(pins),
         "plugin": str(plugin),
@@ -304,7 +302,6 @@ def _yarn_install_repository_impl(repository_ctx):
         "yarnVersion": attr.yarn_version,
         "verifyLinks": attr.verify_links,
         "yarnrc": yarnrc,
-        "zipWorker": str(zip_worker),
     }
     reproducible = None
     errors = plugin_errors
@@ -347,9 +344,9 @@ def _yarn_install_repository_impl(repository_ctx):
         # plan step.
         config["tarballPaths"] = {resolution: plan["paths"][resolution] for resolution in plan["tarballs"]}
 
-        # What yarn.lock records of each package, the packages Yarn is given
-        # stand-ins for, and the key of the cache their checksums are of.
-        for field in ["cacheKey", "checksums", "standIns"]:
+        # What yarn.lock records of each package, and the packages Yarn is
+        # given stand-ins for.
+        for field in ["checksums", "standIns"]:
             config[field] = plan[field]
         repository_ctx.file("install_config.json", json.encode(config))
         run(repository_ctx, node_path, [driver, "install", "install_config.json"], timeout = 3600)

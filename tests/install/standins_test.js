@@ -9,8 +9,8 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const {leftover, makeStandIns, withChecksums} = require("../../yarn/private/install/standins.js");
-const {Converter, checked} = require("../../yarn/private/install/unpack.js");
+const {leftover, lockfileChange, withChecksums} = require("../../yarn/private/install/standins.js");
+const {Converter} = require("../../yarn/private/install/unpack.js");
 const {archiveOf, colliding, recorded} = require("../../yarn/private/install/driver.js");
 const {tar} = require("./tarballs.js");
 const yaml = require(process.env.JS_YAML);
@@ -47,21 +47,6 @@ __metadata:
   linkType: hard
 `;
 
-test("a stand-in is a package Yarn's checksum holds, the same each time", async () => {
-  const root = fs.mkdtempSync(path.join(process.env.TEST_TMPDIR || os.tmpdir(), "standins-"));
-  const make = (name, cacheKey) => makeStandIns({worker: process.env.ZIP_WORKER, versions: {"@fx/scoped@npm:1.0.0": "1.0.0", "left@npm:2.0.0": "2.0.0"}, cacheKey, directory: path.join(root, name)});
-  const one = await make("one", "10c0");
-  assert.deepEqual((await make("two", "10c0")).checksums, one.checksums);
-  assert.notDeepEqual((await make("three", "10")).checksums, one.checksums);
-  const converter = new Converter(process.env.ZIP_WORKER);
-  try {
-    const {files} = await checked(converter, {tarball: fs.readFileSync(one.files["@fx/scoped@npm:1.0.0"]), ident: "@fx/scoped", checksum: one.checksums["@fx/scoped@npm:1.0.0"]});
-    assert.deepEqual(files.map((f) => [f.path, JSON.parse(f.data)]), [["package.json", {name: "@fx/scoped", version: "1.0.0"}]]);
-  } finally {
-    await converter.close();
-  }
-});
-
 test("Yarn's yarn.lock has the stand-ins' checksums, and every other byte of the project's", () => {
   const changed = withChecksums(LOCK, {"@fx/scoped@npm:1.0.0": sum("a stand-in"), "other-platform@npm:1.0.0": sum("another")}, parse);
   assert.equal(changed, LOCK.replace(sum("scoped"), sum("a stand-in")));
@@ -75,6 +60,24 @@ test("Yarn's yarn.lock has the stand-ins' checksums, and every other byte of the
 test("a yarn.lock that is not as Yarn writes it is refused rather than left with a checksum of its own", () => {
   const flow = LOCK.replace(`  checksum: ${sum("left")}\n`, `  "checksum": ${sum("left")}\n`);
   assert.throws(() => withChecksums(flow, {"left@npm:1.0.0": sum("a stand-in")}, parse), /left@npm:1\.0\.0.*run `yarn install`/);
+});
+
+test("a yarn.lock that Yarn changed is told, but for the checksums it writes or drops where it checks none", () => {
+  assert.equal(lockfileChange(LOCK, LOCK, parse), null);
+  const without = (text, checksum) => text.replace(`  checksum: ${checksum}\n`, "");
+  // An entry that should have a checksum, and is given it.
+  assert.equal(lockfileChange(without(LOCK, sum("left")), LOCK, parse), null);
+  // One for some platforms only, whose checksum Yarn drops.
+  const kept = LOCK.replace("  conditions: os=darwin\n", `  checksum: ${sum("other")}\n  conditions: os=darwin\n`);
+  assert.equal(lockfileChange(kept, LOCK, parse), null);
+
+  assert.match(lockfileChange(LOCK, LOCK.replace(sum("left"), sum("other")), parse), /left@npm:1\.0\.0/);
+  assert.match(lockfileChange(LOCK, LOCK.replace(sum("left"), sum("left", "10c9")), parse), /left@npm:1\.0\.0/);
+  assert.match(lockfileChange(LOCK, without(LOCK, sum("left")), parse), /left@npm:1\.0\.0/);
+  assert.match(lockfileChange(kept, kept.replace(sum("other"), sum("left")), parse), /other-platform@npm:1\.0\.0/);
+  for (const other of [`${LOCK}\n`, LOCK.replace("version: 10\n", "version: 9\n"), LOCK.replace(/\n"left@[^]*?hard\n/, ""), LOCK.replaceAll("\n", "\r\n")]) assert.equal(typeof lockfileChange(LOCK, other, parse), "string");
+  // A change beside one that is allowed.
+  assert.equal(typeof lockfileChange(without(LOCK, sum("left")), LOCK.replace("version: 10\n", "version: 9\n"), parse), "string");
 });
 
 test("a stand-in's checksum left in anything is found", () => {

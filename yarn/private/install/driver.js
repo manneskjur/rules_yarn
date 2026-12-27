@@ -23,7 +23,7 @@
 //     {"errors": [...]} or {"errors": [], "tarballs": [<resolution>, ...],
 //     "paths": {<resolution>: [<path>, ...]}, "notices": [...], "standIns":
 //     {<resolution>: <version>}, "whole": <why there are none, or null>,
-//     "checksums": {<resolution>: <checksum or null>}, "cacheKey": <key>}, the
+//     "checksums": {<resolution>: <checksum or null>}}, the
 //     npm: entries to install for the declared architectures, the paths Yarn
 //     requests each at, what to tell of the settings (yarnrc.js), the entries
 //     whose files the install does not need (standins.js), and what yarn.lock
@@ -31,8 +31,9 @@
 //     `rules-yarn-plan`), offline.
 //
 //   node driver.js install <config.json>
-//     Serves the fetched tarballs, and a stand-in for each package not fetched,
-//     from a loopback server, runs the pinned Yarn against them with
+//     Puts a stand-in for each package not fetched in Yarn's cache, through
+//     rules_yarn's plugin (plugin.cjs, `rules-yarn-prepare`), serves the
+//     fetched tarballs from a loopback server, runs the pinned Yarn against them with
 //     rules_yarn's plugin, whose hook reports what Yarn laid out, and writes
 //     <out>/layout.json and an archive of each package that is not made from
 //     its tarball alone under <out>/archives, or <out>/errors.json. Then, for each
@@ -69,7 +70,7 @@ const {OUTPUT_VERSION, redacted, redactMessage} = require("./plugin.cjs");
 const {archiveRefusals, byBytes, deriveHoisted, deriveProduction, hoistedListing, hoistedRefusals, productionRefusals} = require("./production.js");
 const {projected} = require("./project.js");
 const {readManifest, withoutInstallScripts} = require("./scripts.js");
-const {leftover, makeStandIns, withChecksums} = require("./standins.js");
+const {leftover, lockfileChange, withChecksums} = require("./standins.js");
 const {collision, collisionError, holdTo, packageFiles, readZip} = require("./unpack.js");
 const {parseSyml} = require("./syml.js");
 const {CARRIED, carriedFiles, lockfileRefusal} = require("./yarnrc.js");
@@ -336,7 +337,7 @@ function plan(config) {
   }
   const errors = [...loaded.errors, ...planned.errors];
   if (errors.length > 0) return {errors};
-  return {errors: [], notices: loaded.carried?.notices ?? [], tarballs: planned.tarballs, paths: planned.paths, patches: planned.patches, standIns: planned.standIns, whole: planned.whole, checksums: planned.checksums, cacheKey: planned.cacheKey};
+  return {errors: [], notices: loaded.carried?.notices ?? [], tarballs: planned.tarballs, paths: planned.paths, patches: planned.patches, standIns: planned.standIns, whole: planned.whole, checksums: planned.checksums};
 }
 
 // The project's workspaces, which Yarn discovers in its checkout
@@ -770,19 +771,12 @@ async function install(config) {
   copyProject(config.project, project);
   for (const dir of ["home", "global", "cache", "tmp"]) fs.mkdirSync(path.join(work, dir), {recursive: true});
 
-  // Yarn's copy of yarn.lock holds the stand-ins' checksums, so that it checks
-  // every file it reads, with no setting of its checks changed. The copies that
-  // `production` and `hoisted` make have none: such an install has no stand-ins.
-  const standIns = await makeStandIns({worker: config.zipWorker, versions: config.standIns, cacheKey: config.cacheKey, directory: path.join(work, "standins")});
+  // What yarn.lock records of each package Yarn is given a stand-in for.
   const standInsFile = path.join(work, "standins.json");
   fs.writeFileSync(standInsFile, JSON.stringify(Object.fromEntries(Object.keys(config.standIns).map((locator) => [locator, config.checksums[locator]]))));
-  if (Object.keys(config.standIns).length > 0) {
-    const lockfile = path.join(project, "yarn.lock");
-    fs.writeFileSync(lockfile, withChecksums(fs.readFileSync(lockfile, "utf8"), standIns.checksums, (text) => loaded.yaml.load(text, {schema: loaded.yaml.FAILSAFE_SCHEMA, json: true})));
-    phases.end("stand-ins", `${Object.keys(config.standIns).length} packages`);
-  }
+  let standInChecksums;
 
-  const {server, port, refused} = await serve({...config.tarballs, ...standIns.files}, config.tarballPaths);
+  const {server, port, refused} = await serve(config.tarballs, config.tarballPaths);
   const loopback = `http://127.0.0.1:${port}`;
   const layoutFile = path.join(work, "layout.json");
   let installOutput = "";
@@ -817,24 +811,25 @@ async function install(config) {
     });
     const env = yarnEnvironment(work, rcName);
     const yarn = (args) => run(project, env, args);
-    // What Yarn reports for each carried setting, or the failure.
-    const settingsOf = async (cwd, settingsEnv) => {
-      const out = {};
-      for (const key of CARRIED) {
-        const r = await run(cwd, settingsEnv, ["config", "get", key, "--json"]);
-        if (r.code !== 0) return {failure: r.output};
-        out[key] = r.stdout.trim();
-      }
-      return {settings: out};
+    // What Yarn reports for each carried setting, having put `standIns` in the
+    // cache, with their checksums (plugin.cjs, `rules-yarn-prepare`); or the
+    // failure.
+    const prepare = async (cwd, prepareEnv, standIns) => {
+      const input = path.join(work, "prepare.json");
+      const output = path.join(work, "prepared.json");
+      fs.writeFileSync(input, JSON.stringify({settings: CARRIED, standIns}));
+      fs.rmSync(output, {force: true});
+      const r = await run(cwd, prepareEnv, ["rules-yarn-prepare", "--input", input, "--output", output]);
+      return r.code === 0 ? pluginOutput(output, "preparation", r.output) : {failure: r.output};
     };
 
     // Yarn itself decides what the project's carried settings are: it reads
     // them alone, in their own shape, in a directory nothing else is above
     // that holds this file name, and must accept them; then it must report
     // the same from the files this install reads.
-    const installed = await settingsOf(project, env);
+    const installed = await prepare(project, env, config.standIns);
     if (installed.failure) {
-      return {errors: [`Yarn could not read the install's configuration:\n${installed.failure}`]};
+      return {errors: [`Yarn could not read the install's configuration and fill its cache:\n${installed.failure}`]};
     }
     if (loaded.carried) {
       const alone = path.join(config.out, "check");
@@ -842,7 +837,11 @@ async function install(config) {
       for (const dir of ["project", "home", "global", "cache"]) fs.mkdirSync(path.join(alone, dir), {recursive: true});
       fs.writeFileSync(path.join(alone, "project", "package.json"), "{}");
       fs.writeFileSync(path.join(alone, "project", rcName), loaded.carried.alone);
-      const own = await settingsOf(path.join(alone, "project"), yarnEnvironment(alone, rcName));
+      // The file names no plugin, so the environment does, by a path from
+      // Yarn's directory: Yarn splits the variable at each `;`, which the
+      // install repository's own path may hold.
+      fs.symlinkSync(config.plugin, path.join(alone, "plugin.cjs"));
+      const own = await prepare(path.join(alone, "project"), {...yarnEnvironment(alone, rcName), YARN_PLUGINS: "../plugin.cjs"}, {});
       fs.rmSync(alone, {recursive: true, force: true});
       if (own.failure) {
         return {errors: [`Yarn does not accept the settings this install carries from .yarnrc.yml:\n${own.failure}`]};
@@ -854,9 +853,22 @@ async function install(config) {
       }
     }
 
+    // Yarn's copy of yarn.lock holds the stand-ins' checksums, so that it checks
+    // them as any package, with no setting of its checks changed: those in the
+    // cache too, by `checksumBehavior: throw`, but not one for some platforms
+    // only, which Yarn never checks. `--check-cache` would have it
+    // fetch each again. That also refuses a checksum of another cache key,
+    // which the plan has done (check.js, `checksumErrors`). The copies that
+    // `production` and `hoisted` make have no stand-ins, as such an install.
+    standInChecksums = installed.checksums;
+    const lockfile = path.join(project, "yarn.lock");
+    const parse = (text) => loaded.yaml.load(text, {schema: loaded.yaml.FAILSAFE_SCHEMA, json: true});
+    const locked = withChecksums(fs.readFileSync(lockfile, "utf8"), standInChecksums, parse);
+    fs.writeFileSync(lockfile, locked);
+
     fs.rmSync(layoutFile, {force: true});
-    phases.end("configuration");
-    const result = await yarn(["install", "--immutable", "--mode=skip-build", "--check-cache"]);
+    phases.end("configuration", `${Object.keys(config.standIns).length} stand-ins`);
+    const result = await yarn(["install", "--immutable", "--mode=skip-build"]);
     phases.end("Yarn's install", yarnSteps(result.output));
     installOutput = result.output;
     if (refusedByHook().length > 0) return {errors: [refusedRequests(refusedByHook(), config), result.output]};
@@ -872,6 +884,13 @@ async function install(config) {
     if (result.code !== 0) {
       return {errors: [...colliding(result.output, path.join(work, "cache")), `Yarn could not lay out the project:\n${result.output}`]};
     }
+    // The errors of an install in `dir` that changed the yarn.lock it was given.
+    const relocked = (dir, given, output) => {
+      const changed = lockfileChange(given, fs.readFileSync(path.join(dir, "yarn.lock"), "utf8"), parse);
+      return changed === null ? [] : [`Yarn changed yarn.lock, which a locked install must not: ${changed}. Run \`yarn install\` in the project, then \`bazel run @${config.installName}_pin//:pin\`.`, output];
+    };
+    const errors = relocked(project, locked, result.output);
+    if (errors.length > 0) return {errors};
 
     // Each production workspace: Yarn's own focus of it, on a fresh copy of
     // the project as staged, before any install ran in it (a copy of the
@@ -919,6 +938,8 @@ async function install(config) {
       if (hoisted.code !== 0) {
         return {errors: [`\`hoisted\`: Yarn could not lay the project out with the node-modules linker:\n${hoisted.output}`]};
       }
+      const relockedHere = relocked(dir, fs.readFileSync(path.join(config.project, "yarn.lock"), "utf8"), hoisted.output);
+      if (relockedHere.length > 0) return {errors: relockedHere};
       phases.end("Yarn's hoisted install");
     }
   } finally {
@@ -1077,7 +1098,7 @@ async function install(config) {
   const handed = [JSON.stringify(packages)];
   if (config.productionCache) handed.push(fs.readFileSync(path.join(config.out, "production_project.json"), "utf8"));
   if (config.runs) for (const workspace of Object.keys(installed.reached)) handed.push(fs.readFileSync(path.join(config.out, RUN_LOCKFILES, workspace, "yarn.lock"), "utf8"));
-  const left = leftover(handed, standIns.checksums);
+  const left = leftover(handed, standInChecksums);
   if (left.length > 0) return {errors: [`the install would hand on the checksums of its stand-ins for ${left.join(", ")}, not yarn.lock's`]};
   phases.end("what the targets are made of");
   fs.rmSync(work, {recursive: true, force: true});
