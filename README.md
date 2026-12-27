@@ -1869,7 +1869,8 @@ macOS get when `supported_architectures` names the platforms.
 
 A `yarn_run` for Windows itself whose tree holds a package for Windows, such as
 `esbuild`'s, fails where the install names Linux alone, as [on any host](#installing-a-projects-dependencies):
-name Windows too, or build for Linux with `--platforms`.
+name Windows too. With `--platforms` naming Linux it builds, but still runs on
+Windows where no Linux executor is registered, so it must not start such a package.
 
 For the second column, [`tests/host_parity`](tests/host_parity) shows that Windows
 gives each action the command and inputs that Linux gives it, but for those that
