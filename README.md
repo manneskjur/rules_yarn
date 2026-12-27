@@ -186,6 +186,9 @@ For a project pinned to a commit of this fork, whose rules 0.2.0 does not have:
 - Every package a build needs is extracted once more after the upgrade, with or
   without `production_cache`, because the action that extracts it changed. The
   installed files are the same, so what depends on them does not run again.
+- This module no longer brings in the `make` module and `rules_cc_autoconf`. If
+  yours used either through it, add your own `bazel_dep`. Each package named in
+  `build` is built once more, with the pinned GNU make.
 - An install with `production_cache = True` also downloads and stores more; see
   [what it costs](#offline-production-archives).
 
@@ -804,7 +807,8 @@ On Bazel 8, the `llvm` toolchain also needs `common
 Every installed version of each named package, patched or not, is built by
 running the package's own locked node-gyp — the one Yarn adds to its
 dependencies — as `node-gyp rebuild --release`, in an action whose Python is
-rules_python's, whose `make` is GNU make built from source, whose compiler,
+rules_python's, whose `make` is a pinned GNU make
+([or yours](#another-make-or-a-platform-with-musl)), whose compiler,
 linker and archiver come from the registered C/C++ toolchain, and whose
 headers are the Node.js toolchain's. The package's own install scripts never
 run, so `prebuild-install` downloads nothing. The built package then takes
@@ -854,9 +858,10 @@ Known limits:
   what to do. So does a build for Linux arm64 whose only Linux executors are
   x86_64. The others build, so work that reaches no native module goes on.
 - That execution platform needs a registered C/C++ toolchain that runs on it
-  and builds for it. Where no registered one builds for it at all, every target
-  of the install fails, with Bazel's message that no matching toolchain was
-  found, since GNU make is built for it too.
+  and builds for it. Without one, a target that holds a package named for
+  building fails, and the others build.
+- That platform is one with glibc, 2.17 or later, unless you register a make for
+  it; see [below](#another-make-or-a-platform-with-musl).
 - For any other platform, macOS included, Bazel skips each target that depends
   on one that holds a package named for building, whatever it uses of it. The
   platform is the one the target is built for, which for a tool the build runs
@@ -884,6 +889,91 @@ Known limits:
   run. A toolchain that supplies no static C++ runtime passes none.
 - Two named packages that depend on each other, directly or through other
   packages, form a cycle of actions, which Bazel refuses.
+
+#### Another make, or a platform with musl
+
+`rules_yarn` pins [conda-forge's build](https://github.com/conda-forge/make-feedstock)
+of GNU make 4.4.1 for Linux on x86_64 and aarch64, and downloads it only for an
+install that names a package for building. It needs glibc. To use another make,
+register a toolchain of your own. Bazel takes one the root module registers
+before the ruleset's:
+
+```starlark
+load("@parkrevil_rules_yarn//yarn:defs.bzl", "yarn_native_build_toolchain")
+
+yarn_native_build_toolchain(
+    name = "native_build",
+    arch = "x64",
+    # A program that runs on the execution platform: a file, or a target that
+    # builds one, such as the one below.
+    make = "@make//:make",
+)
+
+toolchain(
+    name = "native_build_toolchain",
+    exec_compatible_with = [
+        "@parkrevil_rules_yarn//yarn/native:glibc",
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+    target_compatible_with = [
+        "@parkrevil_rules_yarn//yarn/native:glibc",
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+    toolchain = ":native_build",
+    toolchain_type = "@parkrevil_rules_yarn//yarn/native:toolchain_type",
+)
+```
+
+```starlark
+# MODULE.bazel. This module builds GNU make from source, with the C/C++
+# toolchain you register.
+bazel_dep(name = "make", version = "4.4.1.bcr.3")
+register_toolchains("//:native_build_toolchain")
+```
+
+Bazel has no constraint for a C library, so a platform with musl, such as one of
+Alpine Linux, must say so, both as the target and as the execution platform. For a
+toolchain of such a platform, put `:musl` in both lists above, or Bazel never takes it:
+
+```starlark
+platform(
+    name = "alpine",
+    constraint_values = [
+        "@parkrevil_rules_yarn//yarn/native:musl",
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+)
+```
+
+It then never gets the pinned make: without a toolchain of yours, a target that
+holds a package named for building fails, saying that no registered platform can
+build it. A platform that names no C library this way counts as one with glibc,
+even if it names one with a constraint of another module's. What needs a built
+package then fails only when the build runs, for want of a Node.js or a pinned make
+that starts, and the error names musl as the likely cause and the constraint to give.
+Where a make of your own does not run, the error names it and says that it is your
+toolchain's.
+
+The constraint is about make alone. No native module has been built on musl with
+these rules; only the choice of toolchain is tested. Such a platform also needs:
+
+- A Node.js toolchain that runs there. The Node.js that `rules_nodejs` downloads needs
+  glibc, and every action of an install runs Node.js. Without one, where every
+  execution platform has musl, the first action to run fails, which unpacks a package,
+  with the system's own message (`not found`, or one that names a loader).
+- A Python toolchain that runs there. `rules_python` takes its builds for glibc unless
+  `--@rules_python//python/config_settings:py_linux_libc=musl` is set, and 1.9.0 has
+  builds for musl on x86_64 alone.
+- A C/C++ toolchain that targets musl, also for a make built from source as above.
+  Some have a constraint of their own for that, such as `llvm`'s
+  `@llvm//constraints/libc:musl`, and take a platform without it for one with glibc.
+
+The build runs the toolchain's make, and puts it ahead of the host's on `PATH`. A
+package can still get the host's by another name, such as `gmake`, by its path, or
+with a `PATH` of its own.
 
 ### Offline production archives
 
@@ -1795,6 +1885,18 @@ declarations.
 
 It gives one file, `<name>.tar.gz`.
 
+### `yarn_native_build_toolchain` (rule)
+
+| Attribute | Default | Description |
+| --- | --- | --- |
+| `arch` | required | `x64` or `arm64`, the CPU of the Linux platform that builds [native modules](#native-modules) for itself. |
+| `make` | required | GNU make, a program that runs on that platform: a file, or a target that builds one. |
+
+Give it to a `toolchain` of type
+`@parkrevil_rules_yarn//yarn/native:toolchain_type`. `@parkrevil_rules_yarn//yarn/native:glibc`
+and `:musl` are the constraints for its C library; see
+[Another make, or a platform with musl](#another-make-or-a-platform-with-musl).
+
 ### `yarn_binary` (rule)
 
 | Attribute | Default | Description |
@@ -1844,12 +1946,13 @@ Checked on 2026-09-20 on Linux x86_64:
 | `bazel_skylib` | 1.9.2 |
 | `rules_cc` | 0.2.17 |
 | `rules_python` | 1.9.0 |
-| `make` | 4.4.1.bcr.3 |
+| GNU make (conda-forge build 2) | 4.4.1 |
 | `llvm` (the C/C++ toolchain `e2e/install` registers) | 0.8.27 |
 
-The rows for `rules_cc`, `rules_python`, `make` and `llvm`, which only
+The rows for `rules_cc`, `rules_python` and `llvm`, which only
 [native modules](#native-modules) use, were checked on 2026-12-09 on Linux
-arm64 and, under emulation, x86_64, with Bazel 9.2.0 and 8.3.0.
+arm64 and, under emulation, x86_64, with Bazel 9.2.0 and 8.3.0. The GNU make was
+checked on 2026-12-27 on Linux arm64, with Bazel 9.2.0 and 8.3.0.
 
 `parkrevil_rules_yarn` declares `bazel_compatibility = [">=8.3.0"]`, the
 release where the repository API it uses arrives. Bazel refuses an older

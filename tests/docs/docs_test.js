@@ -104,6 +104,7 @@ test("the public names are documented", () => {
     "rule_info yarn_run > attribute workspace",
     "rule_info yarn_run_test > attribute script",
     "rule_info yarn_run_test > attribute data",
+    "rule_info yarn_native_build_toolchain > attribute make",
   ]) assert.ok(defs.includes(want), `${want} in\n${defs.join("\n")}`);
   const extensions = names(read("EXTENSIONS"));
   for (const want of [

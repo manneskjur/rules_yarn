@@ -52,10 +52,10 @@ sources:
     resource: repo://yarn/private/run/plugin.cjs
   - id: openwiki-source-847ceba95f7fcfa239c5f25b
     resource: repo://yarn/private/versions.bzl
-generated: { by: "claude-code", at: "2026-12-27T16:43:11.447Z" }
+generated: { by: "claude-code", at: "2026-12-27T16:51:22.210Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T16:43:11.447Z
+    at: 2026-12-27T22:50:32.924Z
 ---
 
 # Version pinning and lockfiles
@@ -221,13 +221,15 @@ links on Windows need. `yarn_production_archive`
 also needs `tar.bzl` 0.10.9, whose registered bsdtar toolchain writes the archive.
 The four per-platform repositories of that bsdtar are development-only: a test uses them.
 
-Four more modules serve native builds: `make`, `platforms`, `rules_cc` and
-`rules_python`. The C/C++ and Python toolchains and `make` are used only when an
-install names packages in `build`. Two of the modules are used without it: every install
+Three more modules serve native builds: `platforms`, `rules_cc` and
+`rules_python`. So do two repositories of GNU make 4.4.1, conda-forge's build for
+each of Linux x86_64 and aarch64, pinned in `MODULE.bazel` by URL and SHA-256 and
+fetched only where a build takes one. The C/C++ and Python toolchains and that make
+are used only when an install names packages in `build`. Two of the modules are used without it: every install
 loads `.bzl` files of `rules_cc`, and an install's tree and
 `yarn_production_archive` read their target's operating system and CPU from the
 constraints of `platforms`.
 `MODULE.bazel` also registers the two toolchains of `yarn/private/native`, which
-say where a native module can be built, and the two of `yarn/private/posix`, which
+say where a native module can be built and give it make, and the two of `yarn/private/posix`, which
 say where the actions of `yarn_declarations` and `yarn_production_archive` run.
 Those registrations are not development-only either, so a consumer adds none.

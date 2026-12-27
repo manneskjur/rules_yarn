@@ -1,0 +1,35 @@
+# The labels a toolchain for native modules is registered with. The rule that
+# makes one is yarn/defs.bzl's yarn_native_build_toolchain.
+toolchain_type(
+    name = "toolchain_type",
+    visibility = ["//visibility:public"],
+)
+
+# The C library of a Linux execution platform. Bazel's platforms module names
+# none, and the GNU make this ruleset pins runs on glibc alone, as Node.js's own
+# builds do. A platform that names neither value counts as one of glibc.
+# https://bazel.build/versions/9.2.0/reference/be/platforms-and-toolchains#constraint_setting
+constraint_setting(
+    name = "libc",
+    default_constraint_value = ":glibc",
+    visibility = ["//visibility:public"],
+)
+
+[
+    constraint_value(
+        name = libc,
+        constraint_setting = ":libc",
+        visibility = ["//visibility:public"],
+    )
+    for libc in [
+        "glibc",
+        "musl",
+    ]
+]
+
+# Every file of this package, for //:local_repository_files.
+filegroup(
+    name = "all_files",
+    srcs = glob(["*"]),
+    visibility = ["//:__subpackages__"],
+)

@@ -120,8 +120,8 @@ plain_rule=$?
 # which only lists it and is fetched by any toolchain resolution), the
 # repositories of the llvm toolchain registered on Linux (not llvm_version,
 # which loading its registered toolchains reads), and an interpreter
-# of rules_python's (python_3_<minor>_<platform>); and make.
-toolchains=$(ls "$output_base/external" | sed 's/\.marker$//' | sort -u | grep -E '\+local_config_cc$|\+python_3_[0-9]+_|^make\+|^llvm\+\+' | grep -v '^llvm++llvm+llvm_version$' || true)
+# of rules_python's (python_3_<minor>_<platform>); and GNU make.
+toolchains=$(ls "$output_base/external" | sed 's/\.marker$//' | sort -u | grep -E '\+local_config_cc$|\+python_3_[0-9]+_|^make\+|\+make_linux_|^llvm\+\+' | grep -v '^llvm++llvm+llvm_version$' || true)
 [ "$built_ok" = 0 ] || cat "$work/build.log"
 [ "$built_ok" = 0 ] && [ "$plain_rule" = 0 ] && [ -z "$toolchains" ]
 record $? "Nothing named: the install uses yarn_node_modules, and building it fetches no Python, make or C/C++ toolchain${toolchains:+ (fetched: $toolchains)}"
@@ -235,13 +235,97 @@ $linux || refused "A Linux target whose only Linux executor has another CPU" "wh
 refused "A Linux executor with no Python toolchain" "and no Python toolchain is registered that runs on Linux on the CPU of the target platform, @@//:linux_$cpu, and builds for it" "--platforms=//:linux_$cpu" "--extra_execution_platforms=@platforms//host,//:linux_$cpu" "--@@rules_python+//python/config_settings:exec_tools_toolchain=disabled"
 $linux || refused "A Linux executor with no Python toolchain, after a macOS one with it" "which is done on the operating system and CPU it is for, and for the target platform, @@//:linux_$cpu, no registered execution platform is .* with C/C\+\+ and Python toolchains that run there" "--platforms=//:linux_$cpu" "--extra_execution_platforms=//:macos_$cpu,//:linux_$cpu" "--@@rules_python+//python/config_settings:exec_tools_toolchain=disabled" "--extra_toolchains=//:python_on_macos"
 
+# With no C/C++ toolchain at all: llvm's is not registered, and rules_cc looks for
+# none on the host.
+cp "$ws/MODULE.bazel" "$work/module.saved" && edit "$ws/MODULE.bazel" "(s) => s.replace('register_toolchains(\"@llvm//toolchain:all\")\n', '')"
+! grep -qF '@llvm//toolchain' "$ws/MODULE.bazel" || die "leaving the llvm toolchain out failed"
+refused "No C/C++ toolchain" "and no C/C\+\+ toolchain is registered that runs on Linux on the CPU of the target platform, @@//:linux_$cpu, and builds for it" "--platforms=//:linux_$cpu" "--extra_execution_platforms=@platforms//host,//:linux_$cpu" "--repo_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1"
+cp "$work/module.saved" "$ws/MODULE.bazel" || die "restoring the llvm toolchain failed"
+
 # The other platforms come first, as a macOS host with a Linux remote executor
 # may have them, and the toolchain builds for Linux on each.
 case "$cpu" in x86_64) node_cpu=amd64 ;; *) node_cpu=arm64 ;; esac
 b aquery "--platforms=//:linux_$cpu" "--extra_execution_platforms=//:macos_$cpu,//:linux_$other,//:linux_$cpu" 'mnemonic("Yarn(NodeGyp|RefuseNativeBuild)", deps(@npm//:node_modules))' >"$work/build.log" 2>&1
 [ "$(grep -c '^  Mnemonic: YarnNodeGyp$' "$work/build.log")" = 2 ] && [ "$(grep -c "^  Execution platform: //:linux_$cpu\$" "$work/build.log")" = 2 ] \
-  && [ "$(grep -cE "^  Command Line: \(exec [^ ]*nodejs_linux_$node_cpu/" "$work/build.log")" = 2 ]
+  && [ "$(grep -A1 '^  Command Line: (exec [^ ]*/build\.sh ' "$work/build.log" | grep -cE "^ +[^ ]*nodejs_linux_$node_cpu/")" = 2 ]
 record $? "A Linux executor registered after others: node-gyp runs on it, with its Node.js"
+
+# GNU make comes with the toolchain that says where a build runs: a pinned
+# binary, or the one of a toolchain the consumer registers. Nothing builds or
+# configures one. A platform of musl, which that binary does not run on, says so
+# with the ruleset's own constraint, and is not taken for one of glibc.
+mkdir -p "$ws/own"
+printf '#!/bin/sh\nexit 1\n' >"$ws/own/own_make" && chmod +x "$ws/own/own_make" || die "writing own_make failed"
+case "$cpu" in x86_64) arch=x64 ;; *) arch=arm64 ;; esac
+cat >"$ws/own/BUILD.bazel" <<BUILD
+load("@parkrevil_rules_yarn//yarn:defs.bzl", "yarn_native_build_toolchain")
+
+yarn_native_build_toolchain(
+    name = "own",
+    arch = "$arch",
+    make = "own_make",
+)
+
+[
+    toolchain(
+        name = "on_" + libc,
+        exec_compatible_with = constraints,
+        target_compatible_with = constraints,
+        toolchain = ":own",
+        toolchain_type = "@parkrevil_rules_yarn//yarn/native:toolchain_type",
+    )
+    for libc, constraints in {
+        libc: [
+            "@parkrevil_rules_yarn//yarn/native:" + libc,
+            "@platforms//cpu:$cpu",
+            "@platforms//os:linux",
+        ]
+        for libc in ["glibc", "musl"]
+    }.items()
+]
+
+platform(
+    name = "musl",
+    constraint_values = [
+        "@parkrevil_rules_yarn//yarn/native:musl",
+        "@platforms//cpu:$cpu",
+        "@platforms//os:linux",
+    ],
+)
+BUILD
+# makes <flag>...: how many actions run node-gyp, then each make they take.
+makes() {
+  b aquery "$@" 'mnemonic("Yarn(NodeGyp|RefuseNativeBuild)", deps(@npm//:node_modules))' >"$work/build.log" 2>&1 || { cat "$work/build.log"; return 1; }
+  grep -c '^  Mnemonic: YarnNodeGyp$' "$work/build.log"
+  sed -n 's/^  Inputs: \[\(.*\)\]$/\1/p' "$work/build.log" | tr ',' '\n' | sed 's/^ *//' | grep -E '/(own_)?make$' | sed 's|^external/[^/]*make_linux_|make_linux_|' | sort -u
+}
+# pinned <flag>...: whether the builds are told that their make is the pinned one,
+# which build.js names musl for if it does not run.
+pinned() {
+  local contents
+  b aquery "$@" --include_file_write_contents 'mnemonic("FileWrite", deps(@npm//:node_modules))' >"$work/build.log" 2>&1 || { cat "$work/build.log"; return 1; }
+  sed -n 's/^  FileWriteContents: \[\(.*\)\]$/\1/p' "$work/build.log" | while read -r contents; do
+    printf '%s' "$contents" | base64 --decode | grep -o '"pinnedMake":[a-z]*'
+  done | sort -u
+}
+# is <expected> <found>
+is() { [ "$2" = "$1" ] || { printf 'expected:\n%s\nfound:\n%s\n' "$1" "$2"; return 1; }; }
+on_linux=("--platforms=//:linux_$cpu" "--extra_execution_platforms=@platforms//host,//:linux_$cpu")
+is "2
+make_linux_$arch/package/bin/make" "$(makes "${on_linux[@]}")" && is '"pinnedMake":true' "$(pinned "${on_linux[@]}")"
+record $? "GNU make: node-gyp takes the pinned binary for the platform it runs on"
+b cquery "${on_linux[@]}" 'deps(@npm//:node_modules)' >"$work/build.log" 2>&1 \
+  && grep -q 'make_linux_' "$work/build.log" && ! grep -E 'rules_cc_autoconf|@@make\+' "$work/build.log" | head -3 | grep .
+record $? "GNU make: an install with a native build reaches nothing that builds or configures one"
+is "2
+own/own_make" "$(makes "${on_linux[@]}" --extra_toolchains=//own:on_glibc)" \
+  && is '"pinnedMake":false' "$(pinned "${on_linux[@]}" --extra_toolchains=//own:on_glibc)"
+record $? "GNU make: that of a toolchain the consumer registers is taken for the pinned one"
+on_musl=("--platforms=//own:musl" "--extra_execution_platforms=@platforms//host,//own:musl")
+refused "A Linux executor of musl" "which is done on the operating system and CPU it is for, and for the target platform, @@//own:musl, no registered execution platform is Linux with glibc .* register a yarn_native_build_toolchain" "${on_musl[@]}"
+is "2
+own/own_make" "$(makes "${on_musl[@]}" --extra_toolchains=//own:on_musl)"
+record $? "A Linux executor of musl: node-gyp runs on it with the make of a toolchain registered for it"
 
 # The root without its native packages: those of one workspace skip no other.
 cp "$ws/package.json" "$work/package.saved" && cp "$ws/yarn.lock" "$work/lock.saved" && cp "$ws/pins.json" "$work/pins.saved" || die "saving the project failed"
@@ -281,12 +365,12 @@ record $? "Install script not run: no prebuild-install mark, and node-gyp ran re
 # build resolves paths from its working directory, which has no links in it,
 # so the output base is compared resolved too.
 tools() {
-  [ "$(field "$1" '[r.runs.python, r.runs.make, r.runs.cc, r.runs.cxx, r.nodedir.absolute, r.nodedir.commonGypi, r.npmConfig.length === 0].join(" ")')" = "true true true true true true true" ] \
+  [ "$(field "$1" '[r.runs.python, r.runs.make, r.runs.makeOnPath, r.runs.cc, r.runs.cxx, r.nodedir.absolute, r.nodedir.commonGypi, r.npmConfig.length === 0].join(" ")')" = "true true true true true true true true" ] \
     && [ "$(field "$1" "const ob = process.argv[2] + '/'; const first = (v) => (v ?? '').split(' ')[0]; [r.env.NODE_GYP_FORCE_PYTHON, r.env.MAKE, first(r.env.CC), first(r.env.CXX), first(r.env.LINK), r.env.AR, ...(r.env.LDFLAGS ?? '').split(' ')].filter((p) => !p.startsWith(ob)).join(' ')" "$(realpath "$output_base")")" = "" ] \
     && [ -n "$(field "$1" "r.env.LDFLAGS")" ]
 }
 all tools
-record $? "node-gyp got Bazel's Python, make and C/C++ toolchain and its C++ runtime, all under the output base, a node dir with common.gypi, and no npm_config_* variable"
+record $? "node-gyp got Bazel's Python, make, which is the first on PATH too, and C/C++ toolchain and its C++ runtime, all under the output base, a node dir with common.gypi, and no npm_config_* variable"
 
 products() {
   [ -f "$1/build/Release/native.node" ] && [ -f "$1/build/Release/lib.target/libshared.so" ] \
@@ -317,6 +401,11 @@ loads native 1.0.0 && loads native-user 2.0.0 \
   && { b build @npm//:packages/w/workspace >"$work/build.log" 2>&1 || { cat "$work/build.log"; false; }; } \
   && loads native-user 2.0.0 && holds
 record $? "Every target holds the built package: the root's link, a dependent's link, the dependent's own target and a workspace's target, none of them the unbuilt one"
+
+! b build --extra_toolchains=//own:on_glibc @npm//:node_modules/native >"$work/build.log" 2>&1 \
+  && log_has "the make of the native build toolchain, " && log_has "own/own_make, does not run here" \
+  && log_has "a yarn_native_build_toolchain registered in place of the ruleset's" && ! log_has "likely cause"
+record $? "A consumer's make that does not run: the build fails, naming it and not musl, and takes no other"
 
 builds '["native", "native-broken"]'
 ! build && log_has "building native-broken@1.0.0: node-gyp failed" && log_has "asks the build to fail"

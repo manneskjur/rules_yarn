@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts â
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T16:48:11.352Z
+    at: 2026-12-27T22:50:32.924Z
 sources:
   - id: openwiki-source-164e2da859b5277df81c7d94
     resource: repo://.github/workflows/ci.yml
@@ -29,6 +29,8 @@ sources:
     resource: repo://openspec/changes/archive/2026-10-07-per-package-targets/tasks.md
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
+  - id: openwiki-source-9a91a83dd4bc53f46418d7c5
+    resource: repo://tests/install/build_start_test.js
   - id: openwiki-source-f45ade4089a2193f7ab45fab
     resource: repo://tests/install/builds_test.js
   - id: openwiki-source-3ce7f56f250315f8c4bfb8d8
@@ -97,6 +99,8 @@ sources:
     resource: repo://tests/integration/production_test.sh
   - id: openwiki-source-9a6b944b8db33142d18aee3f
     resource: repo://tests/integration/run_inputs_test.sh
+  - id: openwiki-source-e695292453eba6cc722e291e
+    resource: repo://yarn/native/BUILD.bazel
   - id: openwiki-source-7d7229657c986494ef010b00
     resource: repo://yarn/private/declarations/declarations.bzl
   - id: openwiki-source-e8d8326f8a04a478f4895424
@@ -105,6 +109,8 @@ sources:
     resource: repo://yarn/private/install/archive.js
   - id: openwiki-source-358a8e7dfaea92e8dbd35b18
     resource: repo://yarn/private/install/build.js
+  - id: openwiki-source-f7a60a0e19bfe112def60d16
+    resource: repo://yarn/private/install/build.sh
   - id: openwiki-source-986486eaa102b6fdc2db8545
     resource: repo://yarn/private/install/builds.js
   - id: openwiki-source-c1e215f3cfa9ac9fdb59b5b5
@@ -149,6 +155,8 @@ sources:
     resource: repo://yarn/private/install/yarnrc.js
   - id: openwiki-source-4a8aac35345f6fe313b4b1d6
     resource: repo://yarn/private/native/BUILD.bazel
+  - id: openwiki-source-074fc09fbf1b1810df7f1c5d
+    resource: repo://yarn/private/native/conda.bzl
   - id: openwiki-source-e14eca2d12c6968d1f0b91c9
     resource: repo://yarn/private/native/native.bzl
   - id: openwiki-source-558fc398edf73c4ee97ac834
@@ -157,7 +165,7 @@ sources:
     resource: repo://yarn/private/posix/posix.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-27T16:48:11.352Z" }
+generated: { by: "claude-code", at: "2026-12-27T22:50:32.924Z" }
 ---
 
 # Installing a project's dependencies
@@ -911,7 +919,7 @@ with `build`, with a `node-modules` linker setting in `.yarnrc.yml` or an
 No dependency's build script runs during an install. On Linux, `build` names
 packages whose native module Bazel builds instead. Each installed version is
 built by its own locked node-gyp, `rebuild --release`, in a `YarnNodeGyp`
-action. Python, make, the C/C++ toolchain and the Node.js headers come from
+action. GNU make, Python, the C/C++ toolchain and the Node.js headers come from
 Bazel, and the built package replaces the unbuilt one in every target that
 holds it. The Makefiles still run the host's shell and coreutils from
 `/usr/bin` and `/bin`.
@@ -927,8 +935,8 @@ stop every target of it.
 node-gyp builds for the operating system and CPU of the Node.js that runs it,
 so its action runs only on an execution platform of the target's own: Linux,
 on x86_64 or aarch64. Neither the Node.js nor the C/C++ toolchain type says
-that the two platforms are the same. A toolchain type in `yarn/private/native/`
-does, and the ruleset's `MODULE.bazel` registers its two toolchains, so a
+that the two platforms are the same. The toolchain type `//yarn/native:toolchain_type`
+does, and the ruleset's `MODULE.bazel` registers two toolchains of it, so a
 consumer registers none. Bazel passes over other execution platforms registered
 before a suitable one. That rests on how Bazel ranks execution platforms: by how
 many of the action's optional toolchains each has. Bazel's documentation does
@@ -941,7 +949,7 @@ A package that cannot be built fails in an action of its own,
 platform of the target's CPU is registered, and when that platform has no C/C++
 or Python toolchain. The message names the package, the target platform and
 which toolchains are missing or needed. When Bazel takes a platform that is not the target's own,
-the message asks for a Linux platform of that CPU with C/C++ and Python
+the message asks for a Linux platform of that CPU with glibc and with C/C++ and Python
 toolchains. That covers a Linux platform without Python registered after a macOS
 one that has it. When Bazel takes the target's own platform, the message names
 the toolchain that is missing. One target has every package
@@ -961,15 +969,29 @@ with Linux executors. Production closures and the
 hoisted layout need no mark, because the install refuses such a package there.
 
 For this the action's exec group takes the platform, C/C++ and Python
-toolchains as optional. Two kinds of fault still fail the analysis of every
-target of the install:
+toolchains as optional. One kind of fault still fails the analysis of every
+target of the install: the toolchains are found, but node-gyp cannot use one of
+them. The Node.js one gives only a host path, the Python one has no interpreter
+file, or the C/C++ one names no tool for an action node-gyp needs or sets one
+environment variable differently for two of them.
 
-- No registered C/C++ toolchain builds for the group's execution platform. GNU
-  make is built for that platform, so Bazel reports that no toolchain matches.
-- The toolchains are found, but node-gyp cannot use one of them: the Node.js
-  one gives only a host path, the Python one has no interpreter file, or the
-  C/C++ one names no tool for an action node-gyp needs or sets one environment
-  variable differently for two of them.
+GNU make is part of the ruleset's own toolchain. `MODULE.bazel` pins conda-forge's
+build of 4.4.1 for each of the two CPUs by its SHA-256, and Bazel fetches it only
+for a build that takes it, so nothing builds make from source. A consumer registers
+a `yarn_native_build_toolchain` to give another make. The toolchain's make is also the
+first on `PATH`.
+
+That pinned make needs glibc, which no constraint of `@platforms` names. The
+constraint `//yarn/native:musl` on an execution platform keeps the make from it, and a
+package that needs building is then refused unless a toolchain is registered for that
+platform. A platform that names no C library counts as one with glibc. On one of musl
+that does not say so, `build.sh`, which starts Node.js for the build, and `build.js`,
+which tries the pinned make first, each fail naming musl as the likely cause and that
+constraint. Where a consumer's own make does not run, `build.js` says that it is the
+registered toolchain's and names no cause. The constraint has no say over the Node.js, Python and C/C++ toolchains, which such a
+platform needs for musl too: where every execution platform has musl and Node.js needs
+glibc, the first action that unpacks a package fails with the system's own message, in
+any install. No native module has been built on musl with these rules.
 
 An install that names nothing uses a rule without the C/C++ and Python
 toolchains, so it resolves none.

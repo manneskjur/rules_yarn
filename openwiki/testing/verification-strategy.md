@@ -130,10 +130,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-27T16:43:11.447Z" }
+generated: { by: "claude-code", at: "2026-12-27T22:50:32.924Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T16:48:11.352Z
+    at: 2026-12-27T22:50:32.924Z
 ---
 
 # Verification strategy
@@ -238,6 +238,7 @@ Yarn, its converter, or the host's bsdtar from `tar.bzl`.
 | `workspaces_test` | the workspaces Yarn finds in a checkout, read without its configuration, and the refusals |
 | `project_test` | the fields an install keeps of a `package.json`, and the same bytes after an edit of any other |
 | `project_plugins_test` | which project plugins are loaded or refused, requests answered only from pinned files, and what the pin target records and redacts |
+| `build_start_test` | `build.sh` handing Node.js its arguments and status, and, where Node.js does not start, naming musl as the likely cause and its constraint; `build.js` naming them for the pinned make that does not run, and not for a consumer's |
 | `builds_test` | which packages node-gyp may build, and each refusal; a build run on another platform than the one it is for refused before node-gyp runs |
 | `production_test` | a production closure derived from Yarn's records and matched to the install's packages, and each refusal |
 | `hoisted_test` | the hoisted layout, its refusals, its content digests and its listing |
@@ -449,7 +450,7 @@ they wrote, so when a chain of them stops, the failing step's log is printed.
 | `install_projection_test` | what an edit of a `package.json` runs again: a script its own run alone, a field that decides the install the install and every archive; `manifest_fields`, and a `package.json` in `plugin_inputs`; a plugin reading a field in the install, the pin target and the archives, by default and with `project_manifests` |
 | `install_workspaces_test` | a workspace's target: what it holds, workspaces that depend on each other, an edit copying only that workspace again; refused sources |
 | `install_plugins_test` | project plugins off by default; local and external ones enabled; requests answered from pinned files; stale and missing pins |
-| `install_builds_test` | the refusals of `build`; for a platform no package is built for, each target that reaches a named package skipped and the others built; where a build cannot run, each target that holds a named package failing with the reason and the others building, a Linux executor with no Python toolchain included, also after a macOS one that has it; node-gyp's action on a Linux execution platform registered after others; on Linux, native modules built with Bazel's Python, make and C/C++ toolchain |
+| `install_builds_test` | the refusals of `build`; for a platform no package is built for, each target that reaches a named package skipped and the others built; where a build cannot run, each target that holds a named package failing with the reason and the others building, a Linux executor with no Python toolchain included, also after a macOS one that has it; node-gyp's action on a Linux execution platform registered after others; the pinned GNU make taken, with nothing that builds one, and a consumer's taken for it; an executor of musl refused, and used with a toolchain of its own; on Linux, native modules built with Bazel's Python, make and C/C++ toolchain, and a make that does not run named |
 | `install_reproducible_test` | byte-identical install repositories in two output bases and at two project paths, naming no path; a successful install reused from the contents cache, a failed one not kept |
 | `production_test`, `production_refusals_test` | a closure compared with Yarn's own run; no install script run, a workspace's own or a package's; `production.bzl` agreeing with the provider; each refusal |
 | `production_archive_test` | one target built for three platforms; no source or tarball among its inputs; a patched package's original made as `yarn.lock` records it; no package extracted again after the tree; the same bytes in a second output base; the refusals |

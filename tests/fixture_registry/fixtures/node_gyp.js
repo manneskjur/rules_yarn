@@ -36,6 +36,8 @@ const record = {
   runs: {
     python: runs(process.env.NODE_GYP_FORCE_PYTHON),
     make: runs(process.env.MAKE),
+    // What a command that names only `make` runs.
+    makeOnPath: (process.env.PATH ?? "").split(":").map((d) => path.join(d, "make")).filter((f) => fs.existsSync(f)).slice(0, 1).map((f) => fs.realpathSync(f))[0] === fs.realpathSync(process.env.MAKE ?? "."),
     cc: runs(process.env.CC),
     cxx: runs(process.env.CXX),
   },

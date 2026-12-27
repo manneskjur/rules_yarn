@@ -8,6 +8,7 @@ bzl_library(
         "//yarn/private:yarn_binary",
         "//yarn/private/declarations",
         "//yarn/private/install:offline_production",
+        "//yarn/private/native",
         "//yarn/private/run",
     ],
 )

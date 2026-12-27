@@ -22,6 +22,8 @@ sources:
     resource: repo://yarn/defs.bzl
   - id: openwiki-source-0cac83747c9667016d88977f
     resource: repo://yarn/extensions.bzl
+  - id: openwiki-source-e695292453eba6cc722e291e
+    resource: repo://yarn/native/BUILD.bazel
   - id: openwiki-source-389aae0621c075486ee3c083
     resource: repo://yarn/private/BUILD.bazel
   - id: openwiki-source-84f28670506832edf86737fb
@@ -64,10 +66,10 @@ sources:
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-27T16:43:11.447Z" }
+generated: { by: "claude-code", at: "2026-12-27T16:51:22.210Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T16:48:11.352Z
+    at: 2026-12-27T22:50:32.924Z
 ---
 
 # Public API surface
@@ -89,6 +91,7 @@ loads its files under the module's name.
 | `@parkrevil_rules_yarn//yarn:defs.bzl` | `yarn_run`, `yarn_run_test` | runs a workspace's `package.json` script as a build action or a test; `placed` gives it a file or directory at a chosen path; `reached_workspaces_only = True` leaves the workspaces its own does not reach out of the run |
 | `@parkrevil_rules_yarn//yarn:defs.bzl` | `yarn_declarations` | type-checks a workspace and gives its TypeScript declarations to the workspaces that depend on it |
 | `@parkrevil_rules_yarn//yarn:defs.bzl` | `yarn_production_archive` | builds one `.tar.gz` of the `node_modules` directories for a target platform |
+| `@parkrevil_rules_yarn//yarn:defs.bzl` | `yarn_native_build_toolchain` | gives native modules another GNU make, or a platform with musl one that runs there; registered with the type `@parkrevil_rules_yarn//yarn/native:toolchain_type` |
 | `@parkrevil_rules_yarn//yarn:extensions.bzl` | `yarn` | declares which Yarn version to fetch (`yarn.distribution`) and which projects to install (`yarn.install`), in `MODULE.bazel` |
 | `@parkrevil_rules_yarn//yarn:providers.bzl` | `YarnNodeModulesInfo` | reads an installed tree from a rule of its own |
 | `@parkrevil_rules_yarn//yarn:providers.bzl` | `YarnProductionInfo` | reads a workspace's production closure |
@@ -155,8 +158,9 @@ layers:
   declare `visibility` for `//yarn/...`, and those in `yarn/private` itself and
   `run/run.bzl` for `//tests/...` too. Bazel enforces this by default; a package outside those
   patterns that tries to load one fails during loading with a `.bzl` load
-  visibility violation, not at analysis or run time. `native/native.bzl` and
-  `posix/posix.bzl` are narrower: only its own package may load each. Four files declare none:
+  visibility violation, not at analysis or run time. Two are
+  narrower: `posix/posix.bzl` may be loaded by its own package only, and
+  `native/native.bzl` by its own and `//yarn`. Four files declare none:
   `run/info.bzl`, `install/offline_production.bzl`, `install/platforms.bzl` and
   `install/pin_entry.bzl`. Generated repositories load the first three, and hold a
   copy of the fourth.
@@ -168,8 +172,8 @@ layers:
   repository and version libraries declare no visibility at all, so they stay
   private to `//yarn/private`. A few private targets are visible to everyone,
   because rules used in the generated repositories or in a consumer's packages name
-  them: the toolchain types in `yarn/private/native` and `yarn/private/posix`, and `archive.js`, `build.js`,
-  `copy.js` and `unpack.js` in `yarn/private/install`, which each install
+  them: the toolchain type in `yarn/private/posix`, and `archive.js`, `build.js`,
+  `build.sh`, `copy.js` and `unpack.js` in `yarn/private/install`, which each install
   repository's copy of `node_modules.bzl` names, and the `pin_program`
   filegroup, which each pin repository's copy of `pin_entry.bzl` names. So is
   `project.js`, which `yarn_production_archive` uses. Each ruleset package also has an
@@ -178,7 +182,8 @@ layers:
   visible to this repository's own packages only (`//:__subpackages__`), so a
   consumer cannot depend on it.
 - **Package layout.** The public directory contains no implementation, so there
-  is nothing in it to depend on accidentally.
+  is nothing in it to depend on accidentally. `yarn/native` holds only labels: the
+  toolchain type for native modules and the constraints `:glibc` and `:musl`.
 
 One private file has to be loaded from outside the ruleset: the rule an install
 repository instantiates, `node_modules.bzl`, which declares
