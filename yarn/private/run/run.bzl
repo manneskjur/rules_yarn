@@ -90,6 +90,20 @@ _FIXED_PREFIXES = ["COREPACK_", "XDG_", "npm_"]
 # name before testing for `yarn_`), and `PATH` (`makeScriptEnv` copies any
 # spelling of it to `PATH`).
 _FIXED_NAMES_ANY_CASE = ["PATH"]
+
+# What of `_FIXED_PREFIXES` is fixed on Windows in any case. Of `npm_`, only
+# what Yarn 4.18.0 sets (`makeScriptEnv`, and `npm_package_*` and
+# `npm_config_user_agent` for a script): NPM_TOKEN is none of those, and is a
+# script's own on every host.
+_FIXED_PREFIXES_ON_WINDOWS = [
+    "COREPACK_",
+    "NPM_CONFIG_USER_AGENT",
+    "NPM_EXECPATH",
+    "NPM_LIFECYCLE_EVENT",
+    "NPM_NODE_EXECPATH",
+    "NPM_PACKAGE_",
+    "XDG_",
+]
 _FIXED_PREFIXES_ANY_CASE = ["YARN_"]
 
 def _fixed(name):
@@ -103,6 +117,26 @@ def _fixed(name):
         bool([p for p in _FIXED_PREFIXES if name.startswith(p)]) or
         bool([p for p in _FIXED_PREFIXES_ANY_CASE if upper.startswith(p)])
     )
+
+def fixed_in_any_case(names):
+    """Finds the names of `env` that only their case keeps from being fixed ones.
+
+    Windows takes names that differ in case for one variable (Node.js 24.21.0,
+    `process.env`), so the driver refuses these there. Which host the run is on
+    is not known here.
+
+    Args:
+      names: the names `env` sets.
+
+    Returns:
+      Those of them.
+    """
+    fixed = [name.upper() for name in _FIXED_NAMES + _TEST_PROTOCOL_PASSED + _TEST_PROTOCOL_WITHHELD]
+    return [
+        name
+        for name in names
+        if not _fixed(name) and (name.upper() in fixed or [p for p in _FIXED_PREFIXES_ON_WINDOWS if name.upper().startswith(p)])
+    ]
 
 # Yarn 4.18.0 takes the nearest directory above its working directory that
 # holds a yarn.lock as the project root (`findProjectCwd`:
@@ -122,9 +156,16 @@ def _listing_entry(file):
 
     # File.is_symlink and File.is_directory reflect the type the file was
     # declared as (FileApi.java, Bazel 8.3.0 and 9.2.0): a link Yarn writes is
-    # a symlink artifact, staged as a link with its relative target.
+    # a symlink artifact. Its target is given apart (`_link_entry`), since
+    # Bazel makes it an absolute one on Windows (WindowsFileSystem.java,
+    # `createSymbolicLink`, 8.3.0 and 9.2.0).
     kind = "link" if file.is_symlink else "directory" if file.is_directory else "file"
     return json.encode([kind, file.short_path, file.path])
+
+def _link_entry(link):
+    """A line of the listing giving a link's relative target: ["target", project path, target]."""
+    path, target = link
+    return json.encode(["target", path, target])
 
 def _whole(ctx, info):
     """Whether the run's project has every workspace's manifest and the whole lockfile.
@@ -387,17 +428,27 @@ def _check(ctx, info, extra_files, outputs, in_runfiles):
         fail("{} cannot run a script of {}:\n  - {}".format(ctx.label, workspace_name, "\n  - ".join(errors)))
     return extras
 
-def _listing(ctx, files):
-    """Lists part of an install's tree, a depset of files, as driver.js reads it."""
+def _listing(ctx, files, links):
+    """Lists part of an install's tree, as driver.js reads it.
+
+    Args:
+      ctx: the rule's context.
+      files: a depset of the files to list.
+      links: the `links` of the workspace's `YarnRunWorkspaceInfo`.
+
+    Returns:
+      An `Args`.
+    """
     args = ctx.actions.args()
     args.set_param_file_format("multiline")
 
     # The workspace's target is not flattened here: each entry is written
     # when the file is (Args.add_all with map_each, Bazel 9.2.0).
     args.add_all(files, map_each = _listing_entry, expand_directories = False, allow_closure = False)
+    args.add_all(links, map_each = _link_entry, allow_closure = False)
     return args
 
-def driver_arguments(ctx, config, installed, files, placed):
+def driver_arguments(ctx, config, installed, links, files, placed):
     """An action's arguments, as driver.js's `readArguments` reads them.
 
     Each file is an argument of its own, and so is the listing's, never text
@@ -410,6 +461,7 @@ def driver_arguments(ctx, config, installed, files, placed):
       ctx: the rule's context.
       config: a dict of what is no file, encoded as JSON.
       installed: a depset of the install's files to list.
+      links: the `links` of the workspace's `YarnRunWorkspaceInfo`.
       files: a dict from a key of the driver's configuration to a file.
       placed: a dict from a key to a list of [project path, file].
 
@@ -427,7 +479,7 @@ def driver_arguments(ctx, config, installed, files, placed):
         for relative, file in pairs:
             args.add_all(["--placed", key, relative])
             args.add_all([file], expand_directories = False)
-    listing = _listing(ctx, installed)
+    listing = _listing(ctx, installed, links)
     listing.use_param_file("--listing=%s", use_always = True)
     return [args, listing]
 
@@ -440,6 +492,7 @@ def _config(ctx, info, mode):
         "args": ctx.attr.args if mode == "action" else [],
         "ci": ctx.attr.ci,
         "env": ctx.attr.env,
+        "fixedInAnyCase": fixed_in_any_case(ctx.attr.env),
         "mode": mode,
         "prefix": info.prefix,
         "reachedWorkspacesOnly": not _whole(ctx, info),
@@ -482,7 +535,7 @@ def _yarn_run_impl(ctx):
 
     ctx.actions.run(
         executable = nodeinfo.node,
-        arguments = [ctx.file._driver.path] + driver_arguments(ctx, _config(ctx, info, "action"), info.files, _files(ctx, info), {
+        arguments = [ctx.file._driver.path] + driver_arguments(ctx, _config(ctx, info, "action"), info.files, info.links, _files(ctx, info), {
             "extras": extras,
             "manifests": sorted(_manifests(ctx, info).items()),
             "outDirs": out_dirs,
@@ -507,7 +560,7 @@ def _yarn_run_test_impl(ctx):
     info = ctx.attr.workspace[YarnRunWorkspaceInfo]
     extras = _check(ctx, info, ctx.files.data, [], in_runfiles = True)
     listing = ctx.actions.declare_file("_rules_yarn_run/{}/listing.jsonl".format(ctx.label.name))
-    ctx.actions.write(listing, _listing(ctx, info.files))
+    ctx.actions.write(listing, _listing(ctx, info.files, info.links))
     config = ctx.actions.declare_file("_rules_yarn_run/{}/config.json".format(ctx.label.name))
     ctx.actions.write(config, json.encode(_config(ctx, info, "test") | {
         "extras": [[relative, to_rlocation_path(ctx, file)] for relative, file in extras],
@@ -535,7 +588,7 @@ _COMMON_ATTRS = {
         doc = "Whether `CI` is `true` in the script's environment, as it is by default; `False` leaves it unset.",
     ),
     "env": attr.string_dict(
-        doc = "Variables added to the script's environment, which otherwise holds only what the run sets. Names the run, Yarn or Bazel's test protocol sets are refused: `BERRY_BIN_FOLDER`, `CI`, `HOME`, `INIT_CWD`, `LANG`, `NODE_OPTIONS`, `PROJECT_CWD`, `PWD`, `SHLVL`, `TMPDIR`, `TZ`, `BAZEL_TEST`, `JAVA_RUNFILES`, `XML_OUTPUT_FILE`, `TESTBRIDGE_TEST_ONLY`, every `TEST_*` variable of the Test Encyclopedia, `TEST_BINARY` and `TEST_UNUSED_RUNFILES_LOG_FILE`, and every name starting `COREPACK_`, `XDG_` or `npm_`, as written; `PATH` and every name starting `YARN_`, in any case.",
+        doc = "Variables added to the script's environment, which otherwise holds only what the run sets. Names the run, Yarn or Bazel's test protocol sets are refused: `BERRY_BIN_FOLDER`, `CI`, `HOME`, `INIT_CWD`, `LANG`, `NODE_OPTIONS`, `PROJECT_CWD`, `PWD`, `SHLVL`, `TMPDIR`, `TZ`, `BAZEL_TEST`, `JAVA_RUNFILES`, `XML_OUTPUT_FILE`, `TESTBRIDGE_TEST_ONLY`, every `TEST_*` variable of the Test Encyclopedia, `TEST_BINARY` and `TEST_UNUSED_RUNFILES_LOG_FILE`, and every name starting `COREPACK_`, `XDG_` or `npm_`, as written; `PATH` and every name starting `YARN_`, in any case. On Windows the run also fails if one is, in any case, `APPDATA`, `ComSpec`, `LOCALAPPDATA`, `PATHEXT`, `SystemRoot`, `TEMP`, `TMP`, `USERPROFILE` or `windir`, which it sets there, or is a refused name but for its case; a name starting `npm_` only if Yarn sets it, so `NPM_TOKEN` is allowed.",
     ),
     "placed": attr.label_keyed_string_dict(
         allow_files = True,

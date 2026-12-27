@@ -1,0 +1,35 @@
+"""A project installed for one platform, to compare what each host makes of it."""
+
+bazel_dep(name = "parkrevil_rules_yarn")
+bazel_dep(name = "platforms", version = "1.1.0")
+bazel_dep(name = "rules_nodejs", version = "6.7.5")
+
+local_path_override(
+    module_name = "parkrevil_rules_yarn",
+    path = "../..",
+)
+
+node = use_extension("@rules_nodejs//nodejs:extensions.bzl", "node")
+node.toolchain(node_version = "24.21.0")
+
+# For digest.sh, which runs it on the host.
+use_repo(node, "nodejs_host")
+
+yarn = use_extension("@parkrevil_rules_yarn//yarn:extensions.bzl", "yarn")
+yarn.distribution(version = "4.18.0")
+
+# Every architecture is named, so nothing of the install is the host's.
+yarn.install(
+    name = "npm",
+    hoisted = True,
+    package_json = "//:package.json",
+    production = ["packages/app"],
+    production_cache = True,
+    sources = "//:sources",
+    supported_architectures = {
+        "cpu": ["x64"],
+        "libc": ["glibc"],
+        "os": ["linux"],
+    },
+)
+use_repo(yarn, "npm", "npm_pin", "yarn")

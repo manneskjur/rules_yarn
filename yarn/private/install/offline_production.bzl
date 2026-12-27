@@ -1,6 +1,7 @@
 """Build a focused Yarn dependency archive with the execution toolchains."""
 
 _NODE = Label("@rules_nodejs//nodejs:toolchain_type")
+_POSIX = Label("//yarn/private/posix:toolchain_type")
 _TAR = Label("@tar.bzl//tar/toolchain:type")
 
 # How many files of the cache the action reads at a time: the threads of
@@ -364,5 +365,5 @@ yarn_production_archive = rule(
         "_plugin": attr.label(default = Label(":plugin.cjs"), allow_single_file = True),
         "_modules": attr.label_list(default = [Label(":check.js"), Label(":scripts.js"), Label(":unpack.js")], allow_files = True),
     },
-    exec_groups = {"archive": exec_group(toolchains = [_NODE, _TAR])},
+    exec_groups = {"archive": exec_group(toolchains = [_NODE, _POSIX, _TAR])},
 )

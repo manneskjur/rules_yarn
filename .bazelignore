@@ -1,5 +1,6 @@
 e2e/
 tests/bcr/
+tests/host_parity/
 # Bazel's links in the child workspace tests/integration copies, which
 # running Bazel there by hand leaves behind.
 tests/integration/install_consumer/bazel-bin

@@ -46,14 +46,16 @@ sources:
     resource: repo://yarn/private/install/offline_production.bzl
   - id: openwiki-source-4a8aac35345f6fe313b4b1d6
     resource: repo://yarn/private/native/BUILD.bazel
+  - id: openwiki-source-558fc398edf73c4ee97ac834
+    resource: repo://yarn/private/posix/BUILD.bazel
   - id: openwiki-source-53f43c678872a0db985db4a0
     resource: repo://yarn/private/run/plugin.cjs
   - id: openwiki-source-847ceba95f7fcfa239c5f25b
     resource: repo://yarn/private/versions.bzl
-generated: { by: "claude-code", at: "2026-12-25T13:29:27.464Z" }
+generated: { by: "claude-code", at: "2026-12-27T11:57:02.084Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T10:13:13.410Z
+    at: 2026-12-27T13:04:47.329Z
 ---
 
 # Version pinning and lockfiles
@@ -73,6 +75,7 @@ are few enough to list.
 | `e2e/smoke/MODULE.bazel`, `e2e/smoke/MODULE.bazel.lock`, `e2e/smoke/.bazelversion` | the same, for the CLI consumer module |
 | `e2e/install/MODULE.bazel`, `e2e/install/MODULE.bazel.lock`, `e2e/install/.bazelversion` | the same, for the `yarn.install` consumer module |
 | `e2e/install/yarn.lock`, `e2e/install/yarn_pins.json` | the npm packages that module installs, and each tarball's URL and SHA-512 integrity |
+| `tests/host_parity/MODULE.bazel`, `tests/host_parity/MODULE.bazel.lock`, `tests/host_parity/.bazelversion`, `tests/host_parity/yarn.lock`, `tests/host_parity/yarn_pins.json` | the same, for the module CI installs on every host |
 | `tests/bcr/MODULE.bazel` | the same, for the module the registry presubmit runs — no lock, for the reason below |
 | `tests/integration/install_consumer/MODULE.bazel` | the same, for the consumer the nested-Bazel tests copy — no lock either |
 | `tests/integration/downloads_macos_arm64.json`, `tests/integration/downloads_linux_x86_64.json` | every file the nested-Bazel tests' Bazels download from other hosts, by URL and SHA-256 — generated, never edited |
@@ -137,6 +140,7 @@ stale lock without reporting anything — or writes one where none was wanted.
 | the repository | `error` | the committed lock is authoritative for every checkout |
 | `e2e/smoke` | `error` | the same, for the configuration it checks |
 | `e2e/install` | `error` | the same |
+| `tests/host_parity` | `error` | the same |
 | `tests/bcr` | `off` | the registry presubmit resolves it under several Bazel versions, and a lock written by one fails under another |
 | `tests/integration/install_consumer` | `off` | each nested-Bazel test resolves its own copy from scratch |
 
@@ -147,15 +151,15 @@ nobody running Bazel there.
 
 ## Changing a pin
 
-Refreshing the locks after a dependency change is three invocations, one per
+Refreshing the locks after a dependency change is four invocations, one per
 root that keeps a lock:
 
 ```shell
 bazel mod deps --lockfile_mode=update
 ```
 
-Run it in the repository root, in `e2e/smoke/` and in `e2e/install/`, and
-commit the locks. `tests/bcr` has nothing to refresh.
+Run it in the repository root, in `e2e/smoke/`, in `e2e/install/` and in
+`tests/host_parity/`, and commit the locks. `tests/bcr` has nothing to refresh.
 
 Changing what `e2e/install` installs means two more steps: regenerating its
 `yarn.lock` with the pinned Yarn, then its pin file with
@@ -208,10 +212,12 @@ file, which the nested-Bazel test serves from its registry. A consumer's
 declarations are compiled with the TypeScript of its own lockfile.
 
 Some declarations are not development-only, because `yarn.install` needs them
-in a consumer's build. Every install needs three: the four per-platform Node.js repositories of
-`rules_nodejs`'s default toolchain, which the install repository runs Yarn on
-before any toolchain can be resolved; the js-yaml archive; and the pinned
-`@yarnpkg/core`, which the module extension downloads. `yarn_production_archive`
+in a consumer's build. Every install needs four: the six
+per-platform Node.js repositories of `rules_nodejs`'s default toolchain, which the install repository runs Yarn on
+before any toolchain can be resolved; the js-yaml archive; the pinned
+`@yarnpkg/core`, which the module extension downloads; and `bazel_features`
+1.47.1, which says whether Bazel has the `target_type` of `actions.symlink` that
+links on Windows need. `yarn_production_archive`
 also needs `tar.bzl` 0.10.9, whose registered bsdtar toolchain writes the archive.
 The four per-platform repositories of that bsdtar are development-only: a test uses them.
 
@@ -221,5 +227,6 @@ install names packages in `build`. Two of the modules are used without it: every
 loads `.bzl` files of `rules_cc`, and `yarn_production_archive` reads its
 target's operating system and CPU from the constraints of `platforms`.
 `MODULE.bazel` also registers the two toolchains of `yarn/private/native`, which
-say where a native module can be built. That registration is not
-development-only either, so a consumer adds none for it.
+say where a native module can be built, and the two of `yarn/private/posix`, which
+say where the actions of `yarn_declarations` and `yarn_production_archive` run.
+Those registrations are not development-only either, so a consumer adds none.

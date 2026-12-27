@@ -61,7 +61,7 @@ function project({state, files, install = {}, map, header = STATE_HEADER}) {
 
 const derive = (p, extra = {}) => deriveProduction({
   root: p.root, installRoot: p.installRoot, installLocators: p.installLocators,
-  workspaces: [".", "packages/a", "packages/b"], linkDirectories: ["vendor/v"], focus: "packages/a", build: [], yaml, ...extra,
+  workspaces: [".", "packages/a", "packages/b"], linkDirectories: ["vendor/v"], focus: "packages/a", build: [], yaml, executables: null, ...extra,
 });
 
 const pkg = (name, version, extra = {}) => ({"package.json": JSON.stringify({name, version, ...extra}), "index.js": `module.exports = "${name} ${version}";\n`});
@@ -91,6 +91,63 @@ test("Yarn's record: every locator with its locations, sorted by path, the root'
     {locator: "v@link:../../vendor/v::locator=a%40workspace%3Apackages%2Fa", path: "node_modules/v"},
     {locator: "right@npm:2.0.0", path: "packages/b/node_modules/right"},
   ]);
+});
+
+// Yarn on Windows writes no `.bin` link: a file that starts the target, and a
+// `.cmd` one, and records in the root's entry what they lead to.
+const BINS = `"root@workspace:.":
+  locations:
+    - ""
+  bin:
+    "":
+      right: right/bin.js
+    packages/b:
+      right: ../../../node_modules/right/bin.js
+
+`;
+
+test("Yarn's record: each .bin entry, as the link it is elsewhere", () => {
+  assert.deepEqual(parseYarnState(STATE_HEADER + BINS, yaml).bins, {
+    "node_modules/.bin/right": "../right/bin.js",
+    "packages/b/node_modules/.bin/right": "../../../../node_modules/right/bin.js",
+  });
+  // Yarn's own record.
+  assert.deepEqual(parseYarnState(data("hoisted.yarn-state.yml"), yaml).bins, {
+    "node_modules/.bin/right": "../right/bin/right.js",
+    "packages/b/node_modules/.bin/right": "../right/bin/right.js",
+  });
+  assert.throws(() => parseYarnState(STATE_HEADER + BINS.replace("right/bin.js", "[right]"), yaml), /right a target that is not a string/);
+});
+
+test("the tree Yarn writes on Windows is the one it writes elsewhere", () => {
+  const right = pkg("right", "1.0.0", {bin: "bin.js"});
+  const at = (mode) => ({...right, "bin.js": {content: "#!/usr/bin/env node\n", mode}, "run.sh": {content: "#!/bin/sh\n", mode}});
+  const state = {...WORKSPACE_STATE, "right@npm:1.0.0": ["node_modules/right"]};
+  const locators = {"node_modules/.store/right-a/package": "right@npm:1.0.0"};
+  const bin = {"node_modules/.bin/right": {link: "../right/bin.js"}};
+  const posix = project({
+    state, header: STATE_HEADER,
+    files: {...WORKSPACES, ...bin, ...under("node_modules/right", {...at(0o755)})},
+    install: {files: store("right-a", {...at(0o755), "bin.js": {content: "#!/usr/bin/env node\n", mode: 0o644}}), locators},
+  });
+  delete state["root@workspace:."];
+  // No file there has a mode, and a junction's target is absolute.
+  const windows = project({
+    state, header: STATE_HEADER + BINS.slice(0, BINS.indexOf("    packages/b")) + "\n",
+    files: {...WORKSPACES, "node_modules/.bin/right": "shim", "node_modules/.bin/right.cmd": "shim", ...under("node_modules/right", at(0o644))},
+    install: {files: store("right-a", at(0o644)), locators},
+  });
+  for (const name of ["a", "b"]) {
+    fs.rmSync(path.join(windows.root, "node_modules", name));
+    fs.symlinkSync(path.join(windows.root, "packages", name), path.join(windows.root, "node_modules", name), "junction");
+  }
+  const executables = {"node_modules/.store/right-a/package": new Set(["run.sh"])};
+  const expected = derive(posix);
+  assert.deepEqual(expected.errors, []);
+  assert.deepEqual(derive(windows, {executables}), expected);
+  // A file beside the entries that Yarn does not record is none of its own.
+  fs.writeFileSync(path.join(windows.root, "node_modules/.bin/other.cmd"), "shim");
+  assert.match(derive(windows, {executables}).errors.join("\n"), /node_modules\/\.bin\/other\.cmd is a file Yarn's node-modules linker does not write/);
 });
 
 test("Yarn's record of another format is refused", () => {

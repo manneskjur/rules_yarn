@@ -1,0 +1,16 @@
+{
+  "name": "app",
+  "version": "1.0.0",
+  "dependencies": {
+    "@babel/helper-string-parser": "7.27.1",
+    "lib": "workspace:*",
+    "loose-envify": "1.4.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "semver": "7.7.2"
+  },
+  "scripts": {
+    "build": "node build.js && semver 1.2.3 -i minor > dist/bin.txt",
+    "test": "node -e \"require('lib'); require('fs').statSync('dist/app.txt')\""
+  }
+}
