@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts â
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T13:14:51.611Z
+    at: 2026-12-27T13:58:53.312Z
 sources:
   - id: openwiki-source-6baa3bd517a8e6434ec03836
     resource: repo://e2e/install/BUILD.bazel
@@ -147,7 +147,7 @@ sources:
     resource: repo://yarn/private/native/native.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-27T13:14:51.611Z" }
+generated: { by: "claude-code", at: "2026-12-27T13:58:53.312Z" }
 ---
 
 # Installing a project's dependencies
@@ -648,8 +648,9 @@ action, which runs `unpack.js` to make Yarn's zip of the pinned tarball, hold it
 to the checksum and write the package, failing and naming the package and both
 checksums if they differ. With `production_cache = True` it has the zip for a
 second output, and the original of a patched package, which an archive takes but
-no tree holds, has a `YarnZip` action that makes its zip alone. One rule makes
-both, so building the tree downloads those originals too, and a remote cache
+no tree holds, has a `YarnZip` action that makes its zip alone. So has a package for none of
+`supported_architectures` that an archive may need. One rule makes
+all, so building the tree downloads those tarballs too, and a remote cache
 holds each zip beside its tree.
 Both run on the exec Node.js toolchain and support path mapping. The
 check is in the action rather than in a validation action because Bazel does
@@ -826,6 +827,16 @@ everywhere, because a development dependency hid the required one. Where
 optional, because the replacement may leave out the entry that made them so. An
 archive may so take a file Yarn does not read, which costs a transfer; a missing
 one would fail the build.
+
+Yarn fetches no file of a package that it takes for optional and that is for none
+of `supported_architectures`. The plugin names the file of such a one all the same
+when a workspace reaches it by no surely optional dependency. A workspace's own is
+not surely one where it has the same package by that name without the optional
+entry, unless `dependenciesMeta` marks the name as optional. The file of a package
+of the registry is made from its pinned tarball; a patched one's, Yarn makes
+during the install. If the patch does not apply, the install succeeds and an
+archive that needs the package fails with Yarn's `Cache entry required but
+missing`.
 
 The action takes files of Yarn's cache and makes none. They are the zips that
 extraction checked its packages with, so an archive of an installed tree's
