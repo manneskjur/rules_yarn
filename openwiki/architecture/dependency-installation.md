@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts â
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T09:49:54.427Z
+    at: 2026-12-27T10:08:36.906Z
 sources:
   - id: openwiki-source-6baa3bd517a8e6434ec03836
     resource: repo://e2e/install/BUILD.bazel
@@ -147,7 +147,7 @@ sources:
     resource: repo://yarn/private/native/native.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-27T09:49:54.427Z" }
+generated: { by: "claude-code", at: "2026-12-27T10:08:36.906Z" }
 ---
 
 # Installing a project's dependencies
@@ -386,7 +386,8 @@ request means a package was not selected for installing.
 Yarn's copy of `yarn.lock` must come out of the install, and of the hoisted
 install, with the bytes it went in with. Two changes of Yarn's own are allowed:
 a checksum written for an entry that had none, and one dropped from an entry
-with `conditions`.
+with `conditions`. One on a workspace's own entry, which Yarn also drops, is
+refused.
 
 ### Yarn sees nothing of the host
 
