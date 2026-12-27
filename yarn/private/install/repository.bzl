@@ -443,7 +443,7 @@ def _yarn_install_repository_impl(repository_ctx):
             extracted[package["path"]] = [str(tarballs[label]), package["tarball"], package["checksum"]]
         else:
             archives[package["archive"]] = package["path"]
-            if package.get("leftOutFor"):
+            if "leftOutFor" in package:
                 left_out[package["path"]] = [package["locator"], " ".join(package["leftOutFor"])]
 
     # The files of Yarn's cache that archives take, by their names. The tree has

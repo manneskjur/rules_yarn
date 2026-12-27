@@ -1026,7 +1026,7 @@ async function install(config) {
     } catch (e) {
       return {errors: [`${pkg.locator}: ${e.message}`]};
     }
-    packages.push({path: dir, archive: file, ...build, ...(pkg.leftOutFor?.length > 0 ? {locator: resolution, leftOutFor: pkg.leftOutFor} : {})});
+    packages.push({path: dir, archive: file, ...build, ...(pkg.leftOutFor ? {locator: resolution, leftOutFor: pkg.leftOutFor} : {})});
   }
   if (unchecked.size > 0) return {errors: [`the install gave Yarn stand-ins for packages it then installed nowhere, so nothing would check them: ${[...unchecked].join(", ")}`]};
   const archived = packages.filter((p) => p.archive).length;

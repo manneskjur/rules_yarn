@@ -265,7 +265,7 @@ function registryProject() {
   fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({
     name: "root", private: true, workspaces: ["packages/*"],
     dependencies: {"left": "1.0.0", "al": "npm:left@1.0.0", "@fx/scoped": "1.0.0", "tool": "1.0.0", "cyc-a": "1.0.0", "pb-one": "1.0.0", "pb-two": "1.0.0", "by-libc": "1.0.0", "w": "workspace:*"},
-    optionalDependencies: {"elsewhere": "1.0.0"},
+    optionalDependencies: {"elsewhere": "1.0.0", "not-musl": "1.0.0"},
   }));
   fs.writeFileSync(path.join(root, "packages/w/package.json"), JSON.stringify({name: "w", version: "1.0.0", peerDependencies: {left: "*"}, dependencies: {right: "1.0.0"}}));
   yarn(dir, registrySettings(null), ["install"], {YARN_ENABLE_IMMUTABLE_INSTALLS: "false", YARN_NODE_LINKER: "pnpm"});
@@ -318,12 +318,13 @@ test("the hook reports every link of an install from a registry, the store's inc
   assert.notEqual(peerOf("pb-one"), peerOf("pb-two"));
   assert.ok(at("packages/w/node_modules/right").startsWith("node_modules/.store/right-npm-1.0.0"), at("packages/w/node_modules/right"));
   assert.ok(at("node_modules/w") === "packages/w", at("node_modules/w"));
-  // Each with the platforms it is for, of those asked about: none for one of
-  // another libc, which no Bazel platform says.
+  // Each with the platforms it is for, of those asked about, which may be none
+  // of them; null for one of another libc, which no Bazel platform says.
   const disabled = layout.packages.filter((p) => p.disabled).map((p) => [p.locator, p.leftOutFor]);
   assert.deepEqual(Object.fromEntries(disabled), {
-    "by-libc-musl@npm:1.0.0": [],
+    "by-libc-musl@npm:1.0.0": null,
     "elsewhere@npm:1.0.0": ["darwin-arm64", "win32-ia32"],
+    "not-musl@npm:1.0.0": ["linux-arm64"],
     "tool-darwin-arm64@npm:1.0.0": ["darwin-arm64"],
     "tool-darwin-x64@npm:1.0.0": [],
     "tool-linux-arm64@npm:1.0.0": ["linux-arm64"],

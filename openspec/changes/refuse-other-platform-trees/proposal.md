@@ -8,9 +8,9 @@ An install takes the packages of the platforms `supported_architectures` names, 
 - The other targets of the install build, those of its other dependencies included.
 - The default stays Yarn's own, the host.
 
-**BREAKING** for a build for another platform that names none: a `yarn_run` made for Linux on a Mac fails where its workspace holds such a package, though it may have written only JavaScript. Naming both platforms and the libc in `supported_architectures` is the remedy. So does a build of a package with a variant for each libc, for a Linux named without a libc on a Mac, and one of a package that excludes another platform the install names. Each tree lacked the package before.
+**BREAKING** for a build for another platform that names none: a `yarn_run` made for Linux on a Mac fails where its workspace holds such a package, though it may have written only JavaScript. Naming both platforms and the libc in `supported_architectures` is the remedy. So does a build of a package with a variant for each libc, for a Linux named without a libc on a Mac, and one of a package that excludes another platform the install names. Each tree lacked the package before. A target platform without an `os` and a `cpu` constraint fails any target that holds a left out package, unless it was left out for its libc alone.
 
-Nothing changes for a project whose packages are all JavaScript, for a platform the install names (with its libc, for Linux) of whose packages none excludes another it names, or for one that no left out package is for.
+Nothing changes for a project whose packages are all JavaScript, for a platform the install names (with its libc, for Linux) of whose packages none excludes another it names, or for one with an `os` and a `cpu` that no left out package is for.
 
 ## Capabilities
 

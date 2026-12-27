@@ -933,19 +933,22 @@ module.exports = {
     }
 
     // The platforms of `rulesYarnPlatforms` a package is for that Yarn left out
-    // for the declared architectures. Bazel has no constraint for a libc, so
-    // where the install has one, named or the host's, a package left out for its
-    // libc alone is for no platform: whether the target would have used it
-    // cannot be told. Where it has none for Linux, as `current` gives on macOS,
-    // no libc's package is there. By Yarn's own test, which takes the declared
-    // systems and CPUs together: `"os": ["!linux"]` is left out for macOS too
-    // where both are declared. Only Linux has a libc, tried as each that Yarn
-    // knows and as one of another name.
+    // for the declared architectures, which may be none of them; or null for one
+    // left out for its libc alone, where the install has a libc, named or the
+    // host's: Bazel has no constraint for a libc, so whether the target would
+    // have used it cannot be told. Where the install has none for Linux, as
+    // `current` gives on macOS, no libc's package is there. By Yarn's own test,
+    // which takes the declared systems and CPUs together: `"os": ["!linux"]` is
+    // left out for macOS too where both are declared.
+    //
+    // Only Linux has a libc. To Yarn, null meets every condition on it, so a
+    // package that excludes one (`"libc": ["!musl"]`) is for no null libc: that
+    // takes a libc it does not exclude.
     function leftOutFor(configuration, pkg) {
-      const isFor = (os, cpu) => (os === null || os.includes("linux") ? [["glibc"], ["musl"], null] : [[]]).some((libc) => structUtils.isPackageCompatible(pkg, {os, cpu, libc}));
+      const isFor = (os, cpu) => (os === null || os.includes("linux") ? [null, ["glibc"], ["musl"]] : [[]]).some((libc) => structUtils.isPackageCompatible(pkg, {os, cpu, libc}));
       const {os, cpu, libc} = configuration.getSupportedArchitectures();
       const hasLibc = libc === null || libc.length > 0 || (os !== null && !os.includes("linux"));
-      if (hasLibc && isFor(os, cpu)) return [];
+      if (hasLibc && isFor(os, cpu)) return null;
       return configuration.get("rulesYarnPlatforms").filter((platform) => {
         const [system, processor] = platform.split("-");
         return isFor([system], [processor]);

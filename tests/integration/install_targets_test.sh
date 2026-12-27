@@ -105,6 +105,11 @@ cat >>"$ws/BUILD.bazel" <<'BUILD'
 
 platform(name = "unsaid")
 
+platform(
+    name = "linux_alone",
+    constraint_values = ["@platforms//os:linux"],
+)
+
 load("@parkrevil_rules_yarn//yarn:defs.bzl", "yarn_run")
 
 filegroup(
@@ -143,16 +148,20 @@ for_platform "$other" @npm//:node_modules/left @npm//:node_modules/@fx @npm//:no
 record $? "... and a dependency that has none builds"
 for_platform macos_riscv64 @npm//:node_modules
 record $? "A platform no left out package is for: the whole tree builds"
-for_platform unsaid @npm//:node_modules
-record $? "A platform that names no operating system or CPU: the whole tree builds, since nothing says what it needs"
+! for_platform unsaid @npm//:node_modules/tool && log_has " was left out of the install, and rules_yarn cannot tell whether the target platform, @@//:unsaid, needs it: the platform has no \`os\` and no \`cpu\` constraint of @platforms that rules_yarn has a name for"
+record $? "A platform with no os or cpu constraint: a target that holds a left out package fails, naming the platform and what it lacks"
+! for_platform linux_alone @npm//:node_modules/tool && log_has "@@//:linux_alone, needs it: the platform has no \`cpu\` constraint"
+record $? "... and so for one with an os alone"
+for_platform unsaid @npm//:node_modules/left @npm//:node_modules/@fx
+record $? "... and what holds no left out package builds"
 
 architectures '{"cpu": ["current", "x64"], "os": ["current", "darwin", "linux"], "libc": ["glibc"]}'
 for_platform "$other" //:written @npm//:node_modules
 record $? "That platform named beside the host's: the script and the whole tree build"
 
 architectures '{"cpu": ["x64"], "os": ["linux"], "libc": []}'
-! for_platform linux_x86_64 @npm//:node_modules/by-libc && log_has "by-libc-" && log_has "and the platform's libc in \`libc\`"
-record $? "Linux named without a libc, as a Mac's is: a package for Linux on each libc fails, saying to name the libc"
+! for_platform linux_x86_64 @npm//:node_modules/by-libc && log_has "by-libc-" && log_has "the install left it out: in its \`supported_architectures\`, name the platform's libc in \`libc\`"
+record $? "Linux named without a libc, as a Mac's is: a package for Linux on each libc fails, saying to name the libc alone"
 for_platform linux_x86_64 @npm//:node_modules/tool
 record $? "... and one for Linux on any builds"
 

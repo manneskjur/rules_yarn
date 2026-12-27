@@ -2,7 +2,7 @@
 
 ### Requirement: Architectures
 
-Installation SHALL include the platform-specific packages compatible with the architectures the install declaration names, with Yarn's meaning of `supportedArchitectures` — `os`, `cpu` and `libc` each a set of its own — and by default the host's. A target that holds a package Yarn left out SHALL fail when it is built for a platform the package is for, naming the package, the platform and `supported_architectures`; a target that holds none SHALL build. Where the install has a libc for Linux, named or the host's, a package left out for its libc alone SHALL fail nothing, since no Bazel platform says a libc; where it has none, a package for Linux on any libc SHALL fail such a target.
+Installation SHALL include the platform-specific packages compatible with the architectures the install declaration names, with Yarn's meaning of `supportedArchitectures` — `os`, `cpu` and `libc` each a set of its own — and by default the host's. A target that holds a package Yarn left out SHALL fail when it is built for a platform the package is for, naming the package, the platform and `supported_architectures`; for a platform with no `os` or no `cpu` constraint that Node.js has a name for, it SHALL fail too, naming the platform and the constraint; a target that holds none SHALL build. Where the install has a libc for Linux, named or the host's, a package left out for its libc alone SHALL fail nothing, since no Bazel platform says a libc; where it has none, a package for Linux on any libc SHALL fail such a target.
 
 #### Scenario: Default architecture
 - **WHEN** a consumer installs a project depending on a package with per-platform optional dependencies without naming architectures
@@ -31,3 +31,7 @@ Installation SHALL include the platform-specific packages compatible with the ar
 #### Scenario: A package that excludes one of the named platforms
 - **WHEN** the install names macOS and Linux, and a consumer builds for macOS a dependency with an optional package whose `os` is `!linux`
 - **THEN** the build fails, saying that no install for both has the package
+
+#### Scenario: A platform that cannot be named
+- **WHEN** a consumer builds, for a platform with no `os` or no `cpu` constraint, a dependency that holds a package Yarn left out
+- **THEN** the build fails, naming the platform and the constraint it lacks

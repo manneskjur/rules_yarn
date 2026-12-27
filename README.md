@@ -411,8 +411,9 @@ Known limits of that check:
 - It cannot see the target's libc, which no constraint of `@platforms` names:
   where the install has one for Linux, named or the host's, a package left out
   for being for another does not fail a target.
-- It needs the target platform to have an `os` and a `cpu` constraint of
-  `@platforms` that Node.js has a name for; for any other, nothing fails.
+- It needs an `os` and a `cpu` constraint of `@platforms` on the target platform
+  that Node.js has a name for. Without either one, a target that holds any left
+  out package fails, unless it was left out for its libc alone.
 
 Not supported yet, each refused with its reason: dependency resolution through
 `git:`, `exec:`, `file:`, `portal:` or tarball URLs, or through `link:` to a
