@@ -8,7 +8,7 @@
 if ! why=$("$1" --version 2>&1); then
   printf '%s\n' "Node.js, $1, does not start on the platform that builds native modules: $why
 The likely cause is an execution platform with musl, such as Alpine Linux: the Node.js that rules_nodejs downloads and the GNU make that rules_yarn pins need glibc.
-Build on a platform with glibc. Or give that platform the constraint @parkrevil_rules_yarn//yarn/native:musl, which keeps the pinned make from it, and register a Node.js toolchain and a yarn_native_build_toolchain that run there. See \"Another make, or a platform with musl\" in the README of rules_yarn." >&2
+Build on a platform with glibc. Or give that platform the constraint @parkrevil_rules_yarn//yarn/native:musl, which keeps the pinned make from it, and register toolchains that run there: Node.js, Python, C/C++ and a yarn_native_build_toolchain. See \"Another make, or a platform with musl\" in the README of rules_yarn." >&2
   exit 1
 fi
 exec "$@"

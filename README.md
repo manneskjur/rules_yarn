@@ -912,12 +912,12 @@ yarn_native_build_toolchain(
 toolchain(
     name = "native_build_toolchain",
     exec_compatible_with = [
-        "@parkrevil_rules_yarn//yarn/native:musl",  # or :glibc
+        "@parkrevil_rules_yarn//yarn/native:glibc",
         "@platforms//cpu:x86_64",
         "@platforms//os:linux",
     ],
     target_compatible_with = [
-        "@parkrevil_rules_yarn//yarn/native:musl",
+        "@parkrevil_rules_yarn//yarn/native:glibc",
         "@platforms//cpu:x86_64",
         "@platforms//os:linux",
     ],
@@ -934,7 +934,8 @@ register_toolchains("//:native_build_toolchain")
 ```
 
 Bazel has no constraint for a C library, so a platform with musl, such as one of
-Alpine Linux, must say so, both as the target and as the execution platform:
+Alpine Linux, must say so, both as the target and as the execution platform. For a
+toolchain of such a platform, put `:musl` in both lists above, or Bazel never takes it:
 
 ```starlark
 platform(
@@ -954,11 +955,19 @@ even if it names one with a constraint of another module's. What needs a built
 package then fails only when the build runs, for want of a Node.js or a make that
 starts, and the error names musl as the likely cause and the constraint to give.
 
-The constraint is about make alone. The Node.js that `rules_nodejs` downloads needs
-glibc too, and every action of an install runs Node.js, so a platform with musl also
-needs a Node.js toolchain that runs there. Without one, where every execution
-platform has musl, the first action to run fails, which unpacks a package, with the
-system's own message (`not found`, or one that names a loader).
+The constraint is about make alone. No native module has been built on musl with
+these rules; only the choice of toolchain is tested. Such a platform also needs:
+
+- A Node.js toolchain that runs there. The Node.js that `rules_nodejs` downloads needs
+  glibc, and every action of an install runs Node.js. Without one, where every
+  execution platform has musl, the first action to run fails, which unpacks a package,
+  with the system's own message (`not found`, or one that names a loader).
+- A Python toolchain that runs there. `rules_python` takes its builds for glibc unless
+  `--@rules_python//python/config_settings:py_linux_libc=musl` is set, and 1.9.0 has
+  builds for musl on x86_64 alone.
+- A C/C++ toolchain that targets musl, also for a make built from source as above.
+  Some have a constraint of their own for that, such as `llvm`'s
+  `@llvm//constraints/libc:musl`, and take a platform without it for one with glibc.
 
 The build runs the toolchain's make, and puts it ahead of the host's on `PATH`. A
 package can still get the host's by another name, such as `gmake`, by its path, or

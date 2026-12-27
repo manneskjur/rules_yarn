@@ -18,5 +18,6 @@
 - [x] 3.1 Review by a reader without the implementation's history.
   - 2026-12-27: a package's own command that names `make` still found the host's; the lists of downloads were edited by hand; the case without a C/C++ toolchain took a message that was not its own; the README overstated which toolchain comes first, what a platform of musl that does not say so meets, and when the make was checked; three citations led nowhere. All fixed. `dependency-build-scripts` still describes the module this replaces, and stays, as the record of that change.
   - 2026-12-28, second: the constraint was said to keep a Node.js that needs glibc off a platform of musl, which it does not; on executors all of musl the action that unpacks a package fails first, which is now said; the script's `echo` changed backslashes in the system's message; a package can get the host's make in more ways than one. Fixed.
+  - 2026-12-28, third: the README's example, with the C/C++ toolchain the README names, gave a platform of musl a make for glibc; Python was left out of what such a platform needs; the example's comment on one of its two lists led to a toolchain that is never taken. Fixed in the README and in `build.sh`'s message, and the README says that no module has been built on musl.
 - [x] 3.2 Wiki regenerated.
 - [ ] 3.3 CI green on Linux, macOS and both other Bazel versions.
