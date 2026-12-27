@@ -16,6 +16,8 @@ const path = require("node:path");
 const {installSettings, pluginOutput, yarnEnvironment} = require("../../yarn/private/install/driver.js");
 const {OUTPUT_VERSION} = require("../../yarn/private/install/plugin.cjs");
 const {DROPPED, FIELDS} = require("../../yarn/private/install/project.js");
+const {checksumOf, readZip} = require("../../yarn/private/install/unpack.js");
+const {CARRIED} = require("../../yarn/private/install/yarnrc.js");
 
 const YARN = process.env.YARN_JS;
 const PLUGIN = path.join(__dirname, "../../yarn/private/install/plugin.cjs");
@@ -53,7 +55,7 @@ function yarn(dir, settings, args, extra = {}, allowFailure = false) {
 }
 
 const install = (dir, settings, allowFailure = false) => yarn(dir, settings, ["install", "--immutable", "--mode=skip-build"], {YARN_NODE_LINKER: "pnpm"}, allowFailure);
-const withLayout = (file, plugin = PLUGIN) => installSettings({projectPlugins: [], requests: null, loopback: null, architectures: {}, plugin, layout: file, verifyLinks: true});
+const withLayout = (file, plugin = PLUGIN) => installSettings({projectPlugins: [], requests: null, loopback: null, architectures: {}, plugin, layout: file, verifyLinks: file === null ? null : true});
 
 // Every link under the root's and the workspaces' node_modules, read from
 // disk, by path under the project to its target, resolved under the project.
@@ -154,6 +156,52 @@ test("the fields the pinned Yarn reads of a package.json are those an install ke
 `);
   yarn(dir, {plugins: [recorder]}, ["config", "get", "nodeLinker"]);
   assert.deepEqual(JSON.parse(fs.readFileSync(file, "utf8")), [...FIELDS, ...DROPPED].sort());
+});
+
+// Runs `rules-yarn-prepare` in the project; what it reports.
+function prepare(dir, settings, standIns = {}) {
+  const input = path.join(dir, "input.json");
+  const output = path.join(dir, "output.json");
+  fs.writeFileSync(input, JSON.stringify({settings: CARRIED, standIns}));
+  fs.rmSync(output, {force: true});
+  yarn(dir, settings, ["rules-yarn-prepare", "--input", input, "--output", output]);
+  return pluginOutput(output, "preparation", "");
+}
+
+test("the prepare command reports each carried setting as Yarn does, packageExtensions with all it holds", () => {
+  const {dir} = project();
+  const own = withLayout(null);
+  const carried = {packageExtensions: {"debug@*": {dependencies: {ms: "*"}, peerDependenciesMeta: {x: {optional: true}}}}, compressionLevel: 3, defaultProtocol: "npm:", enableTransparentWorkspaces: false, pnpmInstallConcurrency: 2, taskPoolConcurrency: 3};
+  for (const settings of [own, {...own, ...carried}]) {
+    const {settings: reported} = prepare(dir, settings);
+    assert.deepEqual(Object.keys(reported), CARRIED);
+    for (const key of CARRIED) assert.equal(reported[key], yarn(dir, settings, ["config", "get", key, "--json"]).stdout.trim(), key);
+  }
+  const {settings} = prepare(dir, {...own, ...carried});
+  assert.deepEqual(JSON.parse(settings.packageExtensions), carried.packageExtensions);
+  const other = structuredClone(carried);
+  other.packageExtensions["debug@*"].dependencies.ms = "1";
+  assert.notEqual(prepare(dir, {...own, ...other}).settings.packageExtensions, settings.packageExtensions);
+});
+
+test("the prepare command puts stand-ins in Yarn's cache, the same each time, under the names and with the checksums Yarn gives", () => {
+  const {dir} = project();
+  const standIns = {"@fx/scoped@npm:1.0.0": "1.0.0", "left@npm:2.0.0": "2.0.0", "lib@npm:1.0.0::__archiveUrl=https%3A%2F%2Fexample.com%2Flib.tgz": "1.0.0"};
+  const cache = path.join(dir, "cache");
+  const made = (level) => {
+    fs.rmSync(cache, {recursive: true});
+    const {checksums} = prepare(dir, {...withLayout(null), compressionLevel: level}, standIns);
+    return {checksums, files: Object.fromEntries(fs.readdirSync(cache).filter((f) => f.endsWith(".zip")).sort().map((f) => [f, fs.readFileSync(path.join(cache, f))]))};
+  };
+  const stored = made(0);
+  assert.deepEqual(made(0), stored);
+  assert.notDeepEqual(made("mixed").checksums, stored.checksums);
+  const held = Object.values(stored.checksums).sort();
+  assert.deepEqual(Object.keys(stored.checksums), Object.keys(standIns));
+  assert.deepEqual(Object.values(stored.files).map((zip) => checksumOf(zip, "10c0")).sort(), held);
+  assert.deepEqual(Object.keys(stored.files).map((f) => f.replace(/-[0-9a-f]{10}-10c0\.zip$/, "")), ["@fx-scoped-npm-1.0.0", "left-npm-2.0.0", "lib-npm-1.0.0"]);
+  const [scoped] = Object.values(stored.files);
+  assert.deepEqual(readZip(scoped).filter((e) => !e.name.endsWith("/")).map((e) => [e.name, JSON.parse(e.data)]), [["node_modules/@fx/scoped/package.json", {name: "@fx/scoped", version: "1.0.0"}]]);
 });
 
 // The pin target's list: the lockfile's npm: entries as Yarn reads them.
@@ -273,6 +321,41 @@ test("the hook reports every link of an install from a registry, the store's inc
   for (const p of layout.packages.filter((q) => q.disabled)) assert.ok(fs.existsSync(path.join(root, p.location)), p.location);
 });
 
+// A range Yarn takes as 1.0.0, longer than the 1024 characters a key may have.
+const LONG = Array(200).fill("1.0.0").join(" || ");
+
+// A plugin that records, at `file`, for each lockfile written under
+// `lockfiles` whether it is the one Yarn's `Project.generateLockfile` gives
+// for the resolutions it records, and the entries that were written twice.
+const generated = (file, lockfiles) => `module.exports = {name: "generated", factory: (require) => {
+  const fs = process.getBuiltinModule("node:fs"), path = process.getBuiltinModule("node:path");
+  const {Project, structUtils} = require("@yarnpkg/core");
+  const {parseSyml} = require("@yarnpkg/parsers");
+  const own = Project.prototype.generateLockfile;
+  const written = new Map();
+  Project.prototype.generateLockfile = function () {
+    // Yarn writes the project's own.
+    if (Object.getPrototypeOf(this) === Project.prototype) return own.call(this);
+    const entries = new Map();
+    for (const [descriptor, locator] of this.storedResolutions) entries.set(locator, [...(entries.get(locator) ?? []), descriptor]);
+    for (const [locator, descriptors] of entries) { const key = [locator, ...descriptors.sort()].join(); written.set(key, (written.get(key) ?? 0) + 1); }
+    return own.call(this);
+  };
+  const hold = (project) => {
+    const twice = [...written].filter(([, n]) => n > 1).map(([key]) => key);
+    const same = {};
+    for (const at of fs.readdirSync(${JSON.stringify(lockfiles)}, {recursive: true}).filter((f) => path.basename(f) === "yarn.lock")) {
+      const text = fs.readFileSync(path.join(${JSON.stringify(lockfiles)}, at), "utf8");
+      const keys = new Set(Object.keys(parseSyml(text)).flatMap((key) => key.split(/ *, */)));
+      const storedResolutions = new Map([...project.storedResolutions].filter(([hash]) => keys.has(structUtils.stringifyDescriptor(project.storedDescriptors.get(hash)))));
+      same[path.dirname(at)] = own.call(Object.create(project, {storedResolutions: {value: storedResolutions}})) === text;
+    }
+    fs.writeFileSync(${JSON.stringify(file)}, JSON.stringify({same, twice}));
+  };
+  return {hooks: {afterAllInstalled: hold}};
+}};
+`;
+
 test("the hook writes a lockfile for each workspace's runs, which Yarn takes as it is for a project of the workspaces reached", () => {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TEST_TMPDIR || os.tmpdir(), "plugin-runs-")));
   for (const sub of ["home", "global", "cache", "tmp"]) fs.mkdirSync(path.join(dir, sub));
@@ -286,15 +369,18 @@ test("the hook writes a lockfile for each workspace's runs, which Yarn takes as 
     // Through a directory of another workspace, and two that need each other.
     "packages/b": {name: "b", dependencies: {vendored: "link:../c/vendored"}},
     "packages/c": {name: "c", dependencies: {d: "workspace:*", left: "1.0.0"}},
-    "packages/d": {name: "d", devDependencies: {c: "workspace:*"}, dependencies: {"pb-one": "1.0.0"}},
+    // and by a range so long that Yarn writes its key in another form.
+    "packages/d": {name: "d", devDependencies: {c: "workspace:*"}, dependencies: {"pb-one": "1.0.0", "right": LONG}},
     // Through the directory that holds it.
-    "packages/outer": {name: "outer", dependencies: {"@fx/scoped": "1.0.0"}},
+    "packages/outer": {name: "outer", dependencies: {"@fx/scoped": "1.0.0", right: "1.0.0"}},
     "packages/outer/inner": {name: "inner"},
     // Declared by a workspace that neither holds it nor is the root, and
     // reached by another through a dependency.
     "packages/declares": {name: "declares", workspaces: ["../../elsewhere/*"]},
     "elsewhere/declared": {name: "declared"},
-    "packages/user": {name: "user", dependencies: {declared: "workspace:*"}},
+    "packages/user": {name: "user", dependencies: {declared: "workspace:*", right: "2.0.0"}},
+    // A patch of its own, beside its manifest.
+    "packages/patches": {name: "patches", dependencies: {right: "patch:right@npm%3A2.0.0#./own.patch"}},
   };
   const write = (at, workspaces, lockfile) => {
     for (const workspace of workspaces) {
@@ -305,15 +391,29 @@ test("the hook writes a lockfile for each workspace's runs, which Yarn takes as 
       fs.mkdirSync(path.join(at, "packages/c/vendored"));
       fs.writeFileSync(path.join(at, "packages/c/vendored/index.js"), "");
     }
-    fs.writeFileSync(path.join(at, "left.patch"), "diff --git a/index.js b/index.js\n--- a/index.js\n+++ b/index.js\n@@ -1 +1 @@\n-module.exports = 'left';\n+module.exports = 'patched';\n");
+    const patch = (was) => `diff --git a/index.js b/index.js\n--- a/index.js\n+++ b/index.js\n@@ -1 +1 @@\n-module.exports = '${was}';\n+module.exports = 'patched';\n`;
+    fs.writeFileSync(path.join(at, "left.patch"), patch("left"));
+    if (workspaces.includes("packages/patches")) fs.writeFileSync(path.join(at, "packages/patches/own.patch"), patch("right 2"));
     fs.writeFileSync(path.join(at, "yarn.lock"), lockfile);
   };
   write(root, Object.keys(manifests), "");
   yarn(dir, registrySettings(null), ["install"], {YARN_ENABLE_IMMUTABLE_INSTALLS: "false", YARN_NODE_LINKER: "pnpm"});
   const file = path.join(dir, "layout.json");
   const lockfiles = path.join(dir, "lockfiles");
-  installFrom(dir, {...registrySettings(file), rulesYarnRunLockfiles: lockfiles});
+  const comparing = path.join(dir, "generated.cjs");
+  const compared = path.join(dir, "generated.json");
+  fs.writeFileSync(comparing, generated(compared, lockfiles));
+  installFrom(dir, {...registrySettings(file, [PLUGIN, comparing]), rulesYarnRunLockfiles: lockfiles});
   const {reached} = pluginOutput(file, "layout", "");
+  const {same, twice} = JSON.parse(fs.readFileSync(compared, "utf8"));
+  assert.deepEqual(same, Object.fromEntries(Object.keys(reached).map((workspace) => [workspace, true])));
+  assert.deepEqual(twice, [], "an entry is written once for all the lockfiles it is in");
+  assert.ok(fs.readFileSync(path.join(lockfiles, "packages/d/yarn.lock"), "utf8").includes("\n? \"right@npm:"), "the long range's key is not written in the other form");
+  // One package at a version, or patched, for one workspace and not another,
+  // and a patch of the project's.
+  const rights = (workspace) => [...fs.readFileSync(path.join(lockfiles, workspace, "yarn.lock"), "utf8").matchAll(/^ {2}resolution: "(right@(?:npm:[^"]*|patch:.*(?=#)))/gm)].map((m) => m[1]);
+  assert.deepEqual(["packages/outer", "packages/user", "packages/patches"].map(rights), [["right@npm:1.0.0"], ["right@npm:2.0.0"], ["right@npm:2.0.0", "right@patch:right@npm%3A2.0.0"]]);
+  assert.match(fs.readFileSync(path.join(lockfiles, "packages/c/yarn.lock"), "utf8"), /^ {2}resolution: "left@patch:left@npm%3A1\.0\.0#/m);
   assert.deepEqual(reached, {
     ".": ["."],
     "elsewhere/declared": [".", "elsewhere/declared", "packages/declares"],
@@ -324,6 +424,7 @@ test("the hook writes a lockfile for each workspace's runs, which Yarn takes as 
     "packages/declares": [".", "packages/declares"],
     "packages/outer": [".", "packages/outer"],
     "packages/outer/inner": [".", "packages/outer", "packages/outer/inner"],
+    "packages/patches": [".", "packages/patches"],
     "packages/peers": [".", "packages/peers"],
     "packages/user": [".", "elsewhere/declared", "packages/declares", "packages/user"],
   });

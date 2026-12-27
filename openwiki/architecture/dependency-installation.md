@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts �
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-25T13:41:37.476Z
+    at: 2026-12-27T10:08:36.906Z
 sources:
   - id: openwiki-source-6baa3bd517a8e6434ec03836
     resource: repo://e2e/install/BUILD.bazel
@@ -45,6 +45,8 @@ sources:
     resource: repo://tests/install/project_plugins_test.js
   - id: openwiki-source-98c4bda972869144ad90424d
     resource: repo://tests/install/refused_dependencies_test.bzl
+  - id: openwiki-source-415bb2e0a111fe407ae288aa
+    resource: repo://tests/install/standins_test.js
   - id: openwiki-source-de9ac9bca103f5df1400a559
     resource: repo://tests/install/watched_test.js
   - id: openwiki-source-53b66d1561a1f14e64157673
@@ -129,6 +131,8 @@ sources:
     resource: repo://yarn/private/install/scripts.js
   - id: openwiki-source-2490af0f0965c82943422ce4
     resource: repo://yarn/private/install/stage.bzl
+  - id: openwiki-source-34360ff839ca36e32b776410
+    resource: repo://yarn/private/install/standins.js
   - id: openwiki-source-4ea75ec50617436e212f308e
     resource: repo://yarn/private/install/syml.js
   - id: openwiki-source-bf79b2e0e01f2ead3871382e
@@ -143,7 +147,7 @@ sources:
     resource: repo://yarn/private/native/native.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-25T13:41:37.476Z" }
+generated: { by: "claude-code", at: "2026-12-27T10:08:36.906Z" }
 ---
 
 # Installing a project's dependencies
@@ -282,7 +286,7 @@ fetch, since Yarn would read it too and the install takes one file. The reposito
 every module the driver loads, because changing only JavaScript in a
 rules_yarn upgrade must reinstall too, and `repository_ctx.path` alone does
 not watch a file; a test checks that list against what the driver actually
-loads. The Yarn bundle, its converter, Node.js and js-yaml are watched for the same
+loads. The Yarn bundle, Node.js and js-yaml are watched for the same
 reason. Bazel's whole environment is removed before the driver runs.
 
 The driver has four modes, run in this order: `workspaces` finds the
@@ -367,14 +371,23 @@ metadata report the refused request and not the signal.
 
 ### Install
 
-The driver copies the staged project into a scratch directory, starts an
-HTTP server on 127.0.0.1 that serves only the fetched tarballs and stand-ins for the other packages — at exactly the
-paths Yarn requests, a scope's `/` as `%2f` and the plain spelling Yarn retries
-with — writes the only configuration Yarn will see, and runs the pinned Yarn on
-the Bazel-managed Node.js with `install --immutable --mode=skip-build
---check-cache`. A request for anything not served fails the install naming it:
+The driver copies the staged project into a scratch directory and starts an HTTP
+server on 127.0.0.1 that serves only the fetched tarballs, at exactly the paths
+Yarn requests, a scope's `/` as `%2f` and the plain spelling Yarn retries with.
+It writes the only configuration the install will see. One start of the pinned
+Yarn, for the ruleset's plugin command `rules-yarn-prepare`, then reports the
+carried settings and writes a stand-in for each package the install does not
+download into Yarn's cache. Another reports the settings from the project's own
+file alone, and any difference fails the install. Then Yarn runs on the
+Bazel-managed Node.js with `install --immutable --mode=skip-build`. A request for anything not served fails the install naming it:
 a metadata request means the lockfile does not resolve the project, a tarball
 request means a package was not selected for installing.
+
+Yarn's copy of `yarn.lock` must come out of the install, and of the hoisted
+install, with the bytes it went in with. Two changes of Yarn's own are allowed:
+a checksum written for an entry that had none, and one dropped from an entry
+with `conditions`. One on a workspace's own entry, which Yarn also drops, is
+refused.
 
 ### Yarn sees nothing of the host
 
@@ -491,9 +504,9 @@ fail loudly at the loopback server.
 ### Stand-ins for most packages
 
 Yarn's `pnpm` linker takes from the lockfile where each package goes, not from
-the package's files. So for most packages the install gives Yarn a stand-in, a
-tarball holding a `package.json` with the name and version alone, and downloads
-nothing. It downloads only:
+the package's files. So for most packages the install puts a stand-in in Yarn's
+cache, a zip holding a `package.json` with the name and version alone, and
+downloads nothing. The plugin writes it with Yarn's own `ZipFS`. It downloads only:
 
 - the source of a patched package, which Yarn patches;
 - a package named in `build`;
@@ -505,14 +518,15 @@ It downloads every package where Yarn reads them all: with `production` or
 project's, whose code may. The line in the log says how many it downloaded and, for all of
 them, why.
 
-Yarn still checks every file it reads. The copy of `yarn.lock` it is given holds
-the stand-ins' checksums, and no setting of Yarn's checks changes. The real
+Yarn still checks the files it takes from its cache, all but those of a package
+that is for some platforms only and optional everywhere, which the package's
+action checks. The copy of `yarn.lock` it is given holds the stand-ins' checksums. The real
 checksums, read by the plan step, go to the actions that make the packages, and
 the lockfiles of package-script runs hold them. The install fails if anything
 it hands on holds a stand-in's checksum, or if a package had a stand-in and is
 installed nowhere. A checksum in `yarn.lock` of another cache key than the
-pinned Yarn's is refused by the plan step, since Yarn itself would no longer
-see it.
+pinned Yarn's is refused by the plan step, since Yarn itself would not see it
+for a package that has a stand-in.
 
 ### The result of the layout
 
@@ -674,8 +688,10 @@ that depend on each other each hold the other.
 
 With `sources` the plugin also writes a lockfile for the script runs of each
 workspace, at `_rules_yarn/lockfiles/<workspace>/yarn.lock` in the install
-repository, and the root's at `_rules_yarn/lockfiles/yarn.lock`. It gives Yarn's
-own `Project.generateLockfile` only the resolutions the workspace reaches. A
+repository, and the root's at `_rules_yarn/lockfiles/yarn.lock`. It has Yarn's
+own `Project.generateLockfile` write each entry once for all of them, and joins
+the entries each workspace reaches; a test holds each file to the one Yarn
+writes in one go. A
 script's run takes that file unless it has every workspace; see [What a run
 reaches](launcher-execution.md#what-a-run-reaches).
 

@@ -384,11 +384,12 @@ function tarballs(api, project) {
 
 // The checksums the lockfile records, as written: each has to begin with the
 // key of the install's own cache, which says how the zip it is of was made.
-// Yarn refuses any other when it checks its cache (Cache.ts, `validateFile`),
-// and gives one without a key the lockfile's own (Project.ts,
-// `setupResolutions`), which would change the lockfile. The install has Yarn
-// check stand-ins of most packages, with checksums of theirs, so Yarn would see
-// neither.
+// For a package given a stand-in nothing else in the install would refuse
+// another: Yarn is given the stand-in's checksum in its place. For a downloaded
+// one Yarn takes a checksum of another key for an older cache's and replaces it
+// (Cache.ts, `validateFile`, without `--check-cache`), and gives one without a
+// key the lockfile's own (Project.ts, `setupResolutions`): the install refuses
+// both only once Yarn has run, and here with a message that says what is wrong.
 function checksumErrors(lockfile, cacheKey) {
   const errors = [];
   for (const entry of Object.values(lockfile)) {
