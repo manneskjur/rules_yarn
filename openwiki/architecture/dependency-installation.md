@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts â
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T22:25:39.689Z
+    at: 2026-12-27T22:50:32.924Z
 sources:
   - id: openwiki-source-164e2da859b5277df81c7d94
     resource: repo://.github/workflows/ci.yml
@@ -165,7 +165,7 @@ sources:
     resource: repo://yarn/private/posix/posix.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-27T22:25:39.689Z" }
+generated: { by: "claude-code", at: "2026-12-27T22:50:32.924Z" }
 ---
 
 # Installing a project's dependencies
@@ -986,8 +986,9 @@ constraint `//yarn/native:musl` on an execution platform keeps the make from it,
 package that needs building is then refused unless a toolchain is registered for that
 platform. A platform that names no C library counts as one with glibc. On one of musl
 that does not say so, `build.sh`, which starts Node.js for the build, and `build.js`,
-which tries make first, each fail naming musl as the likely cause and that
-constraint. The constraint has no say over the Node.js, Python and C/C++ toolchains, which such a
+which tries the pinned make first, each fail naming musl as the likely cause and that
+constraint. Where a consumer's own make does not run, `build.js` says that it is the
+registered toolchain's and names no cause. The constraint has no say over the Node.js, Python and C/C++ toolchains, which such a
 platform needs for musl too: where every execution platform has musl and Node.js needs
 glibc, the first action that unpacks a package fails with the system's own message, in
 any install. No native module has been built on musl with these rules.

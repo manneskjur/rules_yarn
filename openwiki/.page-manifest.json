@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "pages": {
     "/openwiki/architecture/dependency-installation.md": {
-      "pageVersion": "sha256:9aa67ea2f0ba6ef19442a5a147c8f120bb6b8becbcc8af080b40d27efbb6a96b",
+      "pageVersion": "sha256:28c7cf291252b7b040772d405d4ee7cac13678d719d48bb92675d44d63f26292",
       "completedBy": "claude-code",
-      "completedRunId": "8ccee090-5c2e-45ea-a5c6-8812201c503b",
-      "gitHead": "f1d58e4ac65f351f9ac78178d39e2a86ad12db10",
-      "sourceFingerprint": "sha256:f77bbf1dda69d89899c4c076587b2c5387e03102d657205030536ba2fa295353"
+      "completedRunId": "82e5b218-74f6-4c09-92d9-7d5f5bc4aa94",
+      "gitHead": "fc16ae20bad39bd15dc1dbf13395689c1468f18d",
+      "sourceFingerprint": "sha256:95f70015003b7822caf4d1b59d21adc262ef04b981a7502f19a60b2b93f347a1"
     },
     "/openwiki/architecture/distribution-pipeline.md": {
       "gitHead": "0e0b7d5ccfab2455618f41750e992354392459c5",
@@ -16,46 +16,46 @@
       "completedRunId": "bfda84fb-4db0-487e-8001-83bb7e3976c1"
     },
     "/openwiki/architecture/launcher-execution.md": {
-      "pageVersion": "sha256:c371c5eff99c774a01be681ed9507c02fe09538bf541c02c4777dbfff2c51231",
+      "pageVersion": "sha256:3a5ef102b960fa68c18b94f0d081490a85fab7c547d7f15e702d8a27088a9f30",
       "completedBy": "claude-code",
-      "completedRunId": "8ccee090-5c2e-45ea-a5c6-8812201c503b",
-      "gitHead": "f1d58e4ac65f351f9ac78178d39e2a86ad12db10",
-      "sourceFingerprint": "sha256:f77bbf1dda69d89899c4c076587b2c5387e03102d657205030536ba2fa295353"
+      "completedRunId": "82e5b218-74f6-4c09-92d9-7d5f5bc4aa94",
+      "gitHead": "fc16ae20bad39bd15dc1dbf13395689c1468f18d",
+      "sourceFingerprint": "sha256:95f70015003b7822caf4d1b59d21adc262ef04b981a7502f19a60b2b93f347a1"
     },
     "/openwiki/concepts/public-api-surface.md": {
-      "pageVersion": "sha256:7350a9f60795fb48043a8e26f172839580459209c8f31150b6c62ddfacd8fd92",
+      "pageVersion": "sha256:88400747d1fe08ff49904833445dcc5241a62c468834d9fa0caedf8af5ec48eb",
       "completedBy": "claude-code",
-      "completedRunId": "8ccee090-5c2e-45ea-a5c6-8812201c503b",
-      "gitHead": "f1d58e4ac65f351f9ac78178d39e2a86ad12db10",
-      "sourceFingerprint": "sha256:f77bbf1dda69d89899c4c076587b2c5387e03102d657205030536ba2fa295353"
+      "completedRunId": "82e5b218-74f6-4c09-92d9-7d5f5bc4aa94",
+      "gitHead": "fc16ae20bad39bd15dc1dbf13395689c1468f18d",
+      "sourceFingerprint": "sha256:95f70015003b7822caf4d1b59d21adc262ef04b981a7502f19a60b2b93f347a1"
     },
     "/openwiki/operations/publishing.md": {
-      "pageVersion": "sha256:9e79ac5b87b51def1198ec27e090119efdbbdcfacf79a3284778b716a3e9a1af",
+      "pageVersion": "sha256:41a8e349fb110c990cd295045ad03ed50a00df99fff46a25713c30c290a78e2c",
       "completedBy": "claude-code",
-      "completedRunId": "8ccee090-5c2e-45ea-a5c6-8812201c503b",
-      "gitHead": "f1d58e4ac65f351f9ac78178d39e2a86ad12db10",
-      "sourceFingerprint": "sha256:f77bbf1dda69d89899c4c076587b2c5387e03102d657205030536ba2fa295353"
+      "completedRunId": "82e5b218-74f6-4c09-92d9-7d5f5bc4aa94",
+      "gitHead": "fc16ae20bad39bd15dc1dbf13395689c1468f18d",
+      "sourceFingerprint": "sha256:95f70015003b7822caf4d1b59d21adc262ef04b981a7502f19a60b2b93f347a1"
     },
     "/openwiki/operations/version-pinning.md": {
-      "gitHead": "2e40b3d937aa3f76d6b34069c886d4f548e0bdac",
-      "sourceFingerprint": "sha256:46524e00ab7c82bb58c0f813c86a9be4d3c03bbd05d3b374587615e458d72a4e",
-      "pageVersion": "sha256:b49f0dbcec8147723462816a6903559abcc10a74755671d0b22007e1e071188b",
+      "pageVersion": "sha256:5707e86128b4834fbf199dfff96e940c3ea6ac571ac04f555bd32edc9143dda4",
       "completedBy": "claude-code",
-      "completedRunId": "b4c90add-77bf-456b-88ec-e2ce6f2538e2"
+      "completedRunId": "82e5b218-74f6-4c09-92d9-7d5f5bc4aa94",
+      "gitHead": "fc16ae20bad39bd15dc1dbf13395689c1468f18d",
+      "sourceFingerprint": "sha256:95f70015003b7822caf4d1b59d21adc262ef04b981a7502f19a60b2b93f347a1"
     },
     "/openwiki/quickstart.md": {
-      "pageVersion": "sha256:014cf1652d8efa837cae7fddc6b3e3c10369c4c38cb66d124c9441d1294233c8",
+      "pageVersion": "sha256:1c9a073485fb8bf9ac505622479c06960ce5af99e331965e589be433bc570d52",
       "completedBy": "claude-code",
-      "completedRunId": "8ccee090-5c2e-45ea-a5c6-8812201c503b",
-      "gitHead": "f1d58e4ac65f351f9ac78178d39e2a86ad12db10",
-      "sourceFingerprint": "sha256:f77bbf1dda69d89899c4c076587b2c5387e03102d657205030536ba2fa295353"
+      "completedRunId": "82e5b218-74f6-4c09-92d9-7d5f5bc4aa94",
+      "gitHead": "fc16ae20bad39bd15dc1dbf13395689c1468f18d",
+      "sourceFingerprint": "sha256:95f70015003b7822caf4d1b59d21adc262ef04b981a7502f19a60b2b93f347a1"
     },
     "/openwiki/testing/verification-strategy.md": {
-      "pageVersion": "sha256:18d834bb99cc64b453f33318c5d39c7296a35e3e5d0a3ab450468600a14119d6",
+      "pageVersion": "sha256:29701478a71e4211eb47284f239a930cdb8687286482f6e1e736645a8bafffd3",
       "completedBy": "claude-code",
-      "completedRunId": "8ccee090-5c2e-45ea-a5c6-8812201c503b",
-      "gitHead": "f1d58e4ac65f351f9ac78178d39e2a86ad12db10",
-      "sourceFingerprint": "sha256:f77bbf1dda69d89899c4c076587b2c5387e03102d657205030536ba2fa295353"
+      "completedRunId": "82e5b218-74f6-4c09-92d9-7d5f5bc4aa94",
+      "gitHead": "fc16ae20bad39bd15dc1dbf13395689c1468f18d",
+      "sourceFingerprint": "sha256:95f70015003b7822caf4d1b59d21adc262ef04b981a7502f19a60b2b93f347a1"
     },
     "/openwiki/workflows/development-workflow.md": {
       "gitHead": "0e0b7d5ccfab2455618f41750e992354392459c5",

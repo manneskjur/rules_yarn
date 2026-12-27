@@ -130,10 +130,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-27T16:51:22.210Z" }
+generated: { by: "claude-code", at: "2026-12-27T22:50:32.924Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T22:25:39.689Z
+    at: 2026-12-27T22:50:32.924Z
 ---
 
 # Verification strategy
@@ -238,7 +238,7 @@ Yarn, its converter, or the host's bsdtar from `tar.bzl`.
 | `workspaces_test` | the workspaces Yarn finds in a checkout, read without its configuration, and the refusals |
 | `project_test` | the fields an install keeps of a `package.json`, and the same bytes after an edit of any other |
 | `project_plugins_test` | which project plugins are loaded or refused, requests answered only from pinned files, and what the pin target records and redacts |
-| `build_start_test` | `build.sh` handing Node.js its arguments and status, and, where Node.js does not start, naming musl as the likely cause and its constraint |
+| `build_start_test` | `build.sh` handing Node.js its arguments and status, and, where Node.js does not start, naming musl as the likely cause and its constraint; `build.js` naming them for the pinned make that does not run, and not for a consumer's |
 | `builds_test` | which packages node-gyp may build, and each refusal; a build run on another platform than the one it is for refused before node-gyp runs |
 | `production_test` | a production closure derived from Yarn's records and matched to the install's packages, and each refusal |
 | `hoisted_test` | the hoisted layout, its refusals, its content digests and its listing |
