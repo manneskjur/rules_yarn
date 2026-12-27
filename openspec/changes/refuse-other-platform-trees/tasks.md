@@ -17,5 +17,6 @@
   - Second: a package that excludes one named platform is left out for the others, unseen. Fixed, with a case.
   - The coordinating session: a platform without an `os` or `cpu` constraint was never compared, and is refused now; a missing libc alone is all the message asks for. Cases failed first (2026-12-27).
   - Third: for such a package the message may first ask to name a platform that does not help; the next build says so. Left as it is: the build fails either way.
+  - `hoisted_test` built the host's tree of an install for Linux x64 alone, which a Mac now refuses, as it should. No macOS runner had run it on this branch; a run on macOS arm64 showed it (2026-12-27). It builds that tree for Linux x64 now. The other integration tests passed there, with the changes stacked on this one.
 - [x] 3.2 Wiki regenerated.
 - [ ] 3.3 CI green on Linux, macOS and both other Bazel versions.
