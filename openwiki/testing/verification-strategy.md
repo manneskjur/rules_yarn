@@ -124,10 +124,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-25T13:29:27.464Z" }
+generated: { by: "claude-code", at: "2026-12-27T09:49:05.775Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-25T13:29:27.464Z
+    at: 2026-12-27T09:49:05.775Z
 ---
 
 # Verification strategy
@@ -228,7 +228,7 @@ Yarn, its converter, or the host's bsdtar from `tar.bzl`.
 | --- | --- |
 | `archive_test` | the archive format: round trips, byte-identical packing regardless of listing order, refused links, malformed archives, name collisions |
 | `check_test` | the lockfile, project and pin checks, one refusal at a time; which packages a host installs, a patch's source included; which of them get a stand-in, and why an install reads them all; checksums of another cache key; and the tarball paths Yarn requests |
-| `plugin_test` | what rules_yarn's Yarn plugin reports of an install — packages, links, platforms, builds — and the link check, on and off; the workspaces each workspace reaches, and the lockfile written for its runs, which Yarn takes unchanged |
+| `plugin_test` | what rules_yarn's Yarn plugin reports of an install — packages, links, platforms, builds — and the link check, on and off; the workspaces each workspace reaches, and the lockfile written for its runs, which is the one Yarn writes and Yarn takes unchanged; the settings Yarn reports, and the stand-ins in its cache |
 | `workspaces_test` | the workspaces Yarn finds in a checkout, read without its configuration, and the refusals |
 | `project_test` | the fields an install keeps of a `package.json`, and the same bytes after an edit of any other |
 | `project_plugins_test` | which project plugins are loaded or refused, requests answered only from pinned files, and what the pin target records and redacts |
@@ -239,12 +239,12 @@ Yarn, its converter, or the host's bsdtar from `tar.bzl`.
 | `layout_test` | links and `.bin` entries derived from what the plugin reports, compared with the links Yarn itself wrote for captured projects; each direct dependency's store packages and `.bin` entries, through cycles, scopes and workspaces; a link a target name cannot hold refused |
 | `yarnrc_test` | which settings are carried, a limit on Yarn's work left out when the environment sets it, and the YAML cases reviews found, each stating what Yarn reads |
 | `yarnrc_yarn_test` | the pinned Yarn's own effective configuration: the same carried values from the project's file and from the file the driver writes |
-| `driver_test` | errors reported instead of thrown, a Yarn ended by a signal reported with the signal, the settings the install fixes, the host an install is for and when it may be reused, the time an install took by phase, and paths kept out of messages |
+| `driver_test` | errors reported instead of thrown, a Yarn ended by a signal reported with the signal, the settings the install fixes, a filled cache, a damaged or missing stand-in, a wrong tarball and a changed `yarn.lock`, the host an install is for and when it may be reused, the time an install took by phase, and paths kept out of messages |
 | `unpack_test` | a package written from the zip its checksum names, at each compression level; one that does not match writing nothing; without a checksum, each way a tarball can be cut short or broken refused; a converter that does not answer; links, colliding names, paths outside the package and a zip that does not account for every entry refused |
 | `unpack_yarn_test` | a corpus of tarballs, some of odd shapes, that the pinned Yarn installs: each checksum holds and each tree is Yarn's; and those neither installs |
 | `tar_reader_test` | the check that a tarball is whole against Yarn's own tar reader, on odd headers and on generated archives |
 | `zip_worker_test` | the converter from `@yarnpkg/core` being the program inside `yarn.js` |
-| `standins_test` | a stand-in's bytes the same each time; Yarn's `yarn.lock` differing from the project's in their checksums alone; a stand-in's checksum found in what is handed on; the checksum each package is given; a link step that failed on colliding names explained |
+| `standins_test` | which changes of `yarn.lock` an install may leave; Yarn's `yarn.lock` differing from the project's in their checksums alone; a stand-in's checksum found in what is handed on; the checksum each package is given; a link step that failed on colliding names explained |
 | `watched_test` | the repository rule watching every module the driver loads; the pin target and the archive action given every module their programs load |
 
 The lockfile and project checks run inside Yarn, so `check_test` runs the
