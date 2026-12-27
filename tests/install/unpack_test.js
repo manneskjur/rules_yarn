@@ -233,8 +233,8 @@ test("a converter goes on after a package it refused", async () => {
 test("the program takes its arguments from a file", async () => {
   const dir = scratch();
   fs.writeFileSync(path.join(dir, "p.tgz"), PLAIN);
-  const run = (checksum, out) => {
-    fs.writeFileSync(path.join(dir, "args"), [WORKER, path.join(dir, "p.tgz"), "p@npm:1.0.0", checksum, path.join(dir, out)].join("\n") + "\n");
+  const run = (checksum, out, what = (o) => ["--directory", path.join(dir, o)]) => {
+    fs.writeFileSync(path.join(dir, "args"), [WORKER, path.join(dir, "p.tgz"), "p@npm:1.0.0", checksum, ...what(out)].join("\n") + "\n");
     return cp.spawnSync(process.execPath, [PROGRAM, `@${path.join(dir, "args")}`], {encoding: "utf8"});
   };
   assert.equal(run(sum(await convert(PLAIN)), "ok").status, 0);
@@ -245,4 +245,18 @@ test("the program takes its arguments from a file", async () => {
   assert.match(bad.stderr, /^rules_yarn: p@npm:1\.0\.0: /);
   // Neither an empty nor a missing checksum stands for having none.
   assert.equal(run("", "empty").status, 1);
+
+  // The file of Yarn's cache, by itself or with the directory.
+  const zip = await convert(PLAIN);
+  const cached = (o) => ["--zip", path.join(dir, `${o}.zip`)];
+  assert.equal(run(sum(zip), "alone", cached).status, 0);
+  assert.ok(fs.readFileSync(path.join(dir, "alone.zip")).equals(zip));
+  assert.ok(!fs.existsSync(path.join(dir, "alone")));
+  assert.equal(run(sum(zip), "both", (o) => ["--directory", path.join(dir, o), ...cached(o)]).status, 0);
+  assert.ok(fs.readFileSync(path.join(dir, "both.zip")).equals(zip));
+  assert.deepEqual(tree(path.join(dir, "both")), PLAIN_TREE);
+  // One that does not match writes neither.
+  assert.equal(run(`10c0/${"0".repeat(128)}`, "wrong", (o) => ["--directory", path.join(dir, o), ...cached(o)]).status, 1);
+  assert.deepEqual(fs.readdirSync(dir).filter((f) => f.startsWith("wrong")), []);
+  for (const outputs of [[], ["--zip"], ["--what", "x"], [...cached("a"), ...cached("b")]]) assert.equal(run(sum(zip), "", () => outputs).status, 1, outputs.join(" "));
 });

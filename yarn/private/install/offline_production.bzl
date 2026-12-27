@@ -3,13 +3,23 @@
 _NODE = Label("@rules_nodejs//nodejs:toolchain_type")
 _TAR = Label("@tar.bzl//tar/toolchain:type")
 
+# How many files of the cache the action reads at a time: the threads of
+# Node.js's file API, four unless it is told
+# (https://nodejs.org/docs/latest-v24.x/api/cli.html, `UV_THREADPOOL_SIZE`). A
+# remote worker may fetch an input only when it is read, so most of the time goes
+# in waiting; eight wait on twice as many, and hold at most eight in memory.
+_READERS = 8
+
+YarnCacheInfo = provider(
+    doc = "Files of Yarn's cache made from pinned tarballs.",
+    fields = {"files": "As `cache` of `OfflineProductionInputsInfo`."},
+)
+
 OfflineProductionInputsInfo = provider(
     doc = "The pinned project and Yarn cache used by an offline archive action.",
     fields = {
         "architectures": "The platforms the install has packages for, each `<os>-<cpu>`, with `-<libc>` where the install names one.",
-        "cache": "Files of Yarn's cache that the action makes none of itself: those of patched packages.",
-        "tarballs": "Mapping from the name of each cache file the action makes to a struct of the package's `tarball`, `locator`, and `checksum`, `none` for none.",
-        "zip_worker": "The file of `@yarnpkg/core` with which Yarn makes a cache file from a tarball.",
+        "cache": "Mapping from the name of each file of Yarn's cache to a struct of the `file` and the `checksum` yarn.lock records for the package, `none` for none.",
         "conditional": "Mapping from the name of a cache file only some platforms use to theirs, as in `architectures`.",
         "graph": "Which cache files each workspace's dependencies need, as the install's Yarn resolved them (plugin.cjs, `cacheGraph`).",
         "manifest_fields": "Fields of package.json kept besides those an install reads.",
@@ -24,13 +34,13 @@ OfflineProductionInputsInfo = provider(
 )
 
 def _inputs_impl(ctx):
-    tarballs = {}
-    for target, name in ctx.attr.tarballs.items():
-        locator, checksum = ctx.attr.made[name]
-        tarballs[name] = struct(checksum = checksum, locator = locator, tarball = target.files.to_list()[0])
+    cache = dict(ctx.attr.packages[YarnCacheInfo].files)
+    for target, checksum in ctx.attr.cache.items():
+        file = target.files.to_list()[0]
+        cache[file.basename] = struct(checksum = checksum, file = file)
     return [OfflineProductionInputsInfo(
         architectures = ctx.attr.architectures,
-        cache = ctx.files.cache,
+        cache = cache,
         conditional = ctx.attr.conditional,
         graph = json.decode(ctx.attr.graph),
         manifest_fields = ctx.attr.manifest_fields,
@@ -39,9 +49,7 @@ def _inputs_impl(ctx):
         project = {relative: target.files.to_list()[0] for target, relative in ctx.attr.project.items()},
         requests = {url: target.files.to_list()[0] for target, url in ctx.attr.requests.items()},
         settings = ctx.file.settings,
-        tarballs = tarballs,
         yarn = ctx.file.yarn,
-        zip_worker = ctx.file.zip_worker,
         whole_manifests = ctx.attr.whole_manifests,
     )]
 
@@ -49,18 +57,16 @@ offline_production_inputs = rule(
     implementation = _inputs_impl,
     attrs = {
         "architectures": attr.string_list(),
-        "cache": attr.label_list(allow_files = True),
+        "cache": attr.label_keyed_string_dict(allow_files = [".zip"], doc = "Files of Yarn's cache that no action makes, those of patched packages, to the checksums yarn.lock records for them, or `none`."),
         "conditional": attr.string_list_dict(),
         "graph": attr.string(mandatory = True),
-        "made": attr.string_list_dict(doc = "Name of a cache file the action makes to the package's locator, and the checksum yarn.lock records for it, or `none`."),
         "manifest_fields": attr.string_list(),
         "manifests": attr.string_list(),
+        "packages": attr.label(mandatory = True, providers = [YarnCacheInfo]),
         "plugins": attr.string_list(),
         "project": attr.label_keyed_string_dict(allow_files = True),
         "requests": attr.label_keyed_string_dict(allow_files = True),
         "settings": attr.label(allow_single_file = True, mandatory = True),
-        "tarballs": attr.label_keyed_string_dict(allow_files = [".tgz"], doc = "Pinned tarball to the name of the cache file made from it."),
-        "zip_worker": attr.label(allow_single_file = True, mandatory = True),
         "whole_manifests": attr.string_list(),
         "yarn": attr.label(allow_single_file = True, mandatory = True),
     },
@@ -239,8 +245,7 @@ def _archive_impl(ctx):
             [one for one in inputs.conditional[name] if one in for_platform]
         )
 
-    cache = [file for file in inputs.cache if takes(file.basename)]
-    tarballs = {name: one for name, one in inputs.tarballs.items() if takes(name)}
+    cache = [one for name, one in inputs.cache.items() if takes(name)]
 
     toolchains = ctx.exec_groups["archive"].toolchains
     node = toolchains[_NODE].nodeinfo.node
@@ -292,11 +297,9 @@ def _archive_impl(ctx):
     args.add_all(ctx.attr.workspaces, before_each = "--workspace")
     args.add_all(inputs.plugins, before_each = "--project-plugin")
     args.add_all(inputs.manifests, before_each = "--workspace-manifest")
-    args.add_all(cache, before_each = "--cache")
-    args.add("--zip-worker", inputs.zip_worker)
-    for name, one in tarballs.items():
-        args.add("--tarball", name)
-        args.add_all([one.tarball, one.locator, one.checksum])
+    for one in cache:
+        args.add("--cache", one.file)
+        args.add(one.checksum)
     for flag, files in [("--project", inputs.project), ("--manifest", manifests), ("--request", inputs.requests)]:
         for name, file in files.items():
             args.add(flag, name)
@@ -306,12 +309,12 @@ def _archive_impl(ctx):
         executable = node,
         arguments = [ctx.file._driver.path, args],
         inputs = depset(
-            cache + [one.tarball for one in tarballs.values()] + [inputs.zip_worker] + inputs.project.values() + manifests.values() + inputs.requests.values() + ctx.files._modules + [inputs.settings, inputs.yarn, ctx.file._driver, ctx.file._plugin],
+            [one.file for one in cache] + inputs.project.values() + manifests.values() + inputs.requests.values() + ctx.files._modules + [inputs.settings, inputs.yarn, ctx.file._driver, ctx.file._plugin],
             transitive = [tar_toolchain.default.files],
         ),
         tools = [tar.binary],
         outputs = [archive],
-        env = tar.default_env,
+        env = tar.default_env | {"UV_THREADPOOL_SIZE": str(_READERS)},
         mnemonic = "YarnProductionArchive" if ctx.attr.production else "YarnDevelopmentArchive",
         progress_message = "Archiving the dependencies of %{label}",
         execution_requirements = {"block-network": "1", "supports-path-mapping": "1"},
@@ -359,7 +362,7 @@ yarn_production_archive = rule(
         }),
         "_project": attr.label(default = Label(":project.js"), allow_single_file = True),
         "_plugin": attr.label(default = Label(":plugin.cjs"), allow_single_file = True),
-        "_modules": attr.label_list(default = [Label(":cache.js"), Label(":check.js"), Label(":scripts.js"), Label(":unpack.js")], allow_files = True),
+        "_modules": attr.label_list(default = [Label(":check.js"), Label(":scripts.js"), Label(":unpack.js")], allow_files = True),
     },
     exec_groups = {"archive": exec_group(toolchains = [_NODE, _TAR])},
 )
