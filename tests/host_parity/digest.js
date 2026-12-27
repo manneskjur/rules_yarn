@@ -1,11 +1,11 @@
 "use strict";
 // Says what an install is, one line for each thing two hosts must agree on:
 //
-//   node digest.js <output base> <install repository> <aquery's jsonproto> <digest>
+//   node digest.js <output base> <install repository> <digest> <aquery's jsonproto>...
 //
 // - each file of the install repository, by its bytes, and each link by its
 //   target;
-// - each action of the graph, by its key, and each file an action takes that no
+// - each action of each graph, by its key, and each file an action takes that no
 //   action makes, by its bytes. A remote cache finds a result by its action's
 //   command and the bytes of its inputs, which are the same if all of these are.
 //   Not those that write a runfiles tree: they run where Bazel does, and hold that
@@ -45,8 +45,8 @@ function* graphOf({artifacts, actions, pathFragments}, outputBase) {
   yield* actions.filter((a) => !ON_THE_HOST.has(a.mnemonic)).map((a) => `action ${a.mnemonic} ${byId.get(a.primaryOutputId ?? a.outputIds[0])} ${a.actionKey}`).sort();
 }
 
-const [outputBase, repository, graph, digest] = process.argv.slice(2);
-const lines = [...files(path.join(outputBase, "external", repository)), ...graphOf(JSON.parse(fs.readFileSync(graph, "utf8")), outputBase)];
+const [outputBase, repository, digest, ...graphs] = process.argv.slice(2);
+const lines = [...files(path.join(outputBase, "external", repository)), ...graphs.flatMap((graph) => [...graphOf(JSON.parse(fs.readFileSync(graph, "utf8")), outputBase)])];
 for (const kind of ["file", "input", "action"]) {
   if (!lines.some((line) => line.startsWith(`${kind} `))) throw new Error(`there is no ${kind} to compare`);
 }

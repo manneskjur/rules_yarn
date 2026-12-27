@@ -171,7 +171,7 @@ jobs:
         if: matrix.os == 'windows-latest'
         run: |
           USE_BAZEL_VERSION=8.6.0 bazelisk build --lockfile_mode=off packages/app:build
-          MSYS_NO_PATHCONV=1 USE_BAZEL_VERSION=8.6.0 bazelisk build --nobuild --config=linux --lockfile_mode=off //packages/app:test
+          MSYS_NO_PATHCONV=1 USE_BAZEL_VERSION=8.6.0 bazelisk build --nobuild --config=linux-cpu --lockfile_mode=off //packages/app:test
           if USE_BAZEL_VERSION=8.5.1 bazelisk build --lockfile_mode=off packages/app:build 2>refusal.txt; then
             echo "::error::Bazel 8.5.1 was not refused"
             exit 1

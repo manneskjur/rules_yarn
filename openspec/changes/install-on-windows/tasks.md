@@ -24,4 +24,5 @@
   - 2026-12-27, macOS arm64: the roots pass, one test of `e2e/install` skipped because its native module is built only on Linux; all 34 integration tests pass.
   - 2026-12-27, GitHub Actions run 52093614191: the same install, inputs and action keys on Linux, macOS and Windows on both CPUs, and the package script built on each.
   - 2026-12-27, after 2.7: the roots and all 34 integration tests pass on macOS arm64, the two that run `yarn_run` again after its last edit. GitHub Actions run 52098685975 passes on Linux and both Windows hosts, and their digests equal the one made on that Mac, since no macOS runner was free.
+  - 2026-12-27, merged with `published-run` and comparing a build with each flag that names the output directory: GitHub Actions run 52100631580 on Linux and both Windows hosts, and the same digest from macOS arm64.
 - [x] 4.2 The wiki is regenerated.

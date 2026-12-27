@@ -1823,15 +1823,23 @@ executor, some things must not be left to the host:
 - Line endings. Git for Windows may check files out with CRLF, and Bazel then sees
   other files. Put `* text=auto eol=lf` in the project's `.gitattributes`.
 - The name of the output directory, which is in every command and which Bazel takes
-  from the host's CPU, and the environment and shell of tests, which Bazel and
-  `rules_shell` take from the host's system. In the configuration of a build for
-  Linux, with the `--cpu` of the hosts it shares a cache with (`k8` is x86-64).
-  Bazel calls that flag deprecated, but its only other way to name the directory is
-  experimental (9.2.0):
+  from the host's CPU. Use one of these two, the same on every host that shares the
+  cache, in the configuration of a build for Linux:
 
   ```
+  # Either: the CPU's name, `k8` for x86-64. Bazel 9.2.0 calls `--cpu` deprecated.
   build:linux-remote --cpu=k8
   build:linux-remote --host_cpu=k8
+
+  # Or: the name of the target in `--platforms`, which has to be set too. The flag
+  # is experimental, and how it names the directory may change with Bazel.
+  build:linux-remote --experimental_platform_in_output_dir
+  ```
+
+- The environment and shell of tests, which Bazel and `rules_shell` take from the
+  host's system. In the same configuration:
+
+  ```
   build:linux-remote --enable_runfiles
   build:linux-remote --action_env=PATH=/bin:/usr/bin:/usr/local/bin
   build:linux-remote --repo_env=BAZEL_SH=/bin/bash

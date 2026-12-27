@@ -9,13 +9,19 @@ common --lockfile_mode=error
 # this (https://bazel.build/versions/9.2.0/reference/command-line-reference).
 startup --windows_enable_symlinks
 
-# The Linux build whose actions digest.js compares between hosts. `--cpu` names
-# the output directory, which is otherwise the host's.
+# The Linux build whose actions digest.js compares between hosts. The output
+# directory is in every command, and is named after the host's CPU unless one of
+# two flags says otherwise, so digest.sh compares a build with each: `--cpu`,
+# which Bazel calls deprecated, and `--experimental_platform_in_output_dir`, which
+# names it after the platform (CoreOptions.java, 9.2.0).
 build:linux --platforms=//:linux
 build:linux --host_platform=//:linux
 build:linux --extra_execution_platforms=//:linux
-build:linux --cpu=k8
-build:linux --host_cpu=k8
+build:linux-cpu --config=linux
+build:linux-cpu --cpu=k8
+build:linux-cpu --host_cpu=k8
+build:linux-platform --config=linux
+build:linux-platform --experimental_platform_in_output_dir
 
 # What else of a test's action is the host's: whether it has a runfiles tree,
 # off on Windows by default; its PATH, which Bazel gives as that of the host's
