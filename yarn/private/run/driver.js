@@ -91,15 +91,27 @@ function readArguments(argv) {
 }
 
 // The entries of the workspace target's listing that are part of the project
-// tree: each line is [kind, short path, execution path].
+// tree: each line is [kind, short path, execution path], or, for each link
+// among them, ["target", project path, relative target]. The target is told
+// rather than read from the link, which Bazel writes on Windows with an absolute
+// one.
 function readListing(text, prefix) {
   const entries = [];
+  const targets = new Map();
   for (const line of text.split("\n")) {
     if (line === "") continue;
     const [kind, shortPath, execPath] = JSON.parse(line);
+    if (kind === "target") {
+      targets.set(shortPath, execPath);
+      continue;
+    }
     if (!shortPath.startsWith(prefix)) throw new RunError(`${shortPath} is not in the install repository, whose files start ${prefix}`);
     const relative = shortPath.slice(prefix.length);
     entries.push({kind, relative, shortPath, execPath});
+  }
+  for (const entry of entries.filter(({kind}) => kind === "link")) {
+    entry.target = targets.get(entry.relative);
+    if (entry.target === undefined) throw new RunError(`the listing does not say where the link ${entry.relative} leads`);
   }
   return entries;
 }
@@ -142,6 +154,18 @@ function identity(directory) {
   return `${dev}:${ino}`;
 }
 
+// Refuses a project path the host would not read as it is written, before it
+// is joined to anything: the rules split paths at `/` alone. To Windows `\` is a
+// separator too, `:` follows a drive or names a file's stream, and a dot or a
+// space at the end of a name is dropped
+// (https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file).
+function checkName(relative, platform = process.platform) {
+  if (platform !== "win32") return;
+  if (/[\\:]/.test(relative) || relative.split("/").some((name) => /[. ]$/.test(name))) {
+    throw new RunError(`${JSON.stringify(relative)} holds a \`\\\`, a \`:\`, or a name ending in a dot or a space, which Windows takes for another path`);
+  }
+}
+
 // Refuses a project path inside a directory that is not its to write in.
 // `directories` has each that is an extra input, by identity.
 function refuseInside(project, relative, directories) {
@@ -149,10 +173,13 @@ function refuseInside(project, relative, directories) {
   while (!fs.existsSync(above)) above = path.dirname(above);
   if (!fs.statSync(above).isDirectory()) throw new RunError(`${relative} is below ${path.relative(project, above)}, which is a file`);
   const root = fs.realpathSync(project);
-  if (!`${fs.realpathSync(above)}/`.startsWith(`${root}/`)) throw new RunError(`${relative} leads out of the project`);
+  if (!`${fs.realpathSync(above)}${path.sep}`.startsWith(`${root}${path.sep}`)) throw new RunError(`${relative} leads out of the project`);
   // In capitals, since a file system that ignores case takes a long s for an s,
   // whose lower case is itself.
-  if (relative.split("/").some((name) => name.toUpperCase() === "NODE_MODULES")) {
+  // The disk's own names too: Windows can have a short one for a directory
+  // (`NODE_M~1`), which only the system's own call resolves.
+  const onDisk = path.relative(fs.realpathSync.native(project), fs.realpathSync.native(above)).split(path.sep);
+  if ([...relative.split("/"), ...onDisk].some((name) => name.toUpperCase() === "NODE_MODULES")) {
     throw new RunError(`${relative} is, or is under, a node_modules directory, which holds only what the install put there`);
   }
   for (let dir = above; dir !== project; dir = path.dirname(dir)) {
@@ -165,6 +192,7 @@ function refuseInside(project, relative, directories) {
 // has and one under node_modules; what they compare is text, and a file
 // system may take two spellings for one path, so the disk is asked too.
 function addExtra(file, project, relative, directories) {
+  checkName(relative);
   const to = path.join(project, relative);
   refuseInside(project, relative, directories);
   if (fs.existsSync(to)) throw new RunError(`${relative} is already in the project, where an extra input would replace it`);
@@ -189,12 +217,28 @@ function copyExtra(from, to, relative) {
   }
 }
 
+// Makes the link the listing gives. What a package's command is linked to is a
+// file, and any other link leads to a directory (../install/node_modules.bzl).
+// Windows has a kind of link for each: a junction to a directory, which needs no
+// privilege and which Node.js gives an absolute target, and to a file a
+// symbolic link, which does. Elsewhere the kind means nothing
+// (`fs.symlink`, Node.js 24.21.0).
+function makeLink(target, to, relative, platform = process.platform) {
+  const command = path.basename(path.dirname(to)) === ".bin";
+  try {
+    fs.symlinkSync(target, to, command ? "file" : "junction");
+  } catch (e) {
+    if (e.code !== "EPERM" || platform !== "win32") throw e;
+    throw new RunError(`Windows does not let this account make the symbolic link ${relative}; turn on Developer Mode, or give the account the right to create symbolic links`);
+  }
+}
+
 const STORE = "node_modules/.store/";
 
 // The store an installed package at `at` is in: what is left of its path
 // without its own place there.
 function storeOf({relative}, at) {
-  const within = `/${relative.slice(STORE.length)}`;
+  const within = path.normalize(`/${relative.slice(STORE.length)}`);
   if (!at.endsWith(within)) throw new RunError(`${relative} is at ${at}, which is not its place in a store`);
   if (fs.lstatSync(at, {throwIfNoEntry: false}) === undefined) throw new RunError(`${relative} is not in the store: there is no ${at}`);
   return at.slice(0, -within.length);
@@ -235,7 +279,7 @@ function buildProject({project, entries, manifests, lockfile, extras, locate, mo
     const to = path.join(project, entry.relative);
     if (entry.kind === "link") {
       fs.mkdirSync(path.dirname(to), {recursive: true});
-      fs.symlinkSync(fs.readlinkSync(at), to);
+      makeLink(entry.target, to, entry.relative);
     } else if (entry.kind === "file") {
       // A workspace's package.json is among the copies too when `sources`
       // holds it: the same file, which must say the same.
@@ -250,7 +294,7 @@ function buildProject({project, entries, manifests, lockfile, extras, locate, mo
       throw new RunError(`${entry.relative} is a ${entry.kind}, which a workspace's target does not hold outside node_modules/.store`);
     }
   }
-  if (store !== null) fs.symlinkSync(store, path.join(project, "node_modules", ".store"));
+  if (store !== null) makeLink(store, path.join(project, "node_modules", ".store"), "node_modules/.store");
   const directories = new Map();
   for (const [relative, file] of extras) {
     if (namesLockfile(relative)) throw new RunError(`${relative} is a yarn.lock, or under a directory of that name, among the extra inputs`);
@@ -264,6 +308,7 @@ function buildProject({project, entries, manifests, lockfile, extras, locate, mo
 // directory of refuseInside's.
 function checkOutputs(project, outputs, directories) {
   for (const [relative] of outputs) {
+    checkName(relative);
     if (fs.existsSync(path.join(project, relative))) throw new RunError(`${relative} is already in the project before the script runs, so it cannot be an output`);
     refuseInside(project, relative, directories);
   }
@@ -275,6 +320,29 @@ function rcFilename() {
   return `.rules-yarn-run-${crypto.randomBytes(16).toString("hex")}.yml`;
 }
 
+// What takes the place of HOME, TMPDIR and /bin on Windows, and what its programs
+// need to start: the system's directory, the command interpreter Yarn's `.cmd`
+// shims run in, and the extensions a command is looked for with. The host's own
+// is taken for its directory alone, which is not at one place on every host.
+function windowsEnvironment(scratch, host) {
+  const root = host.SystemRoot ?? host.SYSTEMROOT;
+  if (!root) throw new RunError("SystemRoot is not set, so Windows' own programs cannot be found");
+  const {join} = path.win32;
+  const system = join(root, "System32");
+  return {
+    PATH: [path.dirname(process.execPath), system, root].join(";"),
+    PATHEXT: ".COM;.EXE;.BAT;.CMD",
+    ComSpec: join(system, "cmd.exe"),
+    SystemRoot: root,
+    windir: root,
+    TEMP: path.join(scratch, "tmp"),
+    TMP: path.join(scratch, "tmp"),
+    USERPROFILE: path.join(scratch, "home"),
+    APPDATA: path.join(scratch, "xdg", "config"),
+    LOCALAPPDATA: path.join(scratch, "xdg", "data"),
+  };
+}
+
 // The settings of design.md, "Environment and configuration": Yarn's as
 // `YARN_*` variables, so that a Yarn started anywhere in the run sees them;
 // the run's folders in scratch space; the run plugin's linker as
@@ -282,19 +350,20 @@ function rcFilename() {
 // writes the state it makes (Project.restoreInstallState resolves from the
 // lockfile and writes one when there is none), in scratch space outside the
 // project root; `PATH` the Node.js toolchain's
-// directory, then the host's /usr/bin and /bin; and, in a test, the variables
+// directory, then the host's /usr/bin and /bin, or on Windows its system
+// directories; and, in a test, the variables
 // of Bazel's test protocol named in `testProtocol` that Bazel set, which
 // yarn_run_test gives in the run's configuration (run.bzl,
 // _TEST_PROTOCOL_PASSED, where the variables withheld are named too). A
 // `--test_env` variable is not passed on: Bazel sets it in the test's
 // environment as it sets the host's, so the driver cannot tell them apart.
-function runEnvironment({scratch, rcName, statePath, ci, env, mode, testProtocol}) {
+function runEnvironment({scratch, rcName, statePath, ci, env, fixedInAnyCase, mode, testProtocol, platform = process.platform, host = process.env}) {
   if (mode !== "action" && mode !== "test") throw new RunError(`runEnvironment needs the run's mode, "action" or "test", not ${JSON.stringify(mode)}`);
   if (mode === "test" && !(Array.isArray(testProtocol) && testProtocol.length > 0)) {
     throw new RunError("a test's run needs the test protocol variables to pass on, which yarn_run_test gives in its configuration");
   }
   const fixed = {
-    PATH: `${path.dirname(process.execPath)}:/usr/bin:/bin`,
+    ...(platform === "win32" ? windowsEnvironment(scratch, host) : {PATH: `${path.dirname(process.execPath)}:/usr/bin:/bin`}),
     HOME: path.join(scratch, "home"),
     TMPDIR: path.join(scratch, "tmp"),
     XDG_CONFIG_HOME: path.join(scratch, "xdg", "config"),
@@ -320,8 +389,15 @@ function runEnvironment({scratch, rcName, statePath, ci, env, mode, testProtocol
   for (const dir of ["home", "tmp", "xdg/config", "xdg/cache", "xdg/data", "xdg/state", "cache", "global"]) {
     fs.mkdirSync(path.join(scratch, dir), {recursive: true});
   }
-  // The rules refuse every fixed name in `env` at analysis; this keeps the
-  // fixed values should one get through.
+  // The rules refuse every fixed name in `env` at analysis but those Windows
+  // alone has, which mean nothing elsewhere, and `fixedInAnyCase`, those only
+  // their case tells from a fixed name; Windows takes such names for one.
+  if (platform === "win32") {
+    const taken = new Set(Object.keys(fixed).map((name) => name.toUpperCase()));
+    const refused = Object.keys(env).filter((name) => taken.has(name.toUpperCase()) || fixedInAnyCase.includes(name));
+    if (refused.length > 0) throw new RunError(`\`env\` sets ${refused.join(" and ")}, which the run fixes on Windows`);
+  }
+  // This keeps the fixed values should one get through.
   return {...env, ...fixed};
 }
 
@@ -434,8 +510,9 @@ function run(config, extraArgs) {
     base = os.tmpdir();
   }
   // The real path, so that every path Yarn and the tools derive is the one
-  // they would find by resolving a link.
-  const scratch = fs.realpathSync(fs.mkdtempSync(path.join(base, "rules-yarn-run-")));
+  // they would find by resolving a link, or on Windows a short name
+  // (`RUNNER~1`), which only the system's own call resolves.
+  const scratch = fs.realpathSync.native(fs.mkdtempSync(path.join(base, "rules-yarn-run-")));
   try {
     const project = path.join(scratch, "project");
     const entries = readListing(fs.readFileSync(locate(config.listing), "utf8"), config.prefix);
@@ -469,7 +546,7 @@ function run(config, extraArgs) {
 
     if (typeof config.reachedWorkspacesOnly !== "boolean") throw new RunError("the configuration does not say whether the run has only the workspaces its own reaches");
     const refusals = config.reachedWorkspacesOnly ? path.join(scratch, "refused-commands") : null;
-    const env = runEnvironment({scratch, rcName, statePath, ci: config.ci, env: config.env, mode, testProtocol: config.testProtocol});
+    const env = runEnvironment({scratch, rcName, statePath, ci: config.ci, env: config.env, fixedInAnyCase: config.fixedInAnyCase, mode, testProtocol: config.testProtocol});
     fs.writeFileSync(path.join(env.HOME, ".yarnrc.yml"), homeSettings(plugin, refusals === null ? null : {project, refusals}));
     const cwd = config.workspace === "." ? project : path.join(project, config.workspace);
     const result = cp.spawnSync(process.execPath, [locate(config.yarn), "rules-yarn-run", config.workspace, config.script, ...config.args, ...extraArgs], {cwd, env, stdio: "inherit"});
@@ -518,4 +595,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = {buildProject, checkOutputs, copyExtra, copyOutputs, copyWritable, homeSettings, readArguments, readConfig, readListing, removeTree, rlocation, run, runEnvironment, RunError, storeOf};
+module.exports = {buildProject, checkName, checkOutputs, copyExtra, copyOutputs, copyWritable, homeSettings, makeLink, readArguments, readConfig, readListing, removeTree, rlocation, run, runEnvironment, RunError, storeOf};

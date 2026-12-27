@@ -38,8 +38,6 @@ sources:
     resource: repo://yarn/private/install/pin_entry.bzl
   - id: openwiki-source-65e4c1ca2c8f7cc751e096c7
     resource: repo://yarn/private/install/pin_repository.bzl
-  - id: openwiki-source-1b45d830246f5a98a2f619fb
-    resource: repo://yarn/private/install/platforms.bzl
   - id: openwiki-source-6da6376cacb3a4c5f3725a78
     resource: repo://yarn/private/install/repository.bzl
   - id: openwiki-source-2490af0f0965c82943422ce4
@@ -48,6 +46,10 @@ sources:
     resource: repo://yarn/private/native/BUILD.bazel
   - id: openwiki-source-e14eca2d12c6968d1f0b91c9
     resource: repo://yarn/private/native/native.bzl
+  - id: openwiki-source-558fc398edf73c4ee97ac834
+    resource: repo://yarn/private/posix/BUILD.bazel
+  - id: openwiki-source-53eb8da0d208f3804b86fc9e
+    resource: repo://yarn/private/posix/posix.bzl
   - id: openwiki-source-77af9b38275467de97821b41
     resource: repo://yarn/private/repositories.bzl
   - id: openwiki-source-d7475435fc09cef72cba8dd5
@@ -60,10 +62,10 @@ sources:
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-27T12:42:31.881Z" }
+generated: { by: "claude-code", at: "2026-12-27T11:57:02.084Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T13:14:51.611Z
+    at: 2026-12-27T13:04:47.329Z
 ---
 
 # Public API surface
@@ -151,11 +153,10 @@ layers:
   declare `visibility` for `//yarn/...`, and those in `yarn/private` itself and
   `run/run.bzl` for `//tests/...` too. Bazel enforces this by default; a package outside those
   patterns that tries to load one fails during loading with a `.bzl` load
-  visibility violation, not at analysis or run time. `native/native.bzl` is
-  narrower: only its own package may load it. Four files declare none:
-  `run/info.bzl`, `install/offline_production.bzl`, `install/platforms.bzl` and
-  `install/pin_entry.bzl`. Generated repositories load the first three, and hold a
-  copy of the fourth.
+  visibility violation, not at analysis or run time. `native/native.bzl` and
+  `posix/posix.bzl` are narrower: only its own package may load each. Three files declare none:
+  `run/info.bzl`, `install/offline_production.bzl` and `install/pin_entry.bzl`.
+  Generated repositories load the first two, and hold a copy of the third.
   They are private by convention only.
 - **Target visibility.** Each `bzl_library` target that backs a public file is
   exposed to `//yarn`. In `yarn/private` those are the extension and
@@ -163,8 +164,8 @@ layers:
   `//yarn/private/run`, whose test rule writes the same launcher. The
   repository and version libraries declare no visibility at all, so they stay
   private to `//yarn/private`. A few private targets are visible to everyone,
-  because rules used in the generated repositories name them:
-  the toolchain type in `yarn/private/native`, and `archive.js`, `build.js`,
+  because rules used in the generated repositories or in a consumer's packages name
+  them: the toolchain types in `yarn/private/native` and `yarn/private/posix`, and `archive.js`, `build.js`,
   `copy.js` and `unpack.js` in `yarn/private/install`, which each install
   repository's copy of `node_modules.bzl` names, and the `pin_program`
   filegroup, which each pin repository's copy of `pin_entry.bzl` names. So is
@@ -238,13 +239,15 @@ unpacks its packages with actions on `@rules_nodejs//nodejs:toolchain_type`,
 the exec toolchain, and refuses a host-path toolchain the same way.
 `yarn_production_archive` also takes `tar.bzl`'s bsdtar toolchain, the
 `@tar.bzl//tar/toolchain:type` toolchain type, for which `rules_yarn`
-registers nothing of its own. A C/C++ toolchain is needed only by an install
+registers nothing of its own. That rule and `yarn_declarations` take a toolchain
+that `rules_yarn` registers for Linux and macOS alone, so their actions run on an
+execution platform of one of them. A C/C++ toolchain is needed only by an install
 that names packages in `build`. It has to run on an execution platform of the
 target's operating system and CPU, and build for it. `rules_yarn` registers its
 own toolchains that say which platforms those are. The install
 repository itself runs before toolchain resolution exists, so it takes Node.js
-from the four per-platform repositories `rules_nodejs` creates for its default
-toolchain, which `rules_yarn` names itself.
+from the six per-platform repositories `rules_nodejs` creates for its default
+toolchain, for Linux, macOS and Windows, which `rules_yarn` names itself.
 
 ## Stability consequences
 

@@ -30,6 +30,8 @@ sources:
     resource: repo://openspec/changes/archive/2026-10-05-install-yarn-dependencies/design.md
   - id: openwiki-source-8fb8a65196be59b25e803b94
     resource: repo://openspec/changes/archive/2026-10-05-install-yarn-dependencies/tasks.md
+  - id: openwiki-source-23775c3de52f3ab95a13cb8b
+    resource: repo://README.md
   - id: openwiki-source-01bd775b2b199eca72dcc70e
     resource: repo://tests/bcr/.bazelrc
   - id: openwiki-source-fc991def903a3901c3cc2810
@@ -44,6 +46,10 @@ sources:
     resource: repo://tests/extensions/extensions_tests.bzl
   - id: openwiki-source-cbb7c78690cd64711a0bd498
     resource: repo://tests/fixture_registry/harness.sh
+  - id: openwiki-source-a3ee418333a604db151c54f7
+    resource: repo://tests/host_parity/.bazelrc
+  - id: openwiki-source-daa708651d889b0f3f9b9631
+    resource: repo://tests/host_parity/digest.sh
   - id: openwiki-source-225340f64cde50bf1db88e14
     resource: repo://tests/install/BUILD.bazel
   - id: openwiki-source-f45ade4089a2193f7ab45fab
@@ -124,10 +130,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-27T13:14:51.611Z" }
+generated: { by: "claude-code", at: "2026-12-27T13:04:47.329Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T13:14:51.611Z
+    at: 2026-12-27T13:04:47.329Z
 ---
 
 # Verification strategy
@@ -295,7 +301,7 @@ string emptied.
 ## Layer 4 — the consumer modules
 
 Consumption through a module boundary cannot be observed from inside the module
-being consumed, so there are modules outside it. There are three, because they
+being consumed, so there are modules outside it. There are four, because they
 answer different questions.
 
 `e2e/smoke` depends on the ruleset the way a consumer does, uses only the
@@ -333,11 +339,24 @@ is deliberately minimal — build a Yarn target through the public API and run
 it — since its job is to show the published module works as a dependency, not
 to re-run this suite.
 
-The repository root excludes all three from its own package discovery through
+`tests/host_parity` is the project CI installs on each host. Its `digest.sh`
+writes a digest of every file of the install and of the command and inputs of
+each action for Linux, so that a difference between hosts names the file or the
+action. It does so for a build with `--cpu` and for one with
+`--experimental_platform_in_output_dir`, the two flags the README offers to keep the
+host's CPU out of the output directory's name. Actions that make a runfiles tree
+on the host are left out. It shows
+that a build started on Windows asks for the actions Linux asks for. CI has no
+remote executor; the README records one run from Windows and from Linux on one.
+
+The repository root excludes all four from its own package discovery through
 `.bazelignore`, so each is built and tested by its own invocation in its own
 directory rather than being swept into `//...`. The floor job runs `e2e/smoke`
 and `e2e/install` again under the oldest Bazel `MODULE.bazel` accepts — the
 folders-by-Bazel-version arrangement of bazel-contrib's reusable test workflow.
+
+The unit tests of what the drivers do only on Windows pass them that platform, so
+they run on every host; the Windows runners of CI run the drivers themselves.
 
 ## Layer 5 — what only a fresh consumer in a hostile host can show
 
@@ -419,7 +438,7 @@ they wrote, so when a chain of them stops, the failing step's log is printed.
 | `install_checksums_test` | one digit of a checksum in `yarn.lock` changed, for each way a package is used: plain, with a peer, used for its `.bin` link alone, in an archive, patched, named in `build`, and for one platform; checksums of another cache key and another compression level; one that is missing, and one Yarn leaves behind |
 | `install_standins_test` | the same install repository, file for file, from stand-ins and from every package's own files; what each install downloads, and why one downloads everything |
 | `install_tarballs_test` | plain packages unpacked at build time with no archive kept; eight tarballs shaped the way some registry tarballs are — directories without an execute bit, a mode-0000 file, a hard link, a contiguous file, an absolute path, a `./package/` prefix, a `..` entry, a FIFO — each giving Yarn's tree; names differing only by case refused on every file system, and a patch that deletes one; what the install downloaded and the time it took, in the log and in no file |
-| `install_targets_test` | building one dependency's target builds only its package's directory; a cycle held whole by one package's target; a scope's target holding both its packages; a dependency cycle and a file named `col:on.js` used from an action in the host's own sandbox; a target that holds a package left out for its target platform failing, for a platform not named, one named without a libc, one with no `os` or no `cpu`, and one a package is left out of with another, and what holds none building |
+| `install_targets_test` | building one dependency's target builds only its package's directory; a cycle held whole by one package's target; a scope's target holding both its packages; a dependency cycle and a file named `col:on.js` used from an action in the host's own sandbox |
 | `install_refusals_test` | integrity, checksum, unreadable-configuration, out-of-date-lockfile and link refusals; a limit on Yarn's work from an environment variable left out, and said so; no dependency's target after a failed install; `packageExtensions` and the immutable install; a changed checksum on a patched entry; a patch outside the project |
 | `install_pin_file_test` | a malformed and a missing pin file repaired through `:pin`; the lockfile's checksum being the digest of Yarn's cache archive, not of the tarball the pin records; the pin target run from a copy of its runfiles; a temporary directory inside the checkout, or below another configuration file, refused |
 | `install_host_test` | a poisoned `node`, `yarn` and `corepack` first on the `PATH` repository rules see; the host home, its Yarn global folder included, unchanged in content and metadata; a plugin outside the project refused and not loaded, and a project proxy seeing nothing |
@@ -457,11 +476,10 @@ used, recorded in the install change's task list with its times and sizes.
 
 ## On top: what runs without being asked
 
-`.github/workflows/ci.yml` runs on every push and pull request, over Linux and
-macOS:
+`.github/workflows/ci.yml` runs on every push and pull request:
 
-- **build and test** — all four roots and the nested-Bazel suite, on both
-  platforms. This is where the platform claim stops being a claim.
+- **build and test** — the root, `e2e/smoke`, `e2e/install`, `tests/bcr` and the
+  nested-Bazel suite, on Linux and macOS. This is where the platform claim stops being a claim.
 - **oldest supported Bazel** — reads the floor from `bazel_compatibility` in
   `MODULE.bazel` and exports it as `USE_BAZEL_VERSION`. Under it, `e2e/smoke`
   and `e2e/install` are tested with the lock off, as a consumer resolving from
@@ -472,6 +490,14 @@ macOS:
   asks for; the step runs under `bash` with `pipefail`, so a failed run fails
   it. The repository's own roots cannot be tested at the floor as they are:
   their lockfiles are written by a newer Bazel and set `--lockfile_mode=error`.
+- **install on each host** — `tests/host_parity` installed, its packages unpacked
+  and a package script run on Linux, macOS, Windows x86-64 and Windows ARM64,
+  and a `yarn_run_test` run and declarations made on the two that are not Windows.
+  On the two that are, building the declarations must fail, saying where they run.
+  Linux makes an archive. On Windows x86-64
+  Bazel 8.6.0 builds it too, and Bazel 8.5.1 has to be refused by name.
+- **the same install from every host** — the digests of those four, which have to
+  be equal.
 - **next release** — `smlx/ccv` with `write-tag: false`, which writes to the
   job summary the version `tag.yaml` would give the next release, so a change
   in how commits are written shows before the schedule acts on it.

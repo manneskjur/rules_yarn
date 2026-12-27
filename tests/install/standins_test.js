@@ -106,6 +106,7 @@ test("a link step that failed on names a file system takes for one is explained,
   const [told, ...more] = colliding(eexist("readme"), cache);
   assert.match(told, /^node_modules\/p\/README and node_modules\/p\/readme differ only by case/);
   assert.deepEqual(more, []);
+  assert.deepEqual(colliding(eexist("readme").replaceAll("/", "\\"), cache), [told], "as Windows writes a path");
   assert.deepEqual(colliding(eexist("other"), cache), []);
   assert.deepEqual(colliding("YN0018: p@npm:1.0.0: The remote archive doesn't match the expected checksum", cache), []);
 });

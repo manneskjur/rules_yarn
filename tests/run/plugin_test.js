@@ -214,7 +214,7 @@ function prunedFor(workspace) {
     }
     const modules = path.join(dir, "node_modules");
     for (const name of fs.readdirSync(modules).filter((n) => !n.startsWith("."))) {
-      entries.push({kind: "link", relative: `${prefix}node_modules/${name}`, execPath: path.join(modules, name)});
+      entries.push({kind: "link", relative: `${prefix}node_modules/${name}`, execPath: path.join(modules, name), target: fs.readlinkSync(path.join(modules, name))});
     }
   }
   for (const slug of fs.readdirSync(store)) entries.push({kind: "store", relative: `node_modules/.store/${slug}`, execPath: path.join(store, slug)});

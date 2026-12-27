@@ -98,7 +98,7 @@ const RUN_LOCKFILES = "_rules_yarn/lockfiles";
 // by side. Null for a host the install does not run on, or whose case
 // sensitivity is not known.
 function hostOf({platform, arch, libc, caseSensitive}) {
-  const os = {darwin: "darwin", linux: "linux"}[platform];
+  const os = {darwin: "darwin", linux: "linux", win32: "windows"}[platform];
   const cpu = {arm64: "arm64", x64: "amd64"}[arch];
   if (!os || !cpu || typeof caseSensitive !== "boolean") return null;
   const fsCase = caseSensitive ? "cs" : "ci";
@@ -127,7 +127,7 @@ function caseSensitive(dir) {
 function reproducibility({host, actual, architectures}) {
   const no = (reason) => ({reproducible: false, reason});
   const real = hostOf(actual);
-  const m = /^(darwin|linux)_(arm64|amd64)(?:_(glibc|musl|unknown))?_(cs|ci)$/.exec(host ?? "");
+  const m = /^(darwin|linux|windows)_(arm64|amd64)(?:_(glibc|musl|unknown))?_(cs|ci)$/.exec(host ?? "");
   if (!m || real === null) return no(`the install's host is given as ${host}, and it ran on ${real}`);
   const [, os, cpu, libc, fsCase] = m;
   const realParts = real.split("_");
@@ -702,9 +702,17 @@ function outputOf({stdout, stderr, error, signal}, carried) {
   return `${printed}${printed === "" || printed.endsWith("\n") ? "" : "\n"}${[`Yarn was ended by ${signal}`, ...(carried?.notices ?? [])].join("\n")}`;
 }
 
+// Windows' names for the places HOME and TMPDIR are elsewhere, and the
+// directory of the system itself, without which Windows starts no program that
+// opens a socket.
+function windowsEnvironment(home, tmp, env = process.env) {
+  return {USERPROFILE: home, APPDATA: path.join(home, "AppData", "Roaming"), LOCALAPPDATA: path.join(home, "AppData", "Local"), TEMP: tmp, TMP: tmp, SystemRoot: env.SystemRoot};
+}
+
 // The whole environment Yarn runs in, under `work`.
-function yarnEnvironment(work, rcName) {
+function yarnEnvironment(work, rcName, platform = process.platform) {
   return {
+    ...(platform === "win32" ? windowsEnvironment(path.join(work, "home"), path.join(work, "tmp")) : {}),
     PATH: path.dirname(process.execPath),
     HOME: path.join(work, "home"),
     TMPDIR: path.join(work, "tmp"),
@@ -845,8 +853,9 @@ async function install(config) {
       fs.writeFileSync(path.join(alone, "project", rcName), loaded.carried.alone);
       // The file names no plugin, so the environment does, by a path from
       // Yarn's directory: Yarn splits the variable at each `;`, which the
-      // install repository's own path may hold.
-      fs.symlinkSync(config.plugin, path.join(alone, "plugin.cjs"));
+      // install repository's own path may hold. Not by a link, which Windows
+      // lets only some accounts make.
+      fs.writeFileSync(path.join(alone, "plugin.cjs"), `module.exports = require(${JSON.stringify(config.plugin)});\n`);
       const own = await prepare(path.join(alone, "project"), {...yarnEnvironment(alone, rcName), YARN_PLUGINS: "../plugin.cjs"}, {});
       fs.rmSync(alone, {recursive: true, force: true});
       if (own.failure) {
@@ -1041,15 +1050,17 @@ async function install(config) {
   fs.writeFileSync(path.join(config.out, "yarnrc_carried.yml"), loaded.carried ? loaded.carried.shaping : "");
 
   let production;
+  let executables;
   try {
-    production = productionLayouts(config, loaded, project, work, layout);
+    executables = config.production?.length > 0 || config.hoisted ? executablesOf(installed) : null;
+    production = productionLayouts(config, loaded, project, work, layout, executables);
   } catch (e) {
     return {errors: [`\`production\` could not be derived: ${e.message}`]};
   }
   if (production.errors.length > 0) return {errors: production.errors};
   let hoisted;
   try {
-    hoisted = hoistedLayout(config, loaded, project, work, layout);
+    hoisted = hoistedLayout(config, loaded, project, work, layout, executables);
   } catch (e) {
     return {errors: [`\`hoisted\` could not be derived: ${e.message}`]};
   }
@@ -1138,10 +1149,23 @@ async function install(config) {
 // checked in Yarn's own zip, since what a file system made of colliding ones
 // does not show in the tree.
 //
+// So are the modes, which not every file system has.
+//
 // - zip: Yarn's of the package, or null where its cache has none
 function archiveOf(zip, ident, tree) {
-  if (zip !== null) packageFiles(readZip(zip), ident);
-  return archive.pack(tree);
+  return archive.pack(tree, zip === null ? null : executablesIn(zip, ident));
+}
+
+// The files a package's zip has executable, by their paths in the package.
+function executablesIn(zip, ident) {
+  return new Set(packageFiles(readZip(zip), ident).filter((file) => !file.directory && file.executable).map((file) => file.path));
+}
+
+// What `deriveProduction` and `deriveHoisted` take as `executables`: on Windows,
+// where no file has a mode, what Yarn's zips say; null elsewhere.
+function executablesOf(installed, platform = process.platform) {
+  if (platform !== "win32") return null;
+  return Object.fromEntries(installed.packages.filter((p) => p.ident !== undefined).map((p) => [p.location, p.cached === undefined ? new Set() : executablesIn(fs.readFileSync(p.cached), p.ident)]));
 }
 
 // What to say when Yarn's link step failed because a file was there already: the
@@ -1151,7 +1175,7 @@ function archiveOf(zip, ident, tree) {
 // - output: Yarn's
 // - cache: its cache, in which the package is
 function colliding(output, cache) {
-  const [, name] = /EEXIST: .*\/\.store\/[^/]+\/package\/([^'\n]+)'/.exec(output) ?? [];
+  const [, name] = /EEXIST: .*\/\.store\/[^/]+\/package\/([^'\n]+)'/.exec(output.replaceAll("\\", "/")) ?? [];
   if (name === undefined) return [];
   const found = new Set();
   for (const file of fs.readdirSync(cache).filter((one) => one.endsWith(".zip")).sort(byBytes)) {
@@ -1178,7 +1202,7 @@ function recorded(locator, pkg, checksums) {
 
 // production.json: each production entry's packages, links and directories,
 // and the install's store directory for each store target they name.
-function productionLayouts(config, loaded, project, work, layout) {
+function productionLayouts(config, loaded, project, work, layout, executables) {
   const entries = {};
   const stores = {};
   const errors = [];
@@ -1196,6 +1220,7 @@ function productionLayouts(config, loaded, project, work, layout) {
       focus: entry,
       build: config.build,
       yaml: loaded.yaml,
+      executables,
     });
     errors.push(...derived.errors.map((e) => `\`production\` entry ${entry}: ${e}`));
     entries[entry] = {packages: derived.packages, links: derived.links, directories: derived.directories};
@@ -1211,7 +1236,7 @@ function productionLayouts(config, loaded, project, work, layout) {
 // of them the install's directories do not, by path under the project root,
 // the install's store directory for each store target, and the layout's
 // listing (production.js, hoistedListing). Null when `hoisted` is false.
-function hoistedLayout(config, loaded, project, work, layout) {
+function hoistedLayout(config, loaded, project, work, layout, executables) {
   if (!config.hoisted) return {errors: [], hoisted: null};
   const locators = layout.locators;
   const workspaces = [".", ...config.workspaces];
@@ -1224,6 +1249,7 @@ function hoistedLayout(config, loaded, project, work, layout) {
     linkDirectories,
     build: config.build,
     yaml: loaded.yaml,
+    executables,
   });
   if (derived.errors.length > 0) return {errors: derived.errors.map((e) => `\`hoisted\`: ${e}`), hoisted: null};
   const under = (field) => derived.packages.flatMap((p) => p[field].map((f) => `${p.path}/${f}`)).sort(byBytes);
@@ -1261,8 +1287,26 @@ function withoutPaths(message, named) {
   const real = (p) => { try { return fs.realpathSync(p); } catch { return p; } };
   const all = named.flatMap(([p, name]) => [[p, name], [real(p), name]]);
   let text = String(message);
-  for (const [p, name] of all.sort(([x], [y]) => y.length - x.length)) text = text.split(p).join(name);
+  // Bazel writes a Windows path with `/`, and Windows' own messages with `\`, or
+  // `\\` in text quoted as JSON.
+  const written = (p) => (/^[A-Za-z]:[\\/]/.test(p) ? [...new Set(["/", "\\", "\\\\"].map((separator) => p.split(/[\\/]+/).join(separator)))] : [p]);
+  const spelled = all.flatMap(([p, name]) => written(p).map((one) => [one, name]));
+  for (const [p, name] of spelled.sort(([x], [y]) => y.length - x.length)) text = text.split(p).join(name);
   return text;
+}
+
+// What is wrong with the variables Node.js finds its temporary directory by
+// (24.21.0, lib/os.js, `tmpdir`: on Windows TEMP, then TMP, and not TMPDIR),
+// or null when each names a directory inside `out`.
+function temporaryDirectoryError(out, env, platform = process.platform) {
+  for (const name of platform === "win32" ? ["TMPDIR", "TEMP", "TMP"] : ["TMPDIR"]) {
+    const tmp = env[name];
+    const relative = tmp ? path.relative(out, tmp) : null;
+    if (!tmp || !path.isAbsolute(tmp) || relative === "" || relative.startsWith("..") || path.isAbsolute(relative)) {
+      return `${name} must be a directory inside the install repository, ${out}; it is ${tmp === undefined ? "unset" : tmp}`;
+    }
+  }
+  return null;
 }
 
 async function main() {
@@ -1271,11 +1315,8 @@ async function main() {
   // Temporary files stay inside the repository, which the repository rule
   // arranges (`_run`): with the environment cleared, Node.js would use
   // `/tmp`, a path of the host the install could carry into its tree.
-  const tmp = process.env.TMPDIR;
-  const relative = tmp ? path.relative(config.out, tmp) : null;
-  if (!tmp || !path.isAbsolute(tmp) || relative === "" || relative.startsWith("..") || path.isAbsolute(relative)) {
-    throw new Error(`TMPDIR must be a directory inside the install repository, ${config.out}; it is ${tmp === undefined ? "unset" : tmp}`);
-  }
+  const misplaced = temporaryDirectoryError(config.out, process.env);
+  if (misplaced !== null) throw new Error(misplaced);
   // Whatever either step throws is reported like any other error. A driver
   // that exits with an exception fails the repository fetch, and with it the
   // pin target and the error message the repository would otherwise build.
@@ -1335,4 +1376,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = {archiveOf, colliding, recorded, workspaces, plugins, outputOf, plan, record, install, yarnSteps, phaseClock, servedRequests, refusedRequests, pluginOutput, hostOf, caseSensitive, reproducibility, withoutPaths, installSettings, yarnEnvironment};
+module.exports = {archiveOf, colliding, recorded, workspaces, plugins, outputOf, plan, record, install, yarnSteps, phaseClock, servedRequests, refusedRequests, pluginOutput, hostOf, caseSensitive, reproducibility, withoutPaths, executablesOf, installSettings, temporaryDirectoryError, yarnEnvironment};

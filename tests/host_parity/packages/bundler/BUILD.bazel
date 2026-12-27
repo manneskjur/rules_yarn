@@ -1,0 +1,9 @@
+# A workspace with packages of one platform each. No other holds them, since
+# a host they are not for is refused what does, and `app` is built on each.
+
+# This workspace's files, for the root's `sources`.
+filegroup(
+    name = "files",
+    srcs = ["package.json"],
+    visibility = ["//:__pkg__"],
+)
