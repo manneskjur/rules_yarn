@@ -1078,6 +1078,8 @@ async function install(config) {
     fs.mkdirSync(path.join(config.out, "production_cache"));
     for (const [locator, pkg] of Object.entries(installed.files)) {
       if (Object.hasOwn(config.checksums, locator)) fromTarballs[pkg.file] = {tarball: locator, checksum: recorded(locator, pkg, config.checksums)};
+      // Not in the plan, which has what Yarn fetches.
+      else if (pkg.unfetched) fromTarballs[pkg.file] = {tarball: locator, checksum: locked.get(locator) ?? "none"};
       else {
         try {
           fs.writeFileSync(path.join(config.out, "production_cache", pkg.file), made(locator, path.join(work, "cache", pkg.file)));
@@ -1275,7 +1277,11 @@ function hoistedLayout(config, loaded, project, work, layout, executables) {
 // takes a protocol whose ranges Yarn gives a path, such as `file:`.
 function withoutHost(graph, named) {
   const clean = (refused) => refused.map((one) => ({...one, why: withoutPaths(one.why, named)}));
-  return {...graph, packages: graph.packages.map((p) => (p.refused ? {...p, refused: clean(p.refused), refusedEmpty: clean(p.refusedEmpty)} : p))};
+  return {...graph, packages: graph.packages.map((p) => ({
+    ...p,
+    ...(p.refused ? {refused: clean(p.refused), refusedEmpty: clean(p.refusedEmpty)} : {}),
+    ...(p.unmade ? {unmade: {...p.unmade, why: withoutPaths(p.unmade.why, named)}} : {}),
+  }))};
 }
 
 // An error message without the install's paths, which Yarn's output and some

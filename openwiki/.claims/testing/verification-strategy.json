@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:9ce3be9758ca3e095a747c8f0fe176bc93a2294916834929b5e0dc812928b216",
+  "pageVersion": "sha256:6e6536c019e4d361f74729db7fa5828f543a5ccc378ae5b730fd0dab6ba9b241",
   "claims": [
     {
       "id": "claim_80120293013247f8b2a4c96dba175e61",
@@ -557,7 +557,7 @@
           "version": "repo-lines-v1:sha256:c6767e72c0431f96310a1d78aeac28fd08bc9b4bee72b307023c1b8335a305ac:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjM0MTdjNmJkMWYyOWQ2MjdhMDkwZDQzZmUxNGEyMjAyOGE1ZTZhODA3ODQ2OGMyMDhhZmU2NjExODIxZjFhNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjZmNWI0MGIxNTg0NTdkMTc4NjRmMjE3OTA3ODZkZDVhMmVjZGI2NGI2NmE2NTFmNzg4ZDRlMjVjZDMzMDNkMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmRlNDc5ZGZhZDRjZGFhZmFjMmEzY2Y5ZWQyYTFiM2FkMDliM2VkNzM2YTMwYzFkNWZmZGFlMzViZDYxNWRiMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmMyMWVhNWU3MzRlNWEzMGVmNzc5NWIzNmY4NGM1ZjhlNzU5OGFhN2Q5MjViNjgzMTAzNjIzNzM0ZGRjMzE2MyJ9"
         },
         {
-          "resource": "repo://tests/install/plugin_test.js#L625-L636",
+          "resource": "repo://tests/install/plugin_test.js#L723-L734",
           "version": "repo-lines-v1:sha256:90367d203a721f4c60da22ab950eceb0671834fa864c6687dbb5bf668d4064c6:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY1OGNjZjQ5YTE3ZWQyMmU3ZWMwNmMxMzdiZGJhYWExM2RkZDg4N2UzNWVhZTk4ZjE5NGE0YzlkNTMxOTY5NWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM0ZTMzZWU2OTFiMTNiNzAzNjg4MzVjMzkwM2UzNjI1YmNlYTQ2NzQyZWRmMmZjMWNmNWMxY2FhNDFmMjdlNGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZiYmYxYzJkNmJiNWU2NTNmZDY4MDRiZWVlODZiZjYxZDFjNTg2ZmM5MDc4OTk0YWU3MDQ5MzJmNzE1ODllNWUifQ"
         },
         {
@@ -691,7 +691,7 @@
       "statement": "The README records that tests/host_parity's package script, test, declarations and archive were run on a remote Linux executor from Windows and from Linux, each action with the same digest from both; CI uses no remote executor.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1856-L1892",
+          "resource": "repo://README.md#L1859-L1895",
           "version": "repo-lines-v1:sha256:8bc20680d2c22f1754e30731d1c40520022e8623b770843c07f6d9a6b162f094:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUwYTk1ZjBmMTc0MWE1ZDlkMTRiZjA2NzdlNTFiNDg3YTJiZDA2OTg2ZDk0ZWZjMGIzNzhmMmZlZjVlYjY1YzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMwZDg1ZWEwY2MxOWVhMDQzYTY1MDc0YThlYTM5ZjVlZTg5ZGI2NzM4ZTU3NDhiZTVmZTRiMmU3Y2UwYjM2MTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU4NTMwOGM4YjFhMDdmNjU0YmNhZDQzODM4MWQ0MmNhY2UwNzA1ODg2NDZhZDE1ZTcwNTViMTAwN2Q3ZTEzMjYifQ"
         }
       ]
@@ -709,6 +709,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-27T16:46:15.768Z"
+    "at": "2026-12-27T16:48:11.352Z"
   }
 }

@@ -10,7 +10,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const {parseArguments, prepare} = require("../../yarn/private/install/offline_production.js");
+const {parseArguments, prepare, staleOf} = require("../../yarn/private/install/offline_production.js");
 
 const {YARN_JS, BSDTAR, FIXTURE_REGISTRY} = process.env;
 const PLUGIN = require.resolve("../../yarn/private/install/plugin.cjs");
@@ -337,8 +337,17 @@ test("a project plugin's request is answered from what is pinned, and one that i
 });
 
 test("the rule's arguments: one a line, each file its own", async () => {
-  const file = write(path.join(root, "arguments"), ["--output", "o", "--libc", "musl", "--development", "--workspace", "--production", "--cache", "c/a b.zip", "10c0/a", "--cache", "b.zip", "none", "--project", "package.json", "p", ""].join("\n"));
+  const file = write(path.join(root, "arguments"), ["--output", "o", "--libc", "musl", "--development", "--workspace", "--production", "--cache", "c/a b.zip", "10c0/a", "--cache", "b.zip", "none", "--unmade", "x@patch:x", "no hunk", "--project", "package.json", "p", ""].join("\n"));
   const parsed = parseArguments([`@${file}`]);
-  assert.deepEqual([parsed.output, parsed.libc, parsed.production, parsed.workspaces, parsed.cache, parsed.project], ["o", "musl", false, ["--production"], [{file: "c/a b.zip", checksum: "10c0/a"}, {file: "b.zip", checksum: "none"}], {"package.json": "p"}]);
+  assert.deepEqual([parsed.output, parsed.libc, parsed.production, parsed.workspaces, parsed.cache, parsed.unmade, parsed.project], ["o", "musl", false, ["--production"], [{file: "c/a b.zip", checksum: "10c0/a"}, {file: "b.zip", checksum: "none"}], [{locator: "x@patch:x", why: "no hunk"}], {"package.json": "p"}]);
   assert.throws(() => parseArguments([`@${write(path.join(root, "unknown"), "--what\n")}`]), /unknown argument --what/);
+});
+
+test("a package whose patch does not apply is what an archive fails for only where Yarn wants its file, and no other's", () => {
+  const unmade = [{locator: "x@patch:x#~/x.patch", why: "Cannot apply hunk #1"}, {locator: "y@patch:y#~/y.patch", why: "ENOENT"}];
+  const wants = (locator) => `➤ YN0056: │ ${locator}: Cache entry required but missing for ${locator}\n`;
+  assert.equal(staleOf(`➤ YN0000: ┌ Fetch step\n${wants(unmade[0].locator)}`, unmade), "the archive needs x@patch:x#~/x.patch, whose patch does not apply: Cannot apply hunk #1");
+  assert.equal(staleOf(wants(unmade[0].locator) + wants("left@npm:1.0.0"), unmade), "");
+  assert.equal(staleOf(wants("another-x@patch:x#~/x.patch"), unmade), "");
+  assert.equal(staleOf("➤ YN0028: The lockfile would have been modified\n", unmade), "");
 });

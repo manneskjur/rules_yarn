@@ -933,7 +933,9 @@ or a higher one.
 `production_cache = True` has two costs, whether or not an archive is built:
 
 - Building the installed tree also downloads the tarballs that only an archive
-  takes: the original of each patched package.
+  takes: the original of each patched package, and each package for none of
+  `supported_architectures` that an archive may need all the same, as one that a
+  development dependency hides (below).
 - The file made for Yarn's cache is kept beside each extracted package, in the
   remote cache too if there is one: about 1.7 GB for a project of 3,000 packages.
 
@@ -959,10 +961,11 @@ asks for, or not as Yarn resolves it. That includes, without development
 dependencies, a workspace whose dependency and dev dependency give one package
 different ranges. It fails when a cached package is not the one its lockfile
 checksum names, and when a project plugin makes a request the pin file does not
-record. It fails with `Cache entry required but missing` when it needs a package
-that the install took for an optional dependency and that is for none of its
-`supported_architectures`, which a hidden dependency (below) can be: add one of
-the package's platforms there.
+record. It fails when it needs a hidden package (below) that is for none of
+`supported_architectures` and that a `patch:` entry changes, if the patch does
+not apply, naming the package and giving Yarn's reason. The install, which needs
+no such package, succeeds; any other error as it makes the package's file, such as
+a full disk or a patch file Yarn cannot read, fails the install.
 
 A development dependency hides a dependency of the same name from the install,
 which so never resolves that one. Where Yarn refuses it (its `catalog:` has no

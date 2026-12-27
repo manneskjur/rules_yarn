@@ -54,6 +54,9 @@ const PACKAGES = [
     optionalDependencies: {"prebuilt-linux-x64": "1.0.0", "prebuilt-linux-arm64": "1.0.0", "prebuilt-darwin-x64": "1.0.0", "prebuilt-darwin-arm64": "1.0.0"}},
   ...[["linux", "x64"], ["linux", "arm64"], ["darwin", "x64"], ["darwin", "arm64"]].map(([os, cpu]) => (
     {name: `prebuilt-${os}-${cpu}`, version: "1.0.0", os: [os], cpu: [cpu], files: {}, extra: [{name: "package/bin/prebuilt", data: `\x7fELF ${os}-${cpu}\n`, mode: 0o755}]})),
+  // For a system no test's install names.
+  ...["arm64", "ppc64", "riscv64", "x64"].map((cpu) => ({name: `tool-aix-${cpu}`, version: "1.0.0", os: ["aix"], cpu: [cpu], files: {"binary.txt": `aix-${cpu}\n`}})),
+  {name: "aix-user", version: "1.0.0", files: {"index.js": ""}, dependencies: {"tool-aix-arm64": "1.0.0"}},
   {name: "elsewhere-user", version: "1.0.0", files: {"index.js": ""}, optionalDependencies: {"elsewhere": "1.0.0"}},
   {name: "elsewhere", version: "1.0.0", os: ["!linux"], files: {"index.js": ""}},
   {name: "not-musl", version: "1.0.0", os: ["linux"], cpu: ["arm64"], libc: ["!musl"], files: {"index.js": ""}},

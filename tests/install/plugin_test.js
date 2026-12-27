@@ -516,14 +516,112 @@ test("the dependencies a package has as optional ones are told apart, and none r
   for (const field of ["dependencies", "optionalDependencies"]) {
     const {result, output, file} = installHiding("1.0.0", null, {}, field, "tool-darwin-arm64");
     assert.equal(result.status, 0, output);
-    const {packages, workspaces} = pluginOutput(file, "layout", "").graph;
+    const {files, graph: {packages, workspaces}} = pluginOutput(file, "layout", "");
     const w = packages[workspaces.w];
     assert.deepEqual(w.refused, []);
     assert.equal(w.dependencies.length, 2);
     assert.deepEqual(w.optional.length, field === "optionalDependencies" ? 1 : 0);
-    // No declared platform's, so the install keeps no file of it.
+    // No declared platform's, so the install fetches no file of it. An archive
+    // may need the one that is not optional. The optional one's name leads to
+    // another package without the optional entry.
     for (const position of w.optional) assert.equal(packages[position].file, null);
+    assert.deepEqual(unfetched(files), field === "dependencies" ? ["tool-darwin-arm64@npm:1.0.0"] : []);
   }
+});
+
+const unfetched = (files) => Object.entries(files).filter(([, one]) => one.unfetched).map(([locator]) => locator);
+
+// What an install of these workspaces that archives are made of reports, with
+// the files in its cache.
+function installOf(workspaces, own = {}, failure = null) {
+  const {dir, root} = registryProject();
+  const write = () => {
+    for (const [name, fields] of Object.entries(workspaces)) {
+      fs.mkdirSync(path.join(root, "packages", name), {recursive: true});
+      fs.writeFileSync(path.join(root, "packages", name, "package.json"), JSON.stringify({name, version: "1.0.0", ...fields}));
+    }
+  };
+  write();
+  fs.writeFileSync(path.join(root, "a.patch"), "diff --git a/patched.txt b/patched.txt\nnew file mode 100644\n--- /dev/null\n+++ b/patched.txt\n@@ -0,0 +1 @@\n+patched\n");
+  for (const [name, changed] of [["failing", "binary.txt"], ["gone", "gone.txt"]]) fs.writeFileSync(path.join(root, `${name}.patch`), `diff --git a/${changed} b/${changed}\n--- a/${changed}\n+++ b/${changed}\n@@ -1 +1 @@\n-not there\n+patched\n`);
+  const file = path.join(dir, "layout.json");
+  yarn(dir, {...registrySettings(null), ...own}, ["install"], {YARN_ENABLE_IMMUTABLE_INSTALLS: "false", YARN_NODE_LINKER: "pnpm"});
+  fs.rmSync(path.join(root, "node_modules"), {recursive: true, force: true});
+  // As the driver installs: with the manifests as they are written, which Yarn
+  // has changed, and no file of a package left out.
+  write();
+  fs.rmSync(path.join(dir, "cache"), {recursive: true, force: true});
+  const plugins = [PLUGIN];
+  if (failure !== null) {
+    // Before rules_yarn's hook, after Yarn's own fetch step.
+    plugins.unshift(path.join(dir, "first.cjs"));
+    fs.writeFileSync(plugins[0], `module.exports = {name: "first", factory: (require) => ({hooks: {async afterAllInstalled(project) {
+      const {MessageName, ReportError} = require("@yarnpkg/core");
+      project.configuration.makeFetcher = () => ({fetch: async () => { throw ${failure}; }});
+    }}})};`);
+  }
+  const result = installFrom(dir, {...registrySettings(file, plugins), rulesYarnArchives: true, ...own}, failure !== null);
+  if (failure !== null) return result;
+  return {...pluginOutput(file, "layout", ""), dir};
+}
+
+const AIX = "tool-aix-arm64";
+for (const [what, workspaces, expected, own] of [
+  ["optional alone", {a: {optionalDependencies: {[AIX]: "1.0.0"}}}, []],
+  ["also a dependency of the same workspace", {a: {dependencies: {[AIX]: "1.0.0"}, optionalDependencies: {[AIX]: "1.0.0"}}}, [`${AIX}@npm:1.0.0`]],
+  ["also a development dependency", {a: {optionalDependencies: {[AIX]: "1.0.0"}, devDependencies: {[AIX]: "1.0.0"}}}, [`${AIX}@npm:1.0.0`]],
+  ["also what `packageExtensions` gives", {a: {optionalDependencies: {[AIX]: "1.0.0"}}}, [`${AIX}@npm:1.0.0`], {packageExtensions: {"a@*": {dependencies: {[AIX]: "1.0.0"}}}}],
+  ["marked so in `dependenciesMeta`", {a: {dependencies: {[AIX]: "1.0.0"}, devDependencies: {[AIX]: "1.0.0"}, dependenciesMeta: {[AIX]: {optional: true}}}}, []],
+  ["hiding a dependency on another package", {a: {dependencies: {[AIX]: "npm:left@1.0.0"}, optionalDependencies: {[AIX]: "1.0.0"}}}, []],
+  // Yarn visits `aix-user` first where it is optional, and takes what it
+  // depends on as optional too.
+  ["required by a package that is optional for the workspace Yarn visits first", {a: {optionalDependencies: {"aix-user": "1.0.0"}}, b: {dependencies: {"aix-user": "1.0.0"}}}, [`${AIX}@npm:1.0.0`]],
+  ["required by a package that is optional for all", {a: {optionalDependencies: {"aix-user": "1.0.0"}}}, []],
+]) test(`a package for no declared platform, optional and ${what}: the install names its file for archives only if one may need it`, () => {
+  const {files, graph, conditional} = installOf(workspaces, own);
+  assert.deepEqual(unfetched(files), expected);
+  for (const locator of expected) {
+    assert.deepEqual(conditional[files[locator].file], []);
+    assert.ok(graph.packages.some(({file}) => file === files[locator].file));
+  }
+});
+
+test("a patched package for no declared platform that a development dependency hides: the install makes its file, and succeeds without one when the patch does not apply", () => {
+  const patched = {[AIX]: `patch:${AIX}@npm%3A1.0.0#~/a.patch`};
+  // They change a line and a file the package does not have.
+  const [failing, gone] = ["failing", "gone"].map((name) => ({[AIX]: `patch:${AIX}@npm%3A1.0.0#~/${name}.patch`}));
+  for (const [workspaces, count, why] of [
+    [{a: {dependencies: patched, devDependencies: {[AIX]: "npm:left@1.0.0"}}, b: {optionalDependencies: patched}}, 1],
+    [{b: {optionalDependencies: patched}}, 0],
+    [{a: {dependencies: failing, devDependencies: {[AIX]: "npm:left@1.0.0"}}, b: {optionalDependencies: failing}}, 0, /Cannot apply hunk #1/],
+    [{a: {dependencies: gone, devDependencies: {[AIX]: "npm:left@1.0.0"}}, b: {optionalDependencies: gone}}, 0, /ENOENT: .*'\/node_modules\/tool-aix-arm64\/gone\.txt'/],
+  ]) {
+    const {files, graph, dir} = installOf(workspaces);
+    assert.deepEqual(unfetched(files), []);
+    // What an archive that needs one without a file says of it.
+    const unmade = graph.packages.flatMap(({unmade}) => unmade ?? []);
+    if (why === undefined) assert.deepEqual(unmade, []);
+    else {
+      assert.equal(unmade.length, 1);
+      assert.match(unmade[0].locator, /^tool-aix-arm64@patch:tool-aix-arm64@npm%3A1\.0\.0#~\//);
+      assert.match(unmade[0].why, why);
+    }
+    const made = Object.entries(files).filter(([locator]) => locator.startsWith(`${AIX}@patch:`));
+    assert.equal(made.length, count);
+    for (const [, {file}] of made) assert.ok(fs.readFileSync(path.join(dir, "cache", file)).includes("patched.txt"));
+  }
+});
+
+for (const [what, error, message] of [
+  ["a plain error", `new Error("not of a patch")`, /not of a patch/],
+  ["a full disk", `Object.assign(new Error("ENOSPC: no space left on device, write"), {code: "ENOSPC"})`, /ENOSPC/],
+  ["a missing file that is not the package's", `Object.assign(new Error("ENOENT: no such file or directory, open '/tmp/cache/node_modules/${AIX}/x'"), {code: "ENOENT"})`, /ENOENT/],
+  ["another error Yarn reports", `new ReportError(MessageName.CACHE_CHECKSUM_MISMATCH, "another checksum")`, /another checksum/],
+]) test(`${what} as the install makes the file of a hidden patched package fails the install`, () => {
+  const patched = {[AIX]: `patch:${AIX}@npm%3A1.0.0#~/a.patch`};
+  const {status, stdout, stderr} = installOf({a: {dependencies: patched, devDependencies: {[AIX]: "npm:left@1.0.0"}}, b: {optionalDependencies: patched}}, {}, error);
+  assert.notEqual(status, 0, stdout + stderr);
+  assert.match(stdout + stderr, message);
 });
 
 test("what is refused of the dependencies `packageExtensions` gives is told from what the manifest asks for", () => {
