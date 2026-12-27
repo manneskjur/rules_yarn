@@ -16,5 +16,5 @@
   - 2026-12-27, first: an install that names Linux on a Mac without a libc passed while it held no libc's package; a script that runs on the host fails for another target platform, which was not said; production closures were written up as a limit, where it is a decision; the message named a value `supported_architectures` does not take. All fixed, the second by saying it.
   - Second: a package that excludes one named platform is left out for the others, unseen. Fixed, with a case.
   - Third: for such a package the message may first ask to name a platform that does not help; the next build says so. Left as it is: the build fails either way.
-- [ ] 3.2 Wiki regenerated.
+- [x] 3.2 Wiki regenerated.
 - [ ] 3.3 CI green on Linux, macOS and both other Bazel versions.
