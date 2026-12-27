@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts â
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T10:08:36.906Z
+    at: 2026-12-27T10:13:13.410Z
 sources:
   - id: openwiki-source-6baa3bd517a8e6434ec03836
     resource: repo://e2e/install/BUILD.bazel
@@ -99,8 +99,6 @@ sources:
     resource: repo://yarn/private/install/build.js
   - id: openwiki-source-986486eaa102b6fdc2db8545
     resource: repo://yarn/private/install/builds.js
-  - id: openwiki-source-7b51d3d3abe344cde373e7e2
-    resource: repo://yarn/private/install/cache.js
   - id: openwiki-source-c1e215f3cfa9ac9fdb59b5b5
     resource: repo://yarn/private/install/check.js
   - id: openwiki-source-fa80dfa9d053206fdf5a7f9e
@@ -147,7 +145,7 @@ sources:
     resource: repo://yarn/private/native/native.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-27T10:08:36.906Z" }
+generated: { by: "claude-code", at: "2026-12-27T10:13:13.410Z" }
 ---
 
 # Installing a project's dependencies
@@ -569,7 +567,8 @@ test holds the file to the one inside `yarn.js`.
 Each package Yarn fetches is made from its pinned tarball by a build action,
 with that program. `unpack.js` makes the zip at the compression level the
 checksum's key names, requires the checksum to match, and writes the package from
-the very bytes it hashed. The checksum is the one the driver recorded from
+the very bytes it hashed. For an install that archives are made of it keeps the
+zip too, which is the package's file in Yarn's cache. The checksum is the one the driver recorded from
 `yarn.lock`, or the one Yarn worked out where `yarn.lock` should have had one.
 A package that only some platforms use may have none. For it the action
 requires the tarball to be whole: it follows Yarn's own tar reader from entry
@@ -617,12 +616,16 @@ works but is not marked reproducible. A failed install is never kept.
 
 ## Step 4 â€” unpacking into artifacts
 
-The generated `BUILD.bazel` instantiates `yarn_node_modules`, which declares one
-directory artifact per package and one symlink artifact per link and per
-`.bin` entry. A package built from its tarball is filled by a `YarnExtract`
+The generated `BUILD.bazel` instantiates `yarn_packages`, for the packages built
+from their tarballs, and `yarn_node_modules`, which takes them. Between them they
+declare one directory artifact per package and one symlink artifact per link and
+per `.bin` entry. A package built from its tarball is filled by a `YarnExtract`
 action, which runs `unpack.js` to make Yarn's zip of the pinned tarball, hold it
 to the checksum and write the package, failing and naming the package and both
-checksums if they differ. It runs on the exec Node.js toolchain. The
+checksums if they differ. With `production_cache = True` it has the zip for a
+second output, and a package that an archive may take but no tree holds, such as
+the original of a patched one, has a `YarnZip` action that makes its zip alone.
+Both run on the exec Node.js toolchain and support path mapping. The
 check is in the action rather than in a validation action because Bazel does
 not run validation actions for a target used as a tool. An archived package is
 filled by a `YarnUnpack` action running the archive program on the exec
@@ -798,13 +801,16 @@ optional, because the replacement may leave out the entry that made them so. An
 archive may so take a file Yarn does not read, which costs a transfer; a missing
 one would fail the build.
 
-The action takes the pinned tarballs and makes the cache files itself, with
-Yarn's program, each held to its checksum before Yarn reads any. It does so in
-batches of 32 MB of tarballs, a process each, because that program keeps the
-memory it took. Of a patched package it takes the cache file Yarn made during the
-install. It copies those into its temporary directory first,
-because Yarn opens a file of its cache two or three times and a remote worker
-may fetch it each time. It asks to be kept from the network. It runs no
+The action takes files of Yarn's cache and makes none. They are the zips that
+extraction checked its packages with, so an archive of an installed tree's
+platform and configuration extracts nothing again; of a patched package it is the
+one Yarn made during the install. It depends on `yarn_packages` alone, not on the
+tree. It copies the files into its temporary directory first, because Yarn opens
+a file of its cache two or three times and a remote worker may fetch it each
+time. It holds each to the checksum `yarn.lock` records as it copies it, and the
+first that differs fails the archive before Yarn starts. It reads eight at a
+time (`_READERS`), since most of the time goes in waiting where a worker
+fetches an input only when it is read. It asks to be kept from the network. It runs no
 install script, a workspace's own included: it edits the manifests of its copy
 as a closure's focus does. It lays the dependencies out in its temporary
 directory, where a remote worker's limit on an action's files may still apply,
