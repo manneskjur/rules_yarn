@@ -16,4 +16,4 @@
 ## 4. Before commit
 
 - [x] 4.1 A real project's archives are the same bytes before and after.
-- [ ] 4.2 The four roots, the integration tests and pre-commit pass, and the wiki is regenerated.
+- [x] 4.2 The four roots, the integration tests and pre-commit pass, and the wiki is regenerated.
