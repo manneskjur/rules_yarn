@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts â
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T13:04:47.329Z
+    at: 2026-12-27T16:43:11.447Z
 sources:
   - id: openwiki-source-164e2da859b5277df81c7d94
     resource: repo://.github/workflows/ci.yml
@@ -85,6 +85,8 @@ sources:
     resource: repo://tests/integration/install_standins_test.sh
   - id: openwiki-source-0ecae0a713b810a3bd4ff8b3
     resource: repo://tests/integration/install_tarballs_test.sh
+  - id: openwiki-source-24cd100d0b69e38c82893ab4
+    resource: repo://tests/integration/install_targets_test.sh
   - id: openwiki-source-4c430b26de6651bd42871913
     resource: repo://tests/integration/install_workspaces_test.sh
   - id: openwiki-source-d7c777912a102c1d37cede94
@@ -155,7 +157,7 @@ sources:
     resource: repo://yarn/private/posix/posix.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-27T13:04:47.329Z" }
+generated: { by: "claude-code", at: "2026-12-27T16:43:11.447Z" }
 ---
 
 # Installing a project's dependencies
@@ -512,6 +514,28 @@ optional is taken on every platform, and so is one that is the source of a
 patch: the macOS-only `fsevents`, for example, is the source of Yarn's
 built-in patch, and Yarn requests it on Linux. A package the plan missed would
 fail loudly at the loopback server.
+
+Of a package it leaves out, Yarn lays out a directory with only a
+`package.json`. The plugin reports the platforms each such package is for, by
+Yarn's own test, and the install's rule compares them with the target platform.
+Where they match, a `YarnRefusePlatform` action stands in for the one that would
+unpack the package, and fails naming the package, the platform and what to name in
+`supported_architectures`. So each target that holds the package fails when it is
+built, a `yarn_run` that takes the tree included, whatever platform its action runs
+on, and the others build. This is how a Linux build on a Mac fails when
+`supported_architectures` is left out.
+
+A target platform with no `os` or no `cpu` constraint that Node.js has a name for
+cannot be compared, so a target that holds a package left out for another reason than
+its libc fails for it, naming the platform and the constraint it lacks.
+
+A package left out for its libc alone fails nothing where the install has a libc
+for Linux, because no `@platforms` constraint says the target's. Where it has none,
+as when only `os` and `cpu` are named on a Mac, a package for each libc does fail. A
+package that excludes one platform the install names (`"os": ["!linux"]`) is left out
+for the others too, so they need an install of their own. Production closures and the
+hoisted layout are not checked: they must name their platforms, and may go into a
+target of another.
 
 ### Stand-ins for most packages
 
