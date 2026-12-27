@@ -83,6 +83,8 @@
 //   `httpUtils` with a configuration that loaded this plugin; a plugin that
 //   reaches the network another way is not stopped (the README's "What it
 //   does not isolate").
+// - The `validateProject` hook, which keeps the manifests' `dependencies`
+//   and `dependenciesMeta` for the next.
 // - The `afterAllInstalled` hook: when the configuration sets
 //   `rulesYarnLayoutPath`, writes there what the install laid out — every
 //   installed package's locator and location as the linker that installed it
@@ -120,6 +122,10 @@ let recorder = null;
 // messages of the requests the install refused for them, which are then no
 // errors of the install (`cacheGraph`).
 const tentative = new AsyncLocalStorage();
+
+// The `dependencies` and `dependenciesMeta` each workspace's manifest had as the
+// install began, by the workspace's directory, by project.
+const written = new WeakMap();
 
 // What a configuration's `rulesYarnRequests` file says, by file, read once.
 const requestsBy = new Map();
@@ -1374,7 +1380,14 @@ module.exports = {
     // holds development dependencies), from which the rule can tell.
     //
     // `files` gives each package that has a cache file its name and what
-    // `recordOf` says of it, by its locator.
+    // `recordOf` says of it, by its locator. Yarn keeps none for a package that
+    // it takes for an optional one and that is for none of the declared
+    // platforms (`disabledLocators`). An archive may need one all the same that a
+    // workspace reaches by no dependency that is surely optional. A workspace's
+    // is not where it has the same package by the name without the optional entry
+    // too, which `manifests` may leave out. Such a one of the registry is
+    // `unfetched`, and its file is made from its tarball; any other is fetched
+    // here, as a patched one, whose original Yarn fetches for every platform.
     async function cacheGraph(project, cache, recordOf) {
       const {configuration} = project;
       const files = {};
@@ -1410,9 +1423,11 @@ module.exports = {
       const summed = (edges) => {
         const required = new Set(edges.filter(({optional}) => !optional).flatMap(({to}) => to));
         const found = [...new Set(edges.flatMap(({to}) => to))];
-        return {positions: found, optional: found.filter((p) => !required.has(p))};
+        return {edges, positions: found, optional: found.filter((p) => !required.has(p))};
       };
-      const all = (pkg) => summed([...pkg.dependencies.values()].map((d) => ({to: leads(d), optional: isOptional(pkg, d)})));
+      const all = (pkg) => summed([...pkg.dependencies.values()].map((d) => ({name: structUtils.stringifyIdent(d), to: leads(d), optional: isOptional(pkg, d)})));
+      // What each package leads to by the dependencies not surely optional.
+      const following = new Map();
       // What a workspace's package leads to with these dependencies alone in its
       // manifest, and those refused. It is made as `Project.preparePackage`
       // makes it (Project.ts, Yarn 4.18.0), but that this goes on after one that
@@ -1441,7 +1456,7 @@ module.exports = {
           try {
             const bound = resolver.bindDescriptor(reduced, made, resolveOptions);
             made.dependencies.set(hash, bound);
-            edges.push({to: leads(bound), optional: isOptional(made, dependency)});
+            edges.push({name: structUtils.stringifyIdent(dependency), to: leads(bound), optional: isOptional(made, dependency)});
           } catch (e) {
             // Those of a fault in the code. Yarn throws others for a range, and
             // so does what it reads one with (`URIError`).
@@ -1464,6 +1479,19 @@ module.exports = {
         const production = await having(pkg, dependencies);
         const empty = await having(pkg, new Map());
         const installed = all(pkg);
+        // What it has by the names of its optional entries once those are gone.
+        // `dependenciesMeta` says of some that they are optional whatever entry
+        // has them, and an archive's `manifests` cannot change it.
+        const {dependencies: ownDependencies, dependenciesMeta} = written.get(project).get(workspace.cwd);
+        const always = (name) => dependenciesMeta[name]?.optional === true;
+        const names = new Set(production.edges.filter(({optional}) => optional).map(({name}) => name));
+        const others = Object.entries(ownDependencies).filter(([name]) => names.has(name)).map(([name, range]) => structUtils.makeDescriptor(structUtils.parseIdent(name), range));
+        const without = new Set((others.length === 0 ? empty : await having(pkg, new Map(others.map((d) => [d.identHash, d])))).positions);
+        const developed = new Set([...devDependencies.values()].map((d) => structUtils.stringifyIdent(d)));
+        following.set(own, [
+          ...[...production.edges, ...empty.edges].filter(({name, to, optional}) => !optional || (!always(name) && to.every((p) => without.has(p)))),
+          ...installed.edges.filter(({name, optional}) => !optional || (!always(name) && developed.has(name))),
+        ].flatMap(({to}) => to));
         const keptWith = kept(dependencies), keptDevelopment = kept(devDependencies);
         packages[own] = {
           file: null,
@@ -1480,6 +1508,7 @@ module.exports = {
           refusedEmpty: empty.refused,
         };
       }
+      const disabled = [];
       while (pending.length > 0) {
         const hash = pending.pop();
         if (packages[positions.get(hash)] !== null) continue;
@@ -1487,11 +1516,36 @@ module.exports = {
         // Yarn keeps no file for a directory (`link:`, `portal:`), nor for a
         // package of none of the declared platforms (`Project.fetchEverything`).
         const without = pkg.linkType === LinkType.SOFT || project.disabledLocators.has(hash);
+        if (pkg.linkType === LinkType.HARD && project.disabledLocators.has(hash)) disabled.push(pkg);
         const file = without ? null : npath.fromPortablePath(cache.getLocatorPath(pkg, project.storedChecksums.get(hash) ?? null));
         if (file !== null && !fs.existsSync(file)) throw new Error(`${structUtils.stringifyLocator(pkg)} has no file in Yarn's cache, where rules_yarn looks for it at ${file}, so no archive could hold it`);
         if (file !== null) files[structUtils.stringifyLocator(pkg)] = {file: path.basename(file), ...recordOf(pkg)};
-        const {positions: dependencies, optional} = all(pkg);
+        const {edges, positions: dependencies, optional} = all(pkg);
+        following.set(positions.get(hash), edges.filter(({optional}) => !optional).flatMap(({to}) => to));
         packages[positions.get(hash)] = {file: file && path.basename(file), dependencies, ...(optional.length > 0 ? {optional} : {})};
+      }
+      // A set gives what is added to it as it is gone through.
+      const needed = new Set(Object.values(workspaces));
+      for (const from of needed) for (const to of following.get(from)) needed.add(to);
+      for (const pkg of disabled) {
+        const at = positions.get(pkg.locatorHash);
+        if (!needed.has(at)) continue;
+        const unfetched = pkg.reference.startsWith("npm:");
+        if (!unfetched) {
+          try {
+            // Without `mockedPackages`, by which Yarn's own fetch step leaves it out.
+            (await fetchOptions.fetcher.fetch(pkg, {...fetchOptions, cacheOptions: {unstablePackages: project.conditionalLocators}})).releaseFs?.();
+          } catch (e) {
+            // A patch that does not apply, say. No tree needs the package, so
+            // that is an error of an archive that does, whose Yarn has no file
+            // of it, and not of the install. Yarn throws a plain error where
+            // the patched file is missing; these are of a fault in the code.
+            if (e instanceof TypeError || e instanceof ReferenceError || e instanceof RangeError) throw e;
+            continue;
+          }
+        }
+        packages[at].file = path.basename(npath.fromPortablePath(cache.getLocatorPath(pkg, project.storedChecksums.get(pkg.locatorHash) ?? null)));
+        files[structUtils.stringifyLocator(pkg)] = {file: packages[at].file, ...recordOf(pkg), ...(unfetched ? {unfetched} : {})};
       }
       return {graph: {packages, workspaces}, files};
     }
@@ -1583,6 +1637,12 @@ module.exports = {
             };
           }
           return () => serve(file, extra, executor);
+        },
+        // Runs before Yarn writes each manifest back, which takes a dependency
+        // that is an optional one too out of `dependencies` (Manifest.ts,
+        // `exportTo`, Yarn 4.18.0).
+        async validateProject(project) {
+          written.set(project, new Map(project.workspaces.map(({cwd, manifest}) => [cwd, {dependencies: manifest.raw.dependencies ?? {}, dependenciesMeta: manifest.raw.dependenciesMeta ?? {}}])));
         },
         // Runs after the linkers, with the project as installed; Yarn does not
         // run it when the install fails.
