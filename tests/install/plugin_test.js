@@ -533,7 +533,7 @@ const unfetched = (files) => Object.entries(files).filter(([, one]) => one.unfet
 
 // What an install of these workspaces that archives are made of reports, with
 // the files in its cache.
-function installOf(workspaces, own = {}) {
+function installOf(workspaces, own = {}, failure = null) {
   const {dir, root} = registryProject();
   const write = () => {
     for (const [name, fields] of Object.entries(workspaces)) {
@@ -551,7 +551,17 @@ function installOf(workspaces, own = {}) {
   // has changed, and no file of a package left out.
   write();
   fs.rmSync(path.join(dir, "cache"), {recursive: true, force: true});
-  installFrom(dir, {...registrySettings(file), rulesYarnArchives: true, ...own});
+  const plugins = [PLUGIN];
+  if (failure !== null) {
+    // Before rules_yarn's hook, after Yarn's own fetch step.
+    plugins.unshift(path.join(dir, "first.cjs"));
+    fs.writeFileSync(plugins[0], `module.exports = {name: "first", factory: (require) => ({hooks: {async afterAllInstalled(project) {
+      const {MessageName, ReportError} = require("@yarnpkg/core");
+      project.configuration.makeFetcher = () => ({fetch: async () => { throw ${failure}; }});
+    }}})};`);
+  }
+  const result = installFrom(dir, {...registrySettings(file, plugins), rulesYarnArchives: true, ...own}, failure !== null);
+  if (failure !== null) return result;
   return {...pluginOutput(file, "layout", ""), dir};
 }
 
@@ -580,18 +590,38 @@ test("a patched package for no declared platform that a development dependency h
   const patched = {[AIX]: `patch:${AIX}@npm%3A1.0.0#~/a.patch`};
   // They change a line and a file the package does not have.
   const [failing, gone] = ["failing", "gone"].map((name) => ({[AIX]: `patch:${AIX}@npm%3A1.0.0#~/${name}.patch`}));
-  for (const [workspaces, count] of [
+  for (const [workspaces, count, why] of [
     [{a: {dependencies: patched, devDependencies: {[AIX]: "npm:left@1.0.0"}}, b: {optionalDependencies: patched}}, 1],
     [{b: {optionalDependencies: patched}}, 0],
-    [{a: {dependencies: failing, devDependencies: {[AIX]: "npm:left@1.0.0"}}, b: {optionalDependencies: failing}}, 0],
-    [{a: {dependencies: gone, devDependencies: {[AIX]: "npm:left@1.0.0"}}, b: {optionalDependencies: gone}}, 0],
+    [{a: {dependencies: failing, devDependencies: {[AIX]: "npm:left@1.0.0"}}, b: {optionalDependencies: failing}}, 0, /Cannot apply hunk #1/],
+    [{a: {dependencies: gone, devDependencies: {[AIX]: "npm:left@1.0.0"}}, b: {optionalDependencies: gone}}, 0, /ENOENT: .*'\/node_modules\/tool-aix-arm64\/gone\.txt'/],
   ]) {
-    const {files, dir} = installOf(workspaces);
+    const {files, graph, dir} = installOf(workspaces);
     assert.deepEqual(unfetched(files), []);
+    // What an archive that needs one without a file says of it.
+    const unmade = graph.packages.flatMap(({unmade}) => unmade ?? []);
+    if (why === undefined) assert.deepEqual(unmade, []);
+    else {
+      assert.equal(unmade.length, 1);
+      assert.match(unmade[0].locator, /^tool-aix-arm64@patch:tool-aix-arm64@npm%3A1\.0\.0#~\//);
+      assert.match(unmade[0].why, why);
+    }
     const made = Object.entries(files).filter(([locator]) => locator.startsWith(`${AIX}@patch:`));
     assert.equal(made.length, count);
     for (const [, {file}] of made) assert.ok(fs.readFileSync(path.join(dir, "cache", file)).includes("patched.txt"));
   }
+});
+
+for (const [what, error, message] of [
+  ["a plain error", `new Error("not of a patch")`, /not of a patch/],
+  ["a full disk", `Object.assign(new Error("ENOSPC: no space left on device, write"), {code: "ENOSPC"})`, /ENOSPC/],
+  ["a missing file that is not the package's", `Object.assign(new Error("ENOENT: no such file or directory, open '/tmp/cache/node_modules/${AIX}/x'"), {code: "ENOENT"})`, /ENOENT/],
+  ["another error Yarn reports", `new ReportError(MessageName.CACHE_CHECKSUM_MISMATCH, "another checksum")`, /another checksum/],
+]) test(`${what} as the install makes the file of a hidden patched package fails the install`, () => {
+  const patched = {[AIX]: `patch:${AIX}@npm%3A1.0.0#~/a.patch`};
+  const {status, stdout, stderr} = installOf({a: {dependencies: patched, devDependencies: {[AIX]: "npm:left@1.0.0"}}, b: {optionalDependencies: patched}}, {}, error);
+  assert.notEqual(status, 0, stdout + stderr);
+  assert.match(stdout + stderr, message);
 });
 
 test("what is refused of the dependencies `packageExtensions` gives is told from what the manifest asks for", () => {

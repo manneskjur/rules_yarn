@@ -32,7 +32,13 @@ For a package that Yarn left out of an install with `production_cache`, being fo
 
 - GIVEN such a hidden package whose `patch:` entry does not apply to it
 - WHEN the project is installed
-- THEN the install succeeds, and only an archive that needs the package fails
+- THEN the install succeeds, and only an archive that needs the package fails, naming it and giving Yarn's reason
+
+#### Scenario: Another error while the file is made
+
+- GIVEN such a hidden patched package
+- WHEN Yarn fails to make its file for any reason but that the patch does not apply
+- THEN the install fails with that error
 
 #### Scenario: Required by a package that Yarn first visits as optional
 

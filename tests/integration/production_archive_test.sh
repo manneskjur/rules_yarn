@@ -50,22 +50,25 @@ consumer_setup "$@"
 # `tool-aix-ppc64`, which `other` has as an optional one, and another of its
 # hides `tool-aix-riscv64`, patched, in the same way; `other` has
 # `tool-aix-arm64` as both an optional and a development one, and `tool-aix-x64`
-# as an optional one alone, which nothing takes.
+# as an optional one alone, which nothing takes. `stale` hides `tool-aix-riscv64`
+# with a patch that does not apply, which `other` has as an optional one.
 p="$ws/proj"
-mkdir -p "$p/packages/app" "$p/packages/lib" "$p/packages/other" "$p/packages/moved" "$p/packages/opt" || die "creating the project failed"
+mkdir -p "$p/packages/stale" "$p/packages/app" "$p/packages/lib" "$p/packages/other" "$p/packages/moved" "$p/packages/opt" || die "creating the project failed"
 cp "$ws/.yarnrc.yml" "$p/.yarnrc.yml" || die "copying .yarnrc.yml failed"
 : >"$p/yarn.lock"
 printf '{"version": 1, "packages": {}}\n' >"$p/pins.json"
 printf '{\n  "name": "scenario",\n  "private": true,\n  "packageManager": "yarn@4.18.0",\n  "workspaces": ["packages/*"],\n  "dependenciesMeta": {"prebuilt": {"built": true}},\n  "resolutions": {"moved": "npm:left@1.0.0", "prebuilt-darwin-arm64": "patch:prebuilt-darwin-arm64@npm%%3A1.0.0#./patched.patch"},\n  "scripts": {"postinstall": "node setup.js"}\n}\n' >"$p/package.json"
 printf '{"name": "app", "version": "1.0.0", "dependencies": {"hidden-patched": "patch:tool-aix-riscv64@npm%%3A1.0.0#~/patched.patch", "hidden-system": "npm:tool-aix-ppc64@1.0.0", "hidden-tool": "npm:tool-linux-arm64@1.0.0", "left": "1.0.0", "lib": "workspace:^", "moved": "workspace:^", "prebuilt": "1.0.0", "right": "2.0.0", "tool-darwin-x64": "1.0.0"}, "devDependencies": {"@fx/other": "1.0.0", "hidden-patched": "npm:left@1.0.0", "hidden-system": "npm:left@1.0.0", "hidden-tool": "npm:left@1.0.0", "right": "1.0.0"}}\n' >"$p/packages/app/package.json"
-printf '{"name": "other", "version": "1.0.0", "dependencies": {"cyc-a": "1.0.0", "right": "2.0.0", "tagged": "catalog:"}, "optionalDependencies": {"hidden-patched": "patch:tool-aix-riscv64@npm%%3A1.0.0#~/patched.patch", "hidden-system": "npm:tool-aix-ppc64@1.0.0", "hidden-tool": "npm:tool-linux-arm64@1.0.0", "lib": "workspace:^", "prebuilt-linux-arm64": "1.0.0", "tool-aix-arm64": "1.0.0", "tool-aix-x64": "1.0.0", "tool-darwin-arm64": "1.0.0"}, "devDependencies": {"tagged": "1.0.0", "tool-aix-arm64": "1.0.0", "tool-darwin-arm64": "1.0.0"}}\n' >"$p/packages/other/package.json"
+printf '{"name": "other", "version": "1.0.0", "dependencies": {"cyc-a": "1.0.0", "right": "2.0.0", "tagged": "catalog:"}, "optionalDependencies": {"stale-patch": "patch:tool-aix-riscv64@npm%%3A1.0.0#~/stale.patch", "hidden-patched": "patch:tool-aix-riscv64@npm%%3A1.0.0#~/patched.patch", "hidden-system": "npm:tool-aix-ppc64@1.0.0", "hidden-tool": "npm:tool-linux-arm64@1.0.0", "lib": "workspace:^", "prebuilt-linux-arm64": "1.0.0", "tool-aix-arm64": "1.0.0", "tool-aix-x64": "1.0.0", "tool-darwin-arm64": "1.0.0"}, "devDependencies": {"tagged": "1.0.0", "tool-aix-arm64": "1.0.0", "tool-darwin-arm64": "1.0.0"}}\n' >"$p/packages/other/package.json"
 printf '\npackageExtensions:\n  "app@*":\n    dependencies:\n      tagged: "1.0.0"\n  "other@*":\n    dependencies:\n      "@fx/scoped": "1.0.0"\n      prebuilt-linux-arm64: "1.0.0"\n' >>"$p/.yarnrc.yml"
 printf '{"name": "lib", "version": "1.0.0", "dependencies": {"hidden-tool": "npm:tool-linux-arm64@1.0.0"}, "devDependencies": {"@fx/scoped": "1.0.0", "hidden-tool": "npm:left@1.0.0", "tagged": "1.0.0"}}\n' >"$p/packages/lib/package.json"
 printf '{"name": "moved", "version": "1.0.0", "dependencies": {"nm-shipper": "1.0.0"}}\n' >"$p/packages/moved/package.json"
 printf '{"name": "opt", "version": "1.0.0", "optionalDependencies": {"lib": "workspace:^"}}\n' >"$p/packages/opt/package.json"
+printf '{"name": "stale", "version": "1.0.0", "dependencies": {"stale-patch": "patch:tool-aix-riscv64@npm%%3A1.0.0#~/stale.patch"}, "devDependencies": {"stale-patch": "npm:left@1.0.0"}}\n' >"$p/packages/stale/package.json"
 printf 'module.exports = "lib";\n' >"$p/packages/lib/index.js"
+printf 'diff --git a/binary.txt b/binary.txt\n--- a/binary.txt\n+++ b/binary.txt\n@@ -1 +1 @@\n-not there\n+patched\n' >"$p/stale.patch"
 printf 'diff --git a/patched.txt b/patched.txt\nnew file mode 100644\n--- /dev/null\n+++ b/patched.txt\n@@ -0,0 +1 @@\n+patched\n' >"$p/patched.patch"
-printf 'exports_files(glob(["**/package.json"]) + ["patched.patch", ".yarnrc.yml", "pins.json", "yarn.lock"])\n' >"$p/BUILD.bazel"
+printf 'exports_files(glob(["**/package.json"]) + ["patched.patch", "stale.patch", ".yarnrc.yml", "pins.json", "yarn.lock"])\n' >"$p/BUILD.bazel"
 edit "$ws/MODULE.bazel" "(s) => s
   .replace('lockfile = \"//:yarn.lock\"', 'lockfile = \"//proj:yarn.lock\"')
   .replace('package_json = \"//:package.json\"', 'package_json = \"//proj:package.json\"')
@@ -170,6 +173,7 @@ load(":defs.bzl", "for_platform")
     ("left_out", ["other"], {"other.json": "packages/other/package.json"}, True),
     ("not_optional", ["other"], {"not_optional.json": "packages/other/package.json"}, False),
     ("opt", ["opt"], {}, True),
+    ("stale", ["stale"], {}, True),
     ("not_kept", ["app"], {"not_optional.json": "packages/other/package.json"}, True),
     ("another", ["app"], {"lib.json": "packages/lib/package.json"}, True),
 ]]
@@ -189,6 +193,7 @@ load(":defs.bzl", "for_platform")
     ("left_out_linux_x64", ":left_out", ":linux_x64"),
     ("not_optional_linux_x64", ":not_optional", ":linux_x64"),
     ("opt_linux_x64", ":opt", ":linux_x64"),
+    ("stale_linux_x64", ":stale", ":linux_x64"),
     ("not_kept_linux_x64", ":not_kept", ":linux_x64"),
     ("another_linux_x64", ":another", ":linux_x64"),
 ]]
@@ -263,6 +268,8 @@ b build //archives:not_optional_linux_x64 >"$work/build.log" 2>&1
 record $? "\`manifests\` that leave out the optional entry of a package for another platform, one the install names or not, which a development dependency has too: the archive builds"
 b build //archives:opt_linux_x64 >"$work/build.log" 2>&1
 record $? "A workspace kept through an optional dependency alone, a development dependency of which hides a package for another platform: the archive builds"
+! b build //archives:stale_linux_x64 >"$work/build.log" 2>&1 && log_has 'stale-patch@patch:tool-aix-riscv64@npm%3A1.0.0#~/stale.patch' && log_has 'patch does not apply: ' && log_has 'Cannot apply hunk #1' && ! grep -q YN0056 "$work/build.log"
+record $? "A hidden patched package for no platform the install names, whose patch does not apply: the install and the other archives succeed, and an archive that needs it fails with Yarn's reason"
 b build //archives:not_kept_linux_x64 >"$work/build.log" 2>&1
 record $? "\`manifests\` that leave out such an entry, which \`packageExtensions\` gives too, in a workspace the archive does not keep: the archive builds"
 cp "$p/packages/lib/package.json" "$ws/archives/lib.json"

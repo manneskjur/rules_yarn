@@ -151,7 +151,7 @@ def refused_dependencies(graph, workspaces, production, overridden):
     return found
 
 def _needed(graph, workspaces, production, overridden):
-    """The names of the cache files an archive of some workspaces needs.
+    """The names of the cache files an archive of some workspaces needs, and what it may need that has none.
 
     Args:
       graph: the inputs' `graph`.
@@ -167,7 +167,9 @@ def _needed(graph, workspaces, production, overridden):
       The names of all, and of those Yarn may take whatever the platform, which
       are all it does and can be more: those reached by no optional dependency
       from a workspace the archive keeps, even one kept through an optional
-      dependency, since Yarn starts from each. Each as a dict.
+      dependency, since Yarn starts from each. Each as a dict. And `unmade`, of
+      each package reached whose patch does not apply, its locator and why: only
+      Yarn can tell whether it needs one, so that is no error yet.
     """
 
     def following(package):
@@ -194,8 +196,10 @@ def _needed(graph, workspaces, production, overridden):
         package = packages[position]
         emptied.extend(package["emptied"])
         emptied_required.extend([p for p in package["emptied"] if package["manifest"] in overridden or p not in package["optionalEmptied"]])
+    reached = _reach(packages, emptied + named, following)
     return struct(
-        all = {packages[position]["file"]: True for position in _reach(packages, emptied + named, following)},
+        all = {packages[position]["file"]: True for position in reached},
+        unmade = [packages[position]["unmade"] for position in reached if "unmade" in packages[position]],
         whatever_platform = {packages[position]["file"]: True for position in _reach(packages, emptied_required + kept.keys(), required)},
     )
 
@@ -302,6 +306,9 @@ def _archive_impl(ctx):
     for one in cache:
         args.add("--cache", one.file)
         args.add(one.checksum)
+    for one in needed.unmade:
+        args.add("--unmade", one["locator"])
+        args.add(one["why"])
     for flag, files in [("--project", inputs.project), ("--manifest", manifests), ("--request", inputs.requests)]:
         for name, file in files.items():
             args.add(flag, name)

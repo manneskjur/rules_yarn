@@ -94,11 +94,12 @@ const NAMED = {"--project": "project", "--manifest": "manifests", "--request": "
 function parseArguments([file, ...rest]) {
   if (rest.length > 0 || !file?.startsWith("@")) throw new Error("usage: offline_production.js @<arguments>");
   const lines = fs.readFileSync(file.slice(1), "utf8").split("\n").slice(0, -1);
-  const options = {production: true, workspaces: [], workspaceManifests: [], projectPlugins: [], cache: [], project: {}, manifests: {}, requests: {}};
+  const options = {production: true, workspaces: [], workspaceManifests: [], projectPlugins: [], cache: [], unmade: [], project: {}, manifests: {}, requests: {}};
   while (lines.length > 0) {
     const flag = lines.shift();
     if (flag === "--development") options.production = false;
     else if (flag === "--cache") options.cache.push({file: lines.shift(), checksum: lines.shift()});
+    else if (flag === "--unmade") options.unmade.push({locator: lines.shift(), why: lines.shift()});
     else if (Object.hasOwn(ONE, flag)) options[ONE[flag]] = lines.shift();
     else if (Object.hasOwn(MANY, flag)) options[MANY[flag]].push(lines.shift());
     else if (Object.hasOwn(NAMED, flag)) options[NAMED[flag]][lines.shift()] = lines.shift();
@@ -146,7 +147,17 @@ async function fillCache(files, directory) {
   if (errors.length > 0) throw errors[0];
 }
 
-async function prepare({output, yarn, tar, plugin, settings, os, cpu, libc, production, workspaces, workspaceManifests, projectPlugins, cache, project: files, manifests, requests}) {
+// What to say when Yarn failed for want of the files of packages whose patches do
+// not apply, which the install found (plugin.cjs, `cacheGraph`), and of no
+// other's: each one, and why. Else nothing, and what Yarn said is told.
+function staleOf(stdout, unmade) {
+  const missing = stdout.split("\n").filter((line) => line.includes("YN0056"));
+  const wanted = (line, {locator}) => line.trimEnd().endsWith(`Cache entry required but missing for ${locator}`);
+  if (!missing.every((line) => unmade.some((one) => wanted(line, one)))) return "";
+  return unmade.filter((one) => missing.some((line) => wanted(line, one))).map(({locator, why}) => `the archive needs ${locator}, whose patch does not apply: ${why}`).join("\n");
+}
+
+async function prepare({output, yarn, tar, plugin, settings, os, cpu, libc, production, workspaces, workspaceManifests, projectPlugins, cache, unmade = [], project: files, manifests, requests}) {
   // Never beside the output: a remote worker may limit how many files an action
   // writes there (Buildbarn's `maximumFilePoolFileCount`), while a project's
   // dependencies can be hundreds of thousands. A worker that keeps the temporary
@@ -226,6 +237,8 @@ async function prepare({output, yarn, tar, plugin, settings, os, cpu, libc, prod
     const asked = projectPlugins.length > 0 ? fs.readFileSync(refused, "utf8") : "";
     if (asked !== "") throw new Error(`A Yarn plugin of the project made a request the pin file does not record:\n${asked}${result.stdout}`);
     if (result.status !== 0) {
+      const stale = staleOf(result.stdout, unmade);
+      if (stale !== "") throw new Error(stale);
       // Yarn's code for a request the settings refuse, here of a package's
       // metadata and not of its tarball.
       const why = production && /YN0080.* Request to '[^']*(?<!\.tgz)'/.test(result.stdout) ? "\nYarn asked for a range yarn.lock does not hold: most likely that of a dependency that a dev dependency of the same workspace overrides, since a production focus drops devDependencies before resolving. Give both the same range." : "";
@@ -244,4 +257,4 @@ if (require.main === module) {
     process.exit(1);
   });
 }
-module.exports = {parseArguments, prepare};
+module.exports = {parseArguments, prepare, staleOf};

@@ -317,7 +317,7 @@ module.exports = {
   transportSettingsOf,
   factory: (yarnRequire) => {
     const {BaseCommand} = yarnRequire("@yarnpkg/cli");
-    const {BuildDirectiveType, Cache, Configuration, InstallMode, LEGACY_PLUGINS, LinkType, Manifest, Project, ReportError, SettingsType, ThrowReport, hashUtils, httpUtils, miscUtils, nodeUtils, structUtils} = yarnRequire("@yarnpkg/core");
+    const {BuildDirectiveType, Cache, Configuration, InstallMode, LEGACY_PLUGINS, LinkType, Manifest, MessageName, Project, ReportError, SettingsType, ThrowReport, hashUtils, httpUtils, miscUtils, nodeUtils, structUtils} = yarnRequire("@yarnpkg/core");
     const {constants, npath, ppath, xfs} = yarnRequire("@yarnpkg/fslib");
     const {ZipFS} = yarnRequire("@yarnpkg/libzip");
     const {jsInstallUtils} = yarnRequire("@yarnpkg/plugin-pnp");
@@ -1387,7 +1387,8 @@ module.exports = {
     // is not where it has the same package by the name without the optional entry
     // too, which `manifests` may leave out. Such a one of the registry is
     // `unfetched`, and its file is made from its tarball; any other is fetched
-    // here, as a patched one, whose original Yarn fetches for every platform.
+    // here, as a patched one, whose original Yarn fetches for every platform. One
+    // whose patch does not apply has no file, and `unmade` says why.
     async function cacheGraph(project, cache, recordOf) {
       const {configuration} = project;
       const files = {};
@@ -1536,11 +1537,11 @@ module.exports = {
             // Without `mockedPackages`, by which Yarn's own fetch step leaves it out.
             (await fetchOptions.fetcher.fetch(pkg, {...fetchOptions, cacheOptions: {unstablePackages: project.conditionalLocators}})).releaseFs?.();
           } catch (e) {
-            // A patch that does not apply, say. No tree needs the package, so
-            // that is an error of an archive that does, whose Yarn has no file
-            // of it, and not of the install. Yarn throws a plain error where
-            // the patched file is missing; these are of a fault in the code.
-            if (e instanceof TypeError || e instanceof ReferenceError || e instanceof RangeError) throw e;
+            // A patch that does not apply. No tree needs the package, so that
+            // is an error of an archive that does, which says why, and not of
+            // the install. Any other error is the install's.
+            if (!patchDoesNotApply(pkg, e)) throw e;
+            packages[at].unmade = {locator: structUtils.stringifyLocator(pkg), why: stripVTControlCharacters(e.message).replace(/\s+/g, " ").trim()};
             continue;
           }
         }
@@ -1548,6 +1549,17 @@ module.exports = {
         files[structUtils.stringifyLocator(pkg)] = {file: packages[at].file, ...recordOf(pkg), ...(unfetched ? {unfetched} : {})};
       }
       return {graph: {packages, workspaces}, files};
+    }
+
+    // Whether an error of the fetch of a patched package says that its patch does
+    // not apply. For a hunk that does not match, Yarn reports PATCH_HUNK_FAILED.
+    // For a file the package does not have, it passes on its file system's error,
+    // with `code: "ENOENT"` and a message that names the file in the package's
+    // directory in the archive it patches, at the root, and no `path`
+    // (PatchFetcher.ts, `patchPackage`, Yarn 4.18.0).
+    function patchDoesNotApply(pkg, e) {
+      if (e instanceof ReportError) return e.reportCode === MessageName.PATCH_HUNK_FAILED;
+      return e?.code === "ENOENT" && String(e.message).includes(` '/${structUtils.getIdentVendorPath(pkg)}/`);
     }
 
     // Refuses a resolution yarn.lock, the text at `file`, does not record.
