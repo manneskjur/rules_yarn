@@ -55,7 +55,7 @@ function yarn(dir, settings, args, extra = {}, allowFailure = false) {
 }
 
 const install = (dir, settings, allowFailure = false) => yarn(dir, settings, ["install", "--immutable", "--mode=skip-build"], {YARN_NODE_LINKER: "pnpm"}, allowFailure);
-const withLayout = (file, plugin = PLUGIN) => installSettings({projectPlugins: [], requests: null, loopback: null, architectures: {}, plugin, layout: file, verifyLinks: file === null ? null : true});
+const withLayout = (file, plugin = PLUGIN) => installSettings({projectPlugins: [], requests: null, loopback: null, architectures: {}, plugin, layout: file, platforms: [], verifyLinks: file === null ? null : true});
 
 // Every link under the root's and the workspaces' node_modules, read from
 // disk, by path under the project to its target, resolved under the project.
@@ -128,7 +128,7 @@ test("a plugin that does not run the hook leaves no layout, which is refused", (
   const stub = path.join(dir, "stub.cjs");
   fs.writeFileSync(stub, `module.exports = {name: "stub", factory: (require) => {
   const {SettingsType} = require("@yarnpkg/core");
-  return {configuration: {rulesYarnLayoutPath: {description: "", type: SettingsType.ABSOLUTE_PATH, default: null}, rulesYarnVerifyLinks: {description: "", type: SettingsType.BOOLEAN, default: true}}};
+  return {configuration: {rulesYarnLayoutPath: {description: "", type: SettingsType.ABSOLUTE_PATH, default: null}, rulesYarnPlatforms: {description: "", type: SettingsType.STRING, isArray: true, default: []}, rulesYarnVerifyLinks: {description: "", type: SettingsType.BOOLEAN, default: true}}};
 }};
 `);
   const file = path.join(dir, "layout.json");
@@ -252,8 +252,9 @@ test.after(() => {
 });
 
 const ARCHITECTURES = {os: ["linux"], cpu: ["x64"], libc: ["glibc"]};
+const PLATFORMS = ["darwin-arm64", "linux-arm64", "linux-x64", "win32-ia32"];
 const registrySettings = (layout, plugins = [PLUGIN], verifyLinks = true) => ({
-  ...installSettings({projectPlugins: [], requests: null, loopback: registryUrl(), architectures: ARCHITECTURES, plugin: PLUGIN, layout, verifyLinks: layout === null ? null : verifyLinks}),
+  ...installSettings({projectPlugins: [], requests: null, loopback: registryUrl(), architectures: ARCHITECTURES, plugin: PLUGIN, layout, platforms: PLATFORMS, verifyLinks: layout === null ? null : verifyLinks}),
   plugins: plugins.map((p) => ({path: p})),
 });
 
@@ -263,7 +264,8 @@ function registryProject() {
   const root = path.join(dir, "project");
   fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({
     name: "root", private: true, workspaces: ["packages/*"],
-    dependencies: {"left": "1.0.0", "al": "npm:left@1.0.0", "@fx/scoped": "1.0.0", "tool": "1.0.0", "cyc-a": "1.0.0", "pb-one": "1.0.0", "pb-two": "1.0.0", "w": "workspace:*"},
+    dependencies: {"left": "1.0.0", "al": "npm:left@1.0.0", "@fx/scoped": "1.0.0", "tool": "1.0.0", "cyc-a": "1.0.0", "pb-one": "1.0.0", "pb-two": "1.0.0", "by-libc": "1.0.0", "w": "workspace:*"},
+    optionalDependencies: {"elsewhere": "1.0.0", "not-musl": "1.0.0"},
   }));
   fs.writeFileSync(path.join(root, "packages/w/package.json"), JSON.stringify({name: "w", version: "1.0.0", peerDependencies: {left: "*"}, dependencies: {right: "1.0.0"}}));
   yarn(dir, registrySettings(null), ["install"], {YARN_ENABLE_IMMUTABLE_INSTALLS: "false", YARN_NODE_LINKER: "pnpm"});
@@ -316,8 +318,18 @@ test("the hook reports every link of an install from a registry, the store's inc
   assert.notEqual(peerOf("pb-one"), peerOf("pb-two"));
   assert.ok(at("packages/w/node_modules/right").startsWith("node_modules/.store/right-npm-1.0.0"), at("packages/w/node_modules/right"));
   assert.ok(at("node_modules/w") === "packages/w", at("node_modules/w"));
-  const disabled = layout.packages.filter((p) => p.disabled).map((p) => p.locator).sort();
-  assert.deepEqual(disabled, ["tool-darwin-arm64@npm:1.0.0", "tool-darwin-x64@npm:1.0.0", "tool-linux-arm64@npm:1.0.0"]);
+  // Each with the platforms it is for, of those asked about, which may be none
+  // of them; null for one of another libc, which no Bazel platform says.
+  const disabled = layout.packages.filter((p) => p.disabled).map((p) => [p.locator, p.leftOutFor]);
+  assert.deepEqual(Object.fromEntries(disabled), {
+    "by-libc-musl@npm:1.0.0": null,
+    "elsewhere@npm:1.0.0": ["darwin-arm64", "win32-ia32"],
+    "not-musl@npm:1.0.0": ["linux-arm64"],
+    "tool-darwin-arm64@npm:1.0.0": ["darwin-arm64"],
+    "tool-darwin-x64@npm:1.0.0": [],
+    "tool-linux-arm64@npm:1.0.0": ["linux-arm64"],
+  });
+  assert.ok(layout.packages.every((p) => p.disabled || p.leftOutFor === undefined));
   for (const p of layout.packages.filter((q) => q.disabled)) assert.ok(fs.existsSync(path.join(root, p.location)), p.location);
 });
 
@@ -658,7 +670,7 @@ test("the hook reports the build Yarn decides for each installed package, whatev
   }));
   const architectures = {os: ["aix"], cpu: ["x64", "arm64"], libc: ["glibc"]};
   const settings = (layout) => ({
-    ...installSettings({projectPlugins: [], requests: null, loopback: registryUrl(), architectures, plugin: PLUGIN, layout, verifyLinks: layout === null ? null : true}),
+    ...installSettings({projectPlugins: [], requests: null, loopback: registryUrl(), architectures, plugin: PLUGIN, layout, platforms: [], verifyLinks: layout === null ? null : true}),
     plugins: [{path: PLUGIN}],
   });
   yarn(dir, settings(null), ["install"], {YARN_ENABLE_IMMUTABLE_INSTALLS: "false", YARN_NODE_LINKER: "pnpm"});

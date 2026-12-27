@@ -22,7 +22,7 @@ trap 'rm -f "${graphs[@]}"' EXIT
 for graph in "${graphs[@]}"; do
   name="${graph#digest_graph_}"
   bazelisk aquery --config="linux-${name%.json}" --output=jsonproto \
-    'deps(//packages/app:build + //packages/app:test + //packages/lib:declarations + //:archive + @npm//:hoisted + @npm//:packages/app/production + @npm//:production_inputs)' >"$graph"
+    'deps(//packages/app:build + //packages/app:test + //packages/lib:declarations + //:archive + @npm//:packages/bundler/workspace + @npm//:hoisted + @npm//:packages/app/production + @npm//:production_inputs)' >"$graph"
 done
 repository="$(bazelisk mod dump_repo_mapping "" | "$node" -p 'JSON.parse(fs.readFileSync(0, "utf8")).npm')"
 "$node" digest.js "$output_base" "$repository" "$1" "${graphs[@]}"

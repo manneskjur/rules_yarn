@@ -166,6 +166,20 @@ jobs:
           test "$(cat "$out/app.txt")" = "lib|true"
           test "$(cat "$out/bin.txt")" = "1.3.0"
 
+      # The install has esbuild for Linux on x86-64 alone. MSYS_NO_PATHCONV keeps
+      # Git's Bash on Windows from taking a label for a path.
+      - name: Be refused what the install left out, but for Linux
+        if: matrix.os != 'ubuntu-latest'
+        run: |
+          export MSYS_NO_PATHCONV=1
+          if bazelisk build @npm//:packages/bundler/workspace 2>refusal.txt; then
+            echo "::error::An install without this host's esbuild was not refused"
+            exit 1
+          fi
+          cat refusal.txt
+          grep -Eq "@esbuild/[a-z0-9-]+@npm:0.25.0 is for the target platform, .* and the install left it out" refusal.txt
+          bazelisk build --platforms=//:linux @npm//:packages/bundler/workspace
+
       # The lock is of the Bazel in .bazelversion, which another refuses.
       - name: Build at the oldest Bazel for Windows, and be refused before it
         if: matrix.os == 'windows-latest'

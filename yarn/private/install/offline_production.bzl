@@ -1,5 +1,7 @@
 """Build a focused Yarn dependency archive with the execution toolchains."""
 
+load(":platforms.bzl", "PLATFORM_ATTRS", "target_name")
+
 _NODE = Label("@rules_nodejs//nodejs:toolchain_type")
 _POSIX = Label("//yarn/private/posix:toolchain_type")
 _TAR = Label("@tar.bzl//tar/toolchain:type")
@@ -74,9 +76,9 @@ offline_production_inputs = rule(
 )
 
 def _target(ctx, constraints, what):
-    for constraint, name in constraints.items():
-        if ctx.target_platform_has_constraint(constraint[platform_common.ConstraintValueInfo]):
-            return name
+    name = target_name(ctx, constraints)
+    if name:
+        return name
     fail("{}: the target platform has no {} that Yarn has a name for; it needs one of {}".format(
         ctx.label,
         what,
@@ -332,38 +334,10 @@ yarn_production_archive = rule(
         "manifests": attr.label_keyed_string_dict(allow_files = True, doc = "Manifests to use in place of the project's, each a target giving one file, to the project-relative path of the `package.json` it replaces. Only the fields an install reads and those in its `manifest_fields` count, and there one may only leave dependencies out; any other difference fails the build. Where the install reads the workspace's `package.json` whole, for the project's Yarn plugins, every field counts."),
         "production": attr.bool(default = True, doc = "Whether development dependencies are left out."),
         "workspaces": attr.string_list(doc = "Workspaces to archive the dependencies of, by package name. Empty, all of them."),
-        # The constraints of platforms 1.1.0 that Node.js 24 documents a name
-        # for (https://nodejs.org/docs/latest-v24.x/api/process.html,
-        # `process.arch` and `process.platform`), which is what a package's
-        # `cpu` and `os` give. Those of mips say no byte order, and Node.js's
-        # names do. `nixos` and `chromiumos` are left out: a program for
-        # another Linux need not run there.
-        "_cpu": attr.label_keyed_string_dict(default = {
-            Label("@platforms//cpu:aarch32"): "arm",
-            Label("@platforms//cpu:aarch64"): "arm64",
-            Label("@platforms//cpu:armv6"): "arm",
-            Label("@platforms//cpu:armv7"): "arm",
-            Label("@platforms//cpu:i386"): "ia32",
-            Label("@platforms//cpu:loongarch64"): "loong64",
-            Label("@platforms//cpu:ppc64le"): "ppc64",
-            Label("@platforms//cpu:riscv64"): "riscv64",
-            Label("@platforms//cpu:s390x"): "s390x",
-            Label("@platforms//cpu:x86_32"): "ia32",
-            Label("@platforms//cpu:x86_64"): "x64",
-        }),
         "_driver": attr.label(default = Label(":offline_production.js"), allow_single_file = True),
-        "_os": attr.label_keyed_string_dict(default = {
-            Label("@platforms//os:aix"): "aix",
-            Label("@platforms//os:android"): "android",
-            Label("@platforms//os:freebsd"): "freebsd",
-            Label("@platforms//os:linux"): "linux",
-            Label("@platforms//os:openbsd"): "openbsd",
-            Label("@platforms//os:osx"): "darwin",
-            Label("@platforms//os:windows"): "win32",
-        }),
         "_project": attr.label(default = Label(":project.js"), allow_single_file = True),
         "_plugin": attr.label(default = Label(":plugin.cjs"), allow_single_file = True),
         "_modules": attr.label_list(default = [Label(":check.js"), Label(":scripts.js"), Label(":unpack.js")], allow_files = True),
-    },
+    } | PLATFORM_ATTRS,
     exec_groups = {"archive": exec_group(toolchains = [_NODE, _POSIX, _TAR])},
 )

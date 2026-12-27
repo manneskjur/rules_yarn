@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:ccee16c0b428fe3012c740ed482768f863377700d48d273d6f4e6b997c36244b",
+  "pageVersion": "sha256:d925dca0a24add0e766e8406caef417e9e076130ae4690aca3ff1296a85686cd",
   "claims": [
     {
       "id": "claim_4937ff2c7dfc4c0bb7a1f0824afbd578",
@@ -167,7 +167,7 @@
       "statement": "Only the root module may declare yarn.install, which is where the ruleset's dependency-installation guarantees come from.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1892-L1894",
+          "resource": "repo://README.md#L1944-L1946",
           "version": "repo-lines-v1:sha256:6546fc6c9f9e6103973acb8a4e5677392d8fe9e249cbdb530e4e322a4bbbbc42:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjZkNjFkNmRjOTQyOGM5NTA0Y2U3NGZiNTQ0YjUxNmQ5ZmM0NmZlMmNmYTY4NTAyOTg1MTQ3ZDdhZTBiZTM2NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjRlMjI5OWY3NjUyYTBhNGY0YzBjNzVlNmY0MmEyMzU2MDQwYmNjYmU1MTJiMzQxMTYzYTdhMTA5ZjNiMGZlYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTQ1NmNlMGQwNjBhMjA5MmM1OWVmZTg0Njk4ZjE4NjFhZmJkNjhhYTg3MTBhY2ZlMDMxYzIyMDQ0ODZmYmQ5OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjg5ZjY4NjU5YzEyMTg5NmMxZmM1MDkyNWZiOTk2MTliZmEwMzljMjI3YWVlYjM5NzE5ZTAyYmU1MDIwNmU2YyJ9"
         },
         {
@@ -199,7 +199,7 @@
       "statement": "The CI checks job runs release_prep.sh under a tag of its own and requires the release notes, the source archive, a documentation archive holding each public file's binary proto, and a docs_url naming that archive; it also requires the notes to name the module parkrevil_rules_yarn in the bazel_dep and the override's module_name, and to use rules_yarn only in the archive's name, prefix and URL.",
       "evidence": [
         {
-          "resource": "repo://.github/workflows/ci.yml#L300-L320",
+          "resource": "repo://.github/workflows/ci.yml#L314-L334",
           "version": "repo-lines-v1:sha256:91268eb2e7f90f6bd921f340ae845b91852c417789f9b5d6fdeba64cbeecb02d:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU0YjFiZTY2NDk0NDE3ZjhmNTI3MDBlNWViZTNjZGVhYzMxYTBmZThmMmM4NDU4MzM3YjFiYmU4NWU5NDdkMzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYxNDQwOTFmYzZmMDUyYjljYzJkMGFmM2U3YjY4NGY3ZjM0NGUxMjc2NGU0MzE1OWU0NjU2NWQxOGY0MjhlM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY5YzU4OWViMDZlYjcyMDdkNTY5YWVkNDI0NjVlNGExMzE4OGJlYTJlZGRjOWI5N2E3NDViNDJiNjAyMmZmNjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
@@ -305,6 +305,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-27T13:04:47.329Z"
+    "at": "2026-12-27T16:46:15.768Z"
   }
 }

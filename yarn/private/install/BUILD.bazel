@@ -25,6 +25,7 @@ exports_files(
         "offline_production.bzl",
         "offline_production.js",
         "pin.cjs",
+        "platforms.bzl",
         "plugin.cjs",
         "production.js",
         "repository.bzl",
@@ -42,8 +43,14 @@ bzl_library(
     visibility = ["//yarn/private:__pkg__"],
     deps = [
         ":pin_repository",
+        ":platforms",
         ":stage",
     ],
+)
+
+bzl_library(
+    name = "platforms",
+    srcs = ["platforms.bzl"],
 )
 
 bzl_library(
@@ -118,4 +125,5 @@ bzl_library(
     name = "offline_production",
     srcs = ["offline_production.bzl"],
     visibility = ["//yarn:__pkg__"],
+    deps = [":platforms"],
 )

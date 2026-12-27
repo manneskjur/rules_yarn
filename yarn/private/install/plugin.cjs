@@ -92,8 +92,9 @@
 //   resolves through, each held to the link Yarn's model of the project
 //   gives it unless the configuration sets `rulesYarnVerifyLinks` to false,
 //   and, when the configuration sets `rulesYarnArchives`, the architectures
-//   each conditional package's cache file is for. When
-//   the configuration sets `rulesYarnLockfile`, it refuses a resolution that
+//   each conditional package's cache file is for. Of a package Yarn left
+//   out, it gives the platforms among `rulesYarnPlatforms` that it is for.
+//   When the configuration sets `rulesYarnLockfile`, it refuses a resolution that
 //   lockfile does not record.
 //
 // Every output is written to a file the driver names and has removed first,
@@ -931,6 +932,29 @@ module.exports = {
       return out;
     }
 
+    // The platforms of `rulesYarnPlatforms` a package is for that Yarn left out
+    // for the declared architectures, which may be none of them; or null for one
+    // left out for its libc alone, where the install has a libc, named or the
+    // host's: Bazel has no constraint for a libc, so whether the target would
+    // have used it cannot be told. Where the install has none for Linux, as
+    // `current` gives on macOS, no libc's package is there. By Yarn's own test,
+    // which takes the declared systems and CPUs together: `"os": ["!linux"]` is
+    // left out for macOS too where both are declared.
+    //
+    // Only Linux has a libc. To Yarn, null meets every condition on it, so a
+    // package that excludes one (`"libc": ["!musl"]`) is for no null libc: that
+    // takes a libc it does not exclude.
+    function leftOutFor(configuration, pkg) {
+      const isFor = (os, cpu) => (os === null || os.includes("linux") ? [null, ["glibc"], ["musl"]] : [[]]).some((libc) => structUtils.isPackageCompatible(pkg, {os, cpu, libc}));
+      const {os, cpu, libc} = configuration.getSupportedArchitectures();
+      const hasLibc = libc === null || libc.length > 0 || (os !== null && !os.includes("linux"));
+      if (hasLibc && isFor(os, cpu)) return null;
+      return configuration.get("rulesYarnPlatforms").filter((platform) => {
+        const [system, processor] = platform.split("-");
+        return isFor([system], [processor]);
+      });
+    }
+
     async function buildOf(project, pkg, location) {
       const incompatible = declaredArchitectures(project.configuration).filter((a) => !structUtils.isPackageCompatible(pkg, a.set)).map((a) => a.name);
       const portable = npath.toPortablePath(location);
@@ -1030,6 +1054,7 @@ module.exports = {
           linkType: pkg.linkType,
           workspace,
           disabled: project.disabledLocators.has(pkg.locatorHash),
+          ...(project.disabledLocators.has(pkg.locatorHash) ? {leftOutFor: leftOutFor(configuration, pkg)} : {}),
           bin: Object.fromEntries([...pkg.bin].sort(byText)),
           ...(pkg.linkType === LinkType.HARD && !workspace ? {ident: structUtils.stringifyIdent(pkg), version: pkg.version, ...recordOf(pkg), ...cachedOf(project, cache, pkg)} : {}),
           // A stand-in has no build to read, and none is asked for: a package
@@ -1515,6 +1540,12 @@ module.exports = {
           description: "Whether rules_yarn's afterAllInstalled hook also reports the declared architectures, those each conditional package's cache file is for, and the cache files each workspace's dependencies need, which yarn_production_archive reads",
           type: SettingsType.BOOLEAN,
           default: false,
+        },
+        rulesYarnPlatforms: {
+          description: "Platforms, each `<os>-<cpu>` by Node.js's names, of which rules_yarn's afterAllInstalled hook reports those that each package Yarn left out is for",
+          type: SettingsType.STRING,
+          isArray: true,
+          default: [],
         },
         rulesYarnRunLockfiles: {
           description: "Where rules_yarn's afterAllInstalled hook writes the lockfile of each workspace's package-script runs, at `<workspace>/yarn.lock`, reporting the workspaces each reaches; unset, neither is made",
