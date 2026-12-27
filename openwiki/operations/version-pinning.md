@@ -42,18 +42,18 @@ sources:
     resource: repo://tests/integration/update_downloads.js
   - id: openwiki-source-9e1e67b90ea3e259fedb1f39
     resource: repo://yarn/private/install/node_modules.bzl
-  - id: openwiki-source-0d62f35222cb697418b5f7ff
-    resource: repo://yarn/private/install/offline_production.bzl
+  - id: openwiki-source-1b45d830246f5a98a2f619fb
+    resource: repo://yarn/private/install/platforms.bzl
   - id: openwiki-source-4a8aac35345f6fe313b4b1d6
     resource: repo://yarn/private/native/BUILD.bazel
   - id: openwiki-source-53f43c678872a0db985db4a0
     resource: repo://yarn/private/run/plugin.cjs
   - id: openwiki-source-847ceba95f7fcfa239c5f25b
     resource: repo://yarn/private/versions.bzl
-generated: { by: "claude-code", at: "2026-12-25T13:29:27.464Z" }
+generated: { by: "claude-code", at: "2026-12-27T12:42:31.881Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T10:13:13.410Z
+    at: 2026-12-27T12:42:31.881Z
 ---
 
 # Version pinning and lockfiles
@@ -218,8 +218,9 @@ The four per-platform repositories of that bsdtar are development-only: a test u
 Four more modules serve native builds: `make`, `platforms`, `rules_cc` and
 `rules_python`. The C/C++ and Python toolchains and `make` are used only when an
 install names packages in `build`. Two of the modules are used without it: every install
-loads `.bzl` files of `rules_cc`, and `yarn_production_archive` reads its
-target's operating system and CPU from the constraints of `platforms`.
+loads `.bzl` files of `rules_cc`, and an install's tree and
+`yarn_production_archive` read their target's operating system and CPU from the
+constraints of `platforms`.
 `MODULE.bazel` also registers the two toolchains of `yarn/private/native`, which
 say where a native module can be built. That registration is not
 development-only either, so a consumer adds none for it.

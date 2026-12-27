@@ -38,6 +38,8 @@ sources:
     resource: repo://yarn/private/install/pin_entry.bzl
   - id: openwiki-source-65e4c1ca2c8f7cc751e096c7
     resource: repo://yarn/private/install/pin_repository.bzl
+  - id: openwiki-source-1b45d830246f5a98a2f619fb
+    resource: repo://yarn/private/install/platforms.bzl
   - id: openwiki-source-6da6376cacb3a4c5f3725a78
     resource: repo://yarn/private/install/repository.bzl
   - id: openwiki-source-2490af0f0965c82943422ce4
@@ -58,10 +60,10 @@ sources:
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-25T08:05:39.584Z" }
+generated: { by: "claude-code", at: "2026-12-27T12:42:31.881Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T10:56:48.813Z
+    at: 2026-12-27T12:42:31.881Z
 ---
 
 # Public API surface
@@ -150,9 +152,10 @@ layers:
   `run/run.bzl` for `//tests/...` too. Bazel enforces this by default; a package outside those
   patterns that tries to load one fails during loading with a `.bzl` load
   visibility violation, not at analysis or run time. `native/native.bzl` is
-  narrower: only its own package may load it. Three files declare none:
-  `run/info.bzl`, `install/offline_production.bzl` and `install/pin_entry.bzl`.
-  Generated repositories load the first two, and hold a copy of the third.
+  narrower: only its own package may load it. Four files declare none:
+  `run/info.bzl`, `install/offline_production.bzl`, `install/platforms.bzl` and
+  `install/pin_entry.bzl`. Generated repositories load the first three, and hold a
+  copy of the fourth.
   They are private by convention only.
 - **Target visibility.** Each `bzl_library` target that backs a public file is
   exposed to `//yarn`. In `yarn/private` those are the extension and
