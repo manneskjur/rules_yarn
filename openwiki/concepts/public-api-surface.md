@@ -67,7 +67,7 @@ sources:
 generated: { by: "claude-code", at: "2026-12-27T16:43:11.447Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T16:43:11.447Z
+    at: 2026-12-27T16:48:11.352Z
 ---
 
 # Public API surface
