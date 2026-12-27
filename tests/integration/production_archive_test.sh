@@ -219,12 +219,8 @@ const files = (id) => { const s = sets.get(id); return [...(s.directArtifactIds 
 for (const action of graph.actions) {
   const inputs = (action.inputDepSetIds ?? []).flatMap(files);
   console.log(JSON.stringify({
-    // Its tarball, or for a patched one Yarn's cache file.
-    packages: inputs.flatMap((f) => {
-      if (f.endsWith(".zip")) return [/([a-z0-9-]+?-(?:npm|patch))-/.exec(f)[1]];
-      const [, name] = /\+npm__(.+?)_npm_[^/]*\/package\.tgz$/.exec(f) ?? [];
-      return name === undefined ? [] : [`${name.replace(/^_/, "").replaceAll("_", "-")}-npm`];
-    }).sort(),
+    // Yarn's cache file of each, and no tarball.
+    packages: inputs.flatMap((f) => (/\.(?:zip|tgz)$/.test(f) ? [/([a-z0-9-]+?-(?:npm|patch))-[^/]*\.zip$/.exec(f)?.[1] ?? f] : [])).sort(),
     sources: inputs.filter((f) => f.includes("/proj/") || f.endsWith("index.js")),
     requirements: (action.executionInfo ?? []).map(({key}) => key).sort(),
   }));
@@ -270,6 +266,27 @@ b build //archives:another_linux_x64 >"$work/build.log" 2>&1 \
 status=$?; [ "$status" = 0 ] || cat "$work/packages.log" >>"$work/build.log"
 record "$status" "\`manifests\` for one workspace: what \`packageExtensions\` gives another as an optional dependency stays one, and its file for another platform is not taken"
 
+# The original of a patched package is in no installed tree, so an action makes
+# its cache file alone; every other's is the one its extraction checked.
+b aquery 'mnemonic("YarnZip", deps(//archives:app_darwin_arm64))' >"$work/aquery.txt" 2>"$work/build.log" \
+  && [ "$(grep -c '^ *Mnemonic: YarnZip$' "$work/aquery.txt")" = 1 ] \
+  && original=$(sed -n 's/^ *Outputs: \[.*\(_rules_yarn\/zips\/prebuilt-darwin-arm64-npm-[^],]*\.zip\).*/\1/p' "$work/aquery.txt") && [ -n "$original" ] \
+  && zip="$("$node" -p 'const [root, file] = process.argv.slice(1); fs.globSync(`${root}/*/bin/external/*/${file}`)[0]' "$(b info output_path 2>/dev/null)" "$original")" \
+  && "$node" -e 'const [zip, lock] = process.argv.slice(1).map((f) => fs.readFileSync(f)); const hash = crypto.createHash("sha512").update(zip).digest("hex"); const entry = lock.toString().split("\n\n").find((e) => e.includes("resolution: \"prebuilt-darwin-arm64@npm:1.0.0\"")); if (!entry.includes(`checksum: 10c0/${hash}\n`)) { console.log(hash, entry); process.exit(1); }' "$zip" "$p/yarn.lock" >"$work/build.log" 2>&1
+status=$?; [ "$status" = 0 ] || cat "$work/aquery.txt" >>"$work/build.log"
+record "$status" "A patched package's original, which no tree holds: it alone has an action for its cache file, whose checksum is the one yarn.lock records"
+
+# The tree and an archive for one platform, in one configuration.
+b build --platforms=//archives:linux_x64 @npm//:node_modules >"$work/build.log" 2>&1 \
+  && b build --platforms=//archives:linux_x64 --subcommands //archives:app >"$work/build.log" 2>&1 \
+  && grep -oE 'mnemonic: (YarnExtract|YarnProductionArchive)' "$work/build.log" | sort | uniq -c >"$work/ran.log"
+[ "$(grep -c YarnExtract "$work/ran.log")" = 0 ] && grep -q YarnProductionArchive "$work/ran.log"
+status=$?; [ "$status" = 0 ] || cat "$work/ran.log" >>"$work/build.log"
+record "$status" "An archive after the installed tree: no package is made from its tarball again"
+b cquery 'deps(//archives:app)' --platforms=//archives:linux_x64 >"$work/deps.txt" 2>"$work/build.log" \
+  && grep -q '_rules_yarn/packages ' "$work/deps.txt" && ! grep -E '//:(node_modules|_rules_yarn/tree) ' "$work/deps.txt" >>"$work/build.log"
+record $? "... and it depends on the packages alone, not on the tree, whose rule is the one that builds native packages"
+
 echo 'module.exports = "changed";' >"$p/packages/lib/index.js"
 b build "${archives[@]}" >"$work/build.log" 2>&1 && ! ran
 record $? "A source edit: no archive is built again"
@@ -279,9 +296,9 @@ record $? "A source edit: no archive is built again"
 mapped=(--experimental_output_paths=strip --disk_cache="$work/disk" --spawn_strategy=sandboxed)
 b build "${mapped[@]}" //archives:app_linux_x64 >"$work/first.log" 2>&1 \
   && b build "${mapped[@]}" -c opt //archives:app_linux_x64 >"$work/build.log" 2>&1 \
-  && ! grep -q 'disk cache hit' "$work/first.log" && log_has '1 disk cache hit' && ! ran
-record $? "Another compilation mode, under --experimental_output_paths=strip: the archive comes from the cache"
-b build "${mapped[@]}" //archives:app_linux_arm64 >"$work/build.log" 2>&1 && ! log_has 'disk cache hit'
+  && ! grep -q 'disk cache hit' "$work/first.log" && log_has ' disk cache hit' && ! ran
+record $? "Another compilation mode, under --experimental_output_paths=strip: the archive, and each package it takes, comes from the cache"
+b build "${mapped[@]}" //archives:app_linux_arm64 >"$work/build.log" 2>&1 && ran
 record $? "Another platform: an archive of its own"
 
 b2() {

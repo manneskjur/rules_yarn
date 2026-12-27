@@ -1054,15 +1054,17 @@ async function install(config) {
     }
   }
   if (config.productionCache) {
-    // Yarn's cache files of the packages an archive makes none of itself: those
+    // Yarn's cache files of the packages no action makes from a tarball: those
     // Yarn patched. Of the others, a stand-in's would be no use.
     const fromTarballs = {};
+    const patched = {};
     fs.mkdirSync(path.join(config.out, "production_cache"));
     for (const [locator, pkg] of Object.entries(installed.files)) {
       if (Object.hasOwn(config.checksums, locator)) fromTarballs[pkg.file] = {tarball: locator, checksum: recorded(locator, pkg, config.checksums)};
       else {
         try {
           fs.writeFileSync(path.join(config.out, "production_cache", pkg.file), made(locator, path.join(work, "cache", pkg.file)));
+          patched[`production_cache/${pkg.file}`] = locked.get(locator) ?? "none";
         } catch (e) {
           return {errors: [`${locator}: ${e.message}`]};
         }
@@ -1089,6 +1091,7 @@ async function install(config) {
       files: paths,
       manifests: [".", ...config.workspaces].map((workspace) => path.posix.join(workspace, "package.json")),
       cache: fromTarballs,
+      patched,
       architectures: installed.declared,
       conditional: installed.conditional,
       graph: withoutHost(installed.graph, [[loopback, "<the install's registry>"], [work, "<install>"], ...(config.paths ?? [])]),
