@@ -185,3 +185,29 @@ test("a truncated archive is refused rather than partly unpacked silently", () =
 test("bytes that are not an archive are refused", () => {
   assert.throws(() => archive.unpack(Buffer.from("PK\u0003\u0004"), scratch()), /not a rules_yarn package archive/);
 });
+
+test("the files to have executable are taken from what is given, not from modes, when it is given", () => {
+  const src = scratch();
+  write(src, "a.js", "x");
+  write(src, "bin/b.js", "y");
+  fs.chmodSync(path.join(src, "a.js"), 0o755);
+  const kinds = (...given) => Object.fromEntries(archive.decode(archive.pack(src, ...given)).map((e) => [e.path, e.kind]));
+  assert.deepEqual(kinds(), {"a.js": "exec", "bin/b.js": "file"});
+  assert.deepEqual(kinds(new Set(["bin/b.js"])), {"a.js": "file", "bin/b.js": "exec"});
+});
+
+test("an archive is unpacked into a directory by a path that is relative or not normalized", () => {
+  const src = scratch(), dst = scratch();
+  write(src, "deep/a.js", "x");
+  archive.unpack(archive.pack(src), `${path.relative(process.cwd(), dst)}/./out/`);
+  assert.equal(fs.readFileSync(path.join(dst, "out/deep/a.js"), "utf8"), "x");
+});
+
+for (const bad of ["a\\..\\..\\evil.js", "a.js:stream", "C:evil.js"]) {
+  test(`${bad} is a name elsewhere and refused on Windows, where it is more than one`, () => {
+    const dst = scratch();
+    const bytes = archive.encode([{kind: "file", path: bad, data: Buffer.from("x")}]);
+    assert.throws(() => archive.unpack(bytes, dst, "win32"), /cannot be a file's name on Windows/);
+    assert.deepEqual(fs.readdirSync(dst), []);
+  });
+}

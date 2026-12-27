@@ -33,6 +33,26 @@ b() {
     "$bazel" --nosystem_rc --nohome_rc --output_user_root="$work/obase" --max_idle_secs=60 "$@")
 }
 
+# windows_executor: writes the package //executors, whose platform `windows_x64`
+# has a Node.js that is only named, for the install's own actions that may run
+# there: nothing runs it. Needs `platforms` in MODULE.bazel.
+windows_executor() {
+  mkdir -p "$ws/executors" && : >"$ws/executors/node.exe" && cat >"$ws/executors/BUILD.bazel" <<'BUILD' || die "writing the Windows executor failed"
+load("@rules_nodejs//nodejs:toolchain.bzl", "nodejs_toolchain")
+
+platform(name = "windows_x64", constraint_values = ["@platforms//cpu:x86_64", "@platforms//os:windows"])
+
+nodejs_toolchain(name = "node", node = "node.exe")
+
+[toolchain(
+    name = name,
+    exec_compatible_with = ["@platforms//os:windows"],
+    toolchain = ":node",
+    toolchain_type = "@rules_nodejs//nodejs:" + type,
+) for name, type in [("node_toolchain", "toolchain_type"), ("node_runtime_toolchain", "runtime_toolchain_type")]]
+BUILD
+}
+
 harness_before_cleanup() {
   [ -d "${ws:-}" ] && b shutdown >/dev/null 2>&1
 }

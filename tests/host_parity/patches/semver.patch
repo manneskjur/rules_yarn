@@ -1,0 +1,8 @@
+diff --git a/index.js b/index.js
+--- a/index.js
++++ b/index.js
+@@ -89,3 +89,4 @@ module.exports = {
+   compareIdentifiers: identifiers.compareIdentifiers,
+   rcompareIdentifiers: identifiers.rcompareIdentifiers,
+ }
++module.exports.patchedByRulesYarnTest = true

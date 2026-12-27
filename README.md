@@ -1530,7 +1530,16 @@ written, so `NPM_TOKEN` is allowed; and `PATH` and every name starting
 What it does not isolate, and known limits:
 
 - `PATH` holds the host's `/usr/bin` and `/bin` after Node.js's directory,
-  which a script's shell commands use.
+  which a script's shell commands use; on Windows, `System32` and the directory
+  it is in.
+- On Windows the run also sets `APPDATA`, `ComSpec`, `LOCALAPPDATA`, `PATHEXT`,
+  `SystemRoot`, `TEMP`, `TMP`, `USERPROFILE` and `windir`, in any case, and fails
+  there if `env` sets one, or sets one of the names above in another case, such as
+  `node_options` or `ci`; of those starting `npm_`, only the ones Yarn sets, so
+  `NPM_TOKEN` is allowed there too. Elsewhere they are the script's own.
+- On Windows a path in `placed`, an extra input or an output fails the run if it
+  holds a `\` or a `:`, or a name ending in a dot or a space, which Windows takes
+  for another path.
 - The network is blocked only where Bazel's strategy can block it; elsewhere
   only Yarn's own network is off.
 - Packages in the store are reached through a link to the installed tree; a
@@ -1939,13 +1948,86 @@ release where the repository API it uses arrives. Bazel refuses an older
 version while it resolves the module graph, so you get a message naming this
 ruleset rather than an error from inside it.
 
-The launcher is a Bash script: it uses `[[ ]]`, `pipefail` and `source`, and
-the shell toolchain points at Bash on every operating system it supports. So
-Windows needs work this ruleset does not do yet.
+### Windows
+
+A build started on Windows, on x86-64 or ARM64, gets the install that Linux and
+macOS get when `supported_architectures` names the platforms.
+
+| | On Windows itself | From Windows, on a Linux executor |
+| --- | --- | --- |
+| `yarn.install` and its packages | yes | yes |
+| `yarn_run` | yes | yes |
+| `yarn_run_test` | no: its launcher is a Bash script | yes |
+| `yarn_declarations`, `yarn_production_archive` | no: analysis fails, saying so | yes |
+| `yarn_binary`, the pin target | no: the same launcher, which `bazel run` starts on the host | |
+| Native modules | no: built for Linux and on it alone | not tried |
+
+A `yarn_run` for Windows itself whose tree holds a package for Windows, such as
+`esbuild`'s, fails where the install names Linux alone, as [on any host](#installing-a-projects-dependencies):
+name Windows too. With `--platforms` naming Linux it builds, but still runs on
+Windows where no Linux executor is registered, so it must not start such a package.
+
+For the second column, [`tests/host_parity`](tests/host_parity) shows that Windows
+gives each action the command and inputs that Linux gives it, but for those that
+write a runfiles tree on the host. The same project's script, test, declarations and
+archive were also run from Windows and from Linux on a remote executor of Linux
+(NativeLink 1.10.3, Bazel 9.2.0), and each action had the same digest from both.
+
+`yarn_declarations` and `yarn_production_archive` ask Bazel for an execution
+platform of Linux or macOS. With a remote executor's registered, a build on Windows
+sends them there, whatever the order of the platforms. With none, their targets fail
+analysis. To have `//...` skip one in a build for Windows, give it:
+
+```starlark
+target_compatible_with = select({
+    "@platforms//os:windows": ["@platforms//:incompatible"],
+    "//conditions:default": [],
+}),
+```
+
+On Windows an install needs Bazel 8.6.0 or later, and in `.bazelrc`:
+
+```
+startup --windows_enable_symlinks
+```
+
+Bazel and `yarn_run` then make symbolic links, which the account must be allowed
+to: Developer Mode gives that right.
+
+For hosts to share a remote cache, and for a test sent from Windows to a Linux
+executor, some things must not be left to the host:
+
+- Line endings. Git for Windows may check files out with CRLF, and Bazel then sees
+  other files. Put `* text=auto eol=lf` in the project's `.gitattributes`.
+- The name of the output directory, which is in every command and which Bazel takes
+  from the host's CPU. Use one of these two, the same on every host that shares the
+  cache, in the configuration of a build for Linux:
+
+  ```
+  # Either: the CPU's name, `k8` for x86-64. Bazel 9.2.0 calls `--cpu` deprecated.
+  build:linux-remote --cpu=k8
+  build:linux-remote --host_cpu=k8
+
+  # Or: the name of the target in `--platforms`, which has to be set too. The flag
+  # is experimental, and how it names the directory may change with Bazel.
+  build:linux-remote --experimental_platform_in_output_dir
+  ```
+
+- The environment and shell of tests, which Bazel and `rules_shell` take from the
+  host's system. In the same configuration:
+
+  ```
+  build:linux-remote --enable_runfiles
+  build:linux-remote --action_env=PATH=/bin:/usr/bin:/usr/local/bin
+  build:linux-remote --repo_env=BAZEL_SH=/bin/bash
+  # The default from Bazel 9 on: this PATH is not for what runs on the host.
+  build:linux-remote --incompatible_repo_env_ignores_action_env
+  ```
 
 [`e2e/smoke`](e2e/smoke) is a consumer module that uses only the public API,
-[`e2e/install`](e2e/install) installs a real project with `yarn.install`, and
-[`tests/bcr`](tests/bcr) is the one the registry presubmit runs.
+[`e2e/install`](e2e/install) installs a real project with `yarn.install`,
+[`tests/host_parity`](tests/host_parity) is installed on Linux, macOS and Windows
+and compared, and [`tests/bcr`](tests/bcr) is the one the registry presubmit runs.
 
 ## Scope
 

@@ -1,3 +1,8 @@
+# The same bytes in every checkout. Git for Windows would otherwise write these
+# files with CRLF, and they are inputs of a consumer's actions: a build on
+# Windows would then share no cache with one on Linux.
+* text=auto eol=lf
+
 # What `git archive` leaves out of a release. The published archive is what
 # every consumer downloads and what the registry presubmit extracts, so it
 # carries the ruleset, its tests and its documentation — not the tooling used

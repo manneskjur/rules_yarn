@@ -345,4 +345,12 @@ record "$status" "The other systems and CPUs the rule maps: each by the name Nod
 refused app_linux_riscv32 'the target platform has no CPU that Yarn has a name for'
 record $? "A CPU the rule knows no name of: analysis fails naming those it does"
 
+windows_executor
+# A Windows executor registered first, as a Windows host is on its own machine.
+b aquery "--extra_execution_platforms=//executors:windows_x64,@platforms//host" --extra_toolchains=//executors:all 'mnemonic("YarnProductionArchive", deps(//archives:app_linux_x64))' >"$work/build.log" 2>&1 \
+  && [ "$(grep -c '^  Mnemonic: ' "$work/build.log")" = 1 ] && [ "$(grep -c '^  Execution platform: @@*platforms//host:host$' "$work/build.log")" = 1 ]
+record $? "A Windows executor registered before another: the other runs it"
+! b build --nobuild "--host_platform=//executors:windows_x64" --extra_toolchains=//executors:all //archives:app_linux_x64 >"$work/build.log" 2>&1 && log_has "yarn_declarations and yarn_production_archive run on Linux and macOS alone"
+record $? "No executor but Windows: analysis fails saying where it runs"
+
 consumer_finish

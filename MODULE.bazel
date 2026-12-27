@@ -14,6 +14,8 @@ module(
     bazel_compatibility = [">=8.3.0"],
 )
 
+# Whether Bazel has the `target_type` of `actions.symlink`, from 1.40.0 on.
+bazel_dep(name = "bazel_features", version = "1.47.1")
 bazel_dep(name = "bazel_skylib", version = "1.9.2")
 bazel_dep(name = "rules_nodejs", version = "6.7.5")
 bazel_dep(name = "rules_shell", version = "0.8.0")
@@ -52,6 +54,10 @@ conda_package(
 register_toolchains(
     "//yarn/private/native:linux_arm64_toolchain",
     "//yarn/private/native:linux_x64_toolchain",
+
+    # And which run the actions that do not run on Windows.
+    "//yarn/private/posix:linux_toolchain",
+    "//yarn/private/posix:macos_toolchain",
 )
 
 bazel_dep(name = "rules_testing", version = "0.9.0", dev_dependency = True)
@@ -66,6 +72,8 @@ use_repo(
     "nodejs_darwin_arm64",
     "nodejs_linux_amd64",
     "nodejs_linux_arm64",
+    "nodejs_windows_amd64",
+    "nodejs_windows_arm64",
 )
 
 # The tests of yarn_production_archive's program run the host's bsdtar from these

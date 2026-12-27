@@ -5,8 +5,10 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts â
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T14:40:39.145Z
+    at: 2026-12-27T16:48:11.352Z
 sources:
+  - id: openwiki-source-164e2da859b5277df81c7d94
+    resource: repo://.github/workflows/ci.yml
   - id: openwiki-source-6baa3bd517a8e6434ec03836
     resource: repo://e2e/install/BUILD.bazel
   - id: openwiki-source-9c4e78980d8d26ff68f9e119
@@ -57,6 +59,8 @@ sources:
     resource: repo://tests/install/yarnrc_yarn_test.js
   - id: openwiki-source-dbc74d28193fcb310b3e1626
     resource: repo://tests/integration/BUILD.bazel
+  - id: openwiki-source-25f63b030c3f0e2fac6bb9a3
+    resource: repo://tests/integration/declarations_test.sh
   - id: openwiki-source-378087b1724aef33a09daa50
     resource: repo://tests/integration/hoisted_test.sh
   - id: openwiki-source-a8c6f39f704289cd0efe3214
@@ -93,6 +97,8 @@ sources:
     resource: repo://tests/integration/production_test.sh
   - id: openwiki-source-9a6b944b8db33142d18aee3f
     resource: repo://tests/integration/run_inputs_test.sh
+  - id: openwiki-source-7d7229657c986494ef010b00
+    resource: repo://yarn/private/declarations/declarations.bzl
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
   - id: openwiki-source-0a3b1034f06d7d11f2f65afd
@@ -145,9 +151,13 @@ sources:
     resource: repo://yarn/private/native/BUILD.bazel
   - id: openwiki-source-e14eca2d12c6968d1f0b91c9
     resource: repo://yarn/private/native/native.bzl
+  - id: openwiki-source-558fc398edf73c4ee97ac834
+    resource: repo://yarn/private/posix/BUILD.bazel
+  - id: openwiki-source-53eb8da0d208f3804b86fc9e
+    resource: repo://yarn/private/posix/posix.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-27T14:40:39.145Z" }
+generated: { by: "claude-code", at: "2026-12-27T16:48:11.352Z" }
 ---
 
 # Installing a project's dependencies
@@ -287,7 +297,9 @@ every module the driver loads, because changing only JavaScript in a
 rules_yarn upgrade must reinstall too, and `repository_ctx.path` alone does
 not watch a file; a test checks that list against what the driver actually
 loads. The Yarn bundle, Node.js and js-yaml are watched for the same
-reason. Bazel's whole environment is removed before the driver runs.
+reason. Bazel's whole environment is removed before the driver runs, but for
+`SystemRoot` on Windows, and `TEMP`, `TMP` and `TMPDIR`, by which Node.js finds its
+temporary directory, name one inside the repository, which the driver checks.
 
 The driver has four modes, run in this order: `workspaces` finds the
 project's workspaces, `plugins` lists the Yarn plugins its configuration
@@ -317,9 +329,9 @@ glob segment could enter and the `package.json` of every directory it could
 match, whether or not it exists. A symbolic link to a directory anywhere a
 pattern could pass through is refused: Yarn's glob would follow it, and a
 change behind it would go unseen. A link to a file outside the project is
-refused as well. So is a pattern that is absolute, leaves the project, or goes
-up (`..`) after a glob. The cost falls on `**` patterns, which watch every
-file below them.
+refused as well. So is a pattern that is absolute, on a Windows drive (`C:/`)
+too, leaves the project, or goes up (`..`) after a glob. The cost falls on `**`
+patterns, which watch every file below them.
 
 A refused workspace or patch fails the fetch itself rather than becoming an
 error target. So does a manifest or a lockfile Yarn cannot read, since finding
@@ -403,7 +415,9 @@ with a plugin.
 The environment is a fixed table: the Node.js directory as the whole `PATH`,
 private global and cache folders, the global cache and the mirror off,
 immutable installs, checksum mismatches thrown, the `pnpm` linker, scripts off,
-hardened mode off, `yarnPath` ignored, telemetry off. The configuration file
+hardened mode off, `yarnPath` ignored, telemetry off. On Windows it also holds
+the names Windows gives the home and temporary folders, and `SystemRoot`, the
+one variable kept from the host. The configuration file
 turns the network off except for 127.0.0.1, points the registry at the
 loopback server, injects no environment files, and lists the ruleset's plugin,
 then the project's own when they are enabled.
@@ -1011,5 +1025,29 @@ project, building `:node_modules/react` wrote 3 store packages (339 KB) in
 `BUILD` file grew from 403 KB to 476 KB, and analysis time did not change.
 These figures were recorded when each part was built, and have not been
 measured again.
-Installation runs on Linux and macOS, x86-64 and ARM64, and remote execution
-is not established by any measurement.
+Installation runs on Linux, macOS and Windows, x86-64 and ARM64. No test in the
+repository uses a remote executor; the README records one run of one, from Windows
+and from Linux, in which each action had the same digest from both.
+
+### On Windows
+
+With `supported_architectures` naming the platforms, an install made on Windows
+is the one Linux and macOS make. CI installs `tests/host_parity` on Linux,
+macOS and both Windows architectures and compares the install's files, and the
+commands and inputs of its actions for Linux. Windows differs in ways the driver
+has to make up for:
+
+- Its files have no execute bits. For an archived package they come from Yarn's
+  zip on every host. For the production and hoisted layouts they do on Windows,
+  where the targets of Yarn's `.bin` entries are executable too.
+- A link to a directory is another thing than a link to a file, and the target
+  may not exist when Bazel writes the link. The rule says which it is through
+  `target_type` of `actions.symlink`, which Bazel has from 8.6.0. On an older
+  Bazel, a build on Windows is refused.
+- `\` separates directories, and `:` follows a drive or names a file's stream,
+  so a package holding a file with either in its name is refused there.
+
+The programs of `yarn_production_archive` and `yarn_declarations` need Linux or
+macOS. Both rules ask for a toolchain that `rules_yarn` registers for those two
+alone, so Bazel sends their actions to such an executor, though one of Windows is
+registered first, and fails analysis with the reason where there is none.
