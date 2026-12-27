@@ -8,7 +8,7 @@ Yarn installs a package with peers once for each set of them. The first extracti
 
 ## Packages without a tree
 
-An archive takes some packages the install lays out nowhere: the original of a patched package, which Yarn reads to resolve the patch, and packages of a platform the install does not have. `YarnZip` makes the file of each, with the same program. So an archive has one way to get every file that comes from a tarball, and `cache.js` and the conversion in `offline_production.js` go.
+An archive takes some packages the install lays out nowhere: the original of each patched package, which Yarn reads to resolve the patch. The 10 of the consumer measured here are all such. A package for none of the install's platforms has no file in Yarn's cache at all (`Project.fetchEverything`, `disabledLocators`), so there is none to make. `YarnZip` makes the file of each, with the same program. So an archive has one way to get every file that comes from a tarball, and `cache.js` and the conversion in `offline_production.js` go.
 
 A patched package's own file is made by the install, as before, since only Yarn applies patches.
 

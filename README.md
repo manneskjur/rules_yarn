@@ -177,6 +177,11 @@ For a project pinned to a commit of this fork, whose rules 0.2.0 does not have:
   Yarn or a merge by hand, is refused: Yarn drops it, and an install now fails
   when Yarn changes the lockfile it was given. Run `yarn install`, then
   `bazel run @<name>_pin//:pin`.
+- Every package a build needs is extracted once more after the upgrade, with or
+  without `production_cache`, because the action that extracts it changed. The
+  installed files are the same, so what depends on them does not run again.
+- An install with `production_cache = True` also downloads and stores more; see
+  [what it costs](#offline-production-archives).
 
 ### Differences from upstream
 
@@ -878,9 +883,16 @@ The action lays the dependencies out in its temporary directory, `TMPDIR` or
 takes them from, and writes nothing beside the archive. The copy is so that each
 package is read once from the action's inputs, which a remote worker may fetch
 each time they are read; Yarn reads each two or three times. The action reads
-eight at a time. Where a remote worker
-counts that directory's files against a limit, a large archive needs a worker
-whose temporary directory is outside it, or a higher one.
+eight at a time. Where a remote worker counts that directory's files against a
+limit, a large archive needs a worker whose temporary directory is outside it,
+or a higher one.
+
+`production_cache = True` has two costs, whether or not an archive is built:
+
+- Building the installed tree also downloads the tarballs that only an archive
+  takes: the original of each patched package.
+- The file made for Yarn's cache is kept beside each extracted package, in the
+  remote cache too if there is one: about 1.7 GB for a project of 3,000 packages.
 
 The operating system and CPU are those of the target platform, so a transition
 or `--platforms` gives each platform its own archive. Any system and CPU whose

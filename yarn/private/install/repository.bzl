@@ -441,9 +441,8 @@ def _yarn_install_repository_impl(repository_ctx):
         else:
             archives[package["archive"]] = package["path"]
 
-    # The files of Yarn's cache that archives take, by their names. Some are of a
-    # package the tree has no directory for, such as the original of a patched
-    # one, or one for another platform.
+    # The files of Yarn's cache that archives take, by their names. The tree has
+    # no directory for some of the packages: the originals of patched ones.
     zips = {}
     for file, one in (offline["cache"] if offline else {}).items():
         label = str(by_resolution[one["tarball"]])
