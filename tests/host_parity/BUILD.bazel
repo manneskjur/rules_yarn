@@ -27,11 +27,11 @@ filegroup(
     visibility = ["//visibility:public"],
 )
 
-# Compared only, and made on no host: the install has the packages of Linux alone.
+# Not made for another host than Linux: the install has its packages alone.
 yarn_production_archive(
     name = "archive",
     install = "@npm//:production_inputs",
     libc = "glibc",
     tags = ["manual"],
-    workspaces = ["packages/app"],
+    workspaces = ["app"],
 )

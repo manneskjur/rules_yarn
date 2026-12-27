@@ -35,6 +35,10 @@ bazel_dep(name = "rules_python", version = "1.9.0")
 register_toolchains(
     "//yarn/private/native:linux_arm64_toolchain",
     "//yarn/private/native:linux_x64_toolchain",
+
+    # And which run the actions that do not run on Windows.
+    "//yarn/private/posix:linux_toolchain",
+    "//yarn/private/posix:macos_toolchain",
 )
 
 bazel_dep(name = "rules_testing", version = "0.9.0", dev_dependency = True)

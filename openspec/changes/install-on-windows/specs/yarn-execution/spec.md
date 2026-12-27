@@ -2,7 +2,7 @@
 
 ### Requirement: Package scripts on Windows
 
-`yarn_run` SHALL run a script on Windows as on Linux and macOS, with the installed packages, links and executables of its workspace, in an environment that holds nothing of the host's but where its system is. A rule that does not run on Windows SHALL still be analysed there, for an executor of another platform. The documentation SHALL say which rules run on Windows.
+`yarn_run` SHALL run a script on Windows as on Linux and macOS, with the installed packages, links and executables of its workspace, in an environment that holds nothing of the host's but where its system is. A rule that does not run on Windows SHALL still be analysed there, for an executor of another platform. `yarn_declarations` and `yarn_production_archive` SHALL declare that they run on Linux and macOS, so that Bazel chooses their executor by it. The documentation SHALL say which rules run on Windows.
 
 #### Scenario: Links that Bazel wrote with another target
 - **WHEN** a link among a script's installed packages has an absolute target on disk, as Bazel writes it on Windows
@@ -24,6 +24,10 @@
 - **WHEN** a script runs on Windows under an account that may not create symbolic links, and its workspace has `.bin` entries
 - **THEN** the run fails, naming the link and how the right is given
 
-#### Scenario: Compiling declarations on Windows
-- **WHEN** the action of a `yarn_declarations` runs on Windows itself
-- **THEN** it fails, saying where it runs
+#### Scenario: An executor of Windows before another
+- **WHEN** a `yarn_declarations` or a `yarn_production_archive` is built with an execution platform of Windows registered before one of Linux or macOS
+- **THEN** its actions run on the latter
+
+#### Scenario: No executor but Windows
+- **WHEN** a `yarn_declarations` or a `yarn_production_archive` is built with no execution platform but Windows
+- **THEN** analysis fails, saying where it runs

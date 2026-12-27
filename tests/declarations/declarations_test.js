@@ -312,7 +312,3 @@ test("a node_modules above the compilation is refused, naming it", () => {
     else process.env.TMPDIR = before;
   }
 });
-
-test("on Windows itself the compilation is refused, saying where it runs", () => {
-  assert.throws(() => run({}, "win32"), /compiles on Linux and macOS, not on Windows/);
-});

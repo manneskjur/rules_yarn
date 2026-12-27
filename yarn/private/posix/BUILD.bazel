@@ -1,0 +1,36 @@
+load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
+load(":posix.bzl", "posix_toolchain")
+
+toolchain_type(
+    name = "toolchain_type",
+    # https://bazel.build/versions/9.2.0/reference/be/platforms-and-toolchains#toolchain_type
+    no_match_error = "yarn_declarations and yarn_production_archive run on Linux and macOS alone: register an execution platform of one of them, such as a remote executor's.",
+    visibility = ["//visibility:public"],
+)
+
+posix_toolchain(name = "posix")
+
+[
+    toolchain(
+        name = name + "_toolchain",
+        exec_compatible_with = ["@platforms//os:" + os],
+        toolchain = ":posix",
+        toolchain_type = ":toolchain_type",
+    )
+    for name, os in {
+        "linux": "linux",
+        "macos": "osx",
+    }.items()
+]
+
+bzl_library(
+    name = "bzl",
+    srcs = ["posix.bzl"],
+)
+
+# Every file of this package, for //:local_repository_files.
+filegroup(
+    name = "all_files",
+    srcs = glob(["*"]),
+    visibility = ["//:__subpackages__"],
+)

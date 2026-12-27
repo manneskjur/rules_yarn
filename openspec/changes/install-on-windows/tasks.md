@@ -13,6 +13,9 @@
 - [x] 2.6 Bazel before 8.6.0 refused on Windows; the CI step that builds with 8.6.0 and is refused by 8.5.1.
 
 - [x] 2.7 From review: `TEMP` and `TMP` inside the repository, names in another case than a fixed one, paths Windows takes for another, and the pinned Node.js in `digest.sh`; `tests/install:driver_test`, `tests/run:driver_test` and `run_test`, each seen to fail before the code.
+- [x] 2.8 From review: `yarn_declarations` and `yarn_production_archive` ask for an executor of Linux or macOS; `declarations_test` and `production_archive_test` in `tests/integration`, seen to fail before the code because Bazel chose the Windows executor. A target's `exec_compatible_with` still counts, seen to fail with an exec group.
+- [x] 2.9 From review: the temporary directory's variables are set once each.
+- [x] 2.10 A build from Windows on a remote executor of Linux, compared with one from Linux (design.md, "The run is told where links lead"). It showed that two targets of `tests/host_parity` which were only compared could not be built, for want of TypeScript and by a workspace named by its path; both are now right, and CI builds them.
 
 ## 3. Documentation
 

@@ -34,17 +34,39 @@ The links between packages in the store stay Bazel's own. An executor gets them 
 | `--disk_cache`, with `--remote_download_outputs` `all`, `minimal` and the default | relative |
 | The same after a build without a cache, and again after `bazel shutdown` | relative |
 
-No remote executor was at hand for this. A disk cache makes Bazel compute the same action digest that a remote cache or executor is asked by.
+A remote executor on Linux was then used from both hosts: NativeLink 1.10.3, on `ubuntu-latest` itself and, for `windows-latest`, in WSL 2 on the same machine (GitHub Actions run 52103887754, Bazel 9.2.0, 2026-12-27). `tests/host_parity`'s package script, test, declarations and archive were built with `--spawn_strategy=remote`. All of them passed from both hosts, no link among an action's inputs had an absolute target, and each action had the same digest from Windows as from Linux:
+
+| Build | Actions with the same digest |
+| --- | --- |
+| The first, with an empty cache: all run by the executor | 43 of 43 |
+| After `bazel shutdown` and an edit to a source file | 4 of 4 |
+| After `bazel clean`: all from the remote cache | 43 of 43 |
+| After a build without a cache, which left absolute links on the Windows disk, and `bazel shutdown`: all from the remote cache | 43 of 43 |
+
+That is the run's third attempt from Windows: in the first the machine could not download Linux for WSL, and in the second one upload broke off and NativeLink refused the retry, so that action and those that need it did not run in the first build.
+
+Each host had an executor of its own, so that they share a cache follows from the digests and was not itself seen. The run was made from a branch that is not kept: CI compares the actions' keys instead, which needs no executor.
 
 ### The kind of a link is declared
 
 A link on Windows is to a file or to a directory, and its target may not exist yet when it is written. `actions.symlink` takes the kind (`target_type`) in 8.6.0 and 9.0.0. `bazel_features` says whether it is there (`symlink_action_has_target_type`, from 1.40.0). Without it the links would be broken, so an install on Windows with an older Bazel fails and names the version.
 
+### Actions that Windows cannot run say so
+
+The programs of `yarn_declarations` and `yarn_production_archive` need Linux or macOS. Their actions first ran wherever Bazel sent them, and the one of declarations threw on Windows. Bazel chooses the execution platform, so the rules now tell it. A constraint list is a conjunction and no constraint says "Linux or macOS", so a toolchain type has a toolchain for each, and the rules ask for it with the toolchains their actions use. An archive's are in the exec group it had. Those of declarations are the rule's own, since a target's `exec_compatible_with` does not reach a rule's exec groups, and the rule opts out of automatic exec groups (`_use_auto_exec_groups`, documented at 8.3.0 and 9.2.0), which would choose the platform of Node.js by Node.js alone. `no_match_error` (`toolchain_type`, 8.3.0 and 9.2.0) gives the reason when no platform fits.
+
+A target then fails analysis where only Windows can execute. Bazel skips a target only by `target_compatible_with`, which is about the platform it is built for. The rules do not set it: declarations built for Windows on a Linux executor are right. The README gives the attribute to a consumer whose builds for Windows should skip them.
+
+What else does not run on Windows:
+
+- Native modules need nothing. Their public targets are compatible with Linux alone (`NATIVE`), so Bazel skips them elsewhere, and their exec group's toolchain is registered for Linux alone.
+- `yarn_run_test`, `yarn_binary` and the pin target stay as they are. Their launcher is made by an action that runs on any host, and it runs on the platform the target is built for, which is not an executor the rule chooses.
+
 ### Windows' own environment
 
 Yarn and scripts get Windows' names for the home, temporary and application data folders, all in scratch space, and `SystemRoot`, which programs there need to start. A script also gets `ComSpec`, `PATHEXT` and a `PATH` of Node.js and the system's directories. `env` may not set those on Windows, nor a name that only its case tells from one fixed on every host, since Windows takes the two for one: the rule passes such names to the driver, which knows the host. Elsewhere they mean nothing and stay a script's own.
 
-The install's own temporary directory is named by `TEMP` and `TMP` as well as `TMPDIR`, because Node.js reads those on Windows (24.21.0, `lib/os.js`, `tmpdir`). The driver refuses to start if one of them leads out of the repository.
+The install's own temporary directory is named by `TEMP` and `TMP` as well as `TMPDIR`, because Node.js reads those on Windows (24.21.0, `lib/os.js`, `tmpdir`). Every spelling the host has of the three is dropped and only these are set, since Windows takes `Temp` and `TEMP` for one variable. The driver refuses to start if one of them leads out of the repository.
 
 ### Line endings
 

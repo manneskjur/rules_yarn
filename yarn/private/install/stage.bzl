@@ -136,10 +136,8 @@ def run(repository_ctx, node, arguments, timeout):
     environment = {name: None for name in repository_ctx.os.environ if name.upper() != "SYSTEMROOT"}
     tmp = repository_ctx.path("_tmp")
     repository_ctx.file("_tmp/.keep", "")
-    for name in environment.keys() + ["TEMP", "TMP", "TMPDIR"]:
-        # Windows takes a host's `Temp` for the same variable.
-        if name.upper() in ["TEMP", "TMP", "TMPDIR"]:
-            environment[name] = str(tmp)
+    for name in ["TEMP", "TMP", "TMPDIR"]:
+        environment[name] = str(tmp)
     result = repository_ctx.execute(
         [node] + arguments,
         environment = environment,

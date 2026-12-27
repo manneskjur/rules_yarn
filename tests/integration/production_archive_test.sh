@@ -118,6 +118,8 @@ load(":defs.bzl", "for_platform")
     ("linux_x86_32", "linux", "x86_32"),
     ("openbsd_x64", "openbsd", "x86_64"),
     ("win32_arm64", "windows", "aarch64"),
+    # An executor.
+    ("windows_x64", "windows", "x86_64"),
 ]]
 
 [yarn_production_archive(
@@ -313,5 +315,12 @@ refused app_linux_i386 'the archive is for linux-ia32-glibc, and @@' || status=1
 record "$status" "The other systems and CPUs the rule maps: each by the name Node.js gives it"
 refused app_linux_riscv32 'the target platform has no CPU that Yarn has a name for'
 record $? "A CPU the rule knows no name of: analysis fails naming those it does"
+
+# A Windows executor registered first, as a Windows host is on its own machine.
+b aquery "--extra_execution_platforms=//archives:windows_x64,@platforms//host" 'mnemonic("YarnProductionArchive", deps(//archives:app_linux_x64))' >"$work/build.log" 2>&1 \
+  && [ "$(grep -c '^  Mnemonic: ' "$work/build.log")" = 1 ] && [ "$(grep -c '^  Execution platform: @@*platforms//host:host$' "$work/build.log")" = 1 ]
+record $? "A Windows executor registered before another: the other runs it"
+! b build --nobuild "--host_platform=//archives:windows_x64" //archives:app_linux_x64 >"$work/build.log" 2>&1 && log_has "yarn_declarations and yarn_production_archive run on Linux and macOS alone"
+record $? "No executor but Windows: analysis fails saying where it runs"
 
 consumer_finish

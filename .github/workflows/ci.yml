@@ -179,10 +179,25 @@ jobs:
           cat refusal.txt
           grep -q "yarn.install needs Bazel 8.6.0 or later on Windows" refusal.txt
 
-      # Its launcher is a Bash script, which Windows does not start.
-      - name: Test with the install
+      - name: Say on Windows that declarations are made elsewhere
+        if: runner.os == 'Windows'
+        run: |
+          if bazelisk build --nobuild packages/lib:declarations 2>refusal.txt; then
+            echo "::error::The declarations have an executor"
+            exit 1
+          fi
+          cat refusal.txt
+          grep -q "yarn_declarations and yarn_production_archive run on Linux and macOS alone" refusal.txt
+
+      # The test's launcher is a Bash script, which Windows does not start.
+      - name: Test with the install, and make its declarations
         if: runner.os != 'Windows'
-        run: bazelisk test packages/app:test --test_output=errors
+        run: bazelisk test packages/app:test packages/lib:declarations --test_output=errors
+
+      # The install has the packages of Linux on x86-64 alone.
+      - name: Make the archive
+        if: matrix.os == 'ubuntu-latest'
+        run: bazelisk build :archive
 
   host-parity:
     name: the same install from every host

@@ -1800,13 +1800,27 @@ macOS get when `supported_architectures` names the platforms.
 | `yarn.install` and its packages | yes | yes |
 | `yarn_run` | yes | yes |
 | `yarn_run_test` | no: its launcher is a Bash script | yes |
-| `yarn_declarations`, `yarn_production_archive` | no | yes |
+| `yarn_declarations`, `yarn_production_archive` | no: analysis fails, saying so | yes |
 | `yarn_binary`, the pin target | no: the same launcher, which `bazel run` starts on the host | |
-| Native modules | no | not tried |
+| Native modules | no: built for Linux and on it alone | not tried |
 
 For the second column, [`tests/host_parity`](tests/host_parity) shows that Windows
 gives each action the command and inputs that Linux gives it, but for those that
-write a runfiles tree on the host. No remote executor was used.
+write a runfiles tree on the host. The same project's script, test, declarations and
+archive were also run from Windows and from Linux on a remote executor of Linux
+(NativeLink 1.10.3, Bazel 9.2.0), and each action had the same digest from both.
+
+`yarn_declarations` and `yarn_production_archive` ask Bazel for an execution
+platform of Linux or macOS. With a remote executor's registered, a build on Windows
+sends them there, whatever the order of the platforms. With none, their targets fail
+analysis. To have `//...` skip one in a build for Windows, give it:
+
+```starlark
+target_compatible_with = select({
+    "@platforms//os:windows": ["@platforms//:incompatible"],
+    "//conditions:default": [],
+}),
+```
 
 On Windows an install needs Bazel 8.6.0 or later, and in `.bazelrc`:
 

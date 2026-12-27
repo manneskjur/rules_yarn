@@ -6,6 +6,8 @@ load("//yarn/private/run:run.bzl", "NODE_TOOLCHAIN_TYPE", "driver_arguments", "e
 
 visibility(["//yarn/..."])
 
+_POSIX = Label("//yarn/private/posix:toolchain_type")
+
 def _normalized(path):
     return path == "" or not [s for s in path.split("/") if s in ["", ".", "..", "node_modules"]]
 
@@ -227,8 +229,13 @@ yarn_declarations = rule(
         ),
         "_driver": attr.label(allow_single_file = True, default = Label(":declarations.js")),
         "_manifest": attr.label(allow_single_file = True, default = Label(":manifest.js")),
+        # One platform for both toolchains: with a group for each, that of Node.js
+        # may be Windows (https://bazel.build/versions/9.2.0/extending/auto-exec-groups).
+        "_use_auto_exec_groups": attr.bool(default = False),
         "_run_driver": attr.label(allow_single_file = True, default = Label("//yarn/private/run:driver.js")),
         "_run_plugin": attr.label(allow_single_file = True, default = Label("//yarn/private/run:plugin.cjs")),
     },
-    toolchains = [NODE_TOOLCHAIN_TYPE],
+    # Of the rule itself, since a target's `exec_compatible_with` does not reach an
+    # exec group (https://bazel.build/versions/9.2.0/reference/be/common-definitions).
+    toolchains = [NODE_TOOLCHAIN_TYPE, _POSIX],
 )

@@ -289,6 +289,36 @@ first=$(mapped YarnDeclarations //packages/top:types) && [ "$first" = "ran ran r
   && [ "$(mapped YarnDeclarationsManifest -c dbg //packages/top:types)" = "cached cached cached cached" ]
 record $? "Another compilation mode, under --experimental_output_paths=strip: every compilation comes from the cache"
 
+mkdir -p "$ws/executors" && : >"$ws/executors/node.exe" || die "creating the executor failed"
+# The Node.js of Windows is only named, by the install's own actions that may run there: nothing runs it.
+cat >"$ws/executors/BUILD.bazel" <<'BUILD' || die "writing the executor's package failed"
+load("@rules_nodejs//nodejs:toolchain.bzl", "nodejs_toolchain")
+
+constraint_setting(name = "kind")
+
+constraint_value(name = "chosen", constraint_setting = ":kind", visibility = ["//visibility:public"])
+
+platform(name = "chosen_host", constraint_values = [":chosen"], parents = ["@platforms//host"])
+
+platform(name = "windows_x64", constraint_values = ["@platforms//cpu:x86_64", "@platforms//os:windows"])
+
+nodejs_toolchain(name = "node", node = "node.exe")
+
+[toolchain(
+    name = name,
+    exec_compatible_with = ["@platforms//os:windows"],
+    toolchain = ":node",
+    toolchain_type = "@rules_nodejs//nodejs:" + type,
+) for name, type in [("node_toolchain", "toolchain_type"), ("node_runtime_toolchain", "runtime_toolchain_type")]]
+BUILD
+cat >>"$ui/../BUILD.bazel" <<'BUILD' || die "writing the targets for the executors failed"
+
+yarn_declarations(name = "chosen", srcs = SRCS, data = ["//:tsconfig.base.json"], exec_compatible_with = ["//executors:chosen"], tags = ["manual"], tsconfig = "//:tsconfig.json", workspace = "@npm//:packages/ui/workspace")
+
+yarn_declarations(name = "skipped", srcs = SRCS, data = ["//:tsconfig.base.json"], tags = ["manual"], target_compatible_with = select({"@platforms//os:windows": ["@platforms//:incompatible"], "//conditions:default": []}), tsconfig = "//:tsconfig.json", workspace = "@npm//:packages/ui/workspace")
+BUILD
+edit "$ws/MODULE.bazel" "(s) => s.replace('bazel_dep(name = \"rules_nodejs\"', 'bazel_dep(name = \"platforms\", version = \"1.1.0\")\nbazel_dep(name = \"rules_nodejs\"')"
+
 echo
 echo "# refused"
 
@@ -317,5 +347,24 @@ record $? "Two places for one workspace's declarations: analysis fails naming bo
 record $? "A file that is both source and test: analysis fails naming it"
 ! types //packages/app:nothing && log_has 'neither `srcs` nor `test_srcs` gives a source'
 record $? "No source at all, as from a glob that matches nothing: analysis fails, naming both attributes"
+
+# A Windows executor registered first, as a Windows host is on its own machine.
+# runs_on <platform> <target> <flag>...: both its actions run there.
+runs_on() {
+  b aquery "${@:3}" --extra_toolchains=//executors:all "mnemonic('YarnDeclarations(Manifest)?', $2)" >"$work/build.log" 2>&1 \
+    && [ "$(grep -c '^  Mnemonic: ' "$work/build.log")" = 2 ] && [ "$(grep -c "^  Execution platform: $1\$" "$work/build.log")" = 2 ]
+}
+windows_first="--extra_execution_platforms=//executors:windows_x64,@platforms//host"
+runs_on '@@*platforms//host:host' //packages/ui:types "$windows_first"
+record $? "A Windows executor registered before another: the other runs it"
+runs_on '@@*platforms//host:host' //packages/ui:types "$windows_first" --incompatible_auto_exec_groups
+record $? "The same with an exec group for each toolchain: the other runs it"
+runs_on '//executors:chosen_host' //packages/ui:chosen "--extra_execution_platforms=@platforms//host,//executors:chosen_host"
+record $? "\`exec_compatible_with\` on a target: an executor it allows runs it, not the first"
+! b build --nobuild "--host_platform=//executors:windows_x64" --extra_toolchains=//executors:all //packages/ui:types >"$work/build.log" 2>&1 && log_has "yarn_declarations and yarn_production_archive run on Linux and macOS alone"
+record $? "No executor but Windows: analysis fails saying where it runs"
+b cquery "--host_platform=//executors:windows_x64" --extra_toolchains=//executors:all 'config(//packages/ui:skipped, target)' --output=starlark --starlark:expr='"IncompatiblePlatformProvider" in providers(target)' >"$work/build.log" 2>&1 \
+  && log_has True
+record $? "The README's \`target_compatible_with\` for a Windows with no other executor: the target is skipped"
 
 consumer_finish
