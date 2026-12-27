@@ -30,6 +30,8 @@ sources:
     resource: repo://openspec/changes/archive/2026-10-05-install-yarn-dependencies/design.md
   - id: openwiki-source-8fb8a65196be59b25e803b94
     resource: repo://openspec/changes/archive/2026-10-05-install-yarn-dependencies/tasks.md
+  - id: openwiki-source-23775c3de52f3ab95a13cb8b
+    resource: repo://README.md
   - id: openwiki-source-01bd775b2b199eca72dcc70e
     resource: repo://tests/bcr/.bazelrc
   - id: openwiki-source-fc991def903a3901c3cc2810
@@ -128,10 +130,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-27T11:21:48.141Z" }
+generated: { by: "claude-code", at: "2026-12-27T11:57:02.084Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T11:21:48.141Z
+    at: 2026-12-27T11:57:02.084Z
 ---
 
 # Verification strategy
@@ -344,8 +346,8 @@ action. It does so for a build with `--cpu` and for one with
 `--experimental_platform_in_output_dir`, the two flags the README offers to keep the
 host's CPU out of the output directory's name. Actions that make a runfiles tree
 on the host are left out. It shows
-that a build started on Windows asks for the actions Linux asks for; no remote
-executor has run them.
+that a build started on Windows asks for the actions Linux asks for. CI has no
+remote executor; the README records one run from Windows and from Linux on one.
 
 The repository root excludes all four from its own package discovery through
 `.bazelignore`, so each is built and tested by its own invocation in its own
@@ -490,7 +492,9 @@ used, recorded in the install change's task list with its times and sizes.
   their lockfiles are written by a newer Bazel and set `--lockfile_mode=error`.
 - **install on each host** — `tests/host_parity` installed, its packages unpacked
   and a package script run on Linux, macOS, Windows x86-64 and Windows ARM64,
-  and a `yarn_run_test` run on the two that are not Windows. On Windows x86-64
+  and a `yarn_run_test` run and declarations made on the two that are not Windows.
+  On the two that are, building the declarations must fail, saying where they run.
+  Linux makes an archive. On Windows x86-64
   Bazel 8.6.0 builds it too, and Bazel 8.5.1 has to be refused by name.
 - **the same install from every host** — the digests of those four, which have to
   be equal.

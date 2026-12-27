@@ -46,14 +46,16 @@ sources:
     resource: repo://yarn/private/install/offline_production.bzl
   - id: openwiki-source-4a8aac35345f6fe313b4b1d6
     resource: repo://yarn/private/native/BUILD.bazel
+  - id: openwiki-source-558fc398edf73c4ee97ac834
+    resource: repo://yarn/private/posix/BUILD.bazel
   - id: openwiki-source-53f43c678872a0db985db4a0
     resource: repo://yarn/private/run/plugin.cjs
   - id: openwiki-source-847ceba95f7fcfa239c5f25b
     resource: repo://yarn/private/versions.bzl
-generated: { by: "claude-code", at: "2026-12-27T11:10:20.410Z" }
+generated: { by: "claude-code", at: "2026-12-27T11:57:02.084Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T11:21:48.141Z
+    at: 2026-12-27T11:57:02.084Z
 ---
 
 # Version pinning and lockfiles
@@ -225,5 +227,6 @@ install names packages in `build`. Two of the modules are used without it: every
 loads `.bzl` files of `rules_cc`, and `yarn_production_archive` reads its
 target's operating system and CPU from the constraints of `platforms`.
 `MODULE.bazel` also registers the two toolchains of `yarn/private/native`, which
-say where a native module can be built. That registration is not
-development-only either, so a consumer adds none for it.
+say where a native module can be built, and the two of `yarn/private/posix`, which
+say where the actions of `yarn_declarations` and `yarn_production_archive` run.
+Those registrations are not development-only either, so a consumer adds none.

@@ -32,10 +32,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-1182253f19cc7fc5a1a4410d
     resource: repo://tools/hooks/protect_generated.sh
-generated: { by: "claude-code", at: "2026-12-27T11:10:20.410Z" }
+generated: { by: "claude-code", at: "2026-12-27T11:57:02.084Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T11:21:48.141Z
+    at: 2026-12-27T11:57:02.084Z
 ---
 
 # Development workflow
@@ -244,7 +244,7 @@ the floor as they stand: their lockfiles are written by a newer Bazel and set
 
 **install on each host** installs `tests/host_parity` on Linux, macOS, Windows
 x86-64 and Windows ARM64, builds with the install there, and, except on Windows,
-tests with it. **the same install from every host** then requires the four
+tests with it and makes declarations; Linux makes an archive too. **the same install from every host** then requires the four
 installs, and their actions for Linux, to be the same.
 
 **next release** works out the version `tag.yaml` would give, without writing

@@ -24,10 +24,10 @@ sources:
     resource: repo://yarn/private/extensions.bzl
   - id: openwiki-source-c20b05d8b903795173b9a3b2
     resource: repo://yarn/private/yarn_binary.sh.tpl
-generated: { by: "claude-code", at: "2026-12-27T11:10:20.410Z" }
+generated: { by: "claude-code", at: "2026-12-27T11:57:02.084Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T11:21:48.141Z
+    at: 2026-12-27T11:57:02.084Z
 ---
 
 # Quickstart
@@ -39,7 +39,8 @@ artifacts, every registry package fetched by Bazel with a pinned integrity, and
 runs the project's own package scripts over them. All of it runs on Linux and
 macOS. On Windows itself only the install, its packages and `yarn_run` do:
 `yarn_binary`, `yarn_run_test` and the pin target start through a Bash script, and
-`yarn_declarations` and `yarn_production_archive` do not run there either. A
+the actions of `yarn_declarations` and `yarn_production_archive` ask Bazel for an
+executor of Linux or macOS. A
 build started on Windows for Linux asks for the actions Linux asks for, when the
 install names its architectures and the settings the README lists are made.
 

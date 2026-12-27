@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:161d64c6373f3e5026faaf7d616959a3cdddc96bfaa3f1bb3629df57b0178bcb",
+  "pageVersion": "sha256:3df3c8e5c0ec44c8bf325e9118f78a2aa42515a07e7368a2f49175f3c5fdc22a",
   "claims": [
     {
       "id": "claim_8726f27a9d394749af7f84cf2e263861",
       "statement": "yarn_binary runs the Yarn CLI with no caching, sandboxing or dependency-installation guarantees from Bazel; yarn.install is the part with guarantees, and yarn_run and yarn_run_test run a workspace's own package.json scripts as Bazel actions and tests.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1857-L1870",
+          "resource": "repo://README.md#L1871-L1884",
           "version": "repo-lines-v1:sha256:6fccd8f5db7025e9154dcc28f984f2f13bc25782d5c1328b19093e5585af8c9b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1OTE3N2E0ZTk2NjZkOTk2N2Y2ZWIxMzA1NWIzMDg0ODgxYmYwMDZmOWQ0OGY3MmM1ZjJjM2IyOTI0YWJlNGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEyYmJkNzljOTMyN2VlZWRiYTVlOTZiN2UxZjZmMTgwMzg4NTIzZDI4MzE0ZjkyMDIyYjUxZGIxNTUyMmRmNWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcyZmE2NjFlZjk0ZDcwOTdhYjFlYzc3YTI3OGJlZWExMmMxNWY3NmNjYzI5NmJhM2YwNWIwMWZjMWViMGY2NjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYxN2ZkY2E1MzQ1ZGVlNTdlZjlmYWE3ZDgxOTFjODBlNTk3ODc2NDhmOGExZjMxNmM5MDFlNDFjNjkyZDhmYWUifQ"
         },
         {
@@ -18,15 +18,15 @@
     },
     {
       "id": "claim_dafd9d5867d94147920c803e53b1c0b9",
-      "statement": "Everything rules_yarn does runs on Linux and macOS; on Windows itself only yarn.install with its packages and yarn_run run, and a build started there for Linux asks for the actions Linux asks for when the install names its architectures and the build has the settings the README lists.",
+      "statement": "Everything rules_yarn does runs on Linux and macOS; on Windows itself only yarn.install with its packages and yarn_run run, yarn_declarations and yarn_production_archive take an executor of Linux or macOS, and a build started there for Linux asks for the actions Linux asks for when the install names its architectures and the build has the settings the README lists.",
       "evidence": [
         {
           "resource": "repo://AGENTS.md#L3-L3",
           "version": "repo-lines-v1:sha256:6b8d595cfb67d4eb06391738d61b863a48c97510a8d1a453daef90289a280b22:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmI4ZDU5NWNmYjY3ZDRlYjA2MzkxNzM4ZDYxYjg2M2E0OGM5NzUxMGE4ZDFhNDUzZGFlZjkwMjg5YTI4MGIyMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmI4ZDU5NWNmYjY3ZDRlYjA2MzkxNzM4ZDYxYjg2M2E0OGM5NzUxMGE4ZDFhNDUzZGFlZjkwMjg5YTI4MGIyMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjIsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDU5YWQwYmU2YjQ0NWE4OGM4YjIyNDU4NmUzMDc1MmU5MTk4YmMwYzA2ODk3ZmUwOGQwOTQ1ZGVmODk4NzJlMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWQxMGZiM2EzM2VjNzIwZDc1MTQyMDhmYjViMTYzNTllMDAwM2E0YmIyMGJlZDc4YzgyMzg1YWE4MTZlYTNmZiJ9"
         },
         {
-          "resource": "repo://README.md#L1793-L1848",
-          "version": "repo-lines-v1:sha256:a495e5786cd58efb683bc2679eb997a81788b99cfc356b47ff78af681bbcec94:eyJzZWxlY3RlZExpbmVDb3VudCI6NTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUwYTk1ZjBmMTc0MWE1ZDlkMTRiZjA2NzdlNTFiNDg3YTJiZDA2OTg2ZDk0ZWZjMGIzNzhmMmZlZjVlYjY1YzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE2MWE0ZjlmYTQ5ZjY4ODBiMWQyMTU0OTVlNTg1NzE1ODRlNjFkNjdmMTcxMjkyZDM2Y2Q1MzY2MjlmZDMwMWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMwZDg1ZWEwY2MxOWVhMDQzYTY1MDc0YThlYTM5ZjVlZTg5ZGI2NzM4ZTU3NDhiZTVmZTRiMmU3Y2UwYjM2MTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNkNjI5NTA4MDBlMTdiMzgxZmMyZDMwY2M0NTBiZTUxNTIwMzQ4MDZkNDhmYjkyN2RhYjA4NmU4MjY1MWU5ZjkifQ"
+          "resource": "repo://README.md#L1793-L1862",
+          "version": "repo-lines-v1:sha256:0afd426d38dc36e015d582db12e6b27f2eb614ad656ed001908833319d40d1d9:eyJzZWxlY3RlZExpbmVDb3VudCI6NzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUwYTk1ZjBmMTc0MWE1ZDlkMTRiZjA2NzdlNTFiNDg3YTJiZDA2OTg2ZDk0ZWZjMGIzNzhmMmZlZjVlYjY1YzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE2MWE0ZjlmYTQ5ZjY4ODBiMWQyMTU0OTVlNTg1NzE1ODRlNjFkNjdmMTcxMjkyZDM2Y2Q1MzY2MjlmZDMwMWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMwZDg1ZWEwY2MxOWVhMDQzYTY1MDc0YThlYTM5ZjVlZTg5ZGI2NzM4ZTU3NDhiZTVmZTRiMmU3Y2UwYjM2MTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNkNjI5NTA4MDBlMTdiMzgxZmMyZDMwY2M0NTBiZTUxNTIwMzQ4MDZkNDhmYjkyN2RhYjA4NmU4MjY1MWU5ZjkifQ"
         }
       ]
     },
@@ -159,6 +159,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-27T11:21:48.141Z"
+    "at": "2026-12-27T11:57:02.084Z"
   }
 }
