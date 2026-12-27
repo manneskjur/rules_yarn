@@ -16,6 +16,7 @@ YarnRunWorkspaceInfo = provider(
         "scripts": "The workspace's script names, as Yarn reads its `package.json`.",
         "files": "depset of what the workspace's target holds: the copied files and project links of every workspace it reaches, and the installed packages they reach.",
         "installed": "The part of `files` that is not a copied file: the project links and installed packages of every workspace it reaches.",
+        "links": "depset of (project path, relative target) of each link among `installed` outside `node_modules/.store`.",
         "prefix": "The short path of the install repository's root, followed by `/`: each of `files` is at its project path under it.",
         "sources": "The project path of every copied file `files` holds.",
         "manifests": "dict from the project path of the `package.json` of each workspace this one reaches, itself and the root included, to the file.",

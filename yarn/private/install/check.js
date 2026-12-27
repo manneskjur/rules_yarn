@@ -26,7 +26,8 @@
 // publishes nothing for a question, the answer here is the ruleset's own
 // rule, not a copy of Yarn's code, and says so.
 
-const path = require("node:path").posix;
+const native = require("node:path");
+const path = native.posix;
 
 const SHA512 = /^sha512-[A-Za-z0-9+/]{86}==$/;
 
@@ -536,9 +537,10 @@ function projectPlugins(api, {text, rcDir, project, exists, directory, read, dow
       errors.push(`.yarnrc.yml lists a plugin with no path (${JSON.stringify(entry)}), which Yarn cannot load`);
       continue;
     }
-    const source = path.resolve(rcDir, given);
-    const relative = path.relative(project, source);
-    if (relative === "" || relative === ".." || relative.startsWith("../") || path.isAbsolute(relative)) {
+    // The host's own paths: these are its files, and Yarn reads them.
+    const source = native.resolve(rcDir, given);
+    const relative = native.relative(project, source).split(native.sep).join("/");
+    if (relative === "" || relative === ".." || relative.startsWith("../") || native.isAbsolute(relative)) {
       errors.push(`.yarnrc.yml lists the Yarn plugin ${given}, which is outside the project; Yarn would load it from a file the install cannot declare as an input. Keep the plugin inside the project, as \`yarn plugin import\` does under .yarn/plugins`);
       continue;
     }

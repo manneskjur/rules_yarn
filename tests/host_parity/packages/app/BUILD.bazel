@@ -1,0 +1,31 @@
+load("@parkrevil_rules_yarn//yarn:defs.bzl", "yarn_run", "yarn_run_test")
+
+# This workspace's files, for the root's `sources`.
+filegroup(
+    name = "files",
+    srcs = [
+        "build.js",
+        "package.json",
+    ],
+    visibility = ["//:__pkg__"],
+)
+
+# A script that requires a patched package, a workspace and a scoped package,
+# and runs a package's executable, as an action on the host.
+yarn_run(
+    name = "build",
+    out_dirs = ["dist"],
+    reached_workspaces_only = True,
+    script = "build",
+    workspace = "@npm//:packages/app/workspace",
+)
+
+# On Windows a test runs only on a Linux executor, so it is compared and not run
+# there (digest.sh).
+yarn_run_test(
+    name = "test",
+    size = "small",
+    data = [":build"],
+    script = "test",
+    workspace = "@npm//:packages/app/workspace",
+)

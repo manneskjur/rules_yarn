@@ -1,0 +1,21 @@
+## ADDED Requirements
+
+### Requirement: Package scripts on Windows
+
+`yarn_run` SHALL run a script on Windows as on Linux and macOS, with the installed packages, links and executables of its workspace, in an environment that holds nothing of the host's but where its system is. A rule that does not run on Windows SHALL still be analysed there, for an executor of another platform. The documentation SHALL say which rules run on Windows.
+
+#### Scenario: Links that Bazel wrote with another target
+- **WHEN** a link among a script's installed packages has an absolute target on disk, as Bazel writes it on Windows
+- **THEN** the script finds the link leading to the project's own copy of what it names
+
+#### Scenario: A variable Windows fixes
+- **WHEN** `env` sets, in any case, a variable the run sets on Windows alone, such as `TEMP`
+- **THEN** the run fails on Windows, naming it, and the script has it on other hosts
+
+#### Scenario: No right to create symbolic links
+- **WHEN** a script runs on Windows under an account that may not create symbolic links, and its workspace has `.bin` entries
+- **THEN** the run fails, naming the link and how the right is given
+
+#### Scenario: Compiling declarations on Windows
+- **WHEN** the action of a `yarn_declarations` runs on Windows itself
+- **THEN** it fails, saying where it runs

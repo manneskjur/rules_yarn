@@ -150,6 +150,17 @@ module.exports = {
       return null;
     }
 
+    // A location in the project's store by its path in the project, as every other
+    // is: on Windows a link's target is absolute, and one between two
+    // packages names the store where Bazel keeps it, which is where the
+    // project's own `node_modules/.store` leads.
+    function inStore(project, location) {
+      const store = ppath.join(project.cwd, Filename.nodeModules, ".store");
+      if (ppath.contains(store, location) !== null || !xfs.existsSync(store) || !xfs.existsSync(location)) return location;
+      const within = ppath.contains(xfs.realpathSync(store), xfs.realpathSync(location));
+      return within === null ? location : ppath.join(store, within);
+    }
+
     // Where the link named `name` in `modules` leads: its target, resolved
     // once and not followed further, which is the location Yarn records for
     // the package (the pnpm linker's links lead to `<store>/<slug>/package`,
@@ -157,7 +168,7 @@ module.exports = {
     // paths). An entry that is not a link is not one the pnpm linker writes,
     // and a link whose target is not on disk leads nowhere: both, and no
     // entry at all, give null.
-    function linkTarget(modules, name) {
+    function linkTarget(project, modules, name) {
       const entry = ppath.join(modules, name);
       let stat = null;
       try {
@@ -166,7 +177,7 @@ module.exports = {
         return null;
       }
       if (!stat.isSymbolicLink()) return null;
-      const location = ppath.resolve(ppath.dirname(entry), xfs.readlinkSync(entry));
+      const location = inStore(project, ppath.resolve(ppath.dirname(entry), xfs.readlinkSync(entry)));
       return xfs.existsSync(location) ? location : null;
     }
 
@@ -216,7 +227,7 @@ module.exports = {
             throw new UsageError(`Yarn resolved no package for ${structUtils.prettyDescriptor(project.configuration, descriptor)}, a dependency of ${structUtils.prettyLocator(project.configuration, pkg)}`);
           }
           if (this.locations.has(resolution)) continue;
-          const location = linkTarget(modules, structUtils.stringifyIdent(descriptor));
+          const location = linkTarget(project, modules, structUtils.stringifyIdent(descriptor));
           if (location !== null) this.record(resolution, location);
         }
       }

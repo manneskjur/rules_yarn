@@ -197,6 +197,19 @@ test("links, colliding names and what is outside the package are refused", async
   }
 });
 
+test("a name that is a path on Windows is refused there, and nothing is written", async () => {
+  for (const name of ["a\\..\\..\\x.js", "x.js:stream"]) {
+    const tarball = tgz([MANIFEST, {name: `package/${name}`, data: "x"}]);
+    const at = (platform) => ({worker: WORKER, tarball, locator: "p@npm:1.0.0", checksum: null, out: path.join(scratch(), "out"), platform});
+    const windows = at("win32");
+    await assert.rejects(unpack(windows), /cannot be a file's name on Windows/, name);
+    assert.ok(!fs.existsSync(windows.out), name);
+    const linux = at("linux");
+    await unpack(linux);
+    assert.ok(fs.existsSync(path.join(linux.out, name)), name);
+  }
+});
+
 test("a zip that does not account for every entry is refused", async () => {
   const zip = await convert(PLAIN);
   const change = (f) => { const b = Buffer.from(zip); f(b, b.length - 22); return b; };

@@ -339,7 +339,9 @@ test("a host is named by its system and CPU, on Linux its libc, unknown when Yar
   assert.equal(hostOf({platform: "linux", arch: "x64", libc: "glibc", caseSensitive: true}), "linux_amd64_glibc_cs");
   assert.equal(hostOf({platform: "linux", arch: "arm64", libc: "musl", caseSensitive: false}), "linux_arm64_musl_ci");
   assert.equal(hostOf({platform: "linux", arch: "arm64", libc: null, caseSensitive: true}), "linux_arm64_unknown_cs");
-  assert.equal(hostOf({platform: "win32", arch: "x64", libc: null, caseSensitive: true}), null);
+  assert.equal(hostOf({platform: "win32", arch: "x64", libc: null, caseSensitive: false}), "windows_amd64_ci");
+  assert.equal(hostOf({platform: "win32", arch: "arm64", libc: null, caseSensitive: true}), "windows_arm64_cs");
+  assert.equal(hostOf({platform: "freebsd", arch: "x64", libc: null, caseSensitive: true}), null);
 });
 
 test("a host whose file system's case sensitivity is not known is not named", () => {
@@ -361,6 +363,7 @@ test("the case probe tells a directory's file system's case sensitivity, and lea
 test("the host the install ran on, with any architectures, is reproducible", () => {
   for (const architectures of [{}, {os: ["current"], cpu: ["current"], libc: ["current"]}, {os: ["linux"], cpu: ["x64"], libc: ["glibc"]}]) {
     assert.deepEqual(reproducibility({host: "darwin_arm64_ci", actual: {platform: "darwin", arch: "arm64", libc: null, caseSensitive: false}, architectures}), {reproducible: true, reason: null});
+    assert.deepEqual(reproducibility({host: "windows_amd64_ci", actual: {platform: "win32", arch: "x64", libc: null, caseSensitive: false}, architectures}), {reproducible: true, reason: null});
     assert.deepEqual(reproducibility({host: "darwin_arm64_cs", actual: {platform: "darwin", arch: "arm64", libc: null, caseSensitive: true}, architectures}), {reproducible: true, reason: null});
     assert.deepEqual(reproducibility({host: "linux_amd64_glibc_cs", actual: {platform: "linux", arch: "x64", libc: "glibc", caseSensitive: true}, architectures}), {reproducible: true, reason: null});
   }
@@ -423,6 +426,9 @@ test("error text names each given path, and its real path, by its placeholder, l
 
 test("error text cannot be cleaned without the paths to clean", () => {
   assert.throws(() => withoutPaths("text", undefined), /paths/);
+  // Windows' paths, as Bazel, Windows and JSON write them.
+  const windows = [["C:/users/me/repo", "<install repository>"], ["D:\\work", "<project>"]];
+  assert.equal(withoutPaths(String.raw`C:/users/me/repo/x, C:\users\me\repo\y, "C:\\users\\me\\repo\\z", D:/work/a and D:\work\b`, windows), String.raw`<install repository>/x, <install repository>\y, "<install repository>\\z", <project>/a and <project>\b`);
   assert.throws(() => withoutPaths("text", "/some/out"), /paths/);
 });
 
@@ -449,4 +455,20 @@ test("the driver refuses to run with a temporary directory outside the repositor
   fs.mkdirSync(inside, {recursive: true});
   const ok = require("node:child_process").spawnSync(process.execPath, [require.resolve("../../yarn/private/install/driver.js"), "plan", file], {encoding: "utf8", env: {TMPDIR: inside}});
   assert.equal(ok.status, 0, ok.stderr);
+});
+
+const {executablesOf, yarnEnvironment: environmentOf} = require("../../yarn/private/install/driver.js");
+
+test("on Windows Yarn's folders are all in its scratch directory, and nothing of the host's but SystemRoot is there", () => {
+  const work = path.join(os.tmpdir(), "work");
+  const posix = environmentOf(work, ".rc.yml", "linux");
+  const windows = environmentOf(work, ".rc.yml", "win32");
+  const added = Object.keys(windows).filter((name) => !(name in posix)).sort();
+  assert.deepEqual(added, ["APPDATA", "LOCALAPPDATA", "SystemRoot", "TEMP", "TMP", "USERPROFILE"]);
+  for (const name of added.filter((n) => n !== "SystemRoot")) assert.ok(windows[name].startsWith(work + path.sep), name);
+  assert.equal(windows.SystemRoot, process.env.SystemRoot);
+});
+
+test("where files have modes nothing is read from Yarn's zips", () => {
+  assert.equal(executablesOf({packages: [{ident: "x", location: "x", cached: "/nowhere"}]}, "linux"), null);
 });

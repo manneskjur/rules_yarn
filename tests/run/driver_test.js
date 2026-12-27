@@ -45,6 +45,7 @@ function installTree() {
   write(path.join(manifests, "b.json"), '{"name": "b"}');
   const prefix = "../repo/";
   const entry = (kind, relative) => JSON.stringify([kind, prefix + relative, path.join(root, relative)]);
+  const target = (relative, to) => JSON.stringify(["target", relative, to]);
   const listing = [
     entry("file", "package.json"),
     entry("file", "packages/a/package.json"),
@@ -53,6 +54,8 @@ function installTree() {
     entry("link", "packages/a/node_modules/dep"),
     entry("link", "packages/a/node_modules/b"),
     entry("store", "node_modules/.store/dep-npm-1.0.0-abc/package"),
+    target("packages/a/node_modules/dep", "../../../node_modules/.store/dep-npm-1.0.0-abc/package"),
+    target("packages/a/node_modules/b", "../../b"),
   ].join("\n") + "\n";
   return {
     root,
@@ -106,6 +109,45 @@ test("a listing entry outside the install repository, or a directory outside the
   const tree = installTree();
   tree.listing += JSON.stringify(["directory", "../repo/packages/a/dir", path.join(tree.root, "packages/a")]) + "\n";
   assert.throws(() => build(tree), /packages\/a\/dir is a directory/);
+});
+
+test("a link leads where the listing says, whatever the one on disk does, and one it says nothing of is refused", () => {
+  const tree = installTree();
+  // As Bazel leaves it on Windows.
+  const link = path.join(tree.root, "packages/a/node_modules/b");
+  fs.rmSync(link);
+  fs.symlinkSync(path.join(tree.root, "packages/b"), link);
+  assert.equal(fs.realpathSync(path.join(build(tree), "packages/a/node_modules/b")).endsWith(path.join("project", "packages", "b")), true);
+  tree.listing = tree.listing.split("\n").filter((line) => !line.includes('"../../b"')).join("\n");
+  assert.throws(() => build(tree), /does not say where the link packages\/a\/node_modules\/b leads/);
+});
+
+test("a link's kind is that of what it leads to, and an account Windows does not let make one is told how it may", (t) => {
+  const made = [];
+  const denied = Object.assign(new Error("EPERM: operation not permitted, symlink"), {code: "EPERM"});
+  t.mock.method(fs, "symlinkSync", (target, to, kind) => {
+    made.push(kind);
+    if (kind === "file") throw denied;
+  });
+  driver.makeLink("../package", "/p/node_modules/dep", "node_modules/dep", "win32");
+  assert.throws(() => driver.makeLink("../dep/bin.js", "/p/node_modules/.bin/dep", "node_modules/.bin/dep", "win32"), /does not let this account make the symbolic link node_modules\/\.bin\/dep; turn on Developer Mode/);
+  assert.throws(() => driver.makeLink("../dep/bin.js", "/p/node_modules/.bin/dep", "node_modules/.bin/dep", "linux"), denied);
+  assert.deepEqual(made, ["junction", "file", "file"]);
+});
+
+test("on Windows the environment has what its programs need, in place of a POSIX host's", () => {
+  const scratch = tmp("env");
+  const options = {scratch, rcName: ".rc.yml", statePath: "/s", ci: true, mode: "action", platform: "win32"};
+  const env = driver.runEnvironment({...options, env: {EXTRA: "1"}, host: {SystemRoot: "C:\\Windows", SECRET: "x"}});
+  assert.equal(env.PATH, `${path.dirname(process.execPath)};C:\\Windows\\System32;C:\\Windows`);
+  assert.equal(env.ComSpec, "C:\\Windows\\System32\\cmd.exe");
+  assert.equal(env.EXTRA, "1");
+  assert.equal(env.SECRET, undefined);
+  for (const name of ["TEMP", "TMP", "USERPROFILE", "APPDATA", "LOCALAPPDATA"]) assert.ok(fs.statSync(env[name]).isDirectory() && env[name].startsWith(scratch), name);
+  assert.throws(() => driver.runEnvironment({...options, env: {Temp: "x", extra: "1"}, host: {SystemRoot: "C:\\Windows"}}), /`env` sets Temp, which the run fixes on Windows/);
+  assert.throws(() => driver.runEnvironment({...options, env: {}, host: {}}), /SystemRoot is not set/);
+  // A name that means nothing elsewhere is the script's own there.
+  assert.equal(driver.runEnvironment({...options, platform: "linux", env: {Temp: "x"}, host: {}}).Temp, "x");
 });
 
 test("in a test, each entry is found by its runfiles path", () => {

@@ -64,7 +64,7 @@ function compile(workspaces, {packages = {}, links = [], typescript = "node_modu
     const file = path.join(root, "links", at);
     fs.mkdirSync(path.dirname(file), {recursive: true});
     fs.symlinkSync(to, file);
-    listing.push(["link", PREFIX + at, file]);
+    listing.push(["link", PREFIX + at, file], ["target", at, to]);
   };
   link(typescript, `${"../".repeat(typescript.split("/").length - 1)}node_modules/.store/ts/node_modules/typescript`);
   for (const [name, files] of Object.entries(packages)) {

@@ -129,6 +129,78 @@ jobs:
         working-directory: e2e/install
         run: bazel test --lockfile_mode=off --test_output=errors --test_tag_filters=-block-network //...
 
+  # yarn.install on each host it runs on. An install that names its
+  # architectures has to be the same from every host, so that the hosts share a
+  # remote cache: each says what it made of tests/host_parity, and `host-parity`
+  # compares them.
+  install-on-host:
+    name: install on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: tests/host_parity
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Say what the install is
+        run: ./digest.sh digest.txt
+
+      - name: Keep it for the comparison
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digest-${{ matrix.os }}
+          path: tests/host_parity/digest.txt
+
+      # The packages unpacked and a package script run, on the host itself.
+      - name: Build with the install
+        run: |
+          bazelisk build packages/app:build
+          out="$(bazelisk info bazel-bin)/packages/app/dist"
+          test "$(cat "$out/app.txt")" = "lib|true"
+          test "$(cat "$out/bin.txt")" = "1.3.0"
+
+      # The lock is of the Bazel in .bazelversion, which another refuses.
+      - name: Build at the oldest Bazel for Windows, and be refused before it
+        if: matrix.os == 'windows-latest'
+        run: |
+          USE_BAZEL_VERSION=8.6.0 bazelisk build --lockfile_mode=off packages/app:build
+          MSYS_NO_PATHCONV=1 USE_BAZEL_VERSION=8.6.0 bazelisk build --nobuild --config=linux --lockfile_mode=off //packages/app:test
+          if USE_BAZEL_VERSION=8.5.1 bazelisk build --lockfile_mode=off packages/app:build 2>refusal.txt; then
+            echo "::error::Bazel 8.5.1 was not refused"
+            exit 1
+          fi
+          cat refusal.txt
+          grep -q "yarn.install needs Bazel 8.6.0 or later on Windows" refusal.txt
+
+      # Its launcher is a Bash script, which Windows does not start.
+      - name: Test with the install
+        if: runner.os != 'Windows'
+        run: bazelisk test packages/app:test --test_output=errors
+
+  host-parity:
+    name: the same install from every host
+    needs: install-on-host
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch what each host made
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: digest-*
+
+      - name: Compare them
+        run: |
+          status=0
+          for digest in digest-*/digest.txt; do
+            diff -u digest-ubuntu-latest/digest.txt "$digest" || status=1
+          done
+          exit "$status"
+
   # The version tag.yaml would give the next release, worked out the same way
   # but without writing a tag, so a change in how commits are written shows
   # before the schedule acts on it. ccv is a Docker action, so Linux only.

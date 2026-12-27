@@ -132,6 +132,7 @@ def _yarn_declarations_impl(ctx):
             ctx,
             config,
             info.installed,
+            info.links,
             {"declarations": declarations} | ({"javascript": javascript} if javascript else {}),
             {
                 "data": data,

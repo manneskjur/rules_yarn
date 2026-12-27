@@ -4,7 +4,7 @@ load("//yarn/private/install:pin_repository.bzl", "pin_repository_name", "yarn_p
 load("//yarn/private/install:pinned_file.bzl", "yarn_pinned_file")
 load("//yarn/private/install:project_repository.bzl", "project_repository_name", "yarn_project_repository")
 load("//yarn/private/install:repository.bzl", "yarn_install_repository")
-load("//yarn/private/install:stage.bzl", "beside")
+load("//yarn/private/install:stage.bzl", "beside", "platform_of")
 load("//yarn/private/install:tarball.bzl", "yarn_tarball")
 load(":repositories.bzl", "yarn_distribution", "yarn_zip_worker")
 load(":versions.bzl", "YARN_CORE_URL_TEMPLATE", "YARN_URL_TEMPLATE", "YARN_VERSIONS")
@@ -292,11 +292,10 @@ def host_of(os_name, os_arch, ldd, case_sensitive):
         `<os>_<cpu>`, with `_<libc>` on Linux, then `_cs` or `_ci`; or None for
         a host the install does not run on.
     """
-    name = os_name.lower()
-    os = "linux" if name.startswith("linux") else "darwin" if name.startswith("mac os") else None
-    cpu = {"aarch64": "arm64", "amd64": "amd64", "arm64": "arm64", "x86_64": "amd64"}.get(os_arch.lower())
-    if not os or not cpu or type(case_sensitive) != "bool":
+    platform = platform_of(os_name, os_arch)
+    if platform == None or type(case_sensitive) != "bool":
         return None
+    os, cpu = platform
     fs_case = "cs" if case_sensitive else "ci"
     if os != "linux":
         return "{}_{}_{}".format(os, cpu, fs_case)

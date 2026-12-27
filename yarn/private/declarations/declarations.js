@@ -374,7 +374,8 @@ function nameSources({directory, rootDir, outDir}) {
 
 const inside = (relative) => relative !== ".." && !relative.startsWith("../");
 
-function run(config) {
+function run(config, platform = process.platform) {
+  if (platform === "win32") throw new RunError("yarn_declarations compiles on Linux and macOS, not on Windows; build it for a Linux platform on a remote executor");
   const locate = (p) => path.resolve(p);
   const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "rules-yarn-declarations-")));
   try {

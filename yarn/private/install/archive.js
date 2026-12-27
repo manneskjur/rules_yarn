@@ -29,6 +29,10 @@ const KINDS = {file: 0x66, exec: 0x78, dir: 0x64};
 const NAMES = Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [v, k]));
 const MAX = 0xffffffff;
 
+// Whether a name on Windows says more than a name: a separator there is `\` too,
+// and what follows a `:` is a drive's path or a file's stream.
+const windowsSyntax = (p, platform = process.platform) => platform === "win32" && /[\\:]/.test(p);
+
 // A path is acceptable only as a plain relative path inside the package.
 function checkPath(p) {
   const parts = p.split("/");
@@ -97,7 +101,9 @@ function decode(buf) {
   return entries;
 }
 
-function pack(root) {
+// The archive of the tree at `root`. `executables`: the paths of the files to
+// have executable, or null for those whose modes say so.
+function pack(root, executables = null) {
   const entries = [];
   const walk = (dir, rel) => {
     const names = fs.readdirSync(dir);
@@ -111,7 +117,7 @@ function pack(root) {
       } else if (st.isDirectory()) {
         walk(full, p);
       } else if (st.isFile()) {
-        entries.push({kind: st.mode & 0o111 ? "exec" : "file", path: p, data: fs.readFileSync(full)});
+        entries.push({kind: (executables === null ? st.mode & 0o111 : executables.has(p)) ? "exec" : "file", path: p, data: fs.readFileSync(full)});
       } else {
         throw new Error(`${p} is neither a file nor a directory`);
       }
@@ -128,9 +134,13 @@ function pack(root) {
 // this archive wrote under a name the filesystem folds together with another —
 // `README.md` and `readme.md` where case is not kept apart — and that is
 // refused instead of overwritten.
-function unpack(buf, root) {
+function unpack(buf, directory, platform = process.platform) {
+  // As path.dirname gives it, in the host's own separators.
+  const root = path.resolve(directory);
   const entries = decode(buf);
   checkStructure(entries);
+  const unnameable = entries.find((e) => windowsSyntax(e.path, platform));
+  if (unnameable !== undefined) throw new Error(`the package holds ${JSON.stringify(unnameable.path)}, which cannot be a file's name on Windows; unpack it on Linux or macOS`);
   if (fs.existsSync(root) && fs.readdirSync(root).length > 0) {
     throw new Error(`${root} is not empty`);
   }

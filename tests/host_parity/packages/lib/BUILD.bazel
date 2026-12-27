@@ -1,0 +1,20 @@
+load("@parkrevil_rules_yarn//yarn:defs.bzl", "yarn_declarations")
+
+# This workspace's files, for the root's `sources`.
+filegroup(
+    name = "files",
+    srcs = [
+        "index.js",
+        "package.json",
+    ],
+    visibility = ["//:__pkg__"],
+)
+
+# Compared only: the project has no TypeScript to make them with.
+yarn_declarations(
+    name = "declarations",
+    srcs = ["types.ts"],
+    tags = ["manual"],
+    tsconfig = "//:tsconfig.json",
+    workspace = "@npm//:packages/lib/workspace",
+)

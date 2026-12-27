@@ -369,7 +369,8 @@ refuse_pattern() {
   cp "$work/package.json.saved" "$p/package.json"
   return "$refused"
 }
-refuse_pattern '\"/abs/*\"' 'the root package.json has the absolute workspaces pattern "/abs/*"'
+refuse_pattern '\"/abs/*\"' 'the root package.json has the absolute workspaces pattern "/abs/*"' &&
+  refuse_pattern '\"C:/abs/*\"' 'the root package.json has the absolute workspaces pattern "C:/abs/*"'
 record $? "An absolute workspaces pattern: fetching fails, naming it"
 refuse_pattern '\"libraries/*/../x\"' 'the workspaces pattern "libraries/*/../x" of the root package.json goes up after a glob'
 record $? "A workspaces pattern that goes up after a glob: fetching fails, naming it"

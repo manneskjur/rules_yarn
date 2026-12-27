@@ -15,6 +15,10 @@ NODE = {
     "darwin_arm64": Label("@nodejs_darwin_arm64//:bin/nodejs/bin/node"),
     "linux_amd64": Label("@nodejs_linux_amd64//:bin/nodejs/bin/node"),
     "linux_arm64": Label("@nodejs_linux_arm64//:bin/nodejs/bin/node"),
+    # Where Node.js's archives for Windows hold it (rules_nodejs 6.7.5,
+    # nodejs/repositories.bzl, `node_bin_label`).
+    "windows_amd64": Label("@nodejs_windows_amd64//:bin/nodejs/node.exe"),
+    "windows_arm64": Label("@nodejs_windows_arm64//:bin/nodejs/node.exe"),
 }
 
 # What decides the workspaces and the projected manifests of a project, watched
@@ -38,6 +42,22 @@ def refusal(install_name, errors):
     """
     return "yarn.install(name = \"{}\") cannot install the project:\n  - {}".format(install_name, "\n  - ".join(errors))
 
+def platform_of(os_name, os_arch):
+    """A host's system and CPU, as the Node.js repositories name them.
+
+    Args:
+        os_name: `repository_ctx.os.name` or `module_ctx.os.name`.
+        os_arch: The same's `arch`.
+
+    Returns:
+        A tuple of the two, such as `("linux", "amd64")`; or None for a host an
+        install does not run on.
+    """
+    name = os_name.lower()
+    os = "linux" if name.startswith("linux") else "darwin" if name.startswith("mac os") else "windows" if name.startswith("windows") else None
+    cpu = {"aarch64": "arm64", "amd64": "amd64", "arm64": "arm64", "x86_64": "amd64"}.get(os_arch.lower())
+    return (os, cpu) if os and cpu else None
+
 def host(repository_ctx):
     """The host's platform, as the Node.js repositories name it.
 
@@ -50,13 +70,10 @@ def host(repository_ctx):
     Returns:
         `<os>_<cpu>`, such as `linux_amd64`; fails on any other host.
     """
-    name = repository_ctx.os.name.lower()
-    arch = repository_ctx.os.arch.lower()
-    os = "linux" if name.startswith("linux") else "darwin" if name.startswith("mac os") else None
-    cpu = {"aarch64": "arm64", "amd64": "amd64", "arm64": "arm64", "x86_64": "amd64"}.get(arch)
-    if not os or not cpu:
-        fail("yarn.install cannot run on this host ({}, {}): installation runs on Linux and macOS, on x86-64 and ARM64.".format(name, arch))
-    return "{}_{}".format(os, cpu)
+    platform = platform_of(repository_ctx.os.name, repository_ctx.os.arch)
+    if platform == None:
+        fail("yarn.install cannot run on this host ({}, {}): installation runs on Linux, macOS and Windows, on x86-64 and ARM64.".format(repository_ctx.os.name.lower(), repository_ctx.os.arch.lower()))
+    return "{}_{}".format(*platform)
 
 def node(repository_ctx):
     """Node.js for this host, watched: another one stages and installs again.
@@ -105,7 +122,9 @@ def run(repository_ctx, node, arguments, timeout):
     Nothing from Bazel's environment reaches the driver; it gives Yarn an
     environment of its own. Its temporary directory is inside the
     repository, which the driver requires: the host's, `/tmp` with TMPDIR
-    cleared, is a path the install could carry into its tree.
+    cleared, is a path the install could carry into its tree. On Windows it
+    keeps `SystemRoot`, the directory of the system itself, without which
+    Windows starts no program that opens a socket.
 
     Args:
         repository_ctx: the repository rule's context.
@@ -113,7 +132,7 @@ def run(repository_ctx, node, arguments, timeout):
         arguments: the script and its arguments.
         timeout: the timeout in seconds.
     """
-    environment = {name: None for name in repository_ctx.os.environ}
+    environment = {name: None for name in repository_ctx.os.environ if name.upper() != "SYSTEMROOT"}
     tmp = repository_ctx.path("_tmp")
     repository_ctx.file("_tmp/.keep", "")
     environment["TMPDIR"] = str(tmp)
@@ -296,7 +315,10 @@ def _walk_alternative(repository_ctx, source, source_real, workspace, pattern, a
         # A negated pattern only takes matches away, which the positive
         # patterns' watches already cover.
         return None, []
-    if alternative.startswith("/"):
+
+    # `C:/` too, which is absolute to Yarn on Windows and names a directory no
+    # project can have there.
+    if alternative.startswith("/") or (alternative[1:3] == ":/" and alternative[:1].isalpha()):
         return "{} has the absolute workspaces pattern {}; the install builds only the project's own files".format(_declarer(workspace), named), []
     base = [] if workspace == "." else workspace.split("/")
     segments = [s for s in alternative.split("/") if s not in ["", "."]]

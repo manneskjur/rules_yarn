@@ -14,6 +14,8 @@ module(
     bazel_compatibility = [">=8.3.0"],
 )
 
+# Whether Bazel has the `target_type` of `actions.symlink`, from 1.40.0 on.
+bazel_dep(name = "bazel_features", version = "1.47.1")
 bazel_dep(name = "bazel_skylib", version = "1.9.2")
 bazel_dep(name = "rules_nodejs", version = "6.7.5")
 bazel_dep(name = "rules_shell", version = "0.8.0")
@@ -47,6 +49,8 @@ use_repo(
     "nodejs_darwin_arm64",
     "nodejs_linux_amd64",
     "nodejs_linux_arm64",
+    "nodejs_windows_amd64",
+    "nodejs_windows_arm64",
 )
 
 # The tests of yarn_production_archive's program run the host's bsdtar from these

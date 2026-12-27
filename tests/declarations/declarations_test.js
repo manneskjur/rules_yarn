@@ -34,17 +34,17 @@ function compile(body, extra = {}, typescript = {bin: {tsc: "tsc.js"}}) {
       const emit = (name, text) => { const to = path.join(options.outDir, name); fs.mkdirSync(path.dirname(to), {recursive: true}); fs.writeFileSync(to, text); };
       (${body})({file, config, options, emit});`);
     fs.symlinkSync(".store/typescript/package", path.join(root, "node_modules/typescript"));
-    listing.push(["store", "node_modules/.store/typescript/package"], ["link", "node_modules/typescript"]);
+    listing.push(["store", "node_modules/.store/typescript/package"], ["link", "node_modules/typescript", ".store/typescript/package"]);
   }
   for (const [at, to] of extra.links ?? []) {
     fs.mkdirSync(path.dirname(path.join(root, at)), {recursive: true});
     fs.symlinkSync(to, path.join(root, at));
-    listing.push(["link", at]);
+    listing.push(["link", at, to]);
   }
   const config = {
     data: [["tsconfig.json", write(path.join(root, "in/tsconfig.json"), "{}")]],
     declarations: path.join(root, "out"), dependencies: [], direct: [], globals: [], javascript: null,
-    listing: write(path.join(root, "listing"), listing.map(([kind, p]) => JSON.stringify([kind, prefix + p, path.join(root, p)])).join("\n")),
+    listing: write(path.join(root, "listing"), listing.flatMap(([kind, p, to]) => [[kind, prefix + p, path.join(root, p)], ...(kind === "link" ? [["target", p, to]] : [])]).map((line) => JSON.stringify(line)).join("\n")),
     manifests: [["packages/a/package.json", write(path.join(root, "in/package.json"), "{}")]],
     outDir: "", prefix, rootDir: "",
     srcs: [["packages/a/src/i.ts", write(path.join(root, "in/i.ts"), "")]],
@@ -311,4 +311,8 @@ test("a node_modules above the compilation is refused, naming it", () => {
     if (before === undefined) delete process.env.TMPDIR;
     else process.env.TMPDIR = before;
   }
+});
+
+test("on Windows itself the compilation is refused, saying where it runs", () => {
+  assert.throws(() => run({}, "win32"), /compiles on Linux and macOS, not on Windows/);
 });
