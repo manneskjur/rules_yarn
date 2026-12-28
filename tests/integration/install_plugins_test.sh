@@ -189,10 +189,13 @@ cp "$work/pins.saved" "$ws/pins.json"
 
 echo "# a changed manifest or checksum"
 
+old=$(sha256 "$manifest")
+# The file of the repository a digest of the manifest has, which its name holds.
+manifest_repository() { ls "$output_base"/external/*manifest.json_*"_${1:0:16}/file" 2>/dev/null; }
 printf '\n' >>"$manifest"
 dev_pin_trusting && [ "$(pinned requests)" = "$MANIFEST_URL $(sha256 "$manifest")" ] \
   && ! offline_build && log_has "needs $MANIFEST_URL with the SHA-256 the pin file records for it, $(sha256 "$manifest"), and Bazel could not fetch it so: it cannot be downloaded at all" && log_has "\`bazel run @npm_pin//:pin\` pins what it serves now; the next build tries again" \
-  && ! grep -q manifest <<<"$(ls "$output_base"/external/*/file 2>/dev/null)" \
+  && [ -e "$(manifest_repository "$old")" ] && [ ! -e "$(manifest_repository "$(sha256 "$manifest")")" ] \
   && last_log="$work/pin-build.log" && b build @npm_pin//:pin --downloader_config="$work/offline.cfg" >"$last_log" 2>&1
 status=$?
 [ "$status" -eq 0 ] || sed 's/^/    /' "$last_log"
@@ -385,19 +388,25 @@ status=$?
 record "$status" "external_plugins on, pinned: the pin target pins the plugin's download by SHA-256 without downloading it into the checkout, and the install loads it from Bazel's repository cache, local_plugins off"
 
 # A pin written by hand for a `spec` with a token, which the pin target refuses
-# to write: the install finds the pin by the real URL, and downloads that.
+# to write: the install finds the pin by the real URL. Two other tokens' pins
+# with the same digest share its repository and are tried first, but one now
+# serves a page to log in and the other nothing. The file is one Bazel has not downloaded yet.
 cp "$ws/pins.json" "$work/pins.saved"
-edit "$ws/pins.json" "(s) => s.replace('$spec', '$spec?token=hidden-token')"
-yarnrc "$(plugin_entry "$CHECKSUM" "$spec?token=hidden-token")"
-dist_build && [ "$(installed)" = "$INSTALLED" ]
+cp "$served_plugin" "$work/plugin.saved" && printf '// not yet downloaded\n' >>"$served_plugin" && echo 'log in' >"$work/registry/static/login" || die "changing the served plugin failed"
+{ cat "$work/downloader.cfg"; printf 'rewrite 127\\.0\\.0\\.1:%s/(.*)\\?token=hidden-other 127.0.0.1:9/$1\nrewrite 127\\.0\\.0\\.1:%s/(.*)\\?token=hidden-old 127.0.0.1:%s/static/login\n' "$port" "$port" "$port"; } >"$work/one_token.cfg"
+edit "$ws/pins.json" "(s) => { const p = JSON.parse(s); for (const token of ['hidden-token', 'hidden-other', 'hidden-old']) p.plugins['$spec?token=' + token] = {sha256: '$(sha256 "$served_plugin")'}; delete p.plugins['$spec']; return JSON.stringify(p, null, 2) + '\\n'; }"
+yarnrc "$(printf 'plugins:\n  - path: %s\n    spec: "%s"\n' "$PLUGIN_PATH" "$spec?token=hidden-token")"
+last_log="$work/build.log"
+b build @npm//:node_modules --downloader_config="$work/one_token.cfg" >"$last_log" 2>&1 && log_has "Download from http://127.0.0.1:$port/static/login failed" && log_has "Download from http://127.0.0.1:9/static/plugin-backstage.cjs failed" && [ "$(installed)" = "$INSTALLED" ]
 status=$?
 [ "$status" -eq 0 ] || sed 's/^/    /' "$last_log"
-record "$status" "A pin written by hand for a spec that carries a token: the install loads the plugin from it"
+record "$status" "A pin written by hand for a spec that carries a token, and for two that no longer serve the file, one serving another: the install loads the plugin from their one repository, which tries each"
 # Bazel's own messages show the URL whole, which nothing here can change.
 edit "$ws/pins.json" "(s) => { const p = JSON.parse(s); p.plugins['$spec?token=hidden-token'].sha256 = '0'.repeat(64); return JSON.stringify(p, null, 2) + '\\n'; }"
 ! dist_build && log_has "needs $spec?<redacted> with the SHA-256 the pin file records for it, 0000" && ! log_has "needs $spec?token"
 record $? "... and when its download fails, the install's own message shows no token"
 cp "$work/pins.saved" "$ws/pins.json"
+cp "$work/plugin.saved" "$served_plugin"
 
 yarnrc "$(plugin_entry "${CHECKSUM%?}0" "$spec")"
 ! dist_build && log_has "pinned from $spec does not have the checksum .yarnrc.yml records for it"

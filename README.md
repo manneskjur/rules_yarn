@@ -791,6 +791,9 @@ is, passes through `rules_yarn`'s plugin by Yarn's published
   - In a user name or password, escape a `/`, `?` or `#`. Where a URL with one
     unescaped still reads as a valid URL, as `https://user:12/x@host/` does, a
     part of the user name or password is taken for the path, and shown.
+  - A query parameter whose name does not suggest a credential, as in `?t=abc`,
+    is shown in a plugin's `spec`. In a message about a pinned download no
+    query is.
   - The pin target refuses to write a URL that may carry a credential. If you
     write one into the pin file by hand, Bazel's own messages about downloading
     it show it whole.

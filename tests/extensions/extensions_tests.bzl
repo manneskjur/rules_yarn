@@ -362,15 +362,15 @@ def _test_pinned_files_names_a_repository_for_each_well_formed_pin(env):
 
     env.expect.that_collection(errors).contains_exactly([])
     env.expect.that_dict(files).contains_exactly({
-        pinned_file_repository_name("npm", "request", "https://a.example/manifest.json"): ("https://a.example/manifest.json", "aa", False),
-        pinned_file_repository_name("npm", "request", "https://b.example/x?y=1"): ("https://b.example/x?y=1", "bb", False),
-        pinned_file_repository_name("npm", "request", "https://e.example/fallback"): ("https://e.example/fallback", "ee", True),
-        pinned_file_repository_name("npm", "request", "https://f.example/not-optional"): ("https://f.example/not-optional", "ff", False),
+        pinned_file_repository_name("npm", "request", "https://a.example/manifest.json", "aa"): (["https://a.example/manifest.json"], "aa", False),
+        pinned_file_repository_name("npm", "request", "https://b.example/x?y=1", "bb"): (["https://b.example/x?y=1"], "bb", False),
+        pinned_file_repository_name("npm", "request", "https://e.example/fallback", "ee"): (["https://e.example/fallback"], "ee", True),
+        pinned_file_repository_name("npm", "request", "https://f.example/not-optional", "ff"): (["https://f.example/not-optional"], "ff", False),
     })
     env.expect.that_dict(pinned_files("npm", "plugin", {"https://a.example/x": {"optional": True, "sha256": "aa"}}, _fail = errors.append)).contains_exactly({
-        pinned_file_repository_name("npm", "plugin", "https://a.example/x"): ("https://a.example/x", "aa", False),
+        pinned_file_repository_name("npm", "plugin", "https://a.example/x", "aa"): (["https://a.example/x"], "aa", False),
     })
-    env.expect.that_bool(pinned_file_repository_name("npm", "plugin", "https://a.example/x") != pinned_file_repository_name("npm", "request", "https://a.example/x")).equals(True)
+    env.expect.that_bool(pinned_file_repository_name("npm", "plugin", "https://a.example/x", "aa") != pinned_file_repository_name("npm", "request", "https://a.example/x", "aa")).equals(True)
     env.expect.that_dict(pinned_files("npm", "plugin", None, _fail = errors.append)).contains_exactly({})
     env.expect.that_dict(pinned_files("npm", "plugin", ["https://a.example/x"], _fail = errors.append)).contains_exactly({})
 
@@ -380,7 +380,7 @@ def _test_pinned_files_refuses_two_urls_given_one_name(env):
     # which "Aa" and "BB" are equal.
     prefix = "https://data.example/" + "a" * 64
     errors = []
-    files = pinned_files("npm", "request", {prefix + "Aa": {"sha256": "1"}, prefix + "BB": {"sha256": "2"}}, _fail = errors.append)
+    files = pinned_files("npm", "request", {prefix + "Aa": {"sha256": "1"}, prefix + "BB": {"sha256": "1"}}, _fail = errors.append)
 
     env.expect.that_collection(errors).contains_exactly([
         "yarn.install(name = \"npm\"): the pin file's {} and {} are given the same repository name; report this to rules_yarn.".format(prefix + "Aa", prefix + "BB"),
@@ -400,12 +400,25 @@ def _test_a_pinned_url_is_shown_without_a_credential(env):
         "user:hidden@a.example": "<redacted>",
     }.items():
         env.expect.that_str(shown_url(url)).equals(shown)
-        env.expect.that_bool("hidden" in pinned_file_repository_name("npm", "plugin", url)).equals(False)
 
-    # Told apart by what is not shown.
-    names = [pinned_file_repository_name("npm", "request", "https://a.example/x?" + query) for query in ["a=1", "a=2", "v=b1", "v=aP"]]
-    env.expect.that_bool(hash("v=b1") == hash("v=aP")).equals(True)
-    env.expect.that_collection({name: None for name in names}.keys()).has_size(4)
+def _test_a_pinned_files_repository_name_depends_on_no_credential(env):
+    # One file, pinned for URLs that differ only in what is not shown: one
+    # repository, which fetches it from any of them.
+    first, second = "https://user:a@a.example/x", "https://user:b@a.example/x"
+    name = pinned_file_repository_name("npm", "request", first, "aa")
+    env.expect.that_str(pinned_file_repository_name("npm", "request", second, "aa")).equals(name)
+    for optional in [False, True]:
+        env.expect.that_dict(pinned_files("npm", "request", {
+            first: {"optional": True, "sha256": "aa"},
+            second: {"optional": optional, "sha256": "aa"},
+        })).contains_exactly({name: ([first, second], "aa", optional)})
+
+    # Files that differ, or shown URLs that do, have a repository each.
+    names = [
+        pinned_file_repository_name("npm", "request", url, sha256)
+        for url, sha256 in [(first, "aa"), (second, "bb"), ("https://a.example/x", "aa"), ("https://a.example/" + "x" * 64 + "1", "aa"), ("https://a.example/" + "x" * 64 + "2", "aa")]
+    ]
+    env.expect.that_collection({each: None for each in names}.keys()).has_size(5)
 
 # `rules_testing`'s `unit_test` takes no size, so its tests default to
 # MODERATE and every run warns that a test finishing instantly is oversized.
@@ -451,6 +464,7 @@ def extensions_test_suite(name):
         "test_install_whose_pin_repository_is_taken_fails": _test_install_whose_pin_repository_is_taken_fails,
         "test_install_naming_an_unknown_distribution_fails": _test_install_naming_an_unknown_distribution_fails,
         "test_pinned_files_names_a_repository_for_each_well_formed_pin": _test_pinned_files_names_a_repository_for_each_well_formed_pin,
+        "test_a_pinned_files_repository_name_depends_on_no_credential": _test_a_pinned_files_repository_name_depends_on_no_credential,
         "test_a_pinned_url_is_shown_without_a_credential": _test_a_pinned_url_is_shown_without_a_credential,
         "test_pinned_files_refuses_two_urls_given_one_name": _test_pinned_files_refuses_two_urls_given_one_name,
         "test_development_declaration_is_reported_as_development": _test_development_declaration_is_reported_as_development,

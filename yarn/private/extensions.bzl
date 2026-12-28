@@ -217,28 +217,29 @@ def tarball_repository_name(install, resolution):
     safe = "".join([c if c.isalnum() or c in "-._" else "_" for c in resolution.elems()])
     return "{}__{}_{}".format(install, safe, "%x" % (hash(resolution) & 0xffffffff))
 
-def pinned_file_repository_name(install, kind, url):
+def pinned_file_repository_name(install, kind, url, sha256):
     """The name of the repository holding one file an install's pin file pins by URL.
+
+    Bazel prints repository names, so the name depends on nothing of the URL
+    that a message may not show: a hash of the whole URL would let a short
+    password be found by trying each.
 
     Args:
         install: The install's repository name.
         kind: `plugin` for an external Yarn plugin, `request` for the answer
             to a network request.
         url: The URL the file is pinned for.
+        sha256: The SHA-256 it is pinned with.
 
     Returns:
         A repository name valid whatever characters the URL holds, short
         enough for a directory name whatever its length, and distinct for
-        distinct URLs of one kind, which `pinned_files` checks.
+        distinct shown URLs, or digests, of one kind, which `pinned_files`
+        checks.
     """
     shown = shown_url(url)
-    safe = "".join([c if c.isalnum() or c in "-._" else "_" for c in shown.elems()])
-    digest = "%x" % (hash(url) & 0xffffffff)
-    if shown != url:
-        # What tells such URLs apart may be only in what is not shown, where two
-        # short queries can have one hash; reversed, they do not have one too.
-        digest += "_%x" % (hash(url[::-1]) & 0xffffffff)
-    return "{}___{}_{}_{}".format(install, kind, safe[:64], digest)
+    safe, digest = ["".join([c if c.isalnum() or c in "-._" else "_" for c in text.elems()]) for text in (shown, sha256)]
+    return "{}___{}_{}_{}_{}".format(install, kind, safe[:64], "%x" % (hash(shown) & 0xffffffff), digest[:16])
 
 def pinned_files(install, kind, pinned, _fail = fail):
     """The files of one kind a pin file pins by URL, as repositories to create.
@@ -254,8 +255,11 @@ def pinned_files(install, kind, pinned, _fail = fail):
         _fail: Called with an error message instead of `fail` in unit tests.
 
     Returns:
-        A dict of repository names to `(url, sha256, optional)`, or None
-        after `_fail` is called.
+        A dict of repository names to `(urls, sha256, optional)`, or None
+        after `_fail` is called. `urls` has more than one when the URLs differ
+        only in what a message may not show and are pinned with one digest: the
+        file is the same, and Bazel tries each URL in order. It is optional
+        when it is for each.
     """
     out = {}
     if type(pinned) != "dict":
@@ -263,11 +267,16 @@ def pinned_files(install, kind, pinned, _fail = fail):
     for url, pin in sorted(pinned.items()):
         if type(pin) != "dict" or type(pin.get("sha256")) != "string":
             continue
-        name = pinned_file_repository_name(install, kind, url)
+        sha256 = pin["sha256"]
+        optional = kind == "request" and pin.get("optional") == True
+        name = pinned_file_repository_name(install, kind, url, sha256)
+        if name in out and shown_url(out[name][0][0]) == shown_url(url) and out[name][1] == sha256:
+            out[name] = (out[name][0] + [url], sha256, out[name][2] and optional)
+            continue
         if name in out:
-            _fail("yarn.install(name = \"{}\"): the pin file's {} and {} are given the same repository name; report this to rules_yarn.".format(install, shown_url(out[name][0]), shown_url(url)))
+            _fail("yarn.install(name = \"{}\"): the pin file's {} and {} are given the same repository name; report this to rules_yarn.".format(install, shown_url(out[name][0][0]), shown_url(url)))
             return None
-        out[name] = (url, pin["sha256"], kind == "request" and pin.get("optional") == True)
+        out[name] = ([url], sha256, optional)
     return out
 
 def host_of(os_name, os_arch, ldd, case_sensitive):
@@ -372,12 +381,13 @@ def _create_install(module_ctx, name, tag, version, host):
     for kind, section in [("plugin", "plugins"), ("request", "requests")]:
         files = pinned_files(name, kind, pins.get(section) if type(pins) == "dict" and pins.get("version") == 1 else None)
         downloads[kind] = {}
-        for repository, (url, sha256, optional) in files.items():
-            yarn_pinned_file(name = repository, install_name = name, url = url, sha256 = sha256, optional = optional)
-            if optional:
-                downloads["optional"]["@{}//:status.json".format(repository)] = url
-            else:
-                downloads[kind]["@{}//:file".format(repository)] = url
+        for repository, (urls, sha256, optional) in files.items():
+            yarn_pinned_file(name = repository, install_name = name, urls = urls, sha256 = sha256, optional = optional)
+            for url in urls:
+                if optional:
+                    downloads["optional"][url] = "@{}//:status.json".format(repository)
+                else:
+                    downloads[kind][url] = "@{}//:file".format(repository)
     project_manifests = projects_manifests(tag)
     yarn_pin_repository(
         name = pin_repository_name(name),

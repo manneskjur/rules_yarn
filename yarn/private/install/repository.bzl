@@ -243,7 +243,7 @@ def _yarn_install_repository_impl(repository_ctx):
     # download it to. The files its plugins read are staged at their paths.
     # A pinned download is fetched only when it is used, so that a pin the
     # install does not need never fails it.
-    plugin_labels = {url: label for label, url in attr.plugin_files.items()}
+    plugin_labels = attr.plugin_files
     plugin_errors, project_plugins = _stage_project_plugins(repository_ctx, node_path, driver, plugin, yarn, source, settings, project, plugin_labels)
     plugin_errors.extend(staged.input_refusals)
 
@@ -253,9 +253,9 @@ def _yarn_install_repository_impl(repository_ctx):
     # an optional one, which the pin target recorded but did not request
     # again, is served only when Bazel could fetch it, and a request for one
     # it could not is refused, saying why (driver.js, `refusedRequests`).
-    requests = {url: str(repository_ctx.path(label)) for label, url in attr.request_files.items()} if project_plugins else {}
+    requests = {url: str(repository_ctx.path(label)) for url, label in attr.request_files.items()} if project_plugins else {}
     unfetched_requests = {}
-    for label, url in (attr.optional_request_files.items() if project_plugins else []):
+    for url, label in (attr.optional_request_files.items() if project_plugins else []):
         status_path = repository_ctx.path(label)
         status = json.decode(repository_ctx.read(status_path))
         if status.get("fetched") == True:
@@ -609,7 +609,7 @@ offline_production_inputs(
             whole_manifests = repr([path for path in offline["manifests"] if path in whole_manifests]),
             plugins = repr(project_plugins),
             project = repr(offline["files"]),
-            requests = repr({str(label): url for label, url in attr.request_files.items() if url in requests} | {str(status).rsplit(":", 1)[0] + ":file": url for status, url in attr.optional_request_files.items() if url in requests}),
+            requests = repr({url: str(label) for url, label in attr.request_files.items() if url in requests} | {url: str(status).rsplit(":", 1)[0] + ":file" for url, status in attr.optional_request_files.items() if url in requests}),
         ) if offline else """
 yarn_install_error(
     name = "production_inputs",
@@ -797,14 +797,14 @@ yarn_install_repository = repository_rule(
         "lockfile": attr.label(mandatory = True, allow_single_file = True),
         "package_json": attr.label(mandatory = True, allow_single_file = True),
         "pins": attr.label(mandatory = True, allow_single_file = True),
-        "plugin_files": attr.label_keyed_string_dict(allow_files = True, doc = "Each external plugin's pinned download, to the URL it was pinned for."),
+        "plugin_files": attr.string_keyed_label_dict(allow_files = True, doc = "The URL of each pinned download of an external plugin, to the download. Two URLs may have one."),
         "plugin_inputs": attr.label_list(allow_files = True, doc = "Files of the project the project's Yarn plugins read, staged at their paths."),
         "production": attr.string_list(),
         "production_cache": attr.bool(),
         "project_manifests": attr.bool(mandatory = True, doc = "Whether each package.json is read with only the fields an install reads and `manifest_fields`, not whole."),
         "manifest_fields": attr.string_list(doc = "Fields of package.json kept besides those an install reads."),
-        "optional_request_files": attr.label_keyed_string_dict(allow_files = True, doc = "Each optional pinned network request's `status.json`, to its URL: served only when it says Bazel fetched the answer."),
-        "request_files": attr.label_keyed_string_dict(allow_files = True, doc = "Each required pinned network request's download, to its URL."),
+        "optional_request_files": attr.string_keyed_label_dict(allow_files = True, doc = "The URL of each optional pinned network request, to its `status.json`: served only when it says Bazel fetched the answer."),
+        "request_files": attr.string_keyed_label_dict(allow_files = True, doc = "The URL of each required pinned network request, to its download."),
         "sources": attr.string(),
         "supported_architectures": attr.string_list_dict(),
         "tarballs": attr.label_keyed_string_dict(allow_files = True),
