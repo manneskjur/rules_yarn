@@ -168,27 +168,90 @@ const urlOf = (extra) => new URL(String(extra.target)).href;
 // there is no list of exceptions.
 const CREDENTIAL_WORDS = ["auth", "bearer", "cred", "jwt", "key", "pass", "pwd", "secret", "session", "sig", "token"];
 
-// `text` decoded as a URL component again and again until it no longer
-// changes, `+` taken as a space, so that a credential escaped more than once
-// is still seen; an undecodable escape ends the decoding where it is.
-function decodedFully(text) {
-  let current = text;
-  for (let i = 0; i < 16; i++) {
-    let next;
-    try {
-      next = decodeURIComponent(current.replaceAll("+", " "));
-    } catch {
-      return current;
-    }
-    if (next === current) return current;
-    current = next;
+// How often a URL may be escaped for the pin file to record it.
+const MAX_ESCAPES = 16;
+
+const PERCENT = 0x25;
+const hexDigit = (byte) => (byte >= 0x30 && byte <= 0x39 ? byte - 0x30 : (byte | 0x20) >= 0x61 && (byte | 0x20) <= 0x66 ? (byte | 0x20) - 0x57 : -1);
+
+// A text as its UTF-8 bytes, `from` and `to` saying which part of the text each
+// byte is from, so that what is found in a decoding can be hidden in the text.
+// Both are null where each byte is the character at its own place.
+function bytesOf(text) {
+  const bytes = Buffer.from(text);
+  if (bytes.length === text.length) return {bytes, from: null, to: null};
+  const [from, to] = [new Int32Array(bytes.length), new Int32Array(bytes.length)];
+  let [at, i] = [0, 0];
+  for (const character of text) {
+    for (let left = Buffer.byteLength(character); left > 0; left--, i++) [from[i], to[i]] = [at, at + character.length];
+    at += character.length;
   }
-  return current;
+  return {bytes, from, to};
+}
+
+const fromOf = ({from}, i) => (from === null ? i : from[i]);
+const toOf = ({to}, i) => (to === null ? i + 1 : to[i]);
+
+// `read` (`bytesOf`) with its percent-escapes decoded once, or, `fully`, until
+// none is left, in one pass: an escape that decoding makes is decoded as soon
+// as its last digit is there. A `%` that starts no escape stays. `read` itself
+// where it holds no escape.
+function unescaped(read, fully) {
+  if (!/%[0-9a-f]{2}/i.test(read.bytes.toString("latin1"))) return read;
+  const [bytes, from, to] = [Buffer.alloc(read.bytes.length), new Int32Array(read.bytes.length), new Int32Array(read.bytes.length)];
+  let length = 0;
+  // Where the last byte that decoding made ends: unless `fully`, it is no part
+  // of another escape.
+  let made = 0;
+  for (let i = 0; i < read.bytes.length; i++) {
+    [bytes[length], from[length], to[length]] = [read.bytes[i], fromOf(read, i), toOf(read, i)];
+    length++;
+    for (;;) {
+      const at = length - 3;
+      if (at < (fully ? 0 : made) || bytes[at] !== PERCENT) break;
+      const [high, low] = [hexDigit(bytes[at + 1]), hexDigit(bytes[at + 2])];
+      if (high < 0 || low < 0) break;
+      [bytes[at], to[at]] = [high * 16 + low, to[at + 2]];
+      made = length = at + 1;
+      if (!fully) break;
+    }
+  }
+  return {bytes: bytes.subarray(0, length), from, to};
+}
+
+// Bytes as a string of one character each, to search in, `+` as a space, since
+// a query string writes a space as `+`.
+const searchable = ({bytes}) => bytes.toString("latin1").replaceAll("+", " ");
+
+const decodedFully = (text) => unescaped(bytesOf(text), true).bytes.toString("utf8");
+
+// Each reading of `text` that a secret is looked for in: as written, then
+// decoded once, twice and so on until no escape is left; or, where that takes
+// more than MAX_ESCAPES times, the last of them at once, `deep`.
+function* readings(text) {
+  const written = bytesOf(text);
+  let last = written;
+  yield last;
+  for (let i = 0; i < MAX_ESCAPES; i++) {
+    const next = unescaped(last, false);
+    if (next.bytes.length === last.bytes.length) return;
+    yield (last = next);
+  }
+  const all = unescaped(written, true);
+  if (all.bytes.length !== last.bytes.length) yield {...all, deep: true};
+}
+
+// What the secret `value` is looked for as: as it is, and decoded, since it may
+// hold what looks like an escape.
+function soughtAs(value) {
+  if (typeof value !== "string" || value === "") return [];
+  const read = bytesOf(value);
+  return [...new Set([searchable(read), searchable(unescaped(read, true))])];
 }
 
 // The credential words in the parameter names of `text`, a query string or
-// fragment or one parameter of it, decoded until stable first, so that a
-// parameter escaped into another's value is a parameter too.
+// fragment, decoded until stable first, so that a parameter escaped into
+// another's value is a parameter too.
 function credentialWordsIn(text) {
   const names = decodedFully(text).split(/[&;?#]/).map((part) => part.split("=")[0].toLowerCase());
   return CREDENTIAL_WORDS.filter((word) => names.some((name) => name.includes(word)));
@@ -196,18 +259,24 @@ function credentialWordsIn(text) {
 
 // Why `url` cannot be written to the pin file, or null. `secrets` are the
 // developer's secret settings, each {name, value} (`rules-yarn-secrets`): a
-// URL holding one of the values anywhere, decoded or not, is refused, naming
-// the setting and never the value.
+// URL holding one of the values anywhere, as written, as a URL parser reads it,
+// or however often decoded, is refused, naming the setting and never the value,
+// and so is one escaped too often to be sure of.
 function credentialsIn(url, secrets = []) {
   const parsed = new URL(url);
   const where = "Bazel's downloader authenticates a download through a credential helper (`--credential_helper`) or `.netrc`, so the URL need not carry the credential; the check is best-effort, so a URL refused that carries none needs another URL";
   if (parsed.username !== "" || parsed.password !== "") return `it carries a user name or password, which the pin file, being committed, must not hold; ${where}`;
-  const whole = [url, decodedFully(url)];
-  for (const {name, value} of secrets) {
-    if (typeof value === "string" && value !== "" && whole.some((text) => text.includes(value))) {
-      return `it holds the value of your Yarn setting ${name}, a secret, which the pin file, being committed, must not hold; ${where}`;
+  const sought = secrets.map(({name, value}) => ({name, forms: soughtAs(value)}));
+  let deep = false;
+  for (const text of new Set([url, parsed.href])) {
+    for (const read of readings(text)) {
+      const search = searchable(read);
+      const held = sought.find(({forms}) => forms.some((form) => search.includes(form)));
+      if (held !== undefined) return `it holds the value of your Yarn setting ${held.name}, a secret, which the pin file, being committed, must not hold; ${where}`;
+      deep ||= read.deep === true;
     }
   }
+  if (deep) return `it is percent-escaped more than ${MAX_ESCAPES} times over, which may hide a credential, which the pin file, being committed, must not hold; ${where}`;
   const words = credentialWordsIn(`${parsed.search.slice(1)}&${parsed.hash.slice(1)}`);
   if (words.length > 0) return `its query or fragment has a parameter whose name holds ${words.map((w) => `"${w}"`).join(", ")}, which may carry a credential, which the pin file, being committed, must not hold; ${where}, without such a parameter`;
   return null;
@@ -215,61 +284,96 @@ function credentialsIn(url, secrets = []) {
 
 const REDACTED = "<redacted>";
 
-// `text` with every value of `secrets` (the developer's secret settings,
-// each {name, value}) replaced by REDACTED, as written and escaped once or
-// twice, the escapes compared without case; when a value is still found
-// once `text` is decoded until it is stable (escaped some other way), the
-// decoded text is given instead, so that no form of it is shown.
-function redactSecrets(text, secrets = []) {
-  const values = secrets.map(({value}) => value).filter((value) => typeof value === "string" && value !== "");
-  const replaced = (from) => {
-    let out = from;
-    for (const value of values) {
-      const once = encodeURIComponent(value);
-      const twice = encodeURIComponent(once);
-      for (const form of [...new Set([value, once, twice])]) {
-        out = out.replace(new RegExp(form.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), form === value ? "g" : "gi"), REDACTED);
-      }
+// The parts of `text` that hold a value of `secrets` ({name, value}), as written
+// or however escaped (`readings`), each {from, to, as: REDACTED}.
+function secretParts(text, secrets) {
+  const sought = secrets.flatMap(({value}) => soughtAs(value));
+  const parts = [];
+  if (sought.length === 0) return parts;
+  for (const read of readings(text)) {
+    const search = searchable(read);
+    for (const form of sought) {
+      for (let at = search.indexOf(form); at >= 0; at = search.indexOf(form, at + 1)) parts.push({from: fromOf(read, at), to: toOf(read, at + form.length - 1), as: REDACTED});
     }
-    return out;
-  };
-  const out = replaced(String(text));
-  const decoded = decodedFully(out);
-  return values.some((value) => decoded.includes(value)) ? replaced(decoded) : out;
+  }
+  return parts;
 }
 
-// `url` as a message may show it: a user name and password, the value of
-// every query or fragment parameter whose name holds a credential word
-// (`credentialWordsIn`), and every value of `secrets`, as written, escaped,
-// or once the URL is decoded, replaced by REDACTED. Every URL that reaches a
-// message or warning goes through this.
-function redacted(url, secrets = []) {
-  let text = String(url);
-  try {
-    const parsed = new URL(text);
-    if (parsed.username !== "") parsed.username = "redacted";
-    if (parsed.password !== "") parsed.password = "redacted";
-    text = parsed.href;
-  } catch {
-    // Not a URL: only the secrets are looked for.
+// `text` with each of `parts` ({from, to, as}) replaced: by what its `as` says,
+// or, where some overlap and none holds the others, by one REDACTED. All are
+// found in the text as given, so that hiding one never keeps another from being
+// found.
+function without(text, parts) {
+  const merged = [];
+  for (const {from, to, as} of parts.sort((a, b) => a.from - b.from || b.to - a.to)) {
+    const last = merged.at(-1);
+    if (last === undefined || from > last.to || (from === last.to && last.as !== REDACTED)) merged.push({from, to, as});
+    else if (to > last.to) Object.assign(last, {to, as: REDACTED});
   }
-  const hash = text.indexOf("#");
-  const beforeHash = hash < 0 ? text : text.slice(0, hash);
-  const query = beforeHash.indexOf("?");
-  const redactPart = (part) => part.split(/([&;])/).map((segment) => {
-    if (segment === "&" || segment === ";") return segment;
-    const eq = segment.indexOf("=");
-    return eq >= 0 && credentialWordsIn(segment).length > 0 ? `${segment.slice(0, eq)}=${REDACTED}` : segment;
-  }).join("");
-  text = (query < 0 ? beforeHash : `${beforeHash.slice(0, query)}?${redactPart(beforeHash.slice(query + 1))}`) + (hash < 0 ? "" : `#${redactPart(text.slice(hash + 1))}`);
-  return redactSecrets(text, secrets);
+  let shown = "";
+  let end = 0;
+  for (const {from, to, as} of merged) {
+    shown += text.slice(end, from) + as;
+    end = to;
+  }
+  return shown + text.slice(end);
+}
+
+// `text` with every value of `secrets` (the developer's secret settings,
+// each {name, value}) replaced by REDACTED, as written or however escaped.
+// Values that overlap, or are one within another, leave none of either.
+function redactSecrets(text, secrets = []) {
+  return without(String(text), secretParts(String(text), secrets));
+}
+
+// The parts of `url` that may carry a credential whatever the secrets are, for
+// `without`: a user name and password; and its query and fragment, when a
+// parameter's name there holds a credential word (`credentialWordsIn`), since
+// where the value begins and ends cannot be told.
+function credentialParts(url) {
+  const parts = [];
+  const user = /^([a-z][a-z0-9+.-]*:[\\/]*)([^\\/?#]*)@/i.exec(url);
+  if (user !== null) parts.push({from: user[1].length, to: user[1].length + user[2].length, as: user[2].includes(":") ? "redacted:redacted" : "redacted"});
+  const query = url.search(/[?#]/);
+  if (query >= 0 && credentialWordsIn(url.slice(query + 1)).length > 0) parts.push({from: query + 1, to: url.length, as: REDACTED});
+  return parts;
+}
+
+// `url` as a message may show it, without every value of `secrets`, as written
+// or however escaped, nor what else may carry a credential (`credentialParts`).
+// It is shown as a URL parser reads it when what is left would still hold a
+// value once parsed, as with a `\` for a `/`. Every URL that reaches a message
+// or warning goes through this.
+function redacted(url, secrets = []) {
+  const hidden = (text) => without(text, [...secretParts(text, secrets), ...credentialParts(text)]);
+  // Without what a URL parser drops.
+  const text = String(url).trim().replace(/[\t\n\r]/g, "");
+  const shown = hidden(text);
+  if (secrets.length === 0 || !URL.canParse(text)) return shown;
+  const left = URL.canParse(shown) ? secretParts(new URL(shown).href, secrets).length > 0 : true;
+  return left ? hidden(new URL(text).href) : shown;
 }
 
 // `text`, a message that may quote URLs it did not write itself (an error
-// Yarn or a server gave), with each http(s) URL in it `redacted` and every
-// value of `secrets` replaced by REDACTED.
+// Yarn or a server gave), with every value of `secrets` replaced by REDACTED,
+// and each http(s) URL in it shown as `redacted` shows it. A URL is taken to go
+// on to the next white space, `"`, `<` or `>`, which none holds unescaped, but
+// for the punctuation it ends with, or to another URL after a quote, a bracket
+// or a comma.
 function redactMessage(text, secrets = []) {
-  return redactSecrets(String(text).replace(/\bhttps?:\/\/[^\s"'<>()]*[^\s"'<>().,;:]/gi, (url) => redacted(url, secrets)), secrets);
+  const whole = String(text);
+  const parts = secretParts(whole, secrets);
+  for (const {0: run, index} of whole.matchAll(/\bhttps?:\/\/(?:(?!['(),;]https?:\/\/)(?:<redacted>|[^\s"<>]))*/gi)) {
+    let end = run.length;
+    while (end > 0 && "'().,;:".includes(run[end - 1])) end--;
+    const url = run.slice(0, end);
+    const own = credentialParts(url);
+    const hidden = without(url, [...secretParts(url, secrets), ...own]);
+    const shown = redacted(url, secrets);
+    if (shown !== hidden) parts.push({from: index, to: index + end, as: shown});
+    else parts.push(...own.map(({from, to, as}) => ({from: index + from, to: index + to, as})));
+  }
+  return without(whole, parts);
 }
 
 // The settings by which the developer's Yarn reaches the network, which the

@@ -753,11 +753,12 @@ is, passes through `rules_yarn`'s plugin by Yarn's published
   (`access_token`, `apitoken`, `clientsecret`, `X-Amz-Signature`, `apiKey`,
   and also `monkey` or `passage`: the match fails closed, so such a URL
   needs another; a value, as in `?text=author:x`, is not looked at); and one
-  holding, anywhere, as written or escaped, the value of one of your secret
+  holding, anywhere, as written or however often escaped, the value of one of your secret
   settings — every setting Yarn declares a secret (`SettingsType.SECRET`),
   at the top level or within a map or shape setting such as `npmScopes` and
   `npmRegistries`, a plugin's own included, read with the project's
-  admitted plugins loaded, and the password within an `npmAuthIdent`. The
+  admitted plugins loaded, and the password within an `npmAuthIdent`; and one
+  escaped more than 16 times over. The
   check is best-effort — another credential elsewhere in a URL is not seen
   — and applies to plugin `spec`s and package tarball URLs too. Bazel's
   downloader authenticates through a credential helper
@@ -765,9 +766,9 @@ is, passes through `rules_yarn`'s plugin by Yarn's published
   plain `GET` without a body or headers of its own, which no pinned file can
   answer.
 - Wherever the pin target or the install shows a URL, in a message or a
-  warning, a user name and password, the value of every parameter whose
-  name holds one of those words, and every value of your secret settings,
-  as written, escaped or decoded, are replaced by `<redacted>`; so are the
+  warning, a user name and password, the whole query and fragment when a
+  parameter's name holds one of those words, and every value of your secret
+  settings, as written or however often escaped, are hidden; so are the
   secrets' values anywhere in a message the pin target fails with.
 - The install fetches each through Bazel's downloader by that SHA-256, and the
   hook answers exactly those URLs with those bytes, an optional one only

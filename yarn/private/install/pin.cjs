@@ -21,7 +21,8 @@
 // credential is refused (plugin.cjs, `credentialsIn`), the values of the
 // developer's secret settings (`rules-yarn-secrets`) included: the pin file
 // is committed. Every URL a message or warning shows is redacted of those
-// values and of credential-named parameters' values (`redacted`).
+// values, and of its query and fragment when they may carry a credential
+// (`redacted`).
 //
 // The lockfile's npm: entries are read by the pinned Yarn itself, through
 // rules_yarn's plugin (`rules-yarn-lockfile`), on a copy of the lockfile and
@@ -341,8 +342,7 @@ const sorted = (object) => Object.fromEntries(Object.entries(object).sort(([a], 
 // entry for a patched, renamed or otherwise fetched package of its name and
 // version. None of a file that is no version 1 pin file. `notices` say why a
 // pin of `wanted` is not kept, and name each pin of the file, wanted or not,
-// whose URL may carry a credential, without the URL: `credentialsIn` finds more
-// than `redacted` hides.
+// whose URL may carry a credential, without the URL, which nothing here needs.
 function kept(text, wanted, secrets) {
   const packages = {};
   const notices = [];
@@ -525,10 +525,13 @@ function pinProjectPlugins({config, files, yarn, workspace, project, rc, listed,
   // A plugin download only `external_plugins` uses: an external plugin
   // loads from it, and a local one is compared with it.
   const specs = externalPlugins ? [...new Set(listed.map((e) => e.spec).filter(isHttp))] : [];
-  for (const entry of listed) {
-    const why = externalPlugins && isHttp(entry.spec) ? credentialsIn(entry.spec, secrets) : null;
-    if (why !== null) throw new Error(`.yarnrc.yml lists the Yarn plugin ${entry.given} with the spec ${shown(entry.spec)}, which the pin file cannot record: ${why}`);
-  }
+  const checkSpecs = () => {
+    for (const entry of listed) {
+      const why = externalPlugins && isHttp(entry.spec) ? credentialsIn(entry.spec, secrets) : null;
+      if (why !== null) throw new Error(`.yarnrc.yml lists the Yarn plugin ${entry.given} with the spec ${shown(entry.spec)}, which the pin file cannot record: ${why}`);
+    }
+  };
+  checkSpecs();
   const transport = seams.transportSettings(yarn, files.plugin, project);
   const fetchedDir = path.join(scratch, "plugins");
   fs.mkdirSync(fetchedDir, {recursive: true});
@@ -573,6 +576,7 @@ function pinProjectPlugins({config, files, yarn, workspace, project, rc, listed,
   // that a plugin's own secret settings count from here on.
   const more = seams.developerSecrets(yarn, files.plugin, project, loaded);
   secrets = [...secrets, ...more.filter((m) => !secrets.some((s) => s.value === m.value))];
+  checkSpecs();
 
   const recorded = seams.record({
     out: path.join(scratch, "out"),

@@ -487,8 +487,8 @@ function refusedRequests(urls, config) {
 // after Yarn finished resolving, which neither run waits for, fails the pin
 // too, and so does a URL recorded with two different answers (plugin.cjs,
 // `record`). URLs in messages are redacted of `config.secrets`, the
-// developer's secret settings, and of credential-named parameters'
-// values. `config`:
+// developer's secret settings, and of what may carry a credential
+// (plugin.cjs, `redacted`). `config`:
 //
 // - out: a scratch directory, which is emptied;
 // - project: the project, staged as the install stages it (pin.cjs);
