@@ -5,7 +5,7 @@ load("//yarn/private/install:stage.bzl", "driver_failure", "refusal", "refusal_m
 
 _HEADING = "yarn.install(name = \"npm\") cannot install the project: "
 _PIN = "bazel run @npm_pin//:pin"
-_WHOLE = "\n  The DEBUG message printed once, before the first error, has the full text."
+_WHOLE = "\n  The DEBUG message printed once, before the first error, has the full text, unless --ui_event_filters leaves out debug."
 
 def _refusal_message_impl(ctx):
     env = unittest.begin(ctx)
@@ -33,6 +33,8 @@ def _driver_failure_impl(ctx):
     for what, output, why in [
         ("a syntax error, which Node.js names after its place", "/x/driver.js:3\n  a b\n    ^\n\nSyntaxError: Unexpected identifier 'b'\n    at wrap (node:internal)", "SyntaxError: Unexpected identifier 'b'"),
         ("an error with a code", "Error [ERR_X]: no\n    at y", "Error [ERR_X]: no"),
+        ("a name of two words", "    at Error: x\nInternal Error: no\n    at y", "Internal Error: no"),
+        ("a name alone", "\nAggregateError\n    at y", "AggregateError"),
         ("nothing said, as when it took too long", "", "it ended with the status 256"),
     ]:
         asserts.equals(env, "rules_yarn's driver failed: {}\n{}".format(why, output), driver_failure(256, output), what)

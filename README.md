@@ -451,10 +451,16 @@ short. What it leaves out, such as the rest of Yarn's output, is printed once in
 same command, as a `DEBUG` line before the first error. An
 `--ui_event_filters` that leaves out `debug` leaves it out too.
 
-Nothing else is affected: other targets build, and `bazel query //...` and the pin
-target work. `bazel query` for the `deps()` of a target that reaches the install fails;
-`--keep_going` gives the rest. Bazel keeps no failed fetch, so each command tries again
-until it is mended. Downloads stay in its repository cache.
+Nothing else is affected: other targets build, and the pin target works. So does
+`bazel query //...`, but not for a package whose `BUILD` file loads
+`@npm//:production.bzl`. `bazel query` for the `deps()` of a target that reaches the
+install fails; `--keep_going` gives the rest.
+
+Bazel keeps no failed fetch, so each command that needs the install tries again until
+it is mended, repeating what comes before the refusal. Stale pins are found before Yarn
+installs. A refusal found at the end of an install, such as Yarn failing on a
+`production` closure, repeats the whole install each time, which is slow for a
+large project. Downloads stay in Bazel's repository cache.
 
 ### Workspaces
 

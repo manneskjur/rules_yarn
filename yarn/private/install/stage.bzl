@@ -80,7 +80,7 @@ def refusal_message(install_name, errors):
     if shown < len(errors):
         message += "\n  ... and {} more".format(len(errors) - shown)
     if shown < len(errors) or [error for error in errors if _headline(error, pin) != error]:
-        message += "\n  The DEBUG message printed once, before the first error, has the full text."
+        message += "\n  The DEBUG message printed once, before the first error, has the full text, unless --ui_event_filters leaves out debug."
     return message
 
 def refuse(install_name, errors):
@@ -112,7 +112,10 @@ def driver_failure(status, output):
         The refusal: the error Node.js names, which it does after the file and
         line it is of, or else the status; then the output.
     """
-    why = [line for line in output.split("\n") if line.partition(":")[0].partition(" ")[0].endswith("Error")]
+
+    # `Error`, `Error [CODE]` and a name of two words, such as `Internal Error`.
+    names = [(line.partition(":")[0].partition(" [")[0], line) for line in output.split("\n")]
+    why = [line for name, line in names if name.endswith("Error") and name == name.strip() and len(name.split(" ")) <= 2]
     return "rules_yarn's driver failed: {}\n{}".format(why[0] if why else "it ended with the status {}".format(status), output)
 
 def platform_of(os_name, os_arch):

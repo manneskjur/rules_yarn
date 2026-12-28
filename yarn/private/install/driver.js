@@ -708,30 +708,48 @@ function outputOf({stdout, stderr, error, signal}, carried) {
   return `${printed}${printed === "" || printed.endsWith("\n") ? "" : "\n"}${[`Yarn was ended by ${signal}`, ...(carried?.notices ?? [])].join("\n")}`;
 }
 
-// The codes of the messages Yarn 4.18.0 reports as information or a warning, by
-// its bundle's calls of `reportInfo` and `reportWarning`, and neither reports as
-// an error nor throws (`ReportError`): it prints them alike.
-const NO_ERROR = new Set([2, 5, 6, 7, 8, 13, 14, 31, 48, 60, 65, 68, 69, 72, 73, 74, 76, 77, 85, 86, 87, 88, 89, 90, 92]);
+// What `yarn install --json` printed, as it prints it without `--json`, and the
+// last error it reported: Yarn gives each message its type there, which its text
+// does not (StreamReport.ts, `reportJson`). `Failed with errors` closes a failed
+// run and says nothing (`finalize`). Anything else, such as an exception, or what
+// a plugin wrote before a message with no line break, stays.
+function yarnMessages(stdout) {
+  const errors = [];
+  const lines = stdout.split("\n").map((line) => {
+    const [, before, json] = /^(.*?)(\{"type":.*\})$/.exec(line) ?? [];
+    let message;
+    try {
+      message = JSON.parse(json);
+    } catch {
+      return line;
+    }
+    if (typeof message?.type !== "string" || typeof message.data !== "string" || typeof message.displayName !== "string") return line;
+    const named = message.displayName === "" ? "" : `${message.displayName}: `;
+    if (message.type === "error" && !(message.name === 0 && message.data.startsWith("Failed with errors"))) errors.push(`${named}${message.data.split("\n")[0]}`);
+    return `${before}➤ ${named}${message.indent ?? ""}${message.data}`;
+  });
+  return {output: lines.join("\n"), error: errors.at(-1) ?? null};
+}
 
 // The line of a failed Yarn run's output (`outputOf`) that says why it failed:
-// what ended it, an error it did not report with a code, the last one it did,
-// or else the first line. The code 0 is of a message without one, the headings
-// of its steps among them.
-function reasonIn(output) {
+// what ended it, the last error it reported (`error`, of `yarnMessages`), one it
+// did not report, or else the first line that is no heading.
+function reasonIn(output, error = null) {
   const lines = output.split("\n").map((line) => line.trim()).filter((line) => line !== "");
-  const coded = lines.map((line) => /\bYN(\d{4}): (?:[│├└┌─·] )?(.*)$/.exec(line)).filter((m) => m !== null && Number(m[1]) !== 0 && !NO_ERROR.has(Number(m[1])));
-  const last = coded.at(-1);
   return lines.find((line) => line.startsWith("Yarn was ended by "))
+    ?? error
     ?? lines.find((line) => /^(?:[A-Z]\w* )?\w*Error(?: \[\w+\])?: /.test(line))
-    ?? (last ? `YN${last[1]}: ${last[2]}` : lines.find((line) => !/\bYN0000: /.test(line)) ?? lines[0]);
+    ?? lines.find((line) => !/\bYN0000: /.test(line)) ?? lines[0];
 }
 
 // `message`, with the reason a failed run of Yarn gives on its line, and the
-// whole output after it where that is more.
-function withOutput(message, output) {
+// whole output after it where that is more. The reason is not given again where
+// the output starts with it.
+function withOutput(message, output, error = null) {
   if (!output || output.trim() === "") return message;
-  const reason = reasonIn(output);
-  return `${message}: ${reason}${output.trim() === reason ? "" : `\n${output}`}`;
+  const reason = reasonIn(output, error);
+  const whole = output.trim();
+  return `${message}: ${whole === reason || whole.startsWith(`${reason}\n`) ? whole : `${reason}\n${output}`}`;
 }
 
 // Windows' names for the places HOME and TMPDIR are elsewhere, and the
@@ -847,13 +865,21 @@ async function install(config) {
     // The requests the project's plugins made that the install refused.
     const refusedByHook = () => (requests === null ? [] : requests.refused());
     writeSettings(work, project, rcName, loaded.carried, settings(project, layoutFile));
+    // Where `args` has `--json`, `error` is the last error Yarn reported, and
+    // `output` what it prints without.
     const run = (cwd, env, args) => new Promise((resolve) => {
       const child = cp.spawn(process.execPath, [config.yarn, ...args], {cwd, env, stdio: ["ignore", "pipe", "pipe"]});
-      let stdout = "", output = "";
-      child.stdout.on("data", (d) => { stdout += d; output += d; });
-      child.stderr.on("data", (d) => (output += d));
-      child.on("error", (e) => resolve({code: -1, stdout, output: `${output}\n${e.message}`}));
-      child.on("close", (code, signal) => resolve({code, stdout, output: outputOf({stdout: output, signal}, loaded.carried)}));
+      child.stdout.setEncoding("utf8");
+      child.stderr.setEncoding("utf8");
+      let stdout = "", stderr = "";
+      child.stdout.on("data", (d) => (stdout += d));
+      child.stderr.on("data", (d) => (stderr += d));
+      const ended = (code, rest) => {
+        const {output, error} = args.includes("--json") ? yarnMessages(stdout) : {output: stdout, error: null};
+        resolve({code, signal: rest.signal, error, output: outputOf({stdout: output, stderr, ...rest}, loaded.carried)});
+      };
+      child.on("error", (error) => ended(-1, {error}));
+      child.on("close", (code, signal) => ended(code, {signal}));
     });
     const env = yarnEnvironment(work, rcName);
     const yarn = (args) => run(project, env, args);
@@ -915,7 +941,7 @@ async function install(config) {
 
     fs.rmSync(layoutFile, {force: true});
     phases.end("configuration", `${Object.keys(config.standIns).length} stand-ins`);
-    const result = await yarn(["install", "--immutable", "--mode=skip-build"]);
+    const result = await yarn(["install", "--json", "--immutable", "--mode=skip-build"]);
     phases.end("Yarn's install", yarnSteps(result.output));
     installOutput = result.output;
     if (refusedByHook().length > 0) return {errors: [`${refusedRequests(refusedByHook(), config)}\n${result.output}`]};
@@ -929,7 +955,7 @@ async function install(config) {
       return {errors: [`Yarn asked for a tarball no fetched package provides — ${refused.join(", ")}. If it is a platform package, name its platform in the install's \`supported_architectures\`.\n${result.output}`]};
     }
     if (result.code !== 0) {
-      return {errors: [...colliding(result.output, path.join(work, "cache")), withOutput("Yarn could not lay out the project", result.output)]};
+      return {errors: [...colliding(result.output, path.join(work, "cache")), withOutput("Yarn could not lay out the project", result.output, result.error)]};
     }
     // The errors of an install in `dir` that changed the yarn.lock it was given.
     const relocked = (dir, given, output) => {
@@ -960,7 +986,10 @@ async function install(config) {
         return {errors: [`\`production\` entry ${entry}: Yarn's production focus of ${loaded.focusNames[entry]} asked the registry for what the install did not fetch (${asked.join(", ")}), which the install's loopback registry refused. ${metadata.length > 0 ? "A request for registry metadata means the focus resolved a range yarn.lock does not hold: most likely a dependency's range that a dev dependency of the same package overrides in yarn.lock, since a production focus drops devDependencies before resolving. Give the dependency and the dev dependency the same range." : "A request for a tarball means the focus chose a package the install did not; if it is a platform package, name its platform in \`supported_architectures\`."}\n${focus.output}`]};
       }
       if (focus.code !== 0) {
-        return {errors: [withOutput(`\`production\` entry ${entry}: Yarn could not focus ${loaded.focusNames[entry]} for production`, focus.output)]};
+        // With `--json` a focus prints its errors alone (Project.ts,
+        // `installWithNewReport`), so it is run so only to tell which they are.
+        const {error} = focus.signal ? focus : await run(dir, {...env, YARN_NODE_LINKER: "node-modules"}, ["workspaces", "focus", loaded.focusNames[entry], "--json", "--production"]);
+        return {errors: [withOutput(`\`production\` entry ${entry}: Yarn could not focus ${loaded.focusNames[entry]} for production`, focus.output, error)]};
       }
     }
     if (config.production?.length > 0) phases.end("Yarn's production installs");
@@ -976,14 +1005,14 @@ async function install(config) {
       copyProject(config.project, dir);
       fs.writeFileSync(path.join(dir, rcName), JSON.stringify(settings(dir, null), null, 1));
       const before = refused.length;
-      const hoisted = await run(dir, {...env, YARN_NODE_LINKER: "node-modules"}, ["install", "--immutable", "--mode=skip-build"]);
+      const hoisted = await run(dir, {...env, YARN_NODE_LINKER: "node-modules"}, ["install", "--json", "--immutable", "--mode=skip-build"]);
       if (refusedByHook().length > 0) return {errors: [`\`hoisted\`: ${refusedRequests(refusedByHook(), config)}\n${hoisted.output}`]};
       const asked = refused.slice(before);
       if (asked.length > 0) {
         return {errors: [`\`hoisted\`: Yarn's install with the node-modules linker asked the registry for what the install did not fetch (${asked.join(", ")}), which the install's loopback registry refused.\n${hoisted.output}`]};
       }
       if (hoisted.code !== 0) {
-        return {errors: [withOutput("`hoisted`: Yarn could not lay the project out with the node-modules linker", hoisted.output)]};
+        return {errors: [withOutput("`hoisted`: Yarn could not lay the project out with the node-modules linker", hoisted.output, hoisted.error)]};
       }
       const relockedHere = relocked(dir, fs.readFileSync(path.join(config.project, "yarn.lock"), "utf8"), hoisted.output);
       if (relockedHere.length > 0) return {errors: relockedHere};
@@ -1413,4 +1442,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = {reasonIn, withOutput, archiveOf, colliding, recorded, workspaces, plugins, outputOf, plan, record, install, yarnSteps, phaseClock, servedRequests, refusedRequests, pluginOutput, hostOf, caseSensitive, reproducibility, withoutPaths, executablesOf, installSettings, temporaryDirectoryError, yarnEnvironment};
+module.exports = {yarnMessages, reasonIn, withOutput, archiveOf, colliding, recorded, workspaces, plugins, outputOf, plan, record, install, yarnSteps, phaseClock, servedRequests, refusedRequests, pluginOutput, hostOf, caseSensitive, reproducibility, withoutPaths, executablesOf, installSettings, temporaryDirectoryError, yarnEnvironment};
