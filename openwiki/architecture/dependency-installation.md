@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts â
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-28T10:04:01.310Z
+    at: 2026-12-28T11:28:40.717Z
 sources:
   - id: openwiki-source-164e2da859b5277df81c7d94
     resource: repo://.github/workflows/ci.yml
@@ -169,7 +169,7 @@ sources:
     resource: repo://yarn/private/posix/posix.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-28T10:04:01.310Z" }
+generated: { by: "claude-code", at: "2026-12-28T11:28:40.717Z" }
 ---
 
 # Installing a project's dependencies
@@ -239,7 +239,8 @@ rather than written, and URLs in messages are redacted. The values of the
 developer's secret Yarn settings are looked for in the URL as written, as a URL
 parser reads it and after each decoding of its escapes; a URL escaped more than
 16 times over is refused. A secret in a host's name, or encoded in another way
-than by percent-escapes, is not seen, but for the base64 of an `npmAuthIdent`.
+than by percent-escapes, is not seen, but for the base64 of an `npmAuthIdent`, padded
+or not, in the standard or the URL-safe alphabet; the README lists the rest.
 
 That is trust on first download: the digest is whatever the registry
 published when the developer pinned, recorded and reviewed in version control,
