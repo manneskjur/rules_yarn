@@ -10,7 +10,8 @@
 //   RULES_YARN_RUN_CONFIG=<runfiles path> node driver.js <args>...
 //     yarn_run_test's executable, started by the yarn_binary launcher: every
 //     path in the configuration is a runfiles path, scratch space is under
-//     TEST_TMPDIR, and the arguments, the test's own, follow the script's.
+//     TEST_TMPDIR, and the arguments, the test's own, follow the script's, and
+//     the test's `shard_args` follow those.
 //
 // The mode is chosen by which variable is set — yarn_run sets the first in
 // its action's environment, and yarn_run_test the second through
@@ -401,6 +402,23 @@ function runEnvironment({scratch, rcName, statePath, ci, env, fixedInAnyCase, mo
   return {...env, ...fixed};
 }
 
+// A test's arguments for its shard: `shardArgs` with `{shard}`, counted from 1,
+// and `{total}` filled in; none for a test Bazel does not shard, whose
+// TEST_TOTAL_SHARDS it sets to 0 (StandaloneTestStrategy.java, 8.3.0 and 9.2.0).
+// It creates TEST_SHARD_STATUS_FILE, by which a runner tells Bazel that it
+// shards; Bazel fails a passing shard without it.
+function shardArguments(shardArgs, env) {
+  const {TEST_SHARD_INDEX: index, TEST_TOTAL_SHARDS: total, TEST_SHARD_STATUS_FILE: status} = env;
+  if (shardArgs.length === 0 || total === undefined || total === "0") return [];
+  if (!/^\d+$/.test(total) || !/^\d+$/.test(index ?? "") || Number(index) >= Number(total)) {
+    throw new RunError(`cannot tell the test's shard: TEST_SHARD_INDEX is ${JSON.stringify(index)} and TEST_TOTAL_SHARDS ${JSON.stringify(total)}`);
+  }
+  if (!status) throw new RunError("TEST_SHARD_STATUS_FILE is not set, though Bazel shards the test");
+  fs.closeSync(fs.openSync(status, "a"));
+  const values = {"{shard}": String(Number(index) + 1), "{total}": total};
+  return shardArgs.map((arg) => arg.replace(/\{shard\}|\{total\}/g, (name) => values[name]));
+}
+
 // A path of the project by the names the disk has for its parts. A link the
 // script made is not followed: a path through one is a path of its own.
 function diskName(project, relative) {
@@ -496,6 +514,9 @@ function run(config, extraArgs) {
   const mode = config.mode;
   if (mode !== "action" && mode !== "test") throw new RunError(`unknown mode ${JSON.stringify(mode)}`);
   const locate = locator(mode);
+  const {shardArgs = []} = config;
+  if (mode !== "test" && shardArgs.length > 0) throw new RunError("shard arguments are for a test, not for yarn_run's action");
+  const args = [...config.args, ...extraArgs, ...shardArguments(shardArgs, process.env)];
   const lockfile = locate(config.lockfile);
   // Yarn requires a plugin by its path as given (Configuration.find): an
   // absolute one, so that a `yarn` a script starts anywhere loads the same.
@@ -549,7 +570,7 @@ function run(config, extraArgs) {
     const env = runEnvironment({scratch, rcName, statePath, ci: config.ci, env: config.env, fixedInAnyCase: config.fixedInAnyCase, mode, testProtocol: config.testProtocol});
     fs.writeFileSync(path.join(env.HOME, ".yarnrc.yml"), homeSettings(plugin, refusals === null ? null : {project, refusals}));
     const cwd = config.workspace === "." ? project : path.join(project, config.workspace);
-    const result = cp.spawnSync(process.execPath, [locate(config.yarn), "rules-yarn-run", config.workspace, config.script, ...config.args, ...extraArgs], {cwd, env, stdio: "inherit"});
+    const result = cp.spawnSync(process.execPath, [locate(config.yarn), "rules-yarn-run", config.workspace, config.script, ...args], {cwd, env, stdio: "inherit"});
     if (result.error) throw new RunError(`Yarn could not be started: ${result.error.message}`);
     if (result.status !== 0) {
       const how = result.status === null ? `was killed by ${result.signal}` : `exited with status ${result.status}`;
