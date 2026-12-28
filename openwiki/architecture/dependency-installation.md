@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts â
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-28T05:33:53.704Z
+    at: 2026-12-28T08:22:51.806Z
 sources:
   - id: openwiki-source-164e2da859b5277df81c7d94
     resource: repo://.github/workflows/ci.yml
@@ -41,6 +41,8 @@ sources:
     resource: repo://tests/install/layout_test.js
   - id: openwiki-source-5acd8082cf092648ed8281d5
     resource: repo://tests/install/offline_production_test.js
+  - id: openwiki-source-39d80a90adacb50308a03b39
+    resource: repo://tests/install/pin_test.js
   - id: openwiki-source-35bcb6a38aebd8c48a15fbfe
     resource: repo://tests/install/plugin_test.js
   - id: openwiki-source-1340e180358c3a9c414f3567
@@ -167,7 +169,7 @@ sources:
     resource: repo://yarn/private/posix/posix.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-28T05:33:53.704Z" }
+generated: { by: "claude-code", at: "2026-12-28T08:22:51.806Z" }
 ---
 
 # Installing a project's dependencies
@@ -207,13 +209,21 @@ downloader what bytes to expect. The pin file does: for every `npm:` entry of
 the lockfile, a tarball URL and a SHA-512 integrity.
 
 `bazel run @<name>_pin//:pin` writes it. The pinned Yarn reads the lockfile's
-entries, then rules_yarn's plugin asks the registry for each package's
+entries. The pins the file already has of them are kept, each only under exactly
+the resolution Yarn writes in the lockfile, so one of a patched package, a URL or
+git is never taken for the registry's package of that name and version. A
+malformed pin, or one whose URL may carry a credential, is not kept, and the target
+says which and why, without the URL. `-- --all`
+keeps none, and any other argument is refused. The file written does not show
+which pins were kept.
+
+For the other entries, rules_yarn's plugin asks the registry for each package's
 metadata through Yarn's own `npmHttpUtils`, sixteen entries at a time. The
 developer's settings for the checkout apply, so the project's registry, scopes
 and credentials are the ones `yarn install` uses. An entry whose exact version
 the registry does not publish is an error. The integrity is the registry's
 published SHA-512; only a package whose registry publishes none is downloaded
-and its bytes hashed, and the target names such packages. The file is written
+and its bytes hashed, and the target names such packages when it asks for them. The file is written
 sorted, as version 1.
 
 Yarn never runs in the checkout. It starts in a scratch directory with the
@@ -222,14 +232,16 @@ the plugins the checkout lists only when the install admits every one of them;
 see [Project plugins](#project-plugins). A scratch directory inside the
 checkout, or below any configuration file but the home one, is refused, since
 that file's plugins would run too. The target writes nothing to the checkout
-but the pin file.
+but the pin file, which it replaces by renaming a whole file over it.
 
 The pin file is committed, so a URL that may carry a credential is refused
 rather than written, and URLs in messages are redacted.
 
 That is trust on first download: the digest is whatever the registry
 published when the developer pinned, recorded and reviewed in version control,
-as npm and pnpm lockfiles record theirs.
+as npm and pnpm lockfiles record theirs. A kept pin that is wrong is caught by the
+lockfile's `checksum`, where there is one. Where there is none, the pin is the only
+check, and `-- --all` asks for it again.
 
 The pin target is a `yarn_binary` in a repository of its own, which depends
 on no pinned file, so it builds even when a pin is stale or the install

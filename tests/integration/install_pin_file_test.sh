@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # yarn.install's pin file: a malformed or missing one is reported and repaired
-# by the pin target, and why it exists: the lockfile's checksum is not the
-# registry tarball's digest it pins.
+# by the pin target; which packages the pin target asks the registry for, and
+# that the file it writes never shows it; and why it exists: the lockfile's
+# checksum is not the registry tarball's digest it pins.
 #
 # Usage: install_pin_file_test.sh <rlocation of the Bazel binary> <of Node.js>
 #          <of install_consumer/MODULE.bazel>
@@ -37,6 +38,117 @@ record $? "the repaired pin file says what it said before it was broken"
 rm "$ws/pins.json"
 ! build && log_has "the pin file does not exist" && pin && build
 record $? "Missing pin file: the build says so, and the pin target, still available, writes it"
+
+echo "# what is asked for again"
+
+# The packages the registry was asked for by the last `repin`, or its tarballs.
+asked() { sed -n 's#^GET /##p' "$work/registry/requests" | sed 's#%2[fF]#/#' | sort -u | paste -sd " " -; }
+repin() { : >"$work/registry/requests"; pin "$@"; }
+# Whether the last `repin` asked for the packages given, and wrote what asking
+# for every package writes, byte for byte.
+repinned() {
+  local got
+  got=$(asked)
+  [ "$got" = "$1" ] || { echo "asked for: $got" >"$work/build.err"; return 1; }
+  cp "$ws/pins.json" "$work/pins.kept" && repin --all && [ -n "$(asked)" ] && cmp "$ws/pins.json" "$work/pins.kept" >"$work/build.err" 2>&1
+}
+pinned() { "$node" -e 'const {packages} = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); process.exit(process.argv.slice(2).every((r) => r.startsWith("!") ? !Object.keys(packages).some((k) => k.startsWith(r.slice(1))) : Object.hasOwn(packages, r)) ? 0 : 1)' "$ws/pins.json" "$@"; }
+base='"left": "1.0.0", "@fx/scoped": "1.0.0", "tool": "1.0.0", "right": "2.0.0"'
+
+repin && repinned "" && cmp -s "$ws/pins.json" "$work/pins.good"
+record $? "Nothing changed: the registry is asked for nothing, and the pin file stays as it was"
+
+project "$base, \"bintool\": \"1.0.0\""
+lock || fail_with "$last_log" "locking with a package added failed"
+repin && pinned bintool@npm:1.0.0 left@npm:1.0.0 && repinned bintool
+record $? "A package added: it alone is asked for, and the pin file is what asking for every package writes"
+
+project "$base, \"bintool\": \"2.0.0\""
+lock || fail_with "$last_log" "locking with another version failed"
+repin && pinned bintool@npm:2.0.0 '!bintool@npm:1' && repinned bintool
+record $? "A package at another version: it alone is asked for, and the old version is gone"
+
+project "$base"
+lock || fail_with "$last_log" "locking with the package removed failed"
+repin && pinned '!bintool' && repinned "" && cmp -s "$ws/pins.json" "$work/pins.good"
+record $? "A package removed: its pin is gone, nothing is asked for, and the pin file is what asking for every package writes"
+
+edit "$ws/pins.json" "(s) => { const p = JSON.parse(s); p.packages['left@npm:1.0.0'].integrity = 'sha512-none'; p.packages['right@npm:2.0.0'] = {integrity: p.packages['right@npm:2.0.0'].integrity, url: 'right.tgz'}; return JSON.stringify(p); }"
+repin && grep -qF "left@npm:1.0.0 is pinned without a SHA-512 integrity, so" "$last_log" && grep -qF "right@npm:2.0.0 is pinned without an http or https URL, so" "$last_log" \
+  && repinned "left right" && cmp -s "$ws/pins.json" "$work/pins.good"
+record $? "Pins without a SHA-512 or an http URL: named, those packages alone are asked for, and the pin file is what asking for every package writes"
+
+edit "$ws/pins.json" "(s) => s.replace(/(left@npm:1.0.0\": {\\s*\"url\": \"http:..)/, (m) => m + 'someone:hunter2@')"
+grep -q 'someone:hunter2@' "$ws/pins.json" || die "putting a credential in the pin file failed"
+cp "$ws/pins.json" "$work/pins.credential"
+repin && grep -qF "the pin file's URL of left@npm:1.0.0 may carry a credential" "$last_log" && grep -qF "rotate the credential" "$last_log" && ! grep -qF hunter2 "$last_log" \
+  && repinned left && cmp -s "$ws/pins.json" "$work/pins.good" \
+  && cp "$work/pins.credential" "$ws/pins.json" && repin --all && grep -qF "rotate the credential" "$last_log" && ! grep -qF hunter2 "$last_log" && cmp -s "$ws/pins.json" "$work/pins.good"
+record $? "A pinned URL with a credential: named without it, with the advice to rotate it, with --all too, and that package alone is asked for"
+
+# Well formed, in another order and form: what is kept is written as any pin is.
+edit "$ws/pins.json" "(s) => { const p = JSON.parse(s); return JSON.stringify({packages: Object.fromEntries(Object.entries(p.packages).reverse().map(([r, {url, integrity}]) => [r, {integrity, url, note: 'x'}])), version: 1}, null, 4); }"
+repin && repinned "" && cmp -s "$ws/pins.json" "$work/pins.good"
+record $? "Pins in another order and form: they are kept, and the pin file is what asking for every package writes"
+
+edit "$ws/pins.json" "(s) => { const p = JSON.parse(s); p.packages['left@npm:1.0.0'].integrity = 'sha512-' + Buffer.alloc(64, 7).toString('base64'); return JSON.stringify(p, null, 2) + '\\n'; }"
+cp "$ws/pins.json" "$work/pins.wrong"
+repin && [ -z "$(asked)" ] && cmp -s "$ws/pins.json" "$work/pins.wrong" && ! build && log_has "left-1.0.0.tgz" && log_has "Checksum" \
+  && repin --all && cmp -s "$ws/pins.json" "$work/pins.good" && build
+record $? "A wrong but well-formed digest: kept, the install refuses the package, and --all mends it"
+
+! repin --al && grep -qF "unknown argument --al" "$last_log" && ! repin --all left && [ -z "$(asked)" ] && cmp -s "$ws/pins.json" "$work/pins.good"
+record $? "An argument it does not know: refused, asking for nothing and writing nothing"
+
+echo "# which entry a pin is of"
+
+project "$base, \"other\": \"npm:right@1.0.0\""
+lock || fail_with "$last_log" "locking with an alias failed"
+repin && pinned right@npm:1.0.0 right@npm:2.0.0 '!other' && repinned right && repin && [ -z "$(asked)" ]
+record $? "An alias: the package it names is asked for at its version, beside the other one's pin, and kept after"
+
+mkdir -p "$ws/patches"
+printf -- '--- a/index.js\n+++ b/index.js\n@@ -1 +1 @@\n-module.exports = %s;\n+module.exports = %s;\n' "'left'" "'patched'" >"$ws/patches/left.patch"
+project '"left": "patch:left@npm%3A1.0.0#~/patches/left.patch", "@fx/scoped": "1.0.0", "tool": "1.0.0", "right": "2.0.0"'
+lock || fail_with "$last_log" "locking with a patch failed"
+cp "$work/pins.good" "$ws/pins.json"
+repin && repinned "" && cmp -s "$ws/pins.json" "$work/pins.good"
+record $? "A patched package: its source's pin is kept, and the patched one has none"
+
+edit "$ws/pins.json" "(s) => { const p = JSON.parse(s), lock = require('fs').readFileSync('$ws/yarn.lock', 'utf8'); p.packages[/resolution: \"(left@patch:[^\"]*)\"/.exec(lock)[1]] = p.packages['left@npm:1.0.0']; delete p.packages['left@npm:1.0.0']; return JSON.stringify(p); }"
+pinned '!left@npm' && ! pinned '!left@patch' && repin && repinned left && cmp -s "$ws/pins.json" "$work/pins.good"
+record $? "A pin of the patched package itself: not taken for its source's, which is asked for, and dropped"
+rm -r "$ws/patches"
+
+echo "# a merge that conflicts"
+
+# The README's steps, on a real merge: Yarn reads both sides of a conflicted
+# lockfile from git, the host's, as it does for a developer.
+g() { (cd "$ws" && env GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git -c user.name=test -c user.email=test@example.com -c commit.gpgsign=false "$@") >>"$work/git.log" 2>&1; }
+side() { # <branch> <dependencies>
+  project "$2"
+  lock && repin --all || fail_with "$last_log" "pinning the branch $1 failed"
+  g checkout -b "$1" && g add package.json yarn.lock pins.json && g commit -m "$1" || fail_with "$work/git.log" "committing the branch $1 failed"
+}
+g init || fail_with "$work/git.log" "making a repository failed"
+side base "$base"
+side theirs "$base, \"cyc-a\": \"1.0.0\""
+g checkout base || fail_with "$work/git.log" "checking out the base failed"
+side ours "$base, \"bintool\": \"1.0.0\""
+! g merge theirs && grep -q '^<<<<<<<' "$ws/yarn.lock" && grep -q '^<<<<<<<' "$ws/pins.json" || fail_with "$work/git.log" "the merge does not conflict in both yarn.lock and the pin file"
+project "$base, \"bintool\": \"1.0.0\", \"cyc-a\": \"1.0.0\""
+lock && ! grep -q '^<<<<<<<' "$ws/yarn.lock" || fail_with "$last_log" "Yarn did not resolve the lockfile"
+g checkout --ours pins.json && repin && repinned "cyc-a cyc-b"
+ours=$?
+g checkout --theirs pins.json && repin && repinned bintool && build
+theirs=$?
+[ "$ours" = 0 ] && [ "$theirs" = 0 ]
+record $? "Either side's pin file after a merge that conflicts: the other side's packages alone are asked for, and the pin file is what asking for every package writes"
+rm -rf "$ws/.git"
+
+project "$base"
+lock || fail_with "$last_log" "restoring the project failed"
+cp "$work/pins.good" "$ws/pins.json"
 
 # The pin target's runfiles hold every file it loads: run from a copy of them
 # with links resolved, and without the copied MANIFEST, whose absolute paths

@@ -267,6 +267,8 @@ TESTS = [
 # platforms by their optional toolchains, which it does not document, so this one
 # stays whatever the other version is,
 # install_checksums_test, since nothing else checks most packages,
+# install_pin_file_test, since what a kept pin leaves unchecked rests on Bazel's
+# downloader,
 # install_refusals_test, since what a failed fetch leaves of the rest is Bazel's,
 # install_standins_test, since what is downloaded rests on when Bazel fetches a
 # repository a rule names,
@@ -279,6 +281,7 @@ BAZEL_8_TESTS = [
     "install_checksums",
     "install_defaults",
     "install_discovery",
+    "install_pin_file",
     "install_projection",
     "install_refusals",
     "install_reproducible",

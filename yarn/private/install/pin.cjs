@@ -1,7 +1,12 @@
 "use strict";
 // `bazel run @<name>_pin//:pin`: writes an install's pin file.
 //
-// For every npm: entry of the lockfile it asks the registry, through
+// It keeps each pin the file has of an npm: entry of the lockfile (`kept`), and
+// writes it as it writes any other. With `-- --all` it keeps none, which mends a
+// pin that is wrong though well formed, and follows a registry that changed: it
+// has no way to tell either.
+//
+// For every other npm: entry it asks the registry, through
 // rules_yarn's plugin in the pinned Yarn (plugin.cjs, `rules-yarn-npm-info`),
 // for the tarball URL and SHA-512 integrity it publishes for exactly that
 // version, with the developer's settings for the checkout — registries,
@@ -94,6 +99,7 @@ const path = require("node:path");
 
 const {OUTPUT_VERSION, credentialsIn, redacted, redactMessage} = require("./plugin.cjs");
 const driver = require("./driver.js");
+const {pinFault} = require("./check.js");
 const {projected} = require("./project.js");
 const {lockfileRefusal} = require("./yarnrc.js");
 
@@ -325,11 +331,86 @@ function stage(from, to) {
 const sha256 = (bytes) => crypto.createHash("sha256").update(bytes).digest("hex");
 const sorted = (object) => Object.fromEntries(Object.entries(object).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 
+// The pins to keep of `text`, what the pin file holds or null where there is
+// none: {packages, notices}. `packages` are those of the entries `wanted`
+// (`npmEntries`) under exactly an entry's resolution, as Yarn writes it in the
+// lockfile, that the install would accept, whose URL and digest are plain, with
+// nothing that reading them would drop or mend, and whose URL may carry no
+// credential, `secrets` among them.
+// So a pin of anything but an npm: entry is never taken, nor one of an npm:
+// entry for a patched, renamed or otherwise fetched package of its name and
+// version. None of a file that is no version 1 pin file. `notices` say why a
+// pin of `wanted` is not kept, and name each pin of the file, wanted or not,
+// whose URL may carry a credential, without the URL: `credentialsIn` finds more
+// than `redacted` hides.
+function kept(text, wanted, secrets) {
+  const packages = {};
+  const notices = [];
+  if (text === null || text.trim() === "") return {packages, notices};
+  let held = null;
+  try {
+    const pins = JSON.parse(text);
+    held = pins?.version === 1 && typeof pins.packages === "object" ? pins.packages : null;
+  } catch {
+    // Not JSON, as with a merge conflict's markers in it.
+  }
+  if (held === null) {
+    if (wanted.length > 0) notices.push("the pin file is not one of version 1 that can be read, so the registry is asked for every package");
+    return {packages, notices};
+  }
+  const resolutions = new Set(wanted.map(({resolution}) => resolution));
+  for (const [resolution, pin] of Object.entries(held)) {
+    if (mayCarryCredential(pin?.url, secrets)) {
+      notices.push(`the pin file's URL of ${resolutions.has(resolution) || NPM_RESOLUTION.test(resolution) ? resolution : "an entry that is not an npm package's"} may carry a credential, so the pin is not kept. If the file was ever committed with it, rotate the credential: it stays in the repository's history`);
+    } else if (resolutions.has(resolution)) {
+      const fault = pinFault(pin) ?? (plain(pin) ? null : "with a URL or digest that holds stray characters");
+      if (fault === null) packages[resolution] = {url: pin.url, integrity: pin.integrity};
+      else notices.push(`${resolution} is pinned ${fault}, so the registry is asked for it again`);
+    }
+  }
+  return {packages, notices};
+}
+
+// What Yarn writes for a registry package. Any other name in the pin file may
+// hold what a message should not show.
+const NPM_RESOLUTION = /^(@[\w.~-]+\/)?[\w.~-]+@npm:[\w.+-]+$/;
+
+const plain = ({url, integrity}) => /^https?:\/\/[^\s\\]+$/i.test(url) && `sha512-${Buffer.from(integrity.slice("sha512-".length), "base64").toString("base64")}` === integrity;
+
+// Whether `url`, whatever a pin gives as one, is a URL that may carry a credential.
+function mayCarryCredential(url, secrets) {
+  return typeof url === "string" && URL.canParse(url) && credentialsIn(url, secrets) !== null;
+}
+
+// Writes `text` to `file`, or to what it links to, there or not, by renaming a
+// whole file beside it over it: a run that is stopped, or another at the same
+// time, leaves one run's file and never part of one. A file that may not be
+// written is refused, as writing to it would be.
+function replaceFile(file, text) {
+  let target = file;
+  for (let links = 0; fs.lstatSync(target, {throwIfNoEntry: false})?.isSymbolicLink(); links++) {
+    if (links === 40) throw new Error(`${file} is a link that leads to too many others`);
+    target = path.resolve(fs.realpathSync(path.dirname(target)), fs.readlinkSync(target));
+  }
+  if (fs.existsSync(target)) fs.accessSync(target, fs.constants.W_OK);
+  const beside = path.join(path.dirname(target), `.${path.basename(target)}.${crypto.randomBytes(8).toString("hex")}.tmp`);
+  try {
+    fs.writeFileSync(beside, text, {flag: "wx"});
+    if (fs.existsSync(target)) fs.chmodSync(beside, fs.statSync(target).mode & 0o777);
+    fs.renameSync(beside, target);
+  } catch (e) {
+    fs.rmSync(beside, {force: true});
+    throw e;
+  }
+}
+
 // files: {config, yarn, plugin, jsYaml}, the paths of the install's
 // pin_config.json, the selected Yarn bundle, rules_yarn's Yarn plugin and
-// the js-yaml the install reads `.yarnrc.yml` with.
-async function main(files) {
+// the js-yaml the install reads `.yarnrc.yml` with. args: the command's.
+async function main(files, args) {
   const config = JSON.parse(fs.readFileSync(files.config, "utf8"));
+  const unknown = args.find((arg) => arg !== "--all");
+  if (unknown !== undefined) fail(`unknown argument ${unknown}: it takes only --all, as in \`bazel run @${config.installName}_pin//:pin -- --all\`, which asks the registry for every package again`);
   const yarn = files.yarn;
   const workspace = process.env.BUILD_WORKSPACE_DIRECTORY;
   if (!workspace) fail(`run it with \`bazel run @${config.installName}_pin//:pin\`, which says where the workspace is`);
@@ -348,8 +429,10 @@ async function main(files) {
   }
   if (refusals.length > 0) fail(`yarn.install(name = "${config.installName}") cannot install the project:\n  - ${refusals.join("\n  - ")}`);
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "rules_yarn-pin-run-"));
+  const out = path.join(workspace, config.pins);
   let pinned;
-  let hashed;
+  let hashed = [];
+  let asked;
   let secrets = [];
   try {
     const wanted = npmEntries(yarn, files.plugin, path.join(workspace, config.lockfile));
@@ -365,8 +448,15 @@ async function main(files) {
     const listed = projectPlugins(yarn, files.plugin, rc, project, {});
     if (listed.length > 0) ({requests, loaded, secrets} = pinProjectPlugins({config, files, yarn, workspace, project, rc, listed, plugins, secrets, scratch}));
 
-    let packages;
-    ({packages, hashed} = registryAnswers(yarn, files.plugin, project, wanted, loaded));
+    const {packages, notices} = kept(fs.existsSync(out) ? fs.readFileSync(out, "utf8") : null, args.includes("--all") ? [] : wanted, secrets);
+    for (const notice of notices) console.error(`pin: ${redactMessage(notice, secrets)}`);
+    const missing = wanted.filter(({resolution}) => !Object.hasOwn(packages, resolution));
+    asked = missing.length;
+    if (asked > 0) {
+      const answers = registryAnswers(yarn, files.plugin, project, missing, loaded);
+      Object.assign(packages, answers.packages);
+      hashed = answers.hashed;
+    }
     tarballCredentials(packages, secrets);
     pinned = {version: 1, packages: sorted(packages)};
     if (Object.keys(plugins).length > 0) pinned.plugins = sorted(plugins);
@@ -376,9 +466,8 @@ async function main(files) {
     fail(redactMessage(e.message, secrets));
   }
   fs.rmSync(scratch, {recursive: true, force: true});
-  const out = path.join(workspace, config.pins);
-  fs.writeFileSync(out, JSON.stringify(pinned, null, 2) + "\n");
-  console.log(`pin: wrote ${Object.keys(pinned.packages).length} pins to ${path.relative(workspace, out)}`);
+  replaceFile(out, JSON.stringify(pinned, null, 2) + "\n");
+  console.log(`pin: wrote ${Object.keys(pinned.packages).length} pins to ${path.relative(workspace, out)}: kept ${Object.keys(pinned.packages).length - asked}, asked the registry for ${asked}`);
   for (const url of Object.keys(pinned.plugins || {})) console.log(`pin: pinned the Yarn plugin from ${url}`);
   for (const [url, pin] of Object.entries(pinned.requests || {})) console.log(`pin: pinned the request to ${url}${pin.optional ? ", as optional: resolving again did not request it" : ""}`);
   if (hashed.length > 0) {
@@ -526,10 +615,13 @@ function pinProjectPlugins({config, files, yarn, workspace, project, rc, listed,
 }
 
 module.exports = {
-  main: (files) => main(files).catch((e) => fail(e.stack || String(e))),
+  main: (files) => main(files, process.argv.slice(2)).catch((e) => fail(e.stack || String(e))),
   developerSecrets,
+  kept,
+  npmEntries,
   pinProjectPlugins,
   registryAnswers,
+  replaceFile,
   tarballCredentials,
   transportSettings,
   unsafeScratch,
