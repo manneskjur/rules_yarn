@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:c7c4a71c4af41204ff999ca1127f79f89ffdf1dd388e723806db86acceeb7655",
+  "pageVersion": "sha256:082353dab7a5562eab352e0d6ac3718f24fc444b5a6bc84f3d13a3dc88acda34",
   "claims": [
     {
       "id": "claim_54350d03825b4543a2e34ff911ba1463",
@@ -1483,7 +1483,7 @@
       "statement": "An install with local_plugins or external_plugins reads each package.json whole, as do its pin target and archives, unless project_manifests is set; manifest_fields then names further fields to keep, a package.json named in plugin_inputs is staged whole, and a plugin finds any other field missing.",
       "evidence": [
         {
-          "resource": "repo://README.md#L595-L634",
+          "resource": "repo://README.md#L594-L633",
           "version": "repo-lines-v1:sha256:8ae9c7d71dfdbc1989b023a98e362d2f1af34fb61fa021fad0d2eee4aace298d:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk4OGM4OWFmMTRhZWM2YjRiOWY3MjBlMTk1NmVmMGEzNjE4ZDY4NDNiYWJjM2RmOWNhNDBmNTBiZDA1YzIzMGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM3ODAwZDk1NjNmZTA2NTU3NzAzZTE3NGJlOTQ5MjFjOTc3ZTU3ZWJlOWViYzQ0ODhhNDMzNzVjNGNiODk2ODAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE2YTcxMzU3YTdlZTRkNDNmYzdhYWVlYTFhY2VmODU2OWU0YTg4N2JkNzY5MzQyOTc3YzQ2ZWRkNWI5ZmFlM2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZmNmE3YWNmODhmODlmNzBhYWQ5Y2RkNGYyMmUxMmY3YzIzZmRiNGZjZDBmZmRlMjNkMzI4MGI4ZTQ3MzFjODIifQ"
         },
         {
@@ -1927,7 +1927,7 @@
       "statement": "The README says that a yarn_run or yarn_declarations takes the target platform's tree though its action may run on another, so that both platforms must be named, that the check cannot see the target's libc, and that it needs an os and a cpu constraint.",
       "evidence": [
         {
-          "resource": "repo://README.md#L400-L435",
+          "resource": "repo://README.md#L399-L434",
           "version": "repo-lines-v1:sha256:6ef8af9935f9b6d062aa77a909e0f6879fbaab5901c8914da94c65da96a23f23:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlhNGZlOTA1ZmQ2OTY3OTgzOGViZjdmOGM4ZTkxZWU4MjdmNTRiMjU0NGMyNGI0NTZjZDVlMjM0YjM1YTVkZjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFjNGFjYTFhMjg3ZjM4OWY1ODExZmIwM2MwMDc5N2VlYWE5NzRlNzM1ZDQ4NGYxNTU4ZmEyMWI5OGQ4MGE1M2MiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNiYThmNjgwYTM5MDcyZmMyNGI5YTUzMWQ5OGQzMDY0YzkyY2FkOGVlNzFiMzMxMGZkZWRlNGE1ZGU0MjdjMDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc2ZDVlZGY1MmRlMjBiYmNiZGIyYzQyZTQ0ODc4ZTUxZTM0ZTExNDY4MDU3NzQ0ZjUxOTkyMDJkZGRiODQxNjkifQ"
         }
       ]
@@ -2151,8 +2151,8 @@
       "statement": "An installed package is at node_modules/.store/<key>/node_modules/<name>, without the link Yarn writes from it to itself, unless it depends on another package under its own name, when it stays at node_modules/.store/<key>/package; require-in-the-middle then sees and patches a file inside a package.",
       "evidence": [
         {
-          "resource": "repo://tests/integration/store_paths_test.sh#L115-L160",
-          "version": "repo-lines-v1:sha256:306f8e2bf4fa45684c965dd07c7c82a83ab82f790b58974e602b5b877701d8b5:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYyNDQyOTZiM2FlODg3MjVlZmUwY2EwMjdiMWRjNjNkNmQ0MzU1OTFmN2E1YTdjMDY2ZWZjODZiOTEzZWRmZTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA5ZTRjOWM2MjExMGZiNDczYTk3M2NhMTIxZGVhYzA0NGJlYzBhYTA4NmMzNGFkMDMwNjY1OTViZmIzZTE4ZWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc0NjhjYzI2NjQyNmY4ODUzM2EwMmQ4M2U4OTY3ZmY5OWYwZTU4MDNkN2UxYTZjMmQ5NDE3MjliODk0YjkzNjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk2MjNjY2QzMzk2ZmRkYjIxMmRlMGZhZjU0MTUzOWU2MzU2Mzg0ODRjNDRkNTIxMTljNGIzZGJmYTkyMTcxYzIifQ"
+          "resource": "repo://tests/integration/store_paths_test.sh#L117-L163",
+          "version": "repo-lines-v1:sha256:5112eaa96eb0d087bff019a93277b08ef5dae366cdde5cbfd5885f8911b891b7:eyJzZWxlY3RlZExpbmVDb3VudCI6NDcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYyNDQyOTZiM2FlODg3MjVlZmUwY2EwMjdiMWRjNjNkNmQ0MzU1OTFmN2E1YTdjMDY2ZWZjODZiOTEzZWRmZTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA5ZTRjOWM2MjExMGZiNDczYTk3M2NhMTIxZGVhYzA0NGJlYzBhYTA4NmMzNGFkMDMwNjY1OTViZmIzZTE4ZWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc0NjhjYzI2NjQyNmY4ODUzM2EwMmQ4M2U4OTY3ZmY5OWYwZTU4MDNkN2UxYTZjMmQ5NDE3MjliODk0YjkzNjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk2MjNjY2QzMzk2ZmRkYjIxMmRlMGZhZjU0MTUzOWU2MzU2Mzg0ODRjNDRkNTIxMTljNGIzZGJmYTkyMTcxYzIifQ"
         },
         {
           "resource": "repo://yarn/private/install/layout.js#L182-L207",
@@ -2163,6 +2163,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-28T15:46:38.704Z"
+    "at": "2026-12-28T15:56:05.658Z"
   }
 }
