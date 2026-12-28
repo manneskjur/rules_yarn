@@ -66,10 +66,10 @@ sources:
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-27T16:51:22.210Z" }
+generated: { by: "claude-code", at: "2026-12-28T15:46:38.704Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-28T11:28:40.717Z
+    at: 2026-12-28T15:46:38.704Z
 ---
 
 # Public API surface
@@ -124,7 +124,7 @@ again](../architecture/dependency-installation.md#what-installs-again).
 
 A dependency's or scope's target is named after the link Yarn writes for it,
 as `rules_js` names its `node_modules/<package>` targets. Its
-`YarnNodeModulesInfo` keeps layout version 1: `files` holds the part, and
+`YarnNodeModulesInfo` has the install's layout version, 2: `files` holds the part, and
 `root` is the `node_modules` directory the link is in, a workspace's for a
 workspace's dependency, so a rule that takes `files` as inputs and resolves a
 package from `root` works on every target.

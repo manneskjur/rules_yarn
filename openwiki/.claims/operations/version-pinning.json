@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:4ae8768fffdbb3c3c84c66c6f8afec5df257d1d25bf1bcfa03c8f61c64913151",
+  "pageVersion": "sha256:a36491fb8b407afed531959b4e74e298d2e237a27abf0bd9cabe3e36ab626475",
   "claims": [
     {
       "id": "claim_f94f369481c3466db1302dc475650602",
@@ -67,8 +67,8 @@
       "statement": "The Node.js toolchain registration, the test Yarn distribution, the testing framework, tar.bzl's four per-platform bsdtar repositories, the Bazel binaries the nested-Bazel tests run and the TypeScript releases the declarations tests compile with are declared as development dependencies of the root module, so consumers do not inherit them; the six per-platform Node.js repositories, js-yaml, bazel_features, tar.bzl, platforms, rules_cc, rules_python and the two repositories of the pinned GNU make are not development-only; the C/C++ and Python toolchains and that make are used only for native builds, while every install loads bazel_features and rules_cc, and every install's tree and yarn_production_archive use the constraints of platforms.",
       "evidence": [
         {
-          "resource": "repo://MODULE.bazel#L121-L290",
-          "version": "repo-lines-v1:sha256:d43559699d68dd3d494e463805d15a2fa75d7cd9b45c1b461f4bb1bab48c4b7b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwYzAwOTk5MDU2ZmQ4MjNlYTY5NTYyNGU1NzNjMTc0ZjEzMjBkY2VmNGQxNzY1MWE1MDYwMWE3ZTI0ODRiYmQyIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJkYmI1ZmUzYzk4ODUxZDFhODhiMzYwMjQyODgxMWY3ODhlYTRkOTdkZWU0MzgxOGFkY2FhMGI4OWRiMmQ1NWMyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlMGI1NzQ1Yjc3YjJiZWM0MWU0ODA2YzA3MTM2NDliZjUyMjUyYzM4ZjRiNmZjNjRjMTUzMWZkZDcyNmI4ZjE2IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI0OTBkMmFiOTgxZGZjNDIyNDkyZmZmY2JkNGQ3ZGZkYTVhNWU4YjAzNzdmOWQ1NTIwNjc3MWU4N2QzYmJhZWNlIn0"
+          "resource": "repo://MODULE.bazel#L121-L310",
+          "version": "repo-lines-v1:sha256:402c571680099537a875d4a921ee916d95db5fc74672b7b8851eb2c9be20b539:eyJzZWxlY3RlZExpbmVDb3VudCI6MTkwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwYzAwOTk5MDU2ZmQ4MjNlYTY5NTYyNGU1NzNjMTc0ZjEzMjBkY2VmNGQxNzY1MWE1MDYwMWE3ZTI0ODRiYmQyIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJkYmI1ZmUzYzk4ODUxZDFhODhiMzYwMjQyODgxMWY3ODhlYTRkOTdkZWU0MzgxOGFkY2FhMGI4OWRiMmQ1NWMyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlMGI1NzQ1Yjc3YjJiZWM0MWU0ODA2YzA3MTM2NDliZjUyMjUyYzM4ZjRiNmZjNjRjMTUzMWZkZDcyNmI4ZjE2IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI0OTBkMmFiOTgxZGZjNDIyNDkyZmZmY2JkNGQ3ZGZkYTVhNWU4YjAzNzdmOWQ1NTIwNjc3MWU4N2QzYmJhZWNlIn0"
         },
         {
           "resource": "repo://MODULE.bazel#L19-L98",
@@ -79,7 +79,7 @@
           "version": "repo-lines-v1:sha256:5d7cfe4000fcdab183a818d6c203cc776f90e25b2dedc91bcd05a6b43232c6dd:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjMyNWU5ZTA4M2IzNTczZGFhNjcwOTExNzIwNzRhYmI0ZDA4MGQ1NzU4YWVhM2ZhNDExZTFjZjdkOTFhMzRhYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDc5NDE5NjEyYTQ3Y2U4OTNiZGVjZjMwMjE1NmEzMDliYzRlNzFiNGFkMTQzNDQ5ODY5MjQxZjM0YWY1ZTIxMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWYzNjY0NmNkNWI5NDhjODFjMWZkMjUzMWRmOGYwY2FkOWJjYmE3YjRlNTA5ZDdhZmYxMDE0NzgzNGRhYzFhZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzY2N2ZkMWE1NTdjOTYyNjkxMDZmZGM0NDY0YTk3NjE2ZWZhZjcyYTQ0OTllN2E1NWE4NTMwYmQ4NjdjNDk5YSJ9"
         },
         {
-          "resource": "repo://yarn/private/install/node_modules.bzl#L584-L611",
+          "resource": "repo://yarn/private/install/node_modules.bzl#L589-L616",
           "version": "repo-lines-v1:sha256:96bb62b1fc2fa91a847321c4daf723faaf100748f57b3fb7db86f33e72488340:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgxM2IwNTVjZWUwYTBhNjhkZGRiMDZlODI0YTllMzZmMDdhZGU2YzRjNzE0NWU1MDA2YjQ0MzcwYmI5ODdlMDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM5ZDVhZDBkOTI3MDc4M2QwY2FiMDc1ZTIwYjBiNzY0MGUzNTU2YWIwZGJmMTQ4OGM4NzRhYWNkNTY1MzNmYTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMzYWMyMjBiYzZhNGJkZDllZjU2ZmIzNDZlYTQxZTU1ZTZlNmI3MDQ5YzQxYmUyYTRkM2E1YzY2NjQ5NDVlMzIifQ"
         },
         {
@@ -176,15 +176,15 @@
     },
     {
       "id": "claim_9cbde3c02c6842578d64c1bffe0a6a0c",
-      "statement": "The nested-Bazel tests run the 9.2.0 binary, and twelve of them the 8.3.0 binary too, each fetched with http_file per platform by SHA-256 and selected for the host by a manual alias; bazel_binary_test holds the first to .bazelversion and bazel_8_binary_test the second to bazel_8.version.",
+      "statement": "The nested-Bazel tests run the 9.2.0 binary, and thirteen of them the 8.3.0 binary too, each fetched with http_file per platform by SHA-256 and selected for the host by a manual alias; bazel_binary_test holds the first to .bazelversion and bazel_8_binary_test the second to bazel_8.version.",
       "evidence": [
         {
-          "resource": "repo://MODULE.bazel#L121-L263",
-          "version": "repo-lines-v1:sha256:fc57f8dc0d8b14912154ec0e415adfb030533b42077b4e3c3a1ed767b733df2b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwYzAwOTk5MDU2ZmQ4MjNlYTY5NTYyNGU1NzNjMTc0ZjEzMjBkY2VmNGQxNzY1MWE1MDYwMWE3ZTI0ODRiYmQyIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIxY2IzNGViMmJjNmM0NGQzNGM5NTY5MmE2NWU4ZDc1YWE5ZWFjNGJlOGFjNzVmODBkNjc3YmU4MTVhY2U5ZTU1IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlMGI1NzQ1Yjc3YjJiZWM0MWU0ODA2YzA3MTM2NDliZjUyMjUyYzM4ZjRiNmZjNjRjMTUzMWZkZDcyNmI4ZjE2IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJiNDhmMTZlZTQ3ODc4OWYzMzdkNDE3YTA5ZDRjYzY4ZmViYWFmYTY3MTQ2MTU1MmU0MmFiODU3NGJhYWE2NDUxIn0"
+          "resource": "repo://MODULE.bazel#L121-L283",
+          "version": "repo-lines-v1:sha256:ac35fd808e5f2198a749a4da9ca4027e3024d2578d6fb7c418ccda9909c53ae3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwYzAwOTk5MDU2ZmQ4MjNlYTY5NTYyNGU1NzNjMTc0ZjEzMjBkY2VmNGQxNzY1MWE1MDYwMWE3ZTI0ODRiYmQyIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIxY2IzNGViMmJjNmM0NGQzNGM5NTY5MmE2NWU4ZDc1YWE5ZWFjNGJlOGFjNzVmODBkNjc3YmU4MTVhY2U5ZTU1IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlMGI1NzQ1Yjc3YjJiZWM0MWU0ODA2YzA3MTM2NDliZjUyMjUyYzM4ZjRiNmZjNjRjMTUzMWZkZDcyNmI4ZjE2IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJiNDhmMTZlZTQ3ODc4OWYzMzdkNDE3YTA5ZDRjYzY4ZmViYWFmYTY3MTQ2MTU1MmU0MmFiODU3NGJhYWE2NDUxIn0"
         },
         {
-          "resource": "repo://tests/integration/BUILD.bazel#L261-L370",
-          "version": "repo-lines-v1:sha256:241bfc64d3a51fb2427ca95136cf6705b4447599723d781c504ae78b8410f05d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI4OGRhNzRhNzQ0NGE2ZmMwODAxZjlhMmFjYzc4NjY2NzBlMjhjOWY3YjZmY2IwYTQ1ZmQ1OTQyNGE3ZjBmMDg0IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJjY2I2ZDBlZGFkOTg3MWUzMzFjNGIzNjRkYzFlNTYyY2MyMGYzOWM4OWI5NDNiN2MyOThmZmZhOWE2OTgzYTk4IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlMzRjNDhhYmM1ODRkOTE3MWQzN2Y3OTJmNzA3ZTU2MGM3MzkwYWFhZTY5Y2YyYmExNzFiYTM5NzE3NmRhNTM5IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlYWFhNmNhNGRhZGJiNDYxM2QwYWY4YTNmMzAwYjJiNmVjYTYzZGIyMWZiNWFiZjBiZTk4ODRhMWM2Y2ViYTQyIn0"
+          "resource": "repo://tests/integration/BUILD.bazel#L262-L420",
+          "version": "repo-lines-v1:sha256:2820e8a51fbc714d4286d9ad61786bdf3fa5e2a99a9baaaae1280b930d97d24d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTU5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI4OGRhNzRhNzQ0NGE2ZmMwODAxZjlhMmFjYzc4NjY2NzBlMjhjOWY3YjZmY2IwYTQ1ZmQ1OTQyNGE3ZjBmMDg0IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJjY2I2ZDBlZGFkOTg3MWUzMzFjNGIzNjRkYzFlNTYyY2MyMGYzOWM4OWI5NDNiN2MyOThmZmZhOWE2OTgzYTk4IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlMzRjNDhhYmM1ODRkOTE3MWQzN2Y3OTJmNzA3ZTU2MGM3MzkwYWFhZTY5Y2YyYmExNzFiYTM5NzE3NmRhNTM5IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlYWFhNmNhNGRhZGJiNDYxM2QwYWY4YTNmMzAwYjJiNmVjYTYzZGIyMWZiNWFiZjBiZTk4ODRhMWM2Y2ViYTQyIn0"
         },
         {
           "resource": "repo://tests/integration/BUILD.bazel#L40-L104",
@@ -237,8 +237,8 @@
       "statement": "MODULE.bazel pins TypeScript 4.9.5, 5.6.3, 5.9.3, 6.0.3 and 7.1.2, and 7.1.2's compiler for each platform, by integrity, as development dependencies.",
       "evidence": [
         {
-          "resource": "repo://MODULE.bazel#L123-L185",
-          "version": "repo-lines-v1:sha256:d6e17c5edd722669869b7217087671639dd77d5745ca3c9cb4d65a651bfdcc15:eyJzZWxlY3RlZExpbmVDb3VudCI6NjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY1Yzg4ZmU1ZWZjMTViMzk5MWZiMzUyMTQzMzZhNGNlNGIyNzhjNWJkMTU4ZDU4NTIxOTBkNWMwNmY4ZTQ4YTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ3ZWE5NjAzYjdkNDAyNTdlYTYyMTQyMDM2NzlmN2YyMzYzOTI1ZDM4YWM3NzRkNmI4ZDQ0MjZkZTE5NTdlNjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIxMDM3MzY5NDFhMDcwZTRjYzE5MDY0MWViODcxZjE1ZjQwZWQ1YjQzMTMzZmNkOGZmYzRmNzI4ZGY5YWUzZjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBkNGViNTY2NzJmMWE1YWQ4ZWEwMzZlMGRhMTUwNTZiYjE0MDM1OTI4YTEwZmUwYzY4Y2NkN2M0YTM2NTg5MmUifQ"
+          "resource": "repo://MODULE.bazel#L123-L205",
+          "version": "repo-lines-v1:sha256:07ca0847bb9496288e57271cac620a09b6b5ad946bcc419ca75b2ea0dbfad6fa:eyJzZWxlY3RlZExpbmVDb3VudCI6ODMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY1Yzg4ZmU1ZWZjMTViMzk5MWZiMzUyMTQzMzZhNGNlNGIyNzhjNWJkMTU4ZDU4NTIxOTBkNWMwNmY4ZTQ4YTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ3ZWE5NjAzYjdkNDAyNTdlYTYyMTQyMDM2NzlmN2YyMzYzOTI1ZDM4YWM3NzRkNmI4ZDQ0MjZkZTE5NTdlNjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIxMDM3MzY5NDFhMDcwZTRjYzE5MDY0MWViODcxZjE1ZjQwZWQ1YjQzMTMzZmNkOGZmYzRmNzI4ZGY5YWUzZjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBkNGViNTY2NzJmMWE1YWQ4ZWEwMzZlMGRhMTUwNTZiYjE0MDM1OTI4YTEwZmUwYzY4Y2NkN2M0YTM2NTg5MmUifQ"
         }
       ]
     },
@@ -279,6 +279,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-28T06:54:53.432Z"
+    "at": "2026-12-28T15:46:38.704Z"
   }
 }
