@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:5f256a85d17ea78a86b42f27cecec66e74d10e626f010c13aad70e52eeb48b1c",
+  "pageVersion": "sha256:7f7ed83d9934236341ca04b9ecad7ddd26d4302d4e5f3ac30278c925d30c5e86",
   "claims": [
     {
       "id": "claim_54350d03825b4543a2e34ff911ba1463",
       "statement": "The pin target asks the registry, through Yarn's own npmHttpUtils in the ruleset's plugin, for each npm: entry's metadata, sixteen entries at a time, with the developer's settings for the checkout, and fails on a version the registry does not publish.",
       "evidence": [
         {
-          "resource": "repo://yarn/private/install/pin.cjs#L289-L302",
+          "resource": "repo://yarn/private/install/pin.cjs#L295-L308",
           "version": "repo-lines-v1:sha256:7be8c0663318fe22d2c9d4d347f4d78dbb5e2c36fe342f1314c5590d4ed1bc22:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE1ZDAzMTFkMDBiYTc1ZDJlODlkYjdlZjBkMTFkZjg5YzU0ZTQ1MGE1NDU0ODAzY2U0MGFkNzJiMmQ4MDJmNjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI0NjgyOTFkNTQ4YzBiMjg4N2U0ZTY3Zjg2NmVkMTFmMTZkMzk5NDZmZTFiY2Q2MzQwMDNhMzYyNTgwOTkxNGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMxY2JhOTQ4MzJjNjZjNWJmMjY5OWQwYjQ4MGRiODgxNGJiNTdmOGViYjAxYTg2ZTkyOTg2NDVkOTUxN2UzYmYifQ"
         },
         {
@@ -21,8 +21,8 @@
       "statement": "The pin target records the registry's published SHA-512 integrity, downloads and hashes a tarball only when none is published, naming those packages, and writes a sorted version 1 pin file.",
       "evidence": [
         {
-          "resource": "repo://yarn/private/install/pin.cjs#L328-L387",
-          "version": "repo-lines-v1:sha256:4cd706f1ee79a8f553b4bbd708248057c15d64e67f24bad107ba600843778efe:eyJzZWxlY3RlZExpbmVDb3VudCI6NjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRhMTZiZTE0NDM0NzZhYjhkNDY5MTUyNjY5OWI2MTFkZThmNzJhZTYzMWQxZmNiYzFlMmYzMDUwYzY2Y2RkMGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEyNDQ4Yjk1NTZjMTA4ZmRkMjRlMWE2YmZmMGE4ZTRjMWU1MzFmODc3ZGM0ZmVmNzEyOGMxZDRjZjFiNjVlMTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ3NmU3MjIwZTkxZTkxN2FlMTliMjIyNTk0NjcwZDExNzA2YTBlZDM3MThjN2E1ZmFkMzgyNTQzZGY3MWU0NDAifQ"
+          "resource": "repo://yarn/private/install/pin.cjs#L357-L425",
+          "version": "repo-lines-v1:sha256:f123975484d4614d8ea530a1bfb401dd2b65491e58a1fa698da7d7c26a66a12f:eyJzZWxlY3RlZExpbmVDb3VudCI6NjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRhMTZiZTE0NDM0NzZhYjhkNDY5MTUyNjY5OWI2MTFkZThmNzJhZTYzMWQxZmNiYzFlMmYzMDUwYzY2Y2RkMGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdhOGU5NjViMDI2NjI0MDkwNzIyMDE2NGFjMDFiMmU4MGVkN2Q1N2MxNzg4NTI4ZDkxZTM0NThkZDIxMjNhMTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ3NmU3MjIwZTkxZTkxN2FlMTliMjIyNTk0NjcwZDExNzA2YTBlZDM3MThjN2E1ZmFkMzgyNTQzZGY3MWU0NDAifQ"
         },
         {
           "resource": "repo://yarn/private/install/plugin.cjs#L477-L535",
@@ -121,11 +121,11 @@
       "statement": "The checks run inside the selected Yarn, through rules_yarn's plugin, and refuse a cache key other than the one that Yarn computes, for the lockfile or for one checksum in it, a packageManager naming another tool or Yarn version, unsupported protocols, a link: under node_modules or .yarn, a workspace the project does not have, workspaces in the staged copy that differ from the checkout's, entries with their own archive URL, and pin files that are malformed or do not match the lockfile.",
       "evidence": [
         {
-          "resource": "repo://yarn/private/install/check.js#L102-L300",
-          "version": "repo-lines-v1:sha256:73034d24763b02e09a9c9cb3577da25df781b1b3d8c25fcf9f44add94b66a5f2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTk5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjMWYzYzk2ZTM5NTBhMTBlYTI0ZGZjYTAzOGY1YTVmOTY5OTM2NDk0MmJkOTEwNmI5Mzc5MGNjMzA3Yjg3ZDU4IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI3Yjk5ZDUxNTU4Njk2NzllMzZkOGIzZGRiYTU4YWUyNWE0MWE1YTVhNzM4ZDgzMWJmMmEyZGVlNDI2ZmI4MmY5IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIzY2E2ZDMyYmFlZDkzYWQ2NTAyMDFiNDQzNWJhNWIzZjFjNzczYzhjYmY2MTE3MDRjMTA2NWZmZjVhOGExMzBkIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIxNjA0ZmZmNTQzYzU5NTFjYzllZGI0YzJjZmU2YzcyZGQwN2JiNzhlNjY1OTVmNjc4YmJmYzc2ZWU2MDI0MWZmIn0"
+          "resource": "repo://yarn/private/install/check.js#L117-L307",
+          "version": "repo-lines-v1:sha256:0e990ba97e1f6e25bf4b3096627d5ef2f25b0f870cf267c4a482a60ba1df5a48:eyJzZWxlY3RlZExpbmVDb3VudCI6MTkxLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjMWYzYzk2ZTM5NTBhMTBlYTI0ZGZjYTAzOGY1YTVmOTY5OTM2NDk0MmJkOTEwNmI5Mzc5MGNjMzA3Yjg3ZDU4IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI3Yjk5ZDUxNTU4Njk2NzllMzZkOGIzZGRiYTU4YWUyNWE0MWE1YTVhNzM4ZDgzMWJmMmEyZGVlNDI2ZmI4MmY5IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIzY2E2ZDMyYmFlZDkzYWQ2NTAyMDFiNDQzNWJhNWIzZjFjNzczYzhjYmY2MTE3MDRjMTA2NWZmZjVhOGExMzBkIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIxNjA0ZmZmNTQzYzU5NTFjYzllZGI0YzJjZmU2YzcyZGQwN2JiNzhlNjY1OTVmNjc4YmJmYzc2ZWU2MDI0MWZmIn0"
         },
         {
-          "resource": "repo://yarn/private/install/check.js#L423-L431",
+          "resource": "repo://yarn/private/install/check.js#L430-L438",
           "version": "repo-lines-v1:sha256:e5e9175962011a4f52e6454804ee2447c9a07b301368dfb5e57114f0bafa140c:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzNmNjkzNzU5YWE4NGIzZmQxYjJjODVhNWFkYjI4MTg0NGJlMTRlMTkxNTYwMDk4YjM3MmFjYmE1YWI2ZGI2YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmM3NTM3MTI2YjQyZTEwYTlmMWJjZTViMTI1YjUwZTU4MjYzNzg3ZWZiZWIyMjExOWQ0YzE3MjFkNTkyZGZlYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzY3NmM1MTlmM2UwZmNjM2E4ZjVmZmNmNjFkMWNiZDlmZmM4NDU0YTA2NDAzMDQzZmI0ZjMwMDMxMDQ2ZTliYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWJiOTNkNzZjYzYxZmJiN2E1MTg3NmMwZDc1NDNiOWVlYjU0YjVjMDA1NTMwOTM3ZTlmZTY0MDM0ZjFlYjU4MSJ9"
         },
         {
@@ -143,7 +143,7 @@
       "statement": "The loopback server listens on 127.0.0.1 at a system-assigned port, serves only the selected tarballs at the paths Yarn requests, and records every other request.",
       "evidence": [
         {
-          "resource": "repo://yarn/private/install/check.js#L382-L413",
+          "resource": "repo://yarn/private/install/check.js#L389-L420",
           "version": "repo-lines-v1:sha256:f66ecfa618caebc88a03cbad6f104b9dd7e9a99f68123e2e29d228491dde5de5:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxYjI4ZDU1OGQ5ZjFiODlmODczMTk2MTg2M2E3YTMzYzMwOGIzZTc0MWRkYTg4YzQ4OWJlMmI0YWQ3N2M0MjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM1MWVkZTAzZGFmYjE0NzAxYjYzMjg0YTM4MTZkOTFkNjY2MmQ2MDAzNjcwMWFiOWJlN2NlNmRiZmRiYTMyMTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY1YzUwMWQ4NWQxMjgxNzhmZTNiMzFiMTE1NTdkZWRhY2JhMTM5NDkzOTcyZGVkMjI5ZTkyODNmYzU4YzMzMzYifQ"
         },
         {
@@ -269,7 +269,7 @@
           "version": "repo-lines-v1:sha256:f63e8ddf2ee6a59d03eacdf53fb0b3707321513771b6cc2c8ca0ebff5db73de4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM4MTlmNjY2YmZjYjc1NmFhNDY3ZmNkMTM5NmQ3NWE5MzFmMDQ4NmJhMDc5YjQ0NWRlM2E5OWU0ZDU4ODdiMDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRlZTZkYzIwNmJkN2NjMTU1NGM4YzJjMTAyYTVjMjBhMDYxN2VmY2FiYWRhNjk1ZDVlMDJhNDdmZWVlMDdmY2UiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRmOTVmODMzZjg2YWYyMTgzM2VmNGM3NjI0NTAyODc0Njk3YTA1MWQ5Y2EyNWVmNTI1OWE3ZDA1ZmY1ZDUwMTcifQ"
         },
         {
-          "resource": "repo://yarn/private/install/check.js#L382-L413",
+          "resource": "repo://yarn/private/install/check.js#L389-L420",
           "version": "repo-lines-v1:sha256:f66ecfa618caebc88a03cbad6f104b9dd7e9a99f68123e2e29d228491dde5de5:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxYjI4ZDU1OGQ5ZjFiODlmODczMTk2MTg2M2E3YTMzYzMwOGIzZTc0MWRkYTg4YzQ4OWJlMmI0YWQ3N2M0MjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM1MWVkZTAzZGFmYjE0NzAxYjYzMjg0YTM4MTZkOTFkNjY2MmQ2MDAzNjcwMWFiOWJlN2NlNmRiZmRiYTMyMTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY1YzUwMWQ4NWQxMjgxNzhmZTNiMzFiMTE1NTdkZWRhY2JhMTM5NDkzOTcyZGVkMjI5ZTkyODNmYzU4YzMzMzYifQ"
         }
       ]
@@ -667,11 +667,11 @@
       "statement": "The pin target starts the developer's Yarn in a scratch directory, never in the checkout, and refuses a scratch directory inside the checkout or below a configuration file other than the home one.",
       "evidence": [
         {
-          "resource": "repo://tests/integration/install_pin_file_test.sh#L60-L72",
+          "resource": "repo://tests/integration/install_pin_file_test.sh#L163-L175",
           "version": "repo-lines-v1:sha256:ad2e126e257b34ec617b12d70e6319e1498b870920e3edc46a90a441ab276c1a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJmYmIyZGM5ODE5OTliZDU2NzMxMzk3Y2ZjMzNmYjI1OTdiNWJmMWQzOTdiMjcxY2M0MjNkZDhhM2MzZWY2MjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ2MGYwMmJiYWJjYjQwNmM2MjQyY2E4MzgxMDQ4YzliYzlkMmY5NmMyN2YyMmJlNGE3YmQ4OWNkNGU2NjRjZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVkZGQ5ZDdlNzlkZjNkMWM1ZDA0N2NkZmExMTYzNzM4MjIxYTk0M2M5ZTY4YTlmNTgyZWNlNDBiMzE2MWNlODUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFmY2RjYWRhZWM2ZmZlNTZlYThmZmNiY2EwMjdkYTRkNGU1MTBmODA4M2I3NjM1Y2MyOGRlY2ZkYjA1MWUxN2QifQ"
         },
         {
-          "resource": "repo://yarn/private/install/pin.cjs#L242-L275",
+          "resource": "repo://yarn/private/install/pin.cjs#L248-L281",
           "version": "repo-lines-v1:sha256:5e5c2db238f0ca9ca0759e73f0c6a33db88371767c7e88eb0d522af83a73de7c:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiYTMyOTUzNGQ1MzI5NDQ4NjcxNzc3NTJhYjJlZDJiZjU1NzNjZjAyNzc3ZDY0YThlYjJiOWM2YjkxN2ExYzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkyZmYyMGZlMzU5OWMyNTIwMDRkOGYyYjY0MjYwMDViODFlMWQyZWVhMDFkNjA3MDgxZTI5NmEwNTFkZmJiMTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQwYmJmYWJkZGY3YTFiNjdmODBkNTNiOWEzYmEwYWQ1N2M5YjBlNDhmZDkxOGQ0ZDZmYjBkNjAwNDM2YTJhNzgifQ"
         }
       ]
@@ -681,7 +681,7 @@
       "statement": "A tarball URL that may carry a credential is refused rather than written to the pin file.",
       "evidence": [
         {
-          "resource": "repo://yarn/private/install/pin.cjs#L389-L397",
+          "resource": "repo://yarn/private/install/pin.cjs#L427-L435",
           "version": "repo-lines-v1:sha256:2ce96aca20a51984c4facada50697a0639787aea5048d0a6f289689dd9f7e8d5:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODdhZGQ0NjMxMjNlZmNhZWI0M2VmNWIxOGYxNWRmZTNlYjYxZTk1ODY3MzBkM2I1OWNiNTg5YzFhMzY5N2YxNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmI1ODBlOTY0ZjgzYTQ3M2Y0M2Q0NDM4NDYyOTQ5ZDY4YjU2MDBmZGE3ODdmMTYzNzQ1ZDAwZGU4OWNiZjM2YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTgyN2M4MjQ3NTNhZDBmMTQyMTZjZTlhNWNiY2M0YWYzMWIwNzliOGUyNTI1NTkzNzE2YTdhYzI3YWNlMWViZCJ9"
         }
       ]
@@ -809,8 +809,8 @@
       "statement": "The project's Yarn plugins are refused unless local_plugins or external_plugins admits them, and an external plugin loads from a download pinned by SHA-256.",
       "evidence": [
         {
-          "resource": "repo://yarn/private/install/check.js#L508-L611",
-          "version": "repo-lines-v1:sha256:e8fd055b36691fd11a46ed9624e8645ef9dc83e536cc1d53482fd33e98d596eb:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA0LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJiNWIwYTEwZmExNmVhYTM0Mzk5OTgyMDdlNzFiZDM0MWM5ZDFhOTBjZGQ4Y2Y0YTVjZWQxZGQ5OTc5NDUwZDFhIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlNTJlOWZiMjQzMzJiMWY3MTk2OTM4Y2E4YzdhNmQ5MzA1ZmI5YzExZWQxZjk2Y2Q5NDQ2MmM2NGYyYmE0MTI0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MiwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJkMDViNWViMDc1NmI5NzliNDU2Yzg4ODIyOGMyOTkyM2NjMmJmMWY5NzA2MTM3NzhjODgzOTUzMWFjZDBkMmMyIn0"
+          "resource": "repo://yarn/private/install/check.js#L515-L618",
+          "version": "repo-lines-v1:sha256:e8fd055b36691fd11a46ed9624e8645ef9dc83e536cc1d53482fd33e98d596eb:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA0LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJiNWIwYTEwZmExNmVhYTM0Mzk5OTgyMDdlNzFiZDM0MWM5ZDFhOTBjZGQ4Y2Y0YTVjZWQxZGQ5OTc5NDUwZDFhIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlNTJlOWZiMjQzMzJiMWY3MTk2OTM4Y2E4YzdhNmQ5MzA1ZmI5YzExZWQxZjk2Y2Q5NDQ2MmM2NGYyYmE0MTI0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MiwiZm9sbG93aW5nQ29udGV4dEhhc2giOiIyZWZmYzI1Yzc1ZGIwYWQzMDkyMjI0ZWRkZGYwZWM5ZDk5YjliODYyN2FiMjI2MjJhNjI0YzgzNmZjYjc0MGYzIn0"
         },
         {
           "resource": "repo://yarn/private/install/pinned_file.bzl#L23-L62",
@@ -845,8 +845,8 @@
           "version": "repo-lines-v1:sha256:e8882fe3c35c5718ef48651df507fe7e02d8f42a7e8258b113466d57626a9ef7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI5ZjdlOTZmOGFmYmJlOGZjMDg4ZGY3NDJjZTkwMmRiMTY1MzE0OGIwMGYyOTRmYTExNTU0YTQ2Nzc4ODBlODA3IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI2ZDY3NzE4OWI3MWIyZWVlZThmOTAwNTk2YjYzZDE1NDAyYTViMGM5OWZjYjEwZmE0MGE4ZDBkYTQ0YmY3OTIxIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI0ODljMzY0Y2E1ZTMzOGFmOTQwZDljODIyNTk3M2IyOTM1ZWYxYjQ2ODg1OWFlOGZiNGNmM2E2OTE0ODUyYWExIn0"
         },
         {
-          "resource": "repo://yarn/private/install/pin.cjs#L415-L526",
-          "version": "repo-lines-v1:sha256:c57cf8ff8e2a9cf5d845b92fd66d5cf38d612b4f1ac342aeeca927d1d73fc667:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjNTQzMDYzODUyODdjNWU5ZWMwYmIyYmUxNmYyMDE2ODRmNGI3MjU0MzA5ZDc0N2MxNjhiMDYzZjM3M2YzNGExIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJkZjAxYjU4YWQ1MzI2MGI0M2IyY2FiMWFjMDM4YmQxOTc3Zjg5ZDZmODQyZGFmNzRkYzBhNTAxZDFkZWQ5ZDE2IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI1NWE2OTZkZGQ4ZTk5NTM3OGZhZWE0NzJkYzNjZmI4ZDc5ZDEyZjgyMzUyZDg2ZDI0MjYzY2NiMDY3ODdiOTQ4In0"
+          "resource": "repo://yarn/private/install/pin.cjs#L453-L564",
+          "version": "repo-lines-v1:sha256:c57cf8ff8e2a9cf5d845b92fd66d5cf38d612b4f1ac342aeeca927d1d73fc667:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjNTQzMDYzODUyODdjNWU5ZWMwYmIyYmUxNmYyMDE2ODRmNGI3MjU0MzA5ZDc0N2MxNjhiMDYzZjM3M2YzNGExIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJkZjAxYjU4YWQ1MzI2MGI0M2IyY2FiMWFjMDM4YmQxOTc3Zjg5ZDZmODQyZGFmNzRkYzBhNTAxZDFkZWQ5ZDE2IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIyZWU1NjRmYWZiOTI5MGNjMGEwNDc3YmMwOGMzMmFiNDFmMzMxZTg0NDQ2Y2Y1N2ViOTZmOGRlZmQzMWQ2NTI0In0"
         }
       ]
     },
@@ -1105,7 +1105,7 @@
           "version": "repo-lines-v1:sha256:930b19d2b610456a3c92a77a702cf3c16e61d729224953e02eedb61474e42301:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIwODRmMjJkMTMwNTMxYTRmY2MzYmI0YmY3OWNiNjc2YmFkYTJmYmNhNGQ5ODE3ZmFjNDljM2ZmNjhjZTJiMzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzZTAwMjliMDNhYWU4ZmU2NTMxZmQ3ZGI0ZDRiMWI3MjE5ZWJhOTFmYTEzNzcyYmU0MWQ2ZjMwZDJiOWIzNWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJjOTUzYmVmMmQyNDIzOWUxOTk3NmU2MmU0N2MyMzg4YWJkYjMzMDZkMmE4NTU2M2MxMjE4NDc0ZGYxZWUwMWMifQ"
         },
         {
-          "resource": "repo://yarn/private/install/check.js#L300-L332",
+          "resource": "repo://yarn/private/install/check.js#L307-L339",
           "version": "repo-lines-v1:sha256:d5b821a1d53e97761332e7fc88d23a8f429df1ba04a2be01cd1e14231080ac21:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdiOTlkNTE1NTg2OTY3OWUzNmQ4YjNkZGJhNThhZTI1YTQxYTVhNWE3MzhkODMxYmYyYTJkZWU0MjZmYjgyZjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTU3ODhkNWQ5ZDczZDI0YTgxZGJjMGE1YTc0YmZhODJjOWMzYjNhZjk5ZTUyYWY3OTZlOTBiNDY4YThhM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJjZWM3ZjE4ZDcwNmUzNzZiMGI3NDIyNjY5NTEzMDEzYmMyMjI0OGE4ZWJhYTY2ZGUwYjIyNTVlYTJkZjcwOWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZkMjM3YjE1ZWVlOTM1YmZkZDJkZDU1NGVhNzBiYTY2NzUzNGJjMmI0ZTYwMWQ4ZDdjMjZkMjU5MTVlY2I2ODMifQ"
         }
       ]
@@ -1309,7 +1309,7 @@
       "statement": "Analysis of every target of an install that names packages in build fails where a resolved toolchain cannot serve node-gyp: a Node.js one with only a host path, a Python one without an interpreter file, or a C/C++ one that names no tool for an action or sets a variable differently for two. Where no C/C++ toolchain is registered, only a target that holds a named package fails.",
       "evidence": [
         {
-          "resource": "repo://README.md#L889-L891",
+          "resource": "repo://README.md#L935-L937",
           "version": "repo-lines-v1:sha256:ab16016f5eccc705c3e2008bcc351a4bff3a2bbb159dc0cb51f2e2008ff829f6:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTJjZDM5Y2U1OTI3ZWVkMjI3ZmMzNzZlMGFiMzE2MzRhMTQ5NjFkMWJiOGNkMWZkNjdkZTg4ZWU1YmI2NzEyNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzlhODk0MmZmNGMwMjQ4OTY1YjBhMWIwNjhmMzJlZTdiNDVlODhhNTljZWFlMWM2MjQyZDFjYTc0ODE4YTBjNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTUyNWYwZjA4ZmJhN2QxNjIwMTkxYzk5MDY3MzAxYTI3MzdkZDk0MTg1YTFiNTA5MDM5NjA5Y2M4OWYwMmE0ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOThjOGM0MzQ3M2YwNmQ0NDc1YzljZjdlNTRlOWNhYzUwNmIwZjk0YWJmMjYxMTkyMDMzYThhMmU1OTk5NzUxYyJ9"
         },
         {
@@ -1331,12 +1331,12 @@
       "statement": "That node-gyp's action takes a suitable execution platform registered after others rests on Bazel ranking platforms by how many of an action's optional toolchains each has, which Bazel's documentation does not promise; install_builds_test checks it under both pinned Bazel versions.",
       "evidence": [
         {
-          "resource": "repo://README.md#L880-L885",
+          "resource": "repo://README.md#L926-L931",
           "version": "repo-lines-v1:sha256:4a9b65feccbf097dd9d9d69f36502445d8c53b3cc7ad477cdda8e7ef547018d1:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGFiNGU2Mzg3Mzc3NzhmOWJlNmQ0ZGQxNjU3NWY2ZDNjYjdhY2Q5M2QwMmViNzlhMTVhNjllNmZhODE0NDYzNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTExY2Y5Nzc3ZDI4MWM2ODA1ZGQxNmM4YTFkNzQ2N2JhN2ZkOTVkZWI0MmFmMmViZTk1MmY3YWNhZTU5NjlmZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2UzNDhhMzExNDExYTg1MmU3NjliZWE2Y2U3MmIxYTIwYzE1ODkwOGFkNWUzOTY4YWM4MzAzZGQxZDk3N2I4NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTUyNWYwZjA4ZmJhN2QxNjIwMTkxYzk5MDY3MzAxYTI3MzdkZDk0MTg1YTFiNTA5MDM5NjA5Y2M4OWYwMmE0ZSJ9"
         },
         {
-          "resource": "repo://tests/integration/BUILD.bazel#L261-L367",
-          "version": "repo-lines-v1:sha256:7826433ff91b201821070a7aba847f59f655742bb45ff9bd6a03d6a1d3e9669d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA3LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI4OGRhNzRhNzQ0NGE2ZmMwODAxZjlhMmFjYzc4NjY2NzBlMjhjOWY3YjZmY2IwYTQ1ZmQ1OTQyNGE3ZjBmMDg0IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJjY2I2ZDBlZGFkOTg3MWUzMzFjNGIzNjRkYzFlNTYyY2MyMGYzOWM4OWI5NDNiN2MyOThmZmZhOWE2OTgzYTk4IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlMzRjNDhhYmM1ODRkOTE3MWQzN2Y3OTJmNzA3ZTU2MGM3MzkwYWFhZTY5Y2YyYmExNzFiYTM5NzE3NmRhNTM5IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlYWFhNmNhNGRhZGJiNDYxM2QwYWY4YTNmMzAwYjJiNmVjYTYzZGIyMWZiNWFiZjBiZTk4ODRhMWM2Y2ViYTQyIn0"
+          "resource": "repo://tests/integration/BUILD.bazel#L261-L370",
+          "version": "repo-lines-v1:sha256:241bfc64d3a51fb2427ca95136cf6705b4447599723d781c504ae78b8410f05d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI4OGRhNzRhNzQ0NGE2ZmMwODAxZjlhMmFjYzc4NjY2NzBlMjhjOWY3YjZmY2IwYTQ1ZmQ1OTQyNGE3ZjBmMDg0IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJjY2I2ZDBlZGFkOTg3MWUzMzFjNGIzNjRkYzFlNTYyY2MyMGYzOWM4OWI5NDNiN2MyOThmZmZhOWE2OTgzYTk4IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlMzRjNDhhYmM1ODRkOTE3MWQzN2Y3OTJmNzA3ZTU2MGM3MzkwYWFhZTY5Y2YyYmExNzFiYTM5NzE3NmRhNTM5IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlYWFhNmNhNGRhZGJiNDYxM2QwYWY4YTNmMzAwYjJiNmVjYTYzZGIyMWZiNWFiZjBiZTk4ODRhMWM2Y2ViYTQyIn0"
         },
         {
           "resource": "repo://tests/integration/install_builds_test.sh#L245-L251",
@@ -1437,7 +1437,7 @@
       "statement": "The README says the archive action needs room in TMPDIR or /tmp for all the dependencies and for a copy of the packages Yarn takes them from, and that a large archive needs a remote worker that puts no limit on the files there, or a higher one.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1043-L1059",
+          "resource": "repo://README.md#L1089-L1105",
           "version": "repo-lines-v1:sha256:2885c3ec1ef72bddfc302d376c5331eee697affc0d52c279e4bd8a0aa0c83756:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFjZmE0YTk0OWNiZDVhMmRjNWM1MDBiMzJhODQxZDQxNzMyOWYyNDNjOGExYjAwNWZkYTk4NzYxYzkxNjlhODEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhlMTk5NDg5YjY1MzE0MTM5MzA1ZjRjZjRiMmU1ODJlNTljZGUyMTFlOTEwYzc4ZmM2ZWU4MjJlMDNlMDQxZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY5MjdjMWY4MWY0NWMwNWUwMDI1Y2JkNDYzOGI0YzE1ODlmNDc3ZTk5NzlkYmRiYzI3MWE5NDFmODQzMTQwYTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ1MWVlODcyOGU0NmNlZWM2NmQ3ODE3YzUyNDMxZDQ2NmQyZTAyODAwZjY4YzQwN2FhNTZhMTcxOTkwNzIwZDgifQ"
         }
       ]
@@ -1483,7 +1483,7 @@
       "statement": "An install with local_plugins or external_plugins reads each package.json whole, as do its pin target and archives, unless project_manifests is set; manifest_fields then names further fields to keep, a package.json named in plugin_inputs is staged whole, and a plugin finds any other field missing.",
       "evidence": [
         {
-          "resource": "repo://README.md#L532-L571",
+          "resource": "repo://README.md#L578-L617",
           "version": "repo-lines-v1:sha256:8ae9c7d71dfdbc1989b023a98e362d2f1af34fb61fa021fad0d2eee4aace298d:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk4OGM4OWFmMTRhZWM2YjRiOWY3MjBlMTk1NmVmMGEzNjE4ZDY4NDNiYWJjM2RmOWNhNDBmNTBiZDA1YzIzMGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM3ODAwZDk1NjNmZTA2NTU3NzAzZTE3NGJlOTQ5MjFjOTc3ZTU3ZWJlOWViYzQ0ODhhNDMzNzVjNGNiODk2ODAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE2YTcxMzU3YTdlZTRkNDNmYzdhYWVlYTFhY2VmODU2OWU0YTg4N2JkNzY5MzQyOTc3YzQ2ZWRkNWI5ZmFlM2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZmNmE3YWNmODhmODlmNzBhYWQ5Y2RkNGYyMmUxMmY3YzIzZmRiNGZjZDBmZmRlMjNkMzI4MGI4ZTQ3MzFjODIifQ"
         },
         {
@@ -1499,7 +1499,7 @@
           "version": "repo-lines-v1:sha256:6aa1bfe1253fb0923a99b68cfb368a95f09b7b0f4cec5051d498c1ac27089ff0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZlOTUwZjA2ODlkOGRmODdjZTE5NGI2OGExYTlhMDVjYjQyMjhmYzQxMzMxNmU1NDNhNzhlNzhhYWI2NTE0NjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFjYmE5YjY0NWEwNDNjNzRkNzg0NTIyODA0OTMyMTQwZjFlNDNhMTBjNzgyYTMyMDE1MWRjN2FlNGY1ODBiNjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRiZjIxMTBmNTFkOGI2ZDQxYzI4MTY2M2JlMzM2NDMzOTQyNGMxZDExYTY2ZWI3OWJkMjlmZGQ4MDg5MzhiZWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVkZjk1MjM2MDM1OTFhOGJjYjg3OThmMWJjZjQ5M2M5NjViMDE4Mzg2ODRmYTUwNzhkNjgxZjdhMGE5NGM4ZDYifQ"
         },
         {
-          "resource": "repo://yarn/private/install/pin.cjs#L405-L418",
+          "resource": "repo://yarn/private/install/pin.cjs#L443-L456",
           "version": "repo-lines-v1:sha256:9c7e6d824337b5df7dd2a7e88afd8f5e56d94d50958a7a45d1c0ee2a0cafe889:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRiN2MzODM4MzA3ZDQxZGRkNjQ5OWVhY2YxNmU1NjJkMDhkOTA3NTQ0MGMwYjI1NTk5NGQ1ZDVjMzBkM2JiMGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYwMjYzNjE3NDUzODYyNjY2M2Q2NDBkNDVhOTdkMmJiMDQ4ZGMxZWU0MGYzZDJmNzNhMjRhYzhlNTdhNTdjNDEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUwZTNkYTY4M2ZlZDVhNWY5ODVlZWJhYzBhNGZjYTIxZjNkOTViOWI3Y2UzNzIzM2I0ZTAzZGJjYmE4MzE2YWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYyODljMGNhOGE4ZThiOTJmYjM5MDE0ZWQxNDdkMzIyYmNlODJlOGRkZTUxZTg2OTVmMGYxMTg4OTdjYzA1ODMifQ"
         }
       ]
@@ -1509,7 +1509,7 @@
       "statement": "A manifest given to yarn_production_archive is projected as the project's own by a YarnProjectManifest action, unless the install reads the package.json it replaces whole, which leaves it whole.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1108-L1113",
+          "resource": "repo://README.md#L1154-L1159",
           "version": "repo-lines-v1:sha256:7df0ea50320a2e23645392d4425bbcd4c21b3e5aca21ebef30db67efefbe8e67:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTdkOWNmM2RkMjQwNTE0ZDczOGY1YmQ0YjMzYWJkYWJlMzkwY2E3NDU2NTFhMzlhNDhiOGRhZTliNTI0YzM4OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjhmYmYyMzFhOGMyMzQ4NWNhNzFlMDJkZDkxNWU1ODFkNDliNzk2NDgyZjIwYWQyYmYxMzkzNWQ2NTIzOWYyOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDdiZTc4NGQ4OTYzYjM3ODFjNjlhYWRiNjg1ZjQ2MDhhNWIwZjIzZDllNzRlNmM0ZGIzYmQ2Zjg5M2Y5MmJiYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjQ4OTFmYmVhYTY5MmNlNjllMGFkOTc0ZjY2Y2ZmYTNhZWUyY2M1OGE0ZjJjY2MxMWU3MWQwYWVhZTk1YmFhNCJ9"
         },
         {
@@ -1683,11 +1683,11 @@
           "version": "repo-lines-v1:sha256:f267d15fc04ecc53a0d38e9906311dad74d83d3b822c253c2da5b32dab462eda:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGE4M2I5ZDc1NGNkODY4MDhmNzBmZThjNTNlODc2YWRjNDhmY2I2MTg5NTE2ODU4ZTc2MzExZDlmYTc0ZTM0OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjY1ZTc3MjVkMDZkOTIwZjM4M2RjMWY5NDg0OTA0Yjg4ZWQ1M2QyNDc1MDYzY2Q4ZGQ0MTJlYzFmZTBkNGVmZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGZkMGZhNTBhYmRlZGFhYTBhZTA0ZjgzNTNlNzY0MDU5NDFjMDI4OWI3OWI4ZjNhNTBhNTZlYjNjYTk0N2I4MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMGEyMWVlZWQxNDlmNzlmNjU4YjIzZWQzZjkxY2EyODEyMmI0YTg0MWQyYjIyNWE4NTZhMGFhOTdhYmVjOWNlMyJ9"
         },
         {
-          "resource": "repo://yarn/private/install/check.js#L434-L465",
+          "resource": "repo://yarn/private/install/check.js#L441-L472",
           "version": "repo-lines-v1:sha256:7d7fa1a225f10c7d039fa5176a03102202b410648e512d4af38b24992b23d6ee:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdiOTNmZDMzNzU0MTFlNzU4ZTM0YjVhMDY2MDBjYjY5NGNiMzU0MmQxN2U3NjRmZGRhNjAxMmY4NTkyZmQwZDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZjMzc5NDY3OWU4MDRlM2JjNjM5ZTAzMjI5NDFkM2RmNjA0OTMyOWMzZDczZTg3NjNiMmJiN2VjMzM2NGNlYzYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZkOGQ4YzBiMjc4NGY3Zjk5YzY2ODljZGQ1MTNjMGZjMjBkNzI4YmUzZGI4OWQ3OGY5OWVjYWQyOTVhOTUzMTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ0MDNjZTBhZjRiNzBkNWQwMDQ1ZTdjMWYwZjcxZGRjZDA5NWVmNjBhMzYxNmE2YmU0MzRiYzY3ZGQ5YWYzYWYifQ"
         },
         {
-          "resource": "repo://yarn/private/install/check.js#L468-L486",
+          "resource": "repo://yarn/private/install/check.js#L475-L493",
           "version": "repo-lines-v1:sha256:6a36817bd9ffdaf8bcef56e758998b975ff264d74114554b46e213c136e5abdc:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjllNTcyNjQ5ZWM5MGQ5MDU2NjcwYTM5MzNjYjU4OTc3NjlmOGQzY2U4YTBmZjIyYjgyY2IyMGZiN2VlYTE2NjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQzZDg4NjljYmEyMjJlMDAwM2IwZjI1YmExODMxM2I1Nzc3YTU1MDkxZDdmZjE4NjA5OTZkODg3NzY1OTI0ODgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE1YjgzOWI4OTRmOTdkMWE2MzEwNWY3NmRlMDkzMDFmMzQ5ZjMyZWJjMzY1ZjYyNzI2NTZiZTdjYTVkM2FiNDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNiODUyZjIwNTNlNDk2ODkwNWQ0YjBjNjM5ZjdkZDg1ZTdmOThmMjQ5MzI3NTdlZGJkMmZhNjk3MzMyMjEwMTMifQ"
         }
       ]
@@ -1881,7 +1881,7 @@
       "statement": "The README says that production_cache = True makes building the installed tree download the tarballs only an archive takes, the originals of patched packages and the packages for no declared platform that an archive may need, and keeps each package's cache file beside its tree, and that every package a build needs is extracted once more after an upgrade from an earlier commit of the fork.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1052-L1059",
+          "resource": "repo://README.md#L1098-L1105",
           "version": "repo-lines-v1:sha256:929ebb408360e6331566d257a3838643527527dcb411d84cf9e23251340047fc:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmYwNWE3MDRjOTZhNDkxNWJhNjRkOWY4MjUzOGY2YjRkYTE5ZDU2MzZhZTc1MmJiYTZiMDMwNGVjNmM4MDZkOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGUxOTk0ODliNjUzMTQxMzkzMDVmNGNmNGIyZTU4MmU1OWNkZTIxMWU5MTBjNzhmYzZlZTgyMmUwM2UwNDFkMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWZlZTU2MGY0ZmU4YTMyMWJiMzRmYTJlNzk0MzJhMTUyMmMwMzlmM2ZjMmUzZDdlMTE3YzNhMDNmOTI5MGExMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDUxZWU4NzI4ZTQ2Y2VlYzY2ZDc4MTdjNTI0MzFkNDY2ZDJlMDI4MDBmNjhjNDA3YWE1NmExNzE5OTA3MjBkOCJ9"
         },
         {
@@ -1927,7 +1927,7 @@
       "statement": "The README says that a yarn_run or yarn_declarations takes the target platform's tree though its action may run on another, so that both platforms must be named, that the check cannot see the target's libc, and that it needs an os and a cpu constraint.",
       "evidence": [
         {
-          "resource": "repo://README.md#L388-L423",
+          "resource": "repo://README.md#L392-L427",
           "version": "repo-lines-v1:sha256:6ef8af9935f9b6d062aa77a909e0f6879fbaab5901c8914da94c65da96a23f23:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlhNGZlOTA1ZmQ2OTY3OTgzOGViZjdmOGM4ZTkxZWU4MjdmNTRiMjU0NGMyNGI0NTZjZDVlMjM0YjM1YTVkZjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFjNGFjYTFhMjg3ZjM4OWY1ODExZmIwM2MwMDc5N2VlYWE5NzRlNzM1ZDQ4NGYxNTU4ZmEyMWI5OGQ4MGE1M2MiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNiYThmNjgwYTM5MDcyZmMyNGI5YTUzMWQ5OGQzMDY0YzkyY2FkOGVlNzFiMzMxMGZkZWRlNGE1ZGU0MjdjMDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc2ZDVlZGY1MmRlMjBiYmNiZGIyYzQyZTQ0ODc4ZTUxZTM0ZTExNDY4MDU3NzQ0ZjUxOTkyMDJkZGRiODQxNjkifQ"
         }
       ]
@@ -2041,7 +2041,7 @@
       "statement": "The README says that the musl constraint is about make alone, that a platform of musl also needs Node.js, Python and C/C++ toolchains for it, that no native module has been built on musl with these rules, and that where every execution platform has musl and no Node.js for it, the first action that unpacks a package fails with the system's own message.",
       "evidence": [
         {
-          "resource": "repo://README.md#L965-L1001",
+          "resource": "repo://README.md#L1011-L1047",
           "version": "repo-lines-v1:sha256:ed5e53c2de546ab01854b414dd1a09f16e5adcbb0583ccdf6849774082b35b9c:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5NDkxYzQyOGZjYzRjZWI3YzhmMmUzOTE2ZWNkNTI1Y2U2MDBhMTM0YzhkYjdlNDgwNzgxMzgxOTc1NDJkOTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBkYzk2OGYyY2NmM2NjOWRkYWUyZmVhZGQ5N2VkMGQxOWVhNGNjNzExYjRhMzczMDg5OWJmYTUzNjcyMzMxNmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdkMGEzZjdmMGNjYzI3YWYxYjkyZGFhMjU4NmE3YmY0NzcyZjBkMDJiYjk1OWYwYTE3MTJkYTM1NjA4Y2RlMDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY2ZDg3ZThmMDEwMTUzZjQ0MDVmYWY1ZGQ3NTNkMjNiYTc2YzAwNDNiYmQ1NWVhNDU3ZTdiYWU0ODU3NDYxNjgifQ"
         }
       ]
@@ -2077,8 +2077,8 @@
           "version": "repo-lines-v1:sha256:8c96fedca84809afc1be660bb732bf101fbb48e6c427efd40cc51a7084891e62:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZkYjQyZTRmZTQ1N2FhZGVhYzJmZGU4ZDdkOWQwNmQ3NDNmODIyNjQ5NjIyOTBiYzZiODU1ODI0MDIwZWYzOWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFmNzA4NzIxYmEzYmI0NzA3ZGFmMDAxMzAxYjg5NDI4MTRiMjg2NjYxNGRkZGIyOGJjMGZkODA3YTQyOGQ4NGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI4NjE2YTAwMjIzNDg4YTQzNjdjZjUyMDYyZDE5NjAzNGUxMDg5MWU2MmFiNWE2OTQ4ODNlODhhZDE5NWNkZjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIzNjViZTk1ODZhMDc4MGU2NmYxY2NhMWRiMzQzZjk5MGEzYjFjODg0ZWUwMTgzMTI4OWM5OWE1NGNkYWRhM2EifQ"
         },
         {
-          "resource": "repo://yarn/private/install/check.js#L102-L300",
-          "version": "repo-lines-v1:sha256:73034d24763b02e09a9c9cb3577da25df781b1b3d8c25fcf9f44add94b66a5f2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTk5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjMWYzYzk2ZTM5NTBhMTBlYTI0ZGZjYTAzOGY1YTVmOTY5OTM2NDk0MmJkOTEwNmI5Mzc5MGNjMzA3Yjg3ZDU4IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI3Yjk5ZDUxNTU4Njk2NzllMzZkOGIzZGRiYTU4YWUyNWE0MWE1YTVhNzM4ZDgzMWJmMmEyZGVlNDI2ZmI4MmY5IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIzY2E2ZDMyYmFlZDkzYWQ2NTAyMDFiNDQzNWJhNWIzZjFjNzczYzhjYmY2MTE3MDRjMTA2NWZmZjVhOGExMzBkIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIxNjA0ZmZmNTQzYzU5NTFjYzllZGI0YzJjZmU2YzcyZGQwN2JiNzhlNjY1OTVmNjc4YmJmYzc2ZWU2MDI0MWZmIn0"
+          "resource": "repo://yarn/private/install/check.js#L117-L307",
+          "version": "repo-lines-v1:sha256:0e990ba97e1f6e25bf4b3096627d5ef2f25b0f870cf267c4a482a60ba1df5a48:eyJzZWxlY3RlZExpbmVDb3VudCI6MTkxLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjMWYzYzk2ZTM5NTBhMTBlYTI0ZGZjYTAzOGY1YTVmOTY5OTM2NDk0MmJkOTEwNmI5Mzc5MGNjMzA3Yjg3ZDU4IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI3Yjk5ZDUxNTU4Njk2NzllMzZkOGIzZGRiYTU4YWUyNWE0MWE1YTVhNzM4ZDgzMWJmMmEyZGVlNDI2ZmI4MmY5IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIzY2E2ZDMyYmFlZDkzYWQ2NTAyMDFiNDQzNWJhNWIzZjFjNzczYzhjYmY2MTE3MDRjMTA2NWZmZjVhOGExMzBkIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIxNjA0ZmZmNTQzYzU5NTFjYzllZGI0YzJjZmU2YzcyZGQwN2JiNzhlNjY1OTVmNjc4YmJmYzc2ZWU2MDI0MWZmIn0"
         }
       ]
     },
@@ -2099,10 +2099,28 @@
           "version": "repo-lines-v1:sha256:c1daa17ea7db3d460e1b55a21f6cb22879efa017a91ba91df5bb8d29023482d0:eyJzZWxlY3RlZExpbmVDb3VudCI6NDMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY4YjFiZDYxM2JiNmRkYjA1OWI2ZDNlMDQ2OGVhYTkwYzFlMDBiY2ZiZWVjNzdlZDFiMTdiYTUzZWMxNWE4MjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNiNmU1OGVkMDYyNGVmZGZmYTgwMjY5YWE2YWQ0ZGFlYmQ0ZGQ1MWI2MWJkODkwNmEyNTdlYTE5MzIyMTNjZjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFmMTgyMTU4OWE1NDY5ZWJiYzcyNTQ5MTBhNjRhNWY0NDQwZGUwYTRkYjg4NWU2YzgxNDI3MjUzMmVhODc1MDIifQ"
         }
       ]
+    },
+    {
+      "id": "claim_eae19ebf2a8248ebb37bd1e5b5f17997",
+      "statement": "The pin target keeps the pins the file has under exactly the resolution of one of the lockfile's npm: entries, unless they are malformed or may carry a credential, asks the registry for the other entries alone, keeps none with --all, refuses any other argument, and writes the same file whichever pins it kept.",
+      "evidence": [
+        {
+          "resource": "repo://tests/install/pin_test.js#L1-L69",
+          "version": "repo-lines-v1:sha256:25ff12a5e4b329589875270739e0456ec2c0d994aa5c70a8d72275b52b00874b:eyJzZWxlY3RlZExpbmVDb3VudCI6NjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3ZjVlZWMzOGM1ZWYwNzVlMTE4OTIyNDRjY2Y5ZTI0OWQ4MjkzN2UwNzQwMTM5OGRmOTgzMTk1Njg3NzVhMTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://tests/integration/install_pin_file_test.sh#L42-L137",
+          "version": "repo-lines-v1:sha256:01d17bc481e5be065828d5928aac29ddfcec3d91436ff0962b423b7f0047f089:eyJzZWxlY3RlZExpbmVDb3VudCI6OTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjViZDA0M2E1ZTUyMjgzMjc1MDA5MDEyNDRhYTAwOTgxMWJhYzEzMWFhYTY2NTFkMWQ1ZmY5MDc3MjFlNGFlYjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE5ZTdhOGFkNjY4ZjBmZmNhY2VhZDRhNGMyOWYwOWVjMjAwMDcwYTZiZThlZjAxZWFkOWE3MTIyNzg2Y2QzZTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI4ZjQ3MzU2MWVhYzVlMDFkZGI1MWJmMGMwYTkyNDZlZDNjYzgyOWJlMWI4ZjRlODRmOTZmZTE5MGIzMjk0MWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU2MDI2N2M1MDVmMmZjMmI4ZTVjMWI1ZGYxNTFkM2JkZGM2MzAzMGVhNTRmYjNjNjZkOGNmM2I0YWYzNjQ1NjQifQ"
+        },
+        {
+          "resource": "repo://yarn/private/install/pin.cjs#L334-L425",
+          "version": "repo-lines-v1:sha256:b510f8e9467bf71801022db2991e0985cebcd7308d010ec3c673b6fb9758e45d:eyJzZWxlY3RlZExpbmVDb3VudCI6OTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNjODMyMGE4YTQwM2NkZWE4ZTZiNTQxMDVlYTI4NjQ4NjJmY2Y0YTE4M2U3ZjQyNDUwYzZkMDg5NTkwNDJkMjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEyNDQ4Yjk1NTZjMTA4ZmRkMjRlMWE2YmZmMGE4ZTRjMWU1MzFmODc3ZGM0ZmVmNzEyOGMxZDRjZjFiNjVlMTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ3NmU3MjIwZTkxZTkxN2FlMTliMjIyNTk0NjcwZDExNzA2YTBlZDM3MThjN2E1ZmFkMzgyNTQzZGY3MWU0NDAifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-28T05:33:53.704Z"
+    "at": "2026-12-28T06:54:53.432Z"
   }
 }

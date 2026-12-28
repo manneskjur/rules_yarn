@@ -128,10 +128,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-28T05:33:53.704Z" }
+generated: { by: "claude-code", at: "2026-12-28T06:54:53.432Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-28T05:33:53.704Z
+    at: 2026-12-28T06:54:53.432Z
 ---
 
 # Verification strategy
@@ -235,6 +235,7 @@ Yarn, its converter, or the host's bsdtar from `tar.bzl`.
 | `plugin_test` | what rules_yarn's Yarn plugin reports of an install — packages, links, platforms, builds — and the link check, on and off; the workspaces each workspace reaches, and the lockfile written for its runs, which is the one Yarn writes and Yarn takes unchanged; the settings Yarn reports, and the stand-ins in its cache |
 | `workspaces_test` | the workspaces Yarn finds in a checkout, read without its configuration, and the refusals |
 | `project_test` | the fields an install keeps of a `package.json`, and the same bytes after an edit of any other |
+| `pin_test` | which pins the pin target keeps: those of exactly one resolution, never between a registry package and an alias, a patched package or one of a URL or git; none that is malformed or may carry a credential |
 | `project_plugins_test` | which project plugins are loaded or refused, requests answered only from pinned files, and what the pin target records and redacts |
 | `build_start_test` | `build.sh` handing Node.js its arguments and status, and, where Node.js does not start, naming musl as the likely cause and its constraint; `build.js` naming them for the pinned make that does not run, and not for a consumer's |
 | `builds_test` | which packages node-gyp may build, and each refusal; a build run on another platform than the one it is for refused before node-gyp runs |
@@ -442,7 +443,7 @@ they wrote, so when a chain of them stops, the failing step's log is printed.
 | `install_tarballs_test` | plain packages unpacked at build time with no archive kept; eight tarballs shaped the way some registry tarballs are — directories without an execute bit, a mode-0000 file, a hard link, a contiguous file, an absolute path, a `./package/` prefix, a `..` entry, a FIFO — each giving Yarn's tree; names differing only by case refused on every file system, and a patch that deletes one; what the install downloaded and the time it took, in the log and in no file |
 | `install_targets_test` | building one dependency's target builds only its package's directory; a cycle held whole by one package's target; a scope's target holding both its packages; a dependency cycle and a file named `col:on.js` used from an action in the host's own sandbox; a target that holds a package left out for its target platform failing, for a platform not named, one named without a libc, one with no `os` or no `cpu`, and one a package is left out of with another, and what holds none building |
 | `install_refusals_test` | integrity, checksum, unreadable-configuration, out-of-date-lockfile and link refusals; a limit on Yarn's work from an environment variable left out, and said so; stale pins, by one target and by several: the message short, the whole of it printed once, no "no such target", `bazel query`, the pin target and a target that does not need the install still working, and the command it gives mending them; `packageExtensions` and the immutable install; a changed checksum on a patched entry; a patch outside the project |
-| `install_pin_file_test` | a malformed and a missing pin file repaired through `:pin`; the lockfile's checksum being the digest of Yarn's cache archive, not of the tarball the pin records; the pin target run from a copy of its runfiles; a temporary directory inside the checkout, or below another configuration file, refused |
+| `install_pin_file_test` | a malformed and a missing pin file repaired through `:pin`; which packages `:pin` asks the registry for after each kind of change and after a merge that conflicts, writing what `--all` writes, byte for byte; a wrong pin kept, refused by the install and mended by `--all`; the lockfile's checksum being the digest of Yarn's cache archive, not of the tarball the pin records; the pin target run from a copy of its runfiles; a temporary directory inside the checkout, or below another configuration file, refused |
 | `install_host_test` | a poisoned `node`, `yarn` and `corepack` first on the `PATH` repository rules see; the host home, its Yarn global folder included, unchanged in content and metadata; a plugin outside the project refused and not loaded, and a project proxy seeing nothing |
 | `install_downloader_test` | a cold fetch from the repository cache with the registry blocked; credentials from a credential helper and from `.netrc` |
 | `nested_downloads_test` | modules and Node.js from what the test was given; a file on `127.0.0.1` downloaded; a file and a module the list lacks refused at once, by name |
