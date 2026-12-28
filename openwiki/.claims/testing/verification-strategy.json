@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:9ffb883ba1f8235034e349ad8682ac77360b1eb84ba4c00552f9280fa8778f9d",
+  "pageVersion": "sha256:1d36c752803ba21675f5684dd174c2449241ec1ee62fb5fd2417927692bd488e",
   "claims": [
     {
       "id": "claim_80120293013247f8b2a4c96dba175e61",
@@ -587,15 +587,15 @@
       "statement": "tests/run covers package scripts: driver_test the scratch project, environment and outputs, and plugin_test scripts run through the pinned Yarn as `yarn run` runs them.",
       "evidence": [
         {
-          "resource": "repo://tests/run/driver_test.js#L186-L205",
+          "resource": "repo://tests/run/driver_test.js#L187-L206",
           "version": "repo-lines-v1:sha256:56779904f6ebb508cc52e2bb2f3a8c5f0a5c216d2ce7cb7db7638e998554b428:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM0ZmU2MTcxYzkxNjI5ZTVlY2I0Mjc3OTM1NGEzMDgxMzA3Y2IwNjg5YjBhMGIzYmNlNDVjNWU4NjkzZDRkOTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUyZTk2NDk4YjZkNzMxOGY2YmU1Y2IwNGFiNjRmZGJjODc1ZTlkMjI1YjE2ZmU5ZDk4MjQ1OTNiYjYyMzJkOWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc0ZWRhMTc2OTUwMzBhNjllZWMyZWZlNTNiMjBhYTgyMWQ1Nzk0NzY2MjI2YzcwZjIyNzMzYjBkMGIwMjYzYzIifQ"
         },
         {
-          "resource": "repo://tests/run/driver_test.js#L207-L223",
+          "resource": "repo://tests/run/driver_test.js#L208-L224",
           "version": "repo-lines-v1:sha256:88ff6b5734862a32c63b9288c9726dbde765e138109f9f678763c4510b760b41:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmOWM5YzA5Yzg5NmJhMmU4OWMzZWUxYmZkMzQwNGJiOWNjZTEwMzdmYTVhMjE5ODdkOTBlMWIzY2VmY2RiOTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU2YzkyN2YyZjM1ZGQ1MGRlZTA1YmVlNjFkMzM1NDVhMzJiZTkxYTBkNjEzMjZmODI1NWI0OTFhY2E2OTBkMWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFkYWEwYzAwMzUxN2Q5ODM2M2I5N2Q4ZjU1N2Y2MzEzYjEwNmE1MjEzNWY1ZWIyZmRiYmRjYWU5MTUyODkwZjgifQ"
         },
         {
-          "resource": "repo://tests/run/driver_test.js#L85-L99",
+          "resource": "repo://tests/run/driver_test.js#L86-L100",
           "version": "repo-lines-v1:sha256:da7d97d1925cf4bfc05ac85392bbf09530e3e0ebd2c3120dbe6cb4e375b16395:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ2OGI0NWYyYmRmM2VlODQyZThkNGExM2Y2ZTJiZDY5ZjZjNTVlOTQzNDZjNTA4NjE1MzllNzhhMDU3ODMyMGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE0OGJjNGZkMjVkY2JlNjlkNWE3NzRhNzUyODRkMWZlZGQyNTY5OTU2YzVhM2Q1OWRhODI2YWMxNWE0NjliM2UiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc2MjgwZTA3NjBhY2YyNjBiNjYyZmZiMGI1NTc3NGJiOWE5NGFjYmY3Yjk3YTI3NzVkM2RhOWM2MDU1NmI4YzAifQ"
         },
         {
@@ -705,6 +705,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-28T16:53:52.984Z"
+    "at": "2026-12-28T20:32:55.628Z"
   }
 }
