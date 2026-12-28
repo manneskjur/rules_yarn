@@ -16,5 +16,5 @@
   - 2026-12-28: the line picked from Yarn's output could be of what Yarn had done, not of why it stopped; a long line cut in its middle lost the command there; a crash of the driver did not say where the rest was; the README still named the targets a refused install had; a line break quoted from the pin file cut the command off. Fixed.
   - 2026-12-28, second: the code of a patch that does not apply was taken for a warning's alone; of a stale optional answer the message gave only the command that does not mend it. Fixed.
   - `production-closure` still says that a refused install's error targets load, and stays, as the record of that change.
-- [ ] 3.2 Wiki regenerated.
+- [x] 3.2 Wiki regenerated.
 - [ ] 3.3 CI green.
