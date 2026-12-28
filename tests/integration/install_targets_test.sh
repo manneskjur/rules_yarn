@@ -77,8 +77,8 @@ links_ok=1
 for pair in "cyc-a:cyc-b" "cyc-b:cyc-a"; do
   from=${pair%%:*} to=${pair##*:}
   target=$(readlink "$(ls -d "$(built)"/.store/"$from"-npm-*/node_modules/"$to")" 2>/dev/null)
-  # The link is relative: ../../<slug>/package, inside .store.
-  case "$target" in ../../"$to"-npm-*/package) ;; *) links_ok=0 ;; esac
+  # The link is relative: ../../<slug>/node_modules/<name>, inside .store.
+  case "$target" in ../../"$to"-npm-*/node_modules/"$to") ;; *) links_ok=0 ;; esac
 done
 [ "$cycled" = 0 ] && [ "$links_ok" = 1 ] && [ "$(cat "$bazel_bin/cycle.txt")" = "b a colon true" ]
 record $? "A dependency cycle: each store package links to the other, and a sandboxed action reads both links, requires through them and reads col:on.js"

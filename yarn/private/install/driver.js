@@ -64,7 +64,7 @@ const path = require("node:path");
 const cp = require("node:child_process");
 
 const archive = require("./archive.js");
-const {deriveLayout} = require("./layout.js");
+const {deriveLayout, namePackages} = require("./layout.js");
 const {buildErrors} = require("./builds.js");
 const {OUTPUT_VERSION, redacted, redactMessage} = require("./plugin.cjs");
 const {archiveRefusals, byBytes, deriveHoisted, deriveProduction, hoistedListing, hoistedRefusals, productionRefusals} = require("./production.js");
@@ -1026,7 +1026,7 @@ async function install(config) {
   let installed;
   let layout;
   try {
-    installed = pluginOutput(layoutFile, "layout", installOutput);
+    installed = namePackages(pluginOutput(layoutFile, "layout", installOutput));
     layout = deriveLayout(installed);
   } catch (e) {
     return {errors: [`the install's layout cannot be taken from Yarn: ${e.message}`]};
@@ -1092,7 +1092,7 @@ async function install(config) {
     const file = `archives/${dir.split("/")[2]}.rya`;
     try {
       const zip = pkg.cached === undefined ? null : made(resolution, pkg.cached);
-      fs.writeFileSync(path.join(config.out, file), archiveOf(zip, pkg.ident, path.join(project, dir)));
+      fs.writeFileSync(path.join(config.out, file), archiveOf(zip, pkg.ident, path.join(project, layout.installedAt[dir])));
     } catch (e) {
       return {errors: [`${pkg.locator}: ${e.message}`]};
     }
@@ -1278,6 +1278,7 @@ function productionLayouts(config, loaded, project, work, layout, executables) {
       root: path.join(work, `production-${index}`),
       installRoot: project,
       installLocators: locators,
+      installedAt: layout.installedAt,
       workspaces,
       linkDirectories,
       focus: entry,
@@ -1308,6 +1309,7 @@ function hoistedLayout(config, loaded, project, work, layout, executables) {
     root: path.join(work, "hoisted"),
     installRoot: project,
     installLocators: locators,
+    installedAt: layout.installedAt,
     workspaces,
     linkDirectories,
     build: config.build,

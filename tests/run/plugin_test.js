@@ -99,8 +99,9 @@ function install(dir) {
   });
   fs.writeFileSync(path.join(root, "packages/a/a-tool.js"), "#!/usr/bin/env node\nconsole.log('a-tool ' + process.argv.slice(2).join(' '));\n");
   // Both on bintool 1.0.0, against the root's 2.0.0; nothing depends on c,
-  // so a run of d's script does not reach it.
-  writeJson(path.join(root, "packages/c/package.json"), {name: "c", version: "1.0.0", dependencies: {bintool: "1.0.0"}});
+  // so a run of d's script does not reach it. own-older depends on another
+  // version of itself.
+  writeJson(path.join(root, "packages/c/package.json"), {name: "c", version: "1.0.0", dependencies: {bintool: "1.0.0", "own-older": "2.0.0"}});
   writeJson(path.join(root, "packages/d/package.json"), {name: "d", version: "1.0.0", dependencies: {bintool: "1.0.0"}, scripts: {show: "bintool", bins: BINS}});
   writeJson(path.join(root, "vendor/plain/package.json"), {name: "plain", version: "1.0.0", bin: {"plain-tool": "./tool.js"}});
   fs.writeFileSync(path.join(root, "vendor/plain/tool.js"), "#!/usr/bin/env node\nconsole.log('plain-tool');\n");
@@ -147,18 +148,55 @@ function normalized(result, scratch) {
   return {status: result.status, stdout: clean(result.stdout), stderr: clean(result.stderr)};
 }
 
+// The store of a project Yarn installed, with each package where yarn.install
+// puts it, `<store>/<slug>/node_modules/<name>`, in place of Yarn's own link
+// there to `<store>/<slug>/package`, and every link leading to it there. Gives
+// a text with each package's place in Yarn's store as its place in this one. A
+// package whose link of its own name leads to another version stays.
+const LINKED = /\.store\/([^/]+)\/package$/;
+function namePackages(project) {
+  const store = path.join(project, "node_modules/.store");
+  const names = new Map();
+  for (const slug of fs.readdirSync(store)) {
+    const {name} = JSON.parse(fs.readFileSync(path.join(store, slug, "package/package.json"), "utf8"));
+    const at = path.join(store, slug, "node_modules", name);
+    if (path.resolve(path.dirname(at), fs.readlinkSync(at)) !== path.join(store, slug, "package")) continue;
+    names.set(slug, name);
+    fs.unlinkSync(at);
+    fs.renameSync(path.join(store, slug, "package"), at);
+  }
+  const relink = (modules) => {
+    for (const entry of fs.readdirSync(modules, {withFileTypes: true})) {
+      const at = path.join(modules, entry.name);
+      if (entry.isDirectory() && entry.name.startsWith("@")) relink(at);
+      if (!entry.isSymbolicLink()) continue;
+      const [, slug] = LINKED.exec(path.resolve(modules, fs.readlinkSync(at))) ?? [];
+      if (!names.has(slug)) continue;
+      fs.unlinkSync(at);
+      fs.symlinkSync(path.relative(modules, path.join(store, slug, "node_modules", names.get(slug))), at);
+    }
+  };
+  for (const slug of fs.readdirSync(store)) relink(path.join(store, slug, "node_modules"));
+  for (const ws of [".", ...fs.readdirSync(path.join(project, "packages")).map((w) => `packages/${w}`)]) {
+    if (fs.existsSync(path.join(project, ws, "node_modules"))) relink(path.join(project, ws, "node_modules"));
+  }
+  return (text) => text.replace(/(node_modules\/\.store\/([^/]+))\/package(?![^/\s"'])/g, (at, directory, slug) => (names.has(slug) ? `${directory}/node_modules/${names.get(slug)}` : at));
+}
+
 let shared = null;
 function setup() {
   if (shared !== null) return shared;
-  // Yarn's own run is on the installed project; the plugin's on a copy, its
-  // links kept as they are, without `.yarn`.
+  // Yarn's own run is on the installed project; the plugin's on a copy, as
+  // yarn.install lays it out, without `.yarn`.
   const own = {scratch: scratchDir()};
   own.project = install(own.scratch);
   const plugin = {scratch: scratchDir()};
   plugin.project = path.join(plugin.scratch, "project");
   fs.cpSync(own.project, plugin.project, {recursive: true, verbatimSymlinks: true});
   fs.rmSync(path.join(plugin.project, ".yarn"), {recursive: true, force: true});
+  const named = namePackages(plugin.project);
   shared = {
+    named,
     own: {...own, env: environment(own.scratch, true)},
     plugin: {...plugin, env: environment(plugin.scratch, false)},
   };
@@ -198,7 +236,7 @@ function filesUnder(dir, skip = []) {
 const pruned = new Map();
 function prunedFor(workspace) {
   if (pruned.has(workspace)) return pruned.get(workspace);
-  const {own} = setup();
+  const {plugin: own} = setup();
   const scratch = scratchDir();
   const project = path.join(scratch, "project");
   const store = path.join(own.scratch, "store");
@@ -238,9 +276,10 @@ function yarnIn(side, workspace, args) {
 // `yarn rules-yarn-run <workspace> <script>` on its copy, and on the copy
 // pruned for the workspace.
 function both(workspace, script, args = []) {
-  const {own, plugin} = setup();
+  const {own, plugin, named} = setup();
+  const theirs = yarnIn(own, workspace, ["run", script, ...args]);
   return {
-    own: yarnIn(own, workspace, ["run", script, ...args]),
+    own: {...theirs, stdout: named(theirs.stdout), stderr: named(theirs.stderr)},
     plugin: yarnIn(plugin, workspace, ["rules-yarn-run", workspace, script, ...args]),
     pruned: yarnIn(prunedFor(workspace), workspace, ["rules-yarn-run", workspace, script, ...args]),
   };
@@ -280,7 +319,7 @@ test("each workspace gets its own version of a dependency the root has in anothe
   assert.ok(!fs.existsSync(path.join(prunedFor("packages/d").project, "packages/c/node_modules")), "the pruned copy holds the unreached workspace's links");
   // The root's own is 2.0.0.
   const root = yarnIn(setup().plugin, ".", ["rules-yarn-run", ".", "bins"]);
-  assert.match(root.stdout, /^bintool: .*bintool-npm-2\.0\.0-[0-9a-f]+\/package\/cli\.js/m);
+  assert.match(root.stdout, /^bintool: .*bintool-npm-2\.0\.0-[0-9a-f]+\/node_modules\/bintool\/cli\.js/m);
 });
 
 test("each binary is the one Yarn gives: a dependency's, an alias's, a peer instance's and a workspace's, its own and a dependency's", () => {
@@ -410,11 +449,12 @@ function queriesFor(project) {
   ];
 }
 
-test("the linker gives every package the location Yarn's pnpm linker gives it, and fails for one Yarn did not install", () => {
-  const {own, plugin} = setup();
+test("the linker gives every package the location Yarn's pnpm linker gives it, named as the install names it, and fails for one Yarn did not install", () => {
+  const {own, plugin, named} = setup();
   const theirs = probe(own, []);
   const ours = probe(plugin, []);
-  const placed = (r) => Object.fromEntries(Object.entries(r.locations).map(([k, v]) => [k, typeof v === "string" ? v : "not installed"]));
+  const placed = (r) => Object.fromEntries(Object.entries(r.locations).map(([k, v]) => [k, typeof v === "string" ? named(v) : "not installed"]));
+  assert.deepEqual(Object.keys(ours.locations).filter((k) => String(ours.locations[k]).endsWith("/package")), ["own-older@npm:2.0.0"]);
   // But for a workspace's peer instance, which Yarn's pnpm linker places in
   // Yarn's virtual filesystem and the run's at the workspace's directory
   // (the case above).
@@ -433,7 +473,7 @@ test("the linker gives every package the location Yarn's pnpm linker gives it, a
     assert.match(error, /is not in the installed node_modules tree/, locator);
   }
   // Platform packages the architectures disable are laid out, and found.
-  assert.match(ours.locations["tool-darwin-arm64@npm:1.0.0"], /^node_modules\/\.store\/tool-darwin-arm64-npm-1\.0\.0-[0-9a-f]+\/package$/);
+  assert.match(ours.locations["tool-darwin-arm64@npm:1.0.0"], /^node_modules\/\.store\/tool-darwin-arm64-npm-1\.0\.0-[0-9a-f]+\/node_modules\/tool-darwin-arm64$/);
 });
 
 // Yarn asks a linker which package owns a location when a `yarn` command
@@ -444,13 +484,14 @@ test("the linker gives every package the location Yarn's pnpm linker gives it, a
 // directory, a link and a directory that is no package give null, and so
 // does a package's own directory asked with a trailing slash, as Yarn asks.
 test("the linker finds the package owning a location as Yarn's pnpm linker does", () => {
-  const {own, plugin} = setup();
-  const queries = queriesFor(plugin.project);
-  const theirs = probe(own, queries);
+  const {own, plugin, named} = setup();
+  const asked = queriesFor(own.project);
+  const theirs = probe(own, asked);
+  const queries = asked.map(named);
   const ours = probe(plugin, queries);
-  assert.deepEqual(ours.locators, theirs.locators);
+  assert.deepEqual(ours.locators, Object.fromEntries(Object.entries(theirs.locators).map(([q, found]) => [named(q), found])));
   const store = (prefix) => queries.find((q) => q.startsWith(`node_modules/.store/${prefix}`));
-  const left = store("left-npm-").replace(/\/package.*$/, "/package");
+  const left = store("left-npm-").replace(/\/$/, "");
   const peerbins = queries.filter((q) => q.startsWith("node_modules/.store/peerbin-"));
   assert.deepEqual(ours.locators, {
     ...Object.fromEntries(queries.map((q) => [q, null])),
@@ -464,8 +505,8 @@ test("in a run's pruned tree, a store package the run does not reach owns no loc
   const side = prunedFor("packages/d");
   const right = fs.readdirSync(path.join(side.project, "node_modules/.store")).find((n) => n.startsWith("right-npm-1.0.0-"));
   const left = fs.readdirSync(path.join(side.project, "node_modules/.store")).find((n) => n.startsWith("left-npm-"));
-  const found = probe(side, [`node_modules/.store/${right}/package`, `node_modules/.store/${left}/package`]).locators;
-  assert.deepEqual(found, {[`node_modules/.store/${right}/package`]: null, [`node_modules/.store/${left}/package`]: "left@npm:1.0.0"});
+  const [rightAt, leftAt] = [`node_modules/.store/${right}/node_modules/right`, `node_modules/.store/${left}/node_modules/left`];
+  assert.deepEqual(probe(side, [rightAt, leftAt]).locators, {[rightAt]: null, [leftAt]: "left@npm:1.0.0"});
 });
 
 test("a package missing from the tree fails the run, naming it: the tree does not match the lockfile", () => {
@@ -491,7 +532,7 @@ test("a package missing from the tree fails the run, naming it: the tree does no
     // root, where Node.js would look next: nothing there is the project's.
     fs.renameSync(path.join(plugin.project, "node_modules/tool"), path.join(aside, "link"));
     fs.mkdirSync(path.join(plugin.scratch, "node_modules"));
-    fs.cpSync(path.join(aside, tool, "package"), path.join(plugin.scratch, "node_modules/tool"), {recursive: true});
+    fs.cpSync(path.join(aside, tool, "node_modules/tool"), path.join(plugin.scratch, "node_modules/tool"), {recursive: true});
     const above = both(".", "call").plugin;
     assert.notEqual(above.status, 0);
     assert.match(above.stdout + above.stderr, /tool@npm:1\.0\.0 is not in the installed node_modules tree/);

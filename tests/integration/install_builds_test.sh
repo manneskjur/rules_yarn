@@ -46,7 +46,9 @@ builds() {
 # The store directories of a package, by the name in their package.json.
 stores_of() {
   local manifest
-  for manifest in "$(built)"/.store/*/package/package.json; do
+  for manifest in "$(built)"/.store/*/package/package.json "$(built)"/.store/*/node_modules/{*,@*/*}/package.json; do
+    # A link there is a dependency, not the store directory's own package.
+    if [ ! -f "$manifest" ] || [ -L "${manifest%/package.json}" ]; then continue; fi
     [ "$("$node" -p 'require(process.argv[1]).name' "$manifest")" = "$1" ] && echo "${manifest%/package.json}"
   done
 }

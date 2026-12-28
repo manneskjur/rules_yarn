@@ -8,8 +8,7 @@
 //
 // - `packages`: every location of a package Yarn installed from an archive
 //   (link type HARD), which becomes a directory artifact;
-// - `links`: every link to such a package, with the relative target Yarn
-//   wrote;
+// - `links`: every link to such a package, with its relative target;
 // - `projectLinks`: links to a directory of the project — a workspace, or a
 //   `link:` directory — held apart because their target is the project's own
 //   files, which only the project rule (`yarn_project`) has;
@@ -20,7 +19,11 @@
 //   package it reaches through the links and the `.bin` entries it was given,
 //   each of which becomes a target holding only that part of the tree;
 // - `scopes`: each scope among those dependencies, with its dependencies;
-// - `locators`: each package location to its locator.
+// - `locators`: each package location to its locator;
+// - `installedAt`: each package location to where Yarn put the package, from
+//   which its files are read.
+//
+// The locations are those `namePackages` gives, not the linker's own.
 //
 // All paths are relative to the directory the project is installed in.
 
@@ -171,8 +174,36 @@ function deriveLayout(installed) {
     packages, links, projectLinks, bins, dependencies,
     scopes: [...scopes].sort(([a], [b]) => byString(a, b)).map(([p, deps]) => ({path: p, dependencies: deps})),
     locators: Object.fromEntries(packages.map((location) => [location, hard.get(location).locator])),
+    installedAt: Object.fromEntries(packages.map((location) => [location, hard.get(location).installedAt ?? location])),
     devirtualized: Object.fromEntries(packages.map((location) => [location, hard.get(location).devirtualized])),
   };
 }
 
-module.exports = {deriveLayout, TARGET_NAME};
+const STORED = /^(node_modules\/\.store\/[^/]+)\/./;
+
+// The plugin's report with each package at `<store>/<slug>/node_modules/<name>`
+// rather than Yarn's `<store>/<slug>/package`: tools read a package's name from
+// its path, as the part after the last `node_modules`. The links Yarn writes
+// beside a package are in that same `node_modules`, so everything a package
+// finds there it still finds, and the package itself is where Yarn has a link
+// to it, which is left out. A package whose own name is also that of a dependency
+// which is another package, such as another version of itself, has that one's link
+// there instead, so it stays where Yarn put it: yarn.lock alone decides which do.
+function namePackages(installed) {
+  const other = new Set(installed.links.filter(({owner, target}) => owner !== target).map(({owner, name}) => `${owner} ${name}`));
+  const moved = new Map();
+  for (const {locator, linkType, workspace, location, ident} of installed.packages) {
+    if (linkType !== "HARD" || workspace) continue;
+    const [, slug] = STORED.exec(location) ?? [];
+    if (slug === undefined) throw new Error(`${locator} is installed at ${location}, not in a directory of node_modules/.store, where Yarn's pnpm linker puts one`);
+    if (!other.has(`${location} ${ident}`)) moved.set(location, `${slug}/node_modules/${ident}`);
+  }
+  const at = (location) => moved.get(location) ?? location;
+  return {
+    ...installed,
+    packages: installed.packages.map((pkg) => ({...pkg, location: at(pkg.location), installedAt: pkg.location})),
+    links: installed.links.filter(({path: link, owner}) => moved.get(owner) !== link).map((link) => ({...link, owner: at(link.owner), target: at(link.target)})),
+  };
+}
+
+module.exports = {deriveLayout, namePackages, TARGET_NAME};

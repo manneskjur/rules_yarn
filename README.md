@@ -199,6 +199,14 @@ For a project pinned to a commit of this fork, whose rules 0.2.0 does not have:
   `build` is built once more, with the pinned GNU make.
 - An install with `production_cache = True` also downloads and stores more; see
   [what it costs](#offline-production-archives).
+- **Breaking:** an installed package is at
+  `node_modules/.store/<key>/node_modules/<name>`, where it was at
+  `node_modules/.store/<key>/package`; see [Store paths](#store-paths). Change
+  anything that names the old path, such as a patch of a tool or a pattern in its
+  configuration. `YarnNodeModulesInfo.layout_version` is now 2. Every package is
+  extracted once more, and every script, test and declarations target that uses
+  one runs once more. Paths are longer, which matters to a Windows program that
+  takes none over 260 characters.
 
 ### Differences from upstream
 
@@ -848,6 +856,30 @@ send any of them. The recording runs under the install's conditions, but
 the plugins' code still runs as you. Running the pin target is running the
 project's plugins as yourself.
 
+### Store paths
+
+Each package is a directory at `node_modules/.store/<key>/node_modules/<name>`,
+with the links to its dependencies beside it. `<key>` is the name Yarn's `pnpm`
+linker gives the package's directory in the store. This is the convention of
+[pnpm](https://pnpm.io/symlinked-node-modules-structure) and
+[rules_js](https://github.com/aspect-build/rules_js/blob/v3.6.1/npm/private/npm_package_store.bzl),
+`<store>/<key>/node_modules/<name>`, because tools read a package's name from its
+path, as what follows the last `node_modules`. `require-in-the-middle`, on which
+OpenTelemetry's instrumentation is built, is one. At the path Yarn's own `pnpm`
+linker uses, `<store>/<key>/package`, the name it reads is `.store`: a hook for
+every package is never called, nor is one for a file inside a named package, and
+nothing says so.
+
+The install is Yarn's, and the [link check](#link-check) holds it to Yarn's model
+first; only the place of each package's directory in the store then changes. A
+package still finds itself by its own name, and what neither it nor the project
+declares is still not found.
+
+One kind of package stays at `<store>/<key>/package`: one that depends on another
+package under its own name, such as another version of itself. That one's link has
+the name, and so the place, that the package would have. `yarn.lock` alone decides which packages these are, and no
+option changes it. A tool that reads names from paths does not see their files.
+
 ### Link check
 
 After Yarn installs, `rules_yarn`'s plugin reads every dependency link from
@@ -877,7 +909,8 @@ yarn.install(
 
 Off, the links on disk are taken as they are. Everything else is still
 refused: an entry in a `node_modules` that is not a link, a link to anything
-but an installed package, a workspace or a `link:` directory, and every check
+but an installed package, a workspace or a `link:` directory, a package outside
+`node_modules/.store`, and every check
 made before Yarn runs. Changing `verify_links` runs the install again.
 
 ### Native modules
@@ -1557,7 +1590,7 @@ What a run does:
   folder's `.yarnrc.yml` lists, registers a linker of `rules_yarn`'s own,
   selected by `nodeLinker: rules-yarn-tree`, that reads the `node_modules`
   tree the install laid out: a workspace is at its directory, and any other
-  package at the target of the link the `pnpm` linker wrote for it beside a
+  package at the target of the tree's link to it beside a
   package that depends on it, looked for there only, so each package gets
   the copy Yarn's own `pnpm` linker gives it, also where the run's tree
   leaves out the links of workspaces it does not reach. A package Yarn asks

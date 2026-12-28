@@ -68,6 +68,17 @@ const PACKAGES = [
   // a cycle of links.
   {name: "cyc-a", version: "1.0.0", dependencies: {"cyc-b": "1.0.0"}, files: {"index.js": "exports.name = 'a'; exports.other = () => require('cyc-b').name;\n", "col:on.js": "module.exports = 'colon';\n"}},
   {name: "cyc-b", version: "1.0.0", dependencies: {"cyc-a": "1.0.0"}, files: {"index.js": "exports.name = 'b'; exports.other = () => require('cyc-a').name;\n"}},
+  // Packages with a file of their own that a tool may patch as it is loaded, and
+  // that ask for themselves by name: through `exports`, which Node.js answers
+  // from the package's own package.json, and without, by a `node_modules`.
+  ...["inner", "@fx/inner"].map((name) => ({name, version: "1.0.0", files: {"index.js": "module.exports = require('./lib/internal.js').value;\n", "lib/internal.js": "exports.value = 'original';\n"}})),
+  {name: "self-exports", version: "1.0.0", exports: {".": "./index.js", "./part": "./lib/part.js"}, files: {"index.js": "module.exports = require('self-exports/part');\n", "lib/part.js": "module.exports = 'part by exports ' + (module.children.length === 0 && require.resolve('self-exports') === require('path').join(__dirname, '../index.js'));\n"}},
+  {name: "self-named", version: "1.0.0", files: {"index.js": "module.exports = require('self-named/lib/part.js');\n", "lib/part.js": "module.exports = 'part by name';\n"}},
+  // A package that asks for one it does not declare.
+  {name: "undeclaring", version: "1.0.0", files: {"index.js": "module.exports = require('right');\n"}},
+  // A package whose second version depends on its first, by their one name.
+  {name: "own-older", version: "1.0.0", files: {"index.js": "module.exports = 'own-older 1';\n", "lib/file.js": "module.exports = 'file 1';\n"}},
+  {name: "own-older", version: "2.0.0", dependencies: {"own-older": "1.0.0"}, files: {"index.js": "module.exports = ['own-older 2', require('./lib/file.js'), require('own-older'), require('own-older/lib/file.js')].join(', ');\n", "lib/file.js": "module.exports = 'file 2';\n"}},
   // A package whose `latest` tag is not its highest version, so that what
   // `yarn npm info` falls back to can be told apart.
   {name: "tagged", version: "1.0.0", files: {"index.js": "module.exports = 1;\n"}},
@@ -181,7 +192,7 @@ function build(port, state) {
   const given = fs.existsSync(published) ? JSON.parse(fs.readFileSync(published, "utf8")) : [];
   for (const p of [...PACKAGES, ...given]) {
     const manifest = {name: p.name, version: p.version, main: "index.js"};
-    for (const field of ["bin", "os", "cpu", "libc", "dependencies", "optionalDependencies", "peerDependencies", "peerDependenciesMeta", "scripts"]) if (p[field]) manifest[field] = p[field];
+    for (const field of ["bin", "exports", "os", "cpu", "libc", "dependencies", "optionalDependencies", "peerDependencies", "peerDependenciesMeta", "scripts"]) if (p[field]) manifest[field] = p[field];
     const bytes = p.file ? fs.readFileSync(path.join(state, p.file)) : tar({"package.json": JSON.stringify(manifest, null, 2) + "\n", ...p.files}, p.links, p.extra, p.prefix);
     const file = `${p.name.split("/").pop()}-${p.version}.tgz`;
     const tarballPath = `/${p.name}/-/${file}`;

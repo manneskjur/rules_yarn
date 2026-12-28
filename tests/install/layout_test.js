@@ -19,7 +19,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const {deriveLayout} = require("../../yarn/private/install/layout.js");
+const {deriveLayout, namePackages} = require("../../yarn/private/install/layout.js");
 
 const data = (name) => path.join(__dirname, "testdata", name);
 const golden = (name) => fs.readFileSync(data(`${name}.links.tsv`), "utf8").trim().split("\n")
@@ -267,4 +267,61 @@ test("a package of a link type other than HARD or SOFT is refused", () => {
   const layout = layoutOf({});
   layout.packages[0].linkType = "OTHER";
   assert.throws(() => deriveLayout(layout), /link type OTHER/);
+});
+
+// The plugin's report of an install whose packages are `stores`, each slug to
+// its name, with the links Yarn's pnpm linker writes: each package's to itself,
+// and those in `links`, `<owner's slug or workspace> <name> <target's slug>`.
+function reported(stores, links) {
+  const packages = Object.entries(stores).map(([slug, ident]) => ({locator: `${ident}@npm:${slug}`, devirtualized: `${ident}@npm:${slug}`, location: storeOf(slug), linkType: "HARD", workspace: false, ident, bin: {}}));
+  const own = Object.entries(stores).filter(([slug, ident]) => !links.some((l) => l.startsWith(`${slug} ${ident} `))).map(([slug, ident]) => `${slug} ${ident} ${slug}`);
+  return {
+    packages: [{locator: "root@workspace:.", devirtualized: "root@workspace:.", location: ".", linkType: "SOFT", workspace: true, bin: {}}, ...packages],
+    links: [...own, ...links].map((l) => l.split(" ")).map(([from, name, to]) => ({
+      owner: from === "." ? "." : storeOf(from), name, path: `${from === "." ? "" : `node_modules/.store/${from}/`}node_modules/${name}`, target: storeOf(to),
+    })),
+  };
+}
+
+test("each package is at node_modules/<name> in its store directory, where Yarn has its link to itself, and links lead there", () => {
+  const layout = deriveLayout(namePackages(reported({"left-1": "left", "s-in-1": "@s/in", "package-1": "package"}, [". left left-1", ". alias left-1", "left-1 @s/in s-in-1", "left-1 package package-1", "s-in-1 left left-1"])));
+  assert.deepEqual(layout.packages, ["node_modules/.store/left-1/node_modules/left", "node_modules/.store/package-1/node_modules/package", "node_modules/.store/s-in-1/node_modules/@s/in"]);
+  assert.deepEqual(sortLinks(layout.links), sortLinks([
+    {path: "node_modules/left", target: ".store/left-1/node_modules/left"},
+    {path: "node_modules/alias", target: ".store/left-1/node_modules/left"},
+    {path: "node_modules/.store/left-1/node_modules/@s/in", target: "../../../s-in-1/node_modules/@s/in"},
+    {path: "node_modules/.store/left-1/node_modules/package", target: "../../package-1/node_modules/package"},
+    {path: "node_modules/.store/s-in-1/node_modules/left", target: "../../left-1/node_modules/left"},
+  ]));
+  assert.deepEqual(layout.dependencies.find((d) => d.path === "node_modules/left").packages, layout.packages);
+});
+
+test("a package that depends on another version of itself stays beside node_modules, where that version's link has its name", () => {
+  const layout = deriveLayout(namePackages(reported({"own-1": "own", "own-2": "own", "user-1": "user"}, [". own own-2", "own-2 own own-1", "user-1 own own-2"])));
+  assert.deepEqual(layout.packages, ["node_modules/.store/own-1/node_modules/own", "node_modules/.store/own-2/package", "node_modules/.store/user-1/node_modules/user"]);
+  assert.deepEqual(sortLinks(layout.links), sortLinks([
+    {path: "node_modules/own", target: ".store/own-2/package"},
+    {path: "node_modules/.store/own-2/node_modules/own", target: "../../own-1/node_modules/own"},
+    {path: "node_modules/.store/user-1/node_modules/own", target: "../../own-2/package"},
+  ]));
+});
+
+test("a dependency under another name, though it is the package's own by an alias, moves nothing", () => {
+  // `own` depends on `npm:own@1` as `older`: its own name is free.
+  const {packages} = deriveLayout(namePackages(reported({"own-1": "own", "own-2": "own"}, [". own own-2", "own-2 older own-1"])));
+  assert.deepEqual(packages, ["node_modules/.store/own-1/node_modules/own", "node_modules/.store/own-2/node_modules/own"]);
+});
+
+test("a package that is not where Yarn's pnpm linker puts one is refused, naming it", () => {
+  const report = reported({"left-1": "left"}, []);
+  report.packages[1].location = "node_modules/left";
+  assert.throws(() => namePackages(report), /left@npm:left-1 is installed at node_modules\/left, not in a directory of node_modules\/\.store/);
+});
+
+test("where Yarn put each package is kept, for its files are read there: the link it has to itself may be missing", () => {
+  const report = reported({"left-1": "left"}, [". left left-1"]);
+  report.links = report.links.filter(({owner}) => owner === ".");
+  report.packages[1].location = report.links[0].target = "node_modules/.store/left-1/pkg";
+  const layout = deriveLayout(namePackages(report));
+  assert.deepEqual(layout.installedAt, {"node_modules/.store/left-1/node_modules/left": "node_modules/.store/left-1/pkg"});
 });
