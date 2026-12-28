@@ -61,7 +61,7 @@ harness_before_cleanup() {
 # chain of them stops, the log of the one that failed is the one printed.
 last_log=
 lock() { last_log="$work/lock.log"; b run //:yarn -- install --mode=update-lockfile >"$last_log" 2>&1; }
-pin() { last_log="$work/pin.log"; b run @npm_pin//:pin >"$last_log" 2>&1; }
+pin() { last_log="$work/pin.log"; b run @npm_pin//:pin -- "$@" >"$last_log" 2>&1; }
 build() { last_log="$work/build.log"; b build @npm//:node_modules >"$last_log" 2>&1; }
 # Whether the last build, and the pin target run now, both refused the project
 # under the install's heading, each naming every refusal given: the pin

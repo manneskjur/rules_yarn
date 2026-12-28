@@ -190,6 +190,10 @@ For a project pinned to a commit of this fork, whose rules 0.2.0 does not have:
   its targets failed when built and the others were missing. `bazel query` of the
   `deps()` of a target that reaches it fails with it; see
   [When an install is refused](#when-an-install-is-refused).
+- The pin target keeps the pins that `yarn.lock` still asks for, where it asked the
+  registry for every package each time. After changing the registry, run
+  `bazel run @<name>_pin//:pin -- --all`; see
+  [Updating the pin file](#updating-the-pin-file).
 - This module no longer brings in the `make` module and `rules_cc_autoconf`. If
   yours used either through it, add your own `bazel_dep`. Each package named in
   `build` is built once more, with the pinned GNU make.
@@ -283,7 +287,7 @@ bazel run @npm_pin//:pin
 ```
 
 Commit it beside `yarn.lock`, and run the same command whenever the lockfile
-changes. `@npm//:node_modules` is then the installed tree, and each direct
+changes; see [Updating the pin file](#updating-the-pin-file). `@npm//:node_modules` is then the installed tree, and each direct
 dependency has a target of its own holding only what it needs, as in
 `rules_js`: `@npm//:node_modules/react`, a scope's `@npm//:node_modules/@babel`,
 and a workspace's `@npm//:packages/app/node_modules/react`. Depend on the
@@ -294,7 +298,7 @@ What it guarantees:
 - **Every registry package is fetched by Bazel** with the SHA-512 integrity the
   pin file records — the registry's published digest, taken when you pinned,
   or, for a registry that publishes none, the digest of the bytes it served
-  then; the pin target names those packages.
+  then; the pin target names those packages when it asks for them.
   That puts the packages in Bazel's repository cache, and makes `--distdir`,
   `--downloader_config` and `--credential_helper` apply. A
   private registry's credentials reach Bazel through a credential helper,
@@ -436,6 +440,48 @@ uses locally, so a project that relies on Plug'n'Play's resolution gets a
 `node_modules` tree instead. A workspace's own `package.json` scripts run as
 Bazel actions and tests through `yarn_run` and `yarn_run_test`; see
 [Running package scripts](#running-package-scripts).
+
+### Updating the pin file
+
+`bazel run @npm_pin//:pin` keeps the pin of each package `yarn.lock` still has at that
+version, and asks the registry only for the others. It says how many of each. What a
+project's Yarn plugins need is pinned afresh every time.
+
+```shell
+bazel run @npm_pin//:pin -- --all
+```
+
+This asks for every package again. Without it, a pin that is well formed is kept even
+if it is wrong. Use it:
+
+- after changing the registry: a kept pin keeps its old URL;
+- when an install or a build says that a package does not match its pinned digest, or
+  the checksum in `yarn.lock`, and you trust what the registry serves now;
+- after any doubt about a package whose entry in `yarn.lock` has no `checksum`.
+  **For such a package the pin is the only integrity check.** Yarn leaves the checksum
+  out for packages limited to some platforms by their `os`, `cpu` or `libc`, if they are
+  optional or have peer dependencies. For a package with a `checksum`, a wrong pin fails
+  the build of what uses it, since its files do not match.
+
+**After a merge conflict** in `yarn.lock` and the pin file, resolve `yarn.lock` first,
+with `yarn install`. Then take either side's pin file whole and update it:
+
+```shell
+git checkout --ours yarn_pins.json
+bazel run @npm_pin//:pin
+git add yarn_pins.json
+```
+
+**A bot that updates `yarn.lock`** needs the pin file updated in the same change:
+
+```shell
+bazel run @npm_pin//:pin
+git add yarn_pins.json
+git diff --cached --quiet || git commit -m "Update the pin file"
+```
+
+CI needs no check of its own that the pin file is current: a stale one fails the
+install, before any package is downloaded.
 
 ### When an install is refused
 

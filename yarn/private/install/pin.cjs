@@ -1,7 +1,12 @@
 "use strict";
 // `bazel run @<name>_pin//:pin`: writes an install's pin file.
 //
-// For every npm: entry of the lockfile it asks the registry, through
+// It keeps each pin the file has of an npm: entry of the lockfile (`kept`), and
+// writes it as it writes any other. With `-- --all` it keeps none, which mends a
+// pin that is wrong though well formed, and follows a registry that changed: it
+// has no way to tell either.
+//
+// For every other npm: entry it asks the registry, through
 // rules_yarn's plugin in the pinned Yarn (plugin.cjs, `rules-yarn-npm-info`),
 // for the tarball URL and SHA-512 integrity it publishes for exactly that
 // version, with the developer's settings for the checkout — registries,
@@ -94,6 +99,7 @@ const path = require("node:path");
 
 const {OUTPUT_VERSION, credentialsIn, redacted, redactMessage} = require("./plugin.cjs");
 const driver = require("./driver.js");
+const {pinFault} = require("./check.js");
 const {projected} = require("./project.js");
 const {lockfileRefusal} = require("./yarnrc.js");
 
@@ -325,11 +331,36 @@ function stage(from, to) {
 const sha256 = (bytes) => crypto.createHash("sha256").update(bytes).digest("hex");
 const sorted = (object) => Object.fromEntries(Object.entries(object).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 
+// The pins of `text`, what the pin file holds or null where there is none, that
+// are of the entries `wanted` (`npmEntries`): those under exactly an entry's
+// resolution, as Yarn writes it in the lockfile, that the install would accept,
+// whose URL and digest are plain, with nothing that reading them would drop or
+// mend, and whose URL may carry no credential, `secrets` among them.
+// So a pin of anything but an npm: entry is never taken, nor one of an npm:
+// entry for a patched, renamed or otherwise fetched package of its name and
+// version. None of a file that is no version 1 pin file.
+function kept(text, wanted, secrets) {
+  let pins;
+  try {
+    pins = JSON.parse(text);
+  } catch {
+    return {};
+  }
+  const packages = pins?.version === 1 ? pins.packages : null;
+  if (packages === null || typeof packages !== "object") return {};
+  const plain = ({url, integrity}) => /^https?:\/\/[^\s\\]+$/i.test(url) && `sha512-${Buffer.from(integrity.slice("sha512-".length), "base64").toString("base64")}` === integrity;
+  return Object.fromEntries(wanted.map(({resolution}) => resolution)
+    .filter((resolution) => pinFault(packages[resolution]) === null && plain(packages[resolution]) && credentialsIn(packages[resolution].url, secrets) === null)
+    .map((resolution) => [resolution, {url: packages[resolution].url, integrity: packages[resolution].integrity}]));
+}
+
 // files: {config, yarn, plugin, jsYaml}, the paths of the install's
 // pin_config.json, the selected Yarn bundle, rules_yarn's Yarn plugin and
-// the js-yaml the install reads `.yarnrc.yml` with.
-async function main(files) {
+// the js-yaml the install reads `.yarnrc.yml` with. args: the command's.
+async function main(files, args) {
   const config = JSON.parse(fs.readFileSync(files.config, "utf8"));
+  const unknown = args.find((arg) => arg !== "--all");
+  if (unknown !== undefined) fail(`unknown argument ${unknown}: it takes only --all, as in \`bazel run @${config.installName}_pin//:pin -- --all\`, which asks the registry for every package again`);
   const yarn = files.yarn;
   const workspace = process.env.BUILD_WORKSPACE_DIRECTORY;
   if (!workspace) fail(`run it with \`bazel run @${config.installName}_pin//:pin\`, which says where the workspace is`);
@@ -348,8 +379,10 @@ async function main(files) {
   }
   if (refusals.length > 0) fail(`yarn.install(name = "${config.installName}") cannot install the project:\n  - ${refusals.join("\n  - ")}`);
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "rules_yarn-pin-run-"));
+  const out = path.join(workspace, config.pins);
   let pinned;
-  let hashed;
+  let hashed = [];
+  let asked;
   let secrets = [];
   try {
     const wanted = npmEntries(yarn, files.plugin, path.join(workspace, config.lockfile));
@@ -365,8 +398,14 @@ async function main(files) {
     const listed = projectPlugins(yarn, files.plugin, rc, project, {});
     if (listed.length > 0) ({requests, loaded, secrets} = pinProjectPlugins({config, files, yarn, workspace, project, rc, listed, plugins, secrets, scratch}));
 
-    let packages;
-    ({packages, hashed} = registryAnswers(yarn, files.plugin, project, wanted, loaded));
+    const packages = args.includes("--all") || !fs.existsSync(out) ? {} : kept(fs.readFileSync(out, "utf8"), wanted, secrets);
+    const missing = wanted.filter(({resolution}) => !Object.hasOwn(packages, resolution));
+    asked = missing.length;
+    if (asked > 0) {
+      const answers = registryAnswers(yarn, files.plugin, project, missing, loaded);
+      Object.assign(packages, answers.packages);
+      hashed = answers.hashed;
+    }
     tarballCredentials(packages, secrets);
     pinned = {version: 1, packages: sorted(packages)};
     if (Object.keys(plugins).length > 0) pinned.plugins = sorted(plugins);
@@ -376,9 +415,8 @@ async function main(files) {
     fail(redactMessage(e.message, secrets));
   }
   fs.rmSync(scratch, {recursive: true, force: true});
-  const out = path.join(workspace, config.pins);
   fs.writeFileSync(out, JSON.stringify(pinned, null, 2) + "\n");
-  console.log(`pin: wrote ${Object.keys(pinned.packages).length} pins to ${path.relative(workspace, out)}`);
+  console.log(`pin: wrote ${Object.keys(pinned.packages).length} pins to ${path.relative(workspace, out)}: kept ${Object.keys(pinned.packages).length - asked}, asked the registry for ${asked}`);
   for (const url of Object.keys(pinned.plugins || {})) console.log(`pin: pinned the Yarn plugin from ${url}`);
   for (const [url, pin] of Object.entries(pinned.requests || {})) console.log(`pin: pinned the request to ${url}${pin.optional ? ", as optional: resolving again did not request it" : ""}`);
   if (hashed.length > 0) {
@@ -526,8 +564,10 @@ function pinProjectPlugins({config, files, yarn, workspace, project, rc, listed,
 }
 
 module.exports = {
-  main: (files) => main(files).catch((e) => fail(e.stack || String(e))),
+  main: (files) => main(files, process.argv.slice(2)).catch((e) => fail(e.stack || String(e))),
   developerSecrets,
+  kept,
+  npmEntries,
   pinProjectPlugins,
   registryAnswers,
   tarballCredentials,

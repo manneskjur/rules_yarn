@@ -29,6 +29,21 @@
 const native = require("node:path");
 const path = native.posix;
 
+// What is wrong with `pin`, an entry of the pin file, or null: the install
+// refuses an entry this names (`Checker.pins`), and the pin target keeps none
+// (pin.cjs, `kept`).
+function pinFault(pin) {
+  let url = null;
+  try {
+    url = pin && typeof pin.url === "string" ? new URL(pin.url) : null;
+  } catch {
+    url = null;
+  }
+  if (!url || (url.protocol !== "https:" && url.protocol !== "http:")) return "without an http or https URL";
+  if (typeof pin.integrity !== "string" || !SHA512.test(pin.integrity)) return "without a SHA-512 integrity";
+  return null;
+}
+
 const SHA512 = /^sha512-[A-Za-z0-9+/]{86}==$/;
 
 // How many packages a refusal of the pins names in its first line.
@@ -202,18 +217,10 @@ class Checker {
         of.pinned.push(version);
         continue;
       }
-      let url = null;
-      try {
-        url = pin && typeof pin.url === "string" ? new URL(pin.url) : null;
-      } catch {
-        url = null;
-      }
-      if (!url || (url.protocol !== "https:" && url.protocol !== "http:")) {
+      const fault = pinFault(pin);
+      if (fault !== null) {
         const {of, version} = at(resolution);
-        of.bad.push(`pinned ${version} without an http or https URL`);
-      } else if (typeof pin.integrity !== "string" || !SHA512.test(pin.integrity)) {
-        const {of, version} = at(resolution);
-        of.bad.push(`pinned ${version} without a SHA-512 integrity`);
+        of.bad.push(`pinned ${version} ${fault}`);
       }
     }
     if (differ.size === 0) return;
@@ -610,4 +617,4 @@ function projectPlugins(api, {text, rcDir, project, exists, directory, read, dow
   return {errors, plugins};
 }
 
-module.exports = {checksumErrors, npmEntries, patchPathKind, projectPlugins, refusals, sources, tarballs, unresolvable, wholeReason, workspaces};
+module.exports = {checksumErrors, npmEntries, patchPathKind, pinFault, projectPlugins, refusals, sources, tarballs, unresolvable, wholeReason, workspaces};
