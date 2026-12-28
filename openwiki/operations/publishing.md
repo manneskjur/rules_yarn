@@ -47,7 +47,7 @@ sources:
 generated: { by: "claude-code", at: "2026-12-27T11:10:20.410Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-28T13:15:26.154Z
+    at: 2026-12-28T15:49:39.043Z
 ---
 
 # Releasing and publishing
