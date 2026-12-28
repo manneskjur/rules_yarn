@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:5708eeadf252388f7691b08a30b50091cfad719123bffd6118a27e04ad51db58",
+  "pageVersion": "sha256:d99eb4806498901c71e6492e4a35d1b917e580ac7d5f7455ea18ea62234980a6",
   "claims": [
     {
       "id": "claim_54350d03825b4543a2e34ff911ba1463",
@@ -1309,7 +1309,7 @@
       "statement": "Analysis of every target of an install that names packages in build fails where a resolved toolchain cannot serve node-gyp: a Node.js one with only a host path, a Python one without an interpreter file, or a C/C++ one that names no tool for an action or sets a variable differently for two. Where no C/C++ toolchain is registered, only a target that holds a named package fails.",
       "evidence": [
         {
-          "resource": "repo://README.md#L998-L1000",
+          "resource": "repo://README.md#L1000-L1002",
           "version": "repo-lines-v1:sha256:ab16016f5eccc705c3e2008bcc351a4bff3a2bbb159dc0cb51f2e2008ff829f6:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTJjZDM5Y2U1OTI3ZWVkMjI3ZmMzNzZlMGFiMzE2MzRhMTQ5NjFkMWJiOGNkMWZkNjdkZTg4ZWU1YmI2NzEyNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzlhODk0MmZmNGMwMjQ4OTY1YjBhMWIwNjhmMzJlZTdiNDVlODhhNTljZWFlMWM2MjQyZDFjYTc0ODE4YTBjNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTUyNWYwZjA4ZmJhN2QxNjIwMTkxYzk5MDY3MzAxYTI3MzdkZDk0MTg1YTFiNTA5MDM5NjA5Y2M4OWYwMmE0ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOThjOGM0MzQ3M2YwNmQ0NDc1YzljZjdlNTRlOWNhYzUwNmIwZjk0YWJmMjYxMTkyMDMzYThhMmU1OTk5NzUxYyJ9"
         },
         {
@@ -1331,12 +1331,12 @@
       "statement": "That node-gyp's action takes a suitable execution platform registered after others rests on Bazel ranking platforms by how many of an action's optional toolchains each has, which Bazel's documentation does not promise; install_builds_test checks it under both pinned Bazel versions.",
       "evidence": [
         {
-          "resource": "repo://README.md#L989-L994",
+          "resource": "repo://README.md#L991-L996",
           "version": "repo-lines-v1:sha256:4a9b65feccbf097dd9d9d69f36502445d8c53b3cc7ad477cdda8e7ef547018d1:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGFiNGU2Mzg3Mzc3NzhmOWJlNmQ0ZGQxNjU3NWY2ZDNjYjdhY2Q5M2QwMmViNzlhMTVhNjllNmZhODE0NDYzNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTExY2Y5Nzc3ZDI4MWM2ODA1ZGQxNmM4YTFkNzQ2N2JhN2ZkOTVkZWI0MmFmMmViZTk1MmY3YWNhZTU5NjlmZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2UzNDhhMzExNDExYTg1MmU3NjliZWE2Y2U3MmIxYTIwYzE1ODkwOGFkNWUzOTY4YWM4MzAzZGQxZDk3N2I4NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTUyNWYwZjA4ZmJhN2QxNjIwMTkxYzk5MDY3MzAxYTI3MzdkZDk0MTg1YTFiNTA5MDM5NjA5Y2M4OWYwMmE0ZSJ9"
         },
         {
-          "resource": "repo://tests/integration/BUILD.bazel#L262-L420",
-          "version": "repo-lines-v1:sha256:2820e8a51fbc714d4286d9ad61786bdf3fa5e2a99a9baaaae1280b930d97d24d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTU5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI4OGRhNzRhNzQ0NGE2ZmMwODAxZjlhMmFjYzc4NjY2NzBlMjhjOWY3YjZmY2IwYTQ1ZmQ1OTQyNGE3ZjBmMDg0IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJjY2I2ZDBlZGFkOTg3MWUzMzFjNGIzNjRkYzFlNTYyY2MyMGYzOWM4OWI5NDNiN2MyOThmZmZhOWE2OTgzYTk4IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlMzRjNDhhYmM1ODRkOTE3MWQzN2Y3OTJmNzA3ZTU2MGM3MzkwYWFhZTY5Y2YyYmExNzFiYTM5NzE3NmRhNTM5IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlYWFhNmNhNGRhZGJiNDYxM2QwYWY4YTNmMzAwYjJiNmVjYTYzZGIyMWZiNWFiZjBiZTk4ODRhMWM2Y2ViYTQyIn0"
+          "resource": "repo://tests/integration/BUILD.bazel#L262-L424",
+          "version": "repo-lines-v1:sha256:d499fbe87fc40445ce39dda05a357118363bafd3e4e5597ccf703c09701f4cf6:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI4OGRhNzRhNzQ0NGE2ZmMwODAxZjlhMmFjYzc4NjY2NzBlMjhjOWY3YjZmY2IwYTQ1ZmQ1OTQyNGE3ZjBmMDg0IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJjY2I2ZDBlZGFkOTg3MWUzMzFjNGIzNjRkYzFlNTYyY2MyMGYzOWM4OWI5NDNiN2MyOThmZmZhOWE2OTgzYTk4IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlMzRjNDhhYmM1ODRkOTE3MWQzN2Y3OTJmNzA3ZTU2MGM3MzkwYWFhZTY5Y2YyYmExNzFiYTM5NzE3NmRhNTM5IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlYWFhNmNhNGRhZGJiNDYxM2QwYWY4YTNmMzAwYjJiNmVjYTYzZGIyMWZiNWFiZjBiZTk4ODRhMWM2Y2ViYTQyIn0"
         },
         {
           "resource": "repo://tests/integration/install_builds_test.sh#L247-L253",
@@ -1437,7 +1437,7 @@
       "statement": "The README says the archive action needs room in TMPDIR or /tmp for all the dependencies and for a copy of the packages Yarn takes them from, and that a large archive needs a remote worker that puts no limit on the files there, or a higher one.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1152-L1168",
+          "resource": "repo://README.md#L1154-L1170",
           "version": "repo-lines-v1:sha256:2885c3ec1ef72bddfc302d376c5331eee697affc0d52c279e4bd8a0aa0c83756:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFjZmE0YTk0OWNiZDVhMmRjNWM1MDBiMzJhODQxZDQxNzMyOWYyNDNjOGExYjAwNWZkYTk4NzYxYzkxNjlhODEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhlMTk5NDg5YjY1MzE0MTM5MzA1ZjRjZjRiMmU1ODJlNTljZGUyMTFlOTEwYzc4ZmM2ZWU4MjJlMDNlMDQxZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY5MjdjMWY4MWY0NWMwNWUwMDI1Y2JkNDYzOGI0YzE1ODlmNDc3ZTk5NzlkYmRiYzI3MWE5NDFmODQzMTQwYTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ1MWVlODcyOGU0NmNlZWM2NmQ3ODE3YzUyNDMxZDQ2NmQyZTAyODAwZjY4YzQwN2FhNTZhMTcxOTkwNzIwZDgifQ"
         }
       ]
@@ -1509,7 +1509,7 @@
       "statement": "A manifest given to yarn_production_archive is projected as the project's own by a YarnProjectManifest action, unless the install reads the package.json it replaces whole, which leaves it whole.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1217-L1222",
+          "resource": "repo://README.md#L1219-L1224",
           "version": "repo-lines-v1:sha256:7df0ea50320a2e23645392d4425bbcd4c21b3e5aca21ebef30db67efefbe8e67:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTdkOWNmM2RkMjQwNTE0ZDczOGY1YmQ0YjMzYWJkYWJlMzkwY2E3NDU2NTFhMzlhNDhiOGRhZTliNTI0YzM4OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjhmYmYyMzFhOGMyMzQ4NWNhNzFlMDJkZDkxNWU1ODFkNDliNzk2NDgyZjIwYWQyYmYxMzkzNWQ2NTIzOWYyOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDdiZTc4NGQ4OTYzYjM3ODFjNjlhYWRiNjg1ZjQ2MDhhNWIwZjIzZDllNzRlNmM0ZGIzYmQ2Zjg5M2Y5MmJiYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjQ4OTFmYmVhYTY5MmNlNjllMGFkOTc0ZjY2Y2ZmYTNhZWUyY2M1OGE0ZjJjY2MxMWU3MWQwYWVhZTk1YmFhNCJ9"
         },
         {
@@ -1881,7 +1881,7 @@
       "statement": "The README says that production_cache = True makes building the installed tree download the tarballs only an archive takes, the originals of patched packages and the packages for no declared platform that an archive may need, and keeps each package's cache file beside its tree, and that every package a build needs is extracted once more after an upgrade from an earlier commit of the fork.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1161-L1168",
+          "resource": "repo://README.md#L1163-L1170",
           "version": "repo-lines-v1:sha256:929ebb408360e6331566d257a3838643527527dcb411d84cf9e23251340047fc:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmYwNWE3MDRjOTZhNDkxNWJhNjRkOWY4MjUzOGY2YjRkYTE5ZDU2MzZhZTc1MmJiYTZiMDMwNGVjNmM4MDZkOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGUxOTk0ODliNjUzMTQxMzkzMDVmNGNmNGIyZTU4MmU1OWNkZTIxMWU5MTBjNzhmYzZlZTgyMmUwM2UwNDFkMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWZlZTU2MGY0ZmU4YTMyMWJiMzRmYTJlNzk0MzJhMTUyMmMwMzlmM2ZjMmUzZDdlMTE3YzNhMDNmOTI5MGExMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDUxZWU4NzI4ZTQ2Y2VlYzY2ZDc4MTdjNTI0MzFkNDY2ZDJlMDI4MDBmNjhjNDA3YWE1NmExNzE5OTA3MjBkOCJ9"
         },
         {
@@ -2041,7 +2041,7 @@
       "statement": "The README says that the musl constraint is about make alone, that a platform of musl also needs Node.js, Python and C/C++ toolchains for it, that no native module has been built on musl with these rules, and that where every execution platform has musl and no Node.js for it, the first action that unpacks a package fails with the system's own message.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1074-L1110",
+          "resource": "repo://README.md#L1076-L1112",
           "version": "repo-lines-v1:sha256:ed5e53c2de546ab01854b414dd1a09f16e5adcbb0583ccdf6849774082b35b9c:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5NDkxYzQyOGZjYzRjZWI3YzhmMmUzOTE2ZWNkNTI1Y2U2MDBhMTM0YzhkYjdlNDgwNzgxMzgxOTc1NDJkOTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBkYzk2OGYyY2NmM2NjOWRkYWUyZmVhZGQ5N2VkMGQxOWVhNGNjNzExYjRhMzczMDg5OWJmYTUzNjcyMzMxNmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdkMGEzZjdmMGNjYzI3YWYxYjkyZGFhMjU4NmE3YmY0NzcyZjBkMDJiYjk1OWYwYTE3MTJkYTM1NjA4Y2RlMDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY2ZDg3ZThmMDEwMTUzZjQ0MDVmYWY1ZGQ3NTNkMjNiYTc2YzAwNDNiYmQ1NWVhNDU3ZTdiYWU0ODU3NDYxNjgifQ"
         }
       ]
@@ -2163,6 +2163,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-28T21:53:13.680Z"
+    "at": "2026-12-28T21:59:14.152Z"
   }
 }
