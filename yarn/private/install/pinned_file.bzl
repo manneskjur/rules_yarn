@@ -3,7 +3,36 @@
 load("@bazel_tools//tools/build_defs/repo:utils.bzl", "get_auth")
 load(":pin_repository.bzl", "pin_label")
 
-visibility(["//yarn/..."])
+visibility(["//tests/extensions/...", "//yarn/..."])
+
+def shown_url(url):
+    """A pinned URL as a message or a repository's name may show it.
+
+    The pin target writes no URL that may carry a credential, but the pin file
+    may be edited by hand. Which parameters may carry one the pin target
+    decides (plugin.cjs); here the whole query and fragment go.
+
+    Args:
+        url: The URL.
+
+    Returns:
+        The URL without its user name and password, its query and its fragment.
+    """
+    scheme, separator, rest = url.partition("://")
+    if not separator:
+        return "<redacted>"
+    ends = [i for i in range(len(rest)) if rest[i] in "/\\?#"]
+    end = ends[0] if ends else len(rest)
+    _, at, host = rest[:end].rpartition("@")
+    port = host.rpartition("]")[2].partition(":")[2]
+    if port and not port.isdigit() and "@" in rest[end:]:
+        # No URL has such a port: it is a password with an unescaped `/`.
+        return scheme + "://<redacted>"
+    path = rest[end:]
+    query = [i for i in range(len(path)) if path[i] in "?#"]
+    if query:
+        path = path[:query[0] + 1] + "<redacted>"
+    return "{}://{}{}{}".format(scheme, "redacted@" if at else "", host, path)
 
 def _diagnosis(repository_ctx, auth):
     """Why the download by the pinned digest failed, for the message only.
@@ -42,7 +71,7 @@ def _yarn_pinned_file_impl(repository_ctx):
         # pin is repaired by running it.
         fail("yarn.install(name = \"{name}\") needs {url} with the SHA-256 the pin file records for it, {sha256}, and Bazel could not fetch it so: {why}. `bazel run {pin}` pins what it serves now; the next build tries again.".format(
             name = attr.install_name,
-            url = attr.url,
+            url = shown_url(attr.url),
             sha256 = attr.sha256,
             why = why,
             pin = pin_label(attr.install_name),

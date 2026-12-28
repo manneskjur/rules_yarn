@@ -1,7 +1,7 @@
 """Implementation of the `yarn` module extension."""
 
 load("//yarn/private/install:pin_repository.bzl", "pin_repository_name", "yarn_pin_repository")
-load("//yarn/private/install:pinned_file.bzl", "yarn_pinned_file")
+load("//yarn/private/install:pinned_file.bzl", "shown_url", "yarn_pinned_file")
 load("//yarn/private/install:project_repository.bzl", "project_repository_name", "yarn_project_repository")
 load("//yarn/private/install:repository.bzl", "yarn_install_repository")
 load("//yarn/private/install:stage.bzl", "beside", "platform_of")
@@ -231,8 +231,14 @@ def pinned_file_repository_name(install, kind, url):
         enough for a directory name whatever its length, and distinct for
         distinct URLs of one kind, which `pinned_files` checks.
     """
-    safe = "".join([c if c.isalnum() or c in "-._" else "_" for c in url.elems()])
-    return "{}___{}_{}_{}".format(install, kind, safe[:64], "%x" % (hash(url) & 0xffffffff))
+    shown = shown_url(url)
+    safe = "".join([c if c.isalnum() or c in "-._" else "_" for c in shown.elems()])
+    digest = "%x" % (hash(url) & 0xffffffff)
+    if shown != url:
+        # What tells such URLs apart may be only in what is not shown, where two
+        # short queries can have one hash; reversed, they do not have one too.
+        digest += "_%x" % (hash(url[::-1]) & 0xffffffff)
+    return "{}___{}_{}_{}".format(install, kind, safe[:64], digest)
 
 def pinned_files(install, kind, pinned, _fail = fail):
     """The files of one kind a pin file pins by URL, as repositories to create.
@@ -259,7 +265,7 @@ def pinned_files(install, kind, pinned, _fail = fail):
             continue
         name = pinned_file_repository_name(install, kind, url)
         if name in out:
-            _fail("yarn.install(name = \"{}\"): the pin file's {} and {} are given the same repository name; report this to rules_yarn.".format(install, out[name][0], url))
+            _fail("yarn.install(name = \"{}\"): the pin file's {} and {} are given the same repository name; report this to rules_yarn.".format(install, shown_url(out[name][0]), shown_url(url)))
             return None
         out[name] = (url, pin["sha256"], kind == "request" and pin.get("optional") == True)
     return out

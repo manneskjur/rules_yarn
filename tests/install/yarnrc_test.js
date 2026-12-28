@@ -77,6 +77,17 @@ test("a file that is not YAML, or not a mapping, is refused as Yarn refuses it",
   assert.throws(() => yarnrc.carriedFiles("- a\n", yaml), /expected an indexed object, got an array/);
 });
 
+test("a file that is not YAML is refused without quoting what it holds", () => {
+  const text = 'npmAuthToken: hidden-token\nplugins:\n  - spec: "https://hidden-user:hidden-password@host.example/p.cjs"\n    path: "open\n';
+  const quoted = (e) => {
+    assert.match(e.message, /\.yarnrc\.yml cannot be read as YAML: .+ \(\d+:\d+\)$/);
+    assert.doesNotMatch(e.message, /hidden-|\n/);
+    return true;
+  };
+  for (const each of [text, "npmAuthToken: *hidden-token\n", "npmAuthToken: !hidden-token abc\n"]) assert.throws(() => yarnrc.carriedFiles(each, yaml), quoted);
+  assert.throws(() => yarnrc.lockfileRefusal(text, yaml, {packageJson: "package.json", lockfile: "yarn.lock"}), quoted);
+});
+
 test("a file in the Yarn 1 format is refused", () => {
   assert.throws(() => yarnrc.carriedFiles("# yarn lockfile v1\nregistry \"x\"\n", yaml), /Yarn 1 format/);
 });

@@ -329,11 +329,16 @@ function redactSecrets(text, secrets = []) {
 // The parts of `url` that may carry a credential whatever the secrets are, for
 // `without`: a user name and password; and its query and fragment, when a
 // parameter's name there holds a credential word (`credentialWordsIn`), since
-// where the value begins and ends cannot be told.
+// where the value begins and ends cannot be told; and all but the scheme, when
+// what stands where a port would is not a number and an `@` follows: it is then
+// a password with an unescaped `/`, `?` or `#`, which no URL parser reads. One
+// that is a number up to there reads as a port, and is not told from one.
 function credentialParts(url) {
   const parts = [];
   const user = /^([a-z][a-z0-9+.-]*:[\\/]*)([^\\/?#]*)@/i.exec(url);
   if (user !== null) parts.push({from: user[1].length, to: user[1].length + user[2].length, as: user[2].includes(":") ? "redacted:redacted" : "redacted"});
+  const host = /^(https?:[\\/]*|[a-z][a-z0-9+.-]*:[\\/]{2,})(?:[^\\/?#]*@)?(?:\[[^\]\\/?#]*\])?([^\\/?#]*)(.*)$/is.exec(url);
+  if (host !== null && /:.*[^0-9]/s.test(host[2]) && host[3].includes("@")) parts.push({from: host[1].length, to: url.length, as: REDACTED});
   const query = url.search(/[?#]/);
   if (query >= 0 && credentialWordsIn(url.slice(query + 1)).length > 0) parts.push({from: query + 1, to: url.length, as: REDACTED});
   return parts;
@@ -431,7 +436,7 @@ module.exports = {
     const {NpmSemverFetcher, npmHttpUtils} = yarnRequire("@yarnpkg/plugin-npm");
     const {Option} = yarnRequire("clipanion");
 
-    const api = {Cache, LEGACY_PLUGINS, NpmSemverFetcher, hashUtils, parseSyml, patchUtils, structUtils};
+    const api = {Cache, LEGACY_PLUGINS, NpmSemverFetcher, hashUtils, parseSyml, patchUtils, redacted, structUtils};
 
     const writeOutput = (file, value) => {
       fs.writeFileSync(file, JSON.stringify({version: OUTPUT_VERSION, ...value}));

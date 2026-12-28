@@ -107,6 +107,7 @@ sh_test(
     ],
     data = [
         "hoisted_test.js",
+        "//yarn/private/install:check.js",
         "//yarn/private/install:layout.js",
         "//yarn/private/install:production.js",
         "//yarn/private/install:project.js",
@@ -129,6 +130,7 @@ sh_test(
     ],
     data = [
         "production_test.js",
+        "//yarn/private/install:check.js",
         "//yarn/private/install:layout.js",
         "//yarn/private/install:production.js",
         "//yarn/private/install:syml.js",
@@ -167,6 +169,7 @@ sh_test(
     ],
     data = [
         "yarnrc_test.js",
+        "//yarn/private/install:check.js",
         "//yarn/private/install:syml.js",
         "//yarn/private/install:yarnrc.js",
         "@js_yaml",

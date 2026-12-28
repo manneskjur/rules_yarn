@@ -49,7 +49,9 @@ def _project_plugins(repository_ctx, node, driver, plugin, yarn, source, yarnrc,
     Returns:
         A tuple of errors and the plugins, in the file's order, each a dict
         with `path` (relative to the project), `given`, `kind` (`local` or
-        `external`), `spec`, `checksum` and `source` (in the checkout).
+        `external`), `spec` (for messages: without a credential),
+        `downloadUrl` (the real one, for the download and the comparison
+        only), `checksum` and `source` (in the checkout).
     """
     repository_ctx.file("plugins_config.json", json.encode({
         "downloads": downloads,
@@ -101,8 +103,9 @@ def _stage_project_plugins(repository_ctx, node, driver, plugin, yarn, source, s
     needed = {}
     for entry in listed:
         uses = attr.external_plugins and (entry["kind"] == "external" or not attr.local_plugins)
-        if uses and entry["spec"] and entry["spec"] in plugin_labels and entry["spec"] not in needed:
-            needed[entry["spec"]] = str(repository_ctx.path(plugin_labels[entry["spec"]]))
+        url = entry["downloadUrl"]
+        if uses and url and url in plugin_labels and url not in needed:
+            needed[url] = str(repository_ctx.path(plugin_labels[url]))
     if needed:
         errors, listed = _project_plugins(repository_ctx, node, driver, plugin, yarn, source, settings, needed, paths)
         if errors:
@@ -110,16 +113,19 @@ def _stage_project_plugins(repository_ctx, node, driver, plugin, yarn, source, s
 
     staged = []
     for entry in listed:
+        # The URL is for finding the download, and a message names `spec`,
+        # which is the URL without the credential it may carry.
+        url = entry["downloadUrl"]
         if entry["kind"] == "local":
             # A file that is byte for byte the pinned download of its
             # entry's URL is that download, as Yarn leaves it in a
             # checkout, and so loads as an external plugin too.
-            download = needed.get(entry["spec"]) if entry["spec"] else None
+            download = needed.get(url) if url else None
             if attr.local_plugins:
                 _copy_path(repository_ctx, repository_ctx.path(entry["source"]), project + "/" + entry["path"])
             elif attr.external_plugins and download and repository_ctx.read(repository_ctx.path(entry["source"])) == repository_ctx.read(repository_ctx.path(download)):
                 _copy_path(repository_ctx, repository_ctx.path(download), project + "/" + entry["path"])
-            elif attr.external_plugins and entry["spec"] and not download:
+            elif attr.external_plugins and url and not download:
                 # The pin target pins a local plugin's download only when it
                 # can download it, and only warns when it cannot.
                 errors.append("the project's .yarnrc.yml loads the Yarn plugin {} from a file in the project, which the install loads only with `local_plugins = True`, or with `external_plugins = True` when the file is the download the pin file pins for {}; the pin file pins no download of it, so run `bazel run {}`, which pins it when it can download it".format(
@@ -131,17 +137,17 @@ def _stage_project_plugins(repository_ctx, node, driver, plugin, yarn, source, s
             else:
                 errors.append("the project's .yarnrc.yml loads the Yarn plugin {} from a file in the project, which the install loads only with `local_plugins = True`{}".format(
                     entry["given"],
-                    ", or with `external_plugins = True` when the file is the download the pin file pins for {}".format(entry["spec"]) if entry["spec"] else "",
+                    ", or with `external_plugins = True` when the file is the download the pin file pins for {}".format(entry["spec"]) if url else "",
                 ))
                 continue
         else:
             if not attr.external_plugins:
                 errors.append("the project's .yarnrc.yml loads the Yarn plugin {}, which is not in the project and Yarn would download from {}; the install loads it only with `external_plugins = True`".format(entry["given"], entry["spec"]))
                 continue
-            if entry["spec"] not in needed:
+            if url not in needed:
                 errors.append("the pin file pins no download of the Yarn plugin {} from {}; run `bazel run {}`".format(entry["given"], entry["spec"], pin_label(attr.install_name)))
                 continue
-            _copy_path(repository_ctx, repository_ctx.path(needed[entry["spec"]]), project + "/" + entry["path"])
+            _copy_path(repository_ctx, repository_ctx.path(needed[url]), project + "/" + entry["path"])
         staged.append(entry["path"])
     return errors, staged
 

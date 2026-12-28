@@ -357,6 +357,25 @@ attribute external_plugins True
 ! dist_build && log_has "the pin file pins no download of the Yarn plugin $PLUGIN_PATH from $spec; run \`bazel run @npm_pin//:pin\`"
 record $? "external_plugins on, unpinned: the install refuses, naming the pin target"
 
+# Every message that names the spec, in turn, for one that carries a user name,
+# a password and a token: nothing the build prints may hold them. `spec` is what
+# the entry of a plugin shows, and `downloadUrl` what it is downloaded from.
+yarnrc "$(plugin_entry "$CHECKSUM" "http://hidden-user:hidden-password@127.0.0.1:$port/static/plugin.cjs?token=hidden-token")"
+hides_spec() { ! dist_build && log_has "$1" && log_has "$PLUGIN_PATH" && log_has "http://redacted:redacted@127.0.0.1:$port/static/plugin.cjs?<redacted>" && ! log_has hidden-; }
+hides_spec "the pin file pins no download of the Yarn plugin"
+record $? "A credential in the spec of an external plugin that is not pinned: the install refuses the plugin, naming it, and shows no part of the credential"
+attribute external_plugins False
+hides_spec "which is not in the project and Yarn would download from"
+record $? "... with external_plugins off"
+cp "$fixtures/third_party_plugin.cjs" "$ws/$PLUGIN_PATH" || die "committing the plugin failed"
+hides_spec "from a file in the project, which the install loads only with \`local_plugins = True\`, or with \`external_plugins = True\` when"
+record $? "... with the plugin's file in the project"
+attribute external_plugins True
+hides_spec "the pin file pins no download of it, so run"
+record $? "... and external_plugins on"
+rm "$ws/$PLUGIN_PATH"
+yarnrc "$(plugin_entry "$CHECKSUM" "$spec")"
+
 # Yarn never runs in the checkout for the pin target, so nothing downloads
 # the plugin there: the install loads it from Bazel's download of the pin.
 before=$(checkout)
@@ -364,6 +383,21 @@ dev_pin && [ "$(pinned plugins)" = "$spec $(sha256 "$served_plugin")" ] && [ ! -
 status=$?
 [ "$status" -eq 0 ] || sed 's/^/    /' "$last_log"
 record "$status" "external_plugins on, pinned: the pin target pins the plugin's download by SHA-256 without downloading it into the checkout, and the install loads it from Bazel's repository cache, local_plugins off"
+
+# A pin written by hand for a `spec` with a token, which the pin target refuses
+# to write: the install finds the pin by the real URL, and downloads that.
+cp "$ws/pins.json" "$work/pins.saved"
+edit "$ws/pins.json" "(s) => s.replace('$spec', '$spec?token=hidden-token')"
+yarnrc "$(plugin_entry "$CHECKSUM" "$spec?token=hidden-token")"
+dist_build && [ "$(installed)" = "$INSTALLED" ]
+status=$?
+[ "$status" -eq 0 ] || sed 's/^/    /' "$last_log"
+record "$status" "A pin written by hand for a spec that carries a token: the install loads the plugin from it"
+# Bazel's own messages show the URL whole, which nothing here can change.
+edit "$ws/pins.json" "(s) => { const p = JSON.parse(s); p.plugins['$spec?token=hidden-token'].sha256 = '0'.repeat(64); return JSON.stringify(p, null, 2) + '\\n'; }"
+! dist_build && log_has "needs $spec?<redacted> with the SHA-256 the pin file records for it, 0000" && ! log_has "needs $spec?token"
+record $? "... and when its download fails, the install's own message shows no token"
+cp "$work/pins.saved" "$ws/pins.json"
 
 yarnrc "$(plugin_entry "${CHECKSUM%?}0" "$spec")"
 ! dist_build && log_has "pinned from $spec does not have the checksum .yarnrc.yml records for it"

@@ -2,6 +2,7 @@
 
 load("@rules_testing//lib:analysis_test.bzl", "analysis_test")
 load("//yarn/private:extensions.bzl", "pinned_file_repository_name", "pinned_files", "projects_manifests", "root_repositories", "select_distributions", "select_installs")
+load("//yarn/private/install:pinned_file.bzl", "shown_url")
 load("//yarn/private/install:stage.bzl", "beside", "platform_of")
 
 _SUPPORTED_VERSIONS = ["1.0.0", "2.0.0"]
@@ -386,6 +387,26 @@ def _test_pinned_files_refuses_two_urls_given_one_name(env):
     ])
     env.expect.that_bool(files == None).equals(True)
 
+def _test_a_pinned_url_is_shown_without_a_credential(env):
+    for url, shown in {
+        "http://[::1]:80/x": "http://[::1]:80/x",
+        "https://a.example": "https://a.example",
+        "https://a.example/@scope/x:y.cjs": "https://a.example/@scope/x:y.cjs",
+        "https://a.example/x?token=hidden#hidden": "https://a.example/x?<redacted>",
+        "https://a.example:8443/x": "https://a.example:8443/x",
+        "https://me@corp.example:hidden/1@a.example/x": "https://<redacted>",
+        "https://user:hidden/1@a.example/x": "https://<redacted>",
+        "https://user:hidden@a.example/x": "https://redacted@a.example/x",
+        "user:hidden@a.example": "<redacted>",
+    }.items():
+        env.expect.that_str(shown_url(url)).equals(shown)
+        env.expect.that_bool("hidden" in pinned_file_repository_name("npm", "plugin", url)).equals(False)
+
+    # Told apart by what is not shown.
+    names = [pinned_file_repository_name("npm", "request", "https://a.example/x?" + query) for query in ["a=1", "a=2", "v=b1", "v=aP"]]
+    env.expect.that_bool(hash("v=b1") == hash("v=aP")).equals(True)
+    env.expect.that_collection({name: None for name in names}.keys()).has_size(4)
+
 # `rules_testing`'s `unit_test` takes no size, so its tests default to
 # MODERATE and every run warns that a test finishing instantly is oversized.
 # Driving `analysis_test` directly is the same thing with the size set, over
@@ -430,6 +451,7 @@ def extensions_test_suite(name):
         "test_install_whose_pin_repository_is_taken_fails": _test_install_whose_pin_repository_is_taken_fails,
         "test_install_naming_an_unknown_distribution_fails": _test_install_naming_an_unknown_distribution_fails,
         "test_pinned_files_names_a_repository_for_each_well_formed_pin": _test_pinned_files_names_a_repository_for_each_well_formed_pin,
+        "test_a_pinned_url_is_shown_without_a_credential": _test_a_pinned_url_is_shown_without_a_credential,
         "test_pinned_files_refuses_two_urls_given_one_name": _test_pinned_files_refuses_two_urls_given_one_name,
         "test_development_declaration_is_reported_as_development": _test_development_declaration_is_reported_as_development,
         "test_each_repository_is_reported_once": _test_each_repository_is_reported_once,

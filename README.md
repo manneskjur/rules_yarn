@@ -784,9 +784,16 @@ is, passes through `rules_yarn`'s plugin by Yarn's published
   without a user name and password, and its whole query and fragment when a
   parameter's name there may name a credential, one of those words. The pin
   target also hides every value of your secret settings, as written or however
-  often escaped, in those URLs and anywhere in a message it fails with; the
-  install does not read those settings. A plugin's `spec`, which `.yarnrc.yml`
-  holds already, is shown as it is in some messages of the install.
+  often escaped, in those URLs and anywhere in a message it fails with. The
+  limits:
+  - The install does not read those settings, so it cannot tell a token in a
+    URL's path, and shows it.
+  - In a user name or password, escape a `/`, `?` or `#`. Where a URL with one
+    unescaped still reads as a valid URL, as `https://user:12/x@host/` does, a
+    part of the user name or password is taken for the path, and shown.
+  - The pin target refuses to write a URL that may carry a credential. If you
+    write one into the pin file by hand, Bazel's own messages about downloading
+    it show it whole.
 - The install fetches each through Bazel's downloader by that SHA-256, and the
   hook answers exactly those URLs with those bytes, an optional one only
   when Bazel could fetch it. Any other request is
