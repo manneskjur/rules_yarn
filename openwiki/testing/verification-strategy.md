@@ -128,10 +128,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-28T10:04:01.310Z" }
+generated: { by: "claude-code", at: "2026-12-28T13:15:26.154Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-28T11:28:40.717Z
+    at: 2026-12-28T13:15:26.154Z
 ---
 
 # Verification strategy
@@ -458,7 +458,7 @@ they wrote, so when a chain of them stops, the failing step's log is printed.
 | `production_archive_test` | one target built for three platforms; no source or tarball among its inputs; a patched package's original made as `yarn.lock` records it; no package extracted again after the tree; the same bytes in a second output base; the refusals |
 | `hoisted_test` | the hoisted layout compared with Yarn's own install; the same listing from two fetches; the refusals |
 | `run_scripts_test` | scripts run as actions and as tests: their environment, what they resolve, inputs at the paths `placed` names, the test protocol, results taken from the cache in another compilation mode, and the refusals |
-| `run_inputs_test` | which workspaces and lockfile entries a run's project holds, with and without `reached_workspaces_only` and for a workspace that holds others; that Yarn's whole-project commands see every workspace by default and are refused with it; which actions a change to another workspace, to a dependency or to the set of workspaces executes again; the refusal of an input at the `package.json` of a workspace the run leaves out |
+| `run_inputs_test` | which workspaces and lockfile entries a run's project holds, with and without `reached_workspaces_only` and for a workspace that holds others; that Yarn's whole-project commands see every workspace by default and are refused with it; which actions a change to another workspace, to a dependency or to the set of workspaces executes again; the refusal of an input at the `package.json` of a workspace the run leaves out; a test's shards, each with its part of the test files, and the whole test when Bazel does not shard it |
 | `declarations_test` | a chain of workspaces compiled each from its dependencies' declarations; which edits compile a dependent again; the same bytes in another output base and compilation mode; imports that must not resolve — a workspace `deps` leaves out, an npm package only another workspace names, and a workspace the importer's `package.json` does not name, in `deps` or not — and one the root names, which does; the refusals |
 
 The cycle case names the host's sandbox —

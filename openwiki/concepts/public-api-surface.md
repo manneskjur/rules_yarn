@@ -66,10 +66,10 @@ sources:
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-27T16:51:22.210Z" }
+generated: { by: "claude-code", at: "2026-12-28T13:15:26.154Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-28T11:28:40.717Z
+    at: 2026-12-28T13:15:26.154Z
 ---
 
 # Public API surface
@@ -88,7 +88,7 @@ loads its files under the module's name.
 | Entry point | Symbol | What a consumer does with it |
 | --- | --- | --- |
 | `@parkrevil_rules_yarn//yarn:defs.bzl` | `yarn_binary` | declares a runnable Yarn target in a `BUILD.bazel` file |
-| `@parkrevil_rules_yarn//yarn:defs.bzl` | `yarn_run`, `yarn_run_test` | runs a workspace's `package.json` script as a build action or a test; `placed` gives it a file or directory at a chosen path; `reached_workspaces_only = True` leaves the workspaces its own does not reach out of the run |
+| `@parkrevil_rules_yarn//yarn:defs.bzl` | `yarn_run`, `yarn_run_test` | runs a workspace's `package.json` script as a build action or a test; `placed` gives it a file or directory at a chosen path; `reached_workspaces_only = True` leaves the workspaces its own does not reach out of the run; `shard_args` gives a test's script its shard |
 | `@parkrevil_rules_yarn//yarn:defs.bzl` | `yarn_declarations` | type-checks a workspace and gives its TypeScript declarations to the workspaces that depend on it |
 | `@parkrevil_rules_yarn//yarn:defs.bzl` | `yarn_production_archive` | builds one `.tar.gz` of the `node_modules` directories for a target platform |
 | `@parkrevil_rules_yarn//yarn:defs.bzl` | `yarn_native_build_toolchain` | gives native modules another GNU make, or a platform with musl one that runs there; registered with the type `@parkrevil_rules_yarn//yarn/native:toolchain_type` |

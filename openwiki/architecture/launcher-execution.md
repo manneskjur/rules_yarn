@@ -52,10 +52,10 @@ sources:
     resource: repo://yarn/private/yarn_binary.bzl
   - id: openwiki-source-c20b05d8b903795173b9a3b2
     resource: repo://yarn/private/yarn_binary.sh.tpl
-generated: { by: "claude-code", at: "2026-12-27T11:10:20.410Z" }
+generated: { by: "claude-code", at: "2026-12-28T13:15:26.154Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-28T11:28:40.717Z
+    at: 2026-12-28T13:15:26.154Z
 ---
 
 # Launcher and execution model
@@ -166,6 +166,13 @@ Windows programs look for, and puts the system's directories, found through
 but not one the run sets itself; on Windows, where names that differ in case are
 one variable, not one in another case either. A test's script also gets the
 variables of Bazel's test protocol that mean something in the project root.
+
+A `yarn_run_test` with a `shard_count` runs as several tests at once. Its
+`shard_args`, such as `--shard={shard}/{total}`, tell the script which part of the
+test each one is: the driver fills in the shard's number, from 1, and the number
+of shards, puts the arguments after the test's others, and creates
+`TEST_SHARD_STATUS_FILE`, without which Bazel fails a sharded test. A test that
+Bazel does not shard gets none of them. Nothing checks that the script heeds them.
 
 For `yarn_run`, each declared output is copied out after the script succeeds.
 A missing output, or a symbolic link in one, fails the action. The rule has to
@@ -354,8 +361,8 @@ For package scripts, `tests/run/driver_test.js` covers the scratch project, the
 environment and the copying of outputs, `tests/run/plugin_test.js` compares the
 plugin with what the pinned Yarn does on its own, and
 `tests/integration/run_scripts_test.sh` runs both rules in a consumer.
-`tests/integration/run_inputs_test.sh` checks what a run's project holds and
-which changes run a script again. For
+`tests/integration/run_inputs_test.sh` checks what a run's project holds,
+which changes run a script again, and how a test's shards run. For
 declarations, `tests/declarations/` runs the driver with each TypeScript version
 it is tested with, and `tests/integration/declarations_test.sh` runs the rule in
 a consumer.

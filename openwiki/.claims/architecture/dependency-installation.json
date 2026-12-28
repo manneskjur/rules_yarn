@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:0b2a2ea74db5b84ea2b3170b69c62bb2abdf48df89c1ed3ded82f1484d8b2faa",
+  "pageVersion": "sha256:741ab060503298a8187ff1fcc5f47d3ae3b9248a617294c6ea005f0af6d5e301",
   "claims": [
     {
       "id": "claim_54350d03825b4543a2e34ff911ba1463",
@@ -1393,8 +1393,8 @@
       "statement": "The directory an extraction or unpacking writes, and the archive an unpacking reads, are named after the package's store directory, and what a copy reads after its workspace, so another package's new version or a new workspace runs only its own actions, unless Yarn gives a package another directory.",
       "evidence": [
         {
-          "resource": "repo://tests/integration/run_inputs_test.sh#L265-L298",
-          "version": "repo-lines-v1:sha256:147f8302e015711642164cdda302be8cbd41ab9914dc46f8c04a0ef26a8a41c5:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2MTVlZjEzYTA5NzM5YjI5MDc5NzI2YWE0NWQwZjI0NDlkOGQ0YzE2YTNjN2ExNDY2YzRlMzFkZWQ5MzE3MjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ4ODgxYmJhNDI5NDI4NDA0ZGU3YTI4NjQ4Njc2ZjhhYzY1NGZkMmViMTZhNmEzNjc1NWUwZmE3MzIwZTBmZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRlNmQzZGE4OGUxODY0M2E0NDFjN2MzZGFmMmQwZWUzODNiODgzZmVkZTBmODUyM2Y0MzU2MTY5OTEwNDdkMDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk2MjNjY2QzMzk2ZmRkYjIxMmRlMGZhZjU0MTUzOWU2MzU2Mzg0ODRjNDRkNTIxMTljNGIzZGJmYTkyMTcxYzIifQ"
+          "resource": "repo://tests/integration/run_inputs_test.sh#L325-L358",
+          "version": "repo-lines-v1:sha256:147f8302e015711642164cdda302be8cbd41ab9914dc46f8c04a0ef26a8a41c5:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2MTVlZjEzYTA5NzM5YjI5MDc5NzI2YWE0NWQwZjI0NDlkOGQ0YzE2YTNjN2ExNDY2YzRlMzFkZWQ5MzE3MjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ4ODgxYmJhNDI5NDI4NDA0ZGU3YTI4NjQ4Njc2ZjhhYzY1NGZkMmViMTZhNmEzNjc1NWUwZmE3MzIwZTBmZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNmNmY2YTk1ZmQ2MGEwN2I5MTk2YTk3Mzg2Y2Q2MGRlZTBmMGZjNDY0ZmRhMmViOGQ5YzVjYjA2OTgxY2E0YTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk2MjNjY2QzMzk2ZmRkYjIxMmRlMGZhZjU0MTUzOWU2MzU2Mzg0ODRjNDRkNTIxMTljNGIzZGJmYTkyMTcxYzIifQ"
         },
         {
           "resource": "repo://yarn/private/install/driver.js#L1060-L1103",
@@ -2149,6 +2149,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-28T11:28:40.717Z"
+    "at": "2026-12-28T13:15:26.154Z"
   }
 }

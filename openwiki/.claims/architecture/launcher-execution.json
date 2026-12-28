@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:34af9087b6120be72bb1e62e1c2d8fe5ba0765befddfdaf2be3bcb9ecee60569",
+  "pageVersion": "sha256:a81c52c69985e03c74d4c5b7db7b603998685325334e480c176ee3e3b1a0c4d9",
   "claims": [
     {
       "id": "claim_dc8ca9a0db904b2abc728ee78830c9be",
@@ -189,8 +189,8 @@
       "statement": "yarn_run runs a workspace's package script as an action and yarn_run_test as a test, through the ruleset's Yarn plugin command rules-yarn-run in the Yarn the install selected.",
       "evidence": [
         {
-          "resource": "repo://yarn/private/run/driver.js#L495-L570",
-          "version": "repo-lines-v1:sha256:2b5a7aba5722a6c7729bbcc0dfb8ad7949a738fd50ba5ba6eb622428072f1c01:eyJzZWxlY3RlZExpbmVDb3VudCI6NzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU1MTQ3YjExYzdlMDQzMGJjMTExMzhiYjUwZTNmZTlkNjc3ZmE5MjFhM2Q1YzRiZWRiOGE2ODVkM2VjNjc4OTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZiNTgwZTk2NGY4M2E0NzNmNDNkNDQzODQ2Mjk0OWQ2OGI1NjAwZmRhNzg3ZjE2Mzc0NWQwMGRlODljYmYzNmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE3YmVhNDM5ZWVhNDdiZDZlYjRiMGFlNzNhYzY4NWJhOTUyMGFhODkxOTE0MDUyYTBmODQ5YjliNmE3MmRlN2QifQ"
+          "resource": "repo://yarn/private/run/driver.js#L513-L591",
+          "version": "repo-lines-v1:sha256:0f41521700ebbe95e65b3e38cb5aa9e7c1b6929959b92fe4ca23b30b8e815301:eyJzZWxlY3RlZExpbmVDb3VudCI6NzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU1MTQ3YjExYzdlMDQzMGJjMTExMzhiYjUwZTNmZTlkNjc3ZmE5MjFhM2Q1YzRiZWRiOGE2ODVkM2VjNjc4OTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZiNTgwZTk2NGY4M2E0NzNmNDNkNDQzODQ2Mjk0OWQ2OGI1NjAwZmRhNzg3ZjE2Mzc0NWQwMGRlODljYmYzNmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE3YmVhNDM5ZWVhNDdiZDZlYjRiMGFlNzNhYzY4NWJhOTUyMGFhODkxOTE0MDUyYTBmODQ5YjliNmE3MmRlN2QifQ"
         },
         {
           "resource": "repo://yarn/private/run/plugin.cjs#L346-L375",
@@ -201,8 +201,8 @@
           "version": "repo-lines-v1:sha256:ebd67cb441de91f1e703ea2569337546e53ece1b54ee78f78eb8e478592db111:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNlZDQ1OGUyNDc2ZjAwMzAxYzJkYzJkNGYyNzdhYzQ3ZjMyZGZlYzYzYjQzNzc4YTA5YmUzZDdiZTczNmI1MTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgwNjE5YTU4NWE1YjA3YjMyY2I5NzRmOTEzNGRhYjZhMjdlOTA5NGJiMGM0ZjdkYWJkZDU4YmFiNDJlZGM5MTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUwOWYyMTMyNDk2YWE1NTZhNDYxYmM1ODM2OTUxN2VhZGZkMWMzZWYyZDhjMGM3YjE1YjI2ZDIwODEwYmQ3MmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc3ZjU0YTFlZjY4ZWQyYzA3MzczYzQ5OGRiNTZkN2VkMzZjNzcwYjA4MzU3Y2YyN2IxMTJjZjlmZjVmNGZlYmMifQ"
         },
         {
-          "resource": "repo://yarn/private/run/run.bzl#L559-L583",
-          "version": "repo-lines-v1:sha256:4a3c77865310f58afe0847574993636cb8106e57ccbd0a50af14a97272323976:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVjOWI1Zjg2ZGZmODBhNTU2MTViNDQ5YTVmZjQ1NGUwNzdiYmRmNTM4N2E3MGM3YjdmMzQ2ZWMxNmZmMmQ1NTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkZDI0NDU4MmI2ZmIwM2QyM2I4NDE1YWJlY2QzNDZiMGM5ZjQ2NmI2Zjc1MmIwNjgxODljZTdlOWEyZGMzNTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBjODdjNzMwOTU5MjA2MTRhNjdmNzc3Y2U2ZjU1ZTIzMmUzODliMmRmNTkzNTBhYTVlNTI3M2M1MGFmZDg5NTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc4ZTEwOGViMjUwZDcwZDJiZDcyNmEyYzc3ZTFmOTU0YzIyYmYwNDUyN2JlYjAyYzllZTJlMGRkMmUyOTAyYTcifQ"
+          "resource": "repo://yarn/private/run/run.bzl#L559-L588",
+          "version": "repo-lines-v1:sha256:08cca780d7b440790ba95788f0d272c2f24f04438158010fac977ada0a0cfe4d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVjOWI1Zjg2ZGZmODBhNTU2MTViNDQ5YTVmZjQ1NGUwNzdiYmRmNTM4N2E3MGM3YjdmMzQ2ZWMxNmZmMmQ1NTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkZDI0NDU4MmI2ZmIwM2QyM2I4NDE1YWJlY2QzNDZiMGM5ZjQ2NmI2Zjc1MmIwNjgxODljZTdlOWEyZGMzNTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBjODdjNzMwOTU5MjA2MTRhNjdmNzc3Y2U2ZjU1ZTIzMmUzODliMmRmNTkzNTBhYTVlNTI3M2M1MGFmZDg5NTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc4ZTEwOGViMjUwZDcwZDJiZDcyNmEyYzc3ZTFmOTU0YzIyYmYwNDUyN2JlYjAyYzllZTJlMGRkMmUyOTAyYTcifQ"
         }
       ]
     },
@@ -219,12 +219,12 @@
           "version": "repo-lines-v1:sha256:da7d97d1925cf4bfc05ac85392bbf09530e3e0ebd2c3120dbe6cb4e375b16395:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ2OGI0NWYyYmRmM2VlODQyZThkNGExM2Y2ZTJiZDY5ZjZjNTVlOTQzNDZjNTA4NjE1MzllNzhhMDU3ODMyMGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE0OGJjNGZkMjVkY2JlNjlkNWE3NzRhNzUyODRkMWZlZGQyNTY5OTU2YzVhM2Q1OWRhODI2YWMxNWE0NjliM2UiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc2MjgwZTA3NjBhY2YyNjBiNjYyZmZiMGI1NTc3NGJiOWE5NGFjYmY3Yjk3YTI3NzVkM2RhOWM2MDU1NmI4YzAifQ"
         },
         {
-          "resource": "repo://yarn/private/run/driver.js#L247-L315",
+          "resource": "repo://yarn/private/run/driver.js#L248-L316",
           "version": "repo-lines-v1:sha256:b079844b95ba05e728a570b9445fa2c14a2ce043f19728d6f09d4933cea92144:eyJzZWxlY3RlZExpbmVDb3VudCI6NjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYzYjZlNzcwOGU1NGRhYzYxMzhlZGExYmY4ZTcwYzlmZTFkMGUzNDRjZWM2ZGI1NGVhMWIyMTljY2RlMzIxNTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA1YTM3MWQzMThiZWY5MjUwN2UwYTQzN2VmNTM2N2VhZjkzMTRlNGJlMDg5YjkzY2Q2YjgwMGYxODcyOTA1MDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk0YWRiNGU3MDZlODU2MjgzMzZiMTgxYTJkNGMwYzMyZDNkNjhjMmMyMzQ3OGJlYjhlNGRlNWNjNDk3NDM2MTIifQ"
         },
         {
-          "resource": "repo://yarn/private/run/driver.js#L346-L402",
-          "version": "repo-lines-v1:sha256:54e326b8da818679e28dac0b64bf4f4b13c0fd5b5cdbffd576cbe3b1c4efe606:eyJzZWxlY3RlZExpbmVDb3VudCI6NTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE1ZmY5NGI1NzM1ODg3ZTJlNDI0OTVhMWZlYjAyZmFkZmM5ZjZiNGNlZmQ2YWE2OGI3ZWU3NWU3MzE5ZjNhZjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkyMDQwZTA5NWE5NGUyYWRhNzRlNDIxZjM3MTg3NTFhOTFhODEwYmZkNjZmNDhmNGU5MzljN2I3NDgwZWI2NzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRjNDA3YzQ2ZGU0MzM1ZjFiNDk5M2MwMmEwZDNlMTlmMzdkNGExOGFiYTNjZWVmZDEwNDVmNDE0ZjQzZjI2NjYifQ"
+          "resource": "repo://yarn/private/run/driver.js#L347-L403",
+          "version": "repo-lines-v1:sha256:54e326b8da818679e28dac0b64bf4f4b13c0fd5b5cdbffd576cbe3b1c4efe606:eyJzZWxlY3RlZExpbmVDb3VudCI6NTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE1ZmY5NGI1NzM1ODg3ZTJlNDI0OTVhMWZlYjAyZmFkZmM5ZjZiNGNlZmQ2YWE2OGI3ZWU3NWU3MzE5ZjNhZjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkyMDQwZTA5NWE5NGUyYWRhNzRlNDIxZjM3MTg3NTFhOTFhODEwYmZkNjZmNDhmNGU5MzljN2I3NDgwZWI2NzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE2MWYxZjU2YjExZThkYWJmMjExNGY0ZDc4NDYxOWJhMGVjNTI4MzIyNmMxMmU0MzU1OTJjNGY0ZTE1YjRkY2QifQ"
         }
       ]
     },
@@ -233,7 +233,7 @@
       "statement": "yarn_run copies each declared output out after the script succeeds, and fails on a missing output or a symbolic link in one.",
       "evidence": [
         {
-          "resource": "repo://yarn/private/run/driver.js#L420-L476",
+          "resource": "repo://yarn/private/run/driver.js#L438-L494",
           "version": "repo-lines-v1:sha256:80cbd45af7a9cd4eb23175c6d1aa2da30a40c57ce42adadca83bb86d9b6cedbd:eyJzZWxlY3RlZExpbmVDb3VudCI6NTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ2NjMwYTRkODYyYjhkNDE5Y2RlZGRmNmExMzY1MzQzYTIyZTM4OTRkMGI1OTdmOTA3NDY3MDQ1OTI0OGU2MzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEwYjg1OGQ4NDRmMmI5MDJmOTVhZTFmYTllMTJmN2JiMTM0MzkzZDQ4MTA4MjhiNmI5YTU2MDhmYzM5Y2E3OGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkxNDM3YzNmMDVjZDNkZWI5YWQ5MWUyYjUyZDZiZjg1NDJmMjMyMTQ4MTQyNDQ0NjIxMDVjYmZlMTljYWNlOTIifQ"
         }
       ]
@@ -243,7 +243,7 @@
       "statement": "yarn_run and yarn_run_test must be in the workspace's own package, and refuse an env variable the run itself sets and an extra input, placed or at its own path, at the package.json of a workspace the run's project leaves out.",
       "evidence": [
         {
-          "resource": "repo://tests/integration/run_inputs_test.sh#L225-L229",
+          "resource": "repo://tests/integration/run_inputs_test.sh#L251-L255",
           "version": "repo-lines-v1:sha256:f6c0bd8f6b295f39462d5e451e11fcdc26182e5da33fd1646a04b87f7a0d131c:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTFmZWM0ZTEyYjdjZDU5MGI1OWRiMDE4YzA0NjZhZjM2NzdjMmM5ZjAyNThjODkxZjYxMGJlMTM4NGQ1ZTdlNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTQyMjI2Y2UxZjM4MzAzNjExMTUyZTMxNjMyZmNmMjc4ZDA0ZGM3OGM3Yzc1ZjNhOGM1YjdiOTkzNDFjNDQxYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWQ3ZGIwZGZiNGM2YzZkMjA0NDczOTRhMDM2ZDY0MzY3ZGVkM2IxNWU0Njk5YzI0MjkwZjA5NTM4Zjk0Y2M3ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNThiNWUwOTUyMjQyMjFlYmNiOGM5MzRlY2U5ODUzZjU0YTNiOTBmZGQyOTlhMTc2MmNiOTQ3YzA0MTc3ZTVhYSJ9"
         },
         {
@@ -265,8 +265,8 @@
       "statement": "yarn_run_test starts its driver through the launcher yarn_binary uses.",
       "evidence": [
         {
-          "resource": "repo://yarn/private/run/run.bzl#L559-L583",
-          "version": "repo-lines-v1:sha256:4a3c77865310f58afe0847574993636cb8106e57ccbd0a50af14a97272323976:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVjOWI1Zjg2ZGZmODBhNTU2MTViNDQ5YTVmZjQ1NGUwNzdiYmRmNTM4N2E3MGM3YjdmMzQ2ZWMxNmZmMmQ1NTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkZDI0NDU4MmI2ZmIwM2QyM2I4NDE1YWJlY2QzNDZiMGM5ZjQ2NmI2Zjc1MmIwNjgxODljZTdlOWEyZGMzNTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBjODdjNzMwOTU5MjA2MTRhNjdmNzc3Y2U2ZjU1ZTIzMmUzODliMmRmNTkzNTBhYTVlNTI3M2M1MGFmZDg5NTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc4ZTEwOGViMjUwZDcwZDJiZDcyNmEyYzc3ZTFmOTU0YzIyYmYwNDUyN2JlYjAyYzllZTJlMGRkMmUyOTAyYTcifQ"
+          "resource": "repo://yarn/private/run/run.bzl#L559-L588",
+          "version": "repo-lines-v1:sha256:08cca780d7b440790ba95788f0d272c2f24f04438158010fac977ada0a0cfe4d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVjOWI1Zjg2ZGZmODBhNTU2MTViNDQ5YTVmZjQ1NGUwNzdiYmRmNTM4N2E3MGM3YjdmMzQ2ZWMxNmZmMmQ1NTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkZDI0NDU4MmI2ZmIwM2QyM2I4NDE1YWJlY2QzNDZiMGM5ZjQ2NmI2Zjc1MmIwNjgxODljZTdlOWEyZGMzNTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBjODdjNzMwOTU5MjA2MTRhNjdmNzc3Y2U2ZjU1ZTIzMmUzODliMmRmNTkzNTBhYTVlNTI3M2M1MGFmZDg5NTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc4ZTEwOGViMjUwZDcwZDJiZDcyNmEyYzc3ZTFmOTU0YzIyYmYwNDUyN2JlYjAyYzllZTJlMGRkMmUyOTAyYTcifQ"
         },
         {
           "resource": "repo://yarn/private/yarn_binary.bzl#L36-L66",
@@ -279,7 +279,7 @@
       "statement": "yarn_run and yarn_run_test take, through `placed`, a map from a target to a project-relative path at which the script finds the one file or directory the target gives; analysis refuses a path that leaves the project, is under node_modules or .yarn, names yarn.lock, or overlaps another file of the run or the package.json of a workspace the run leaves out.",
       "evidence": [
         {
-          "resource": "repo://tests/integration/run_inputs_test.sh#L225-L229",
+          "resource": "repo://tests/integration/run_inputs_test.sh#L251-L255",
           "version": "repo-lines-v1:sha256:f6c0bd8f6b295f39462d5e451e11fcdc26182e5da33fd1646a04b87f7a0d131c:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTFmZWM0ZTEyYjdjZDU5MGI1OWRiMDE4YzA0NjZhZjM2NzdjMmM5ZjAyNThjODkxZjYxMGJlMTM4NGQ1ZTdlNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTQyMjI2Y2UxZjM4MzAzNjExMTUyZTMxNjMyZmNmMjc4ZDA0ZGM3OGM3Yzc1ZjNhOGM1YjdiOTkzNDFjNDQxYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWQ3ZGIwZGZiNGM2YzZkMjA0NDczOTRhMDM2ZDY0MzY3ZGVkM2IxNWU0Njk5YzI0MjkwZjA5NTM4Zjk0Y2M3ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNThiNWUwOTUyMjQyMjFlYmNiOGM5MzRlY2U5ODUzZjU0YTNiOTBmZGQyOTlhMTc2MmNiOTQ3YzA0MTc3ZTVhYSJ9"
         },
         {
@@ -305,11 +305,11 @@
       "statement": "The run driver refuses an extra input whose path already exists in the scratch project, that is inside a node_modules or a directory another extra input placed, or whose directory's real path is outside the project, so nothing is written into the installed store.",
       "evidence": [
         {
-          "resource": "repo://yarn/private/run/driver.js#L169-L205",
+          "resource": "repo://yarn/private/run/driver.js#L170-L206",
           "version": "repo-lines-v1:sha256:0aacc42ff9a60cde13ab43c5bd4773faca4e23f507c2f5f4cb5ab76ec597a424:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ4YWE1NzMzMjFmZWI3MTY1OTljOTkzNWNiMWJhYjQ2ZWIwYzJlYTM4NGE4YjUwZDVhNTc5MTk5MTdiODJlMTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIxY2ZmYTk3YWVlNDQ1MTk2MWEwNTMwMWRhZmRlODgxMzhmMTNmN2E0OGRhNTE0MzU1NGJkMzJjMjI3NzU5MjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZiNTgwZTk2NGY4M2E0NzNmNDNkNDQzODQ2Mjk0OWQ2OGI1NjAwZmRhNzg3ZjE2Mzc0NWQwMGRlODljYmYzNmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJlZjczNzJiNDAwMWM1ZDgxZjdlMDczZDkxMjJlMzdhN2M2ZWUxNDBiMmMwNjgzMGYyNDYxMGE2NWMwZWUwMmUifQ"
         },
         {
-          "resource": "repo://yarn/private/run/driver.js#L169-L206",
+          "resource": "repo://yarn/private/run/driver.js#L170-L207",
           "version": "repo-lines-v1:sha256:6975f74da1d4f450b1cb807d82885d1c1c040efbfc26f29f62df36f5c6976222:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ4YWE1NzMzMjFmZWI3MTY1OTljOTkzNWNiMWJhYjQ2ZWIwYzJlYTM4NGE4YjUwZDVhNTc5MTk5MTdiODJlMTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZiNTgwZTk2NGY4M2E0NzNmNDNkNDQzODQ2Mjk0OWQ2OGI1NjAwZmRhNzg3ZjE2Mzc0NWQwMGRlODljYmYzNmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc3OTI2ZjA2NDY3NjE4M2MzZWMyMTY2ZTRhNjEzYTIxNjExYzUxNjdmZmNhY2I2ZTVjYmZjMWU2ZjgzODI4NjMifQ"
         }
       ]
@@ -319,11 +319,11 @@
       "statement": "yarn_run refuses an output whose path is in the project before the script runs, however the path is spelled.",
       "evidence": [
         {
-          "resource": "repo://tests/run/driver_test.js#L485-L487",
+          "resource": "repo://tests/run/driver_test.js#L522-L524",
           "version": "repo-lines-v1:sha256:a2ae008859c680c296f913fcafcdc5f53065807c52c17c0323f5f316b1b38eea:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGIyYTc0NGZkZjY5ODJjYzZkMDk2MGYyMGVmMmFiYjg3MTU5MGM4NzAxYzYwNjMxODllNjEwMjYzMmQzMDIzMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjZmNWI0MGIxNTg0NTdkMTc4NjRmMjE3OTA3ODZkZDVhMmVjZGI2NGI2NmE2NTFmNzg4ZDRlMjVjZDMzMDNkMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDk2OTk0OWRkOWE5ZmU0Y2FmMWFjNzY2ZjUzNzY4ZDdiZDJjNmI4NjI3NTg1ZTc3ZGYwZjEwY2EzYzU1YjZmNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
         },
         {
-          "resource": "repo://yarn/private/run/driver.js#L306-L313",
+          "resource": "repo://yarn/private/run/driver.js#L307-L314",
           "version": "repo-lines-v1:sha256:efe29c62f9aaa7cf679e82bc217be9d36eb6de436c98ce32db2fada751378452:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTZiN2UzODIzNWQ5MjQ3NjQ1YjY1ZDhiYjQ4MzgwOGM3M2Q2M2Y4NTUwN2I5YjI5OWJlOTg0MDUzNzQ4ZjkzNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjIwMjJlM2RlYWNiMjgzOWZkMmZmYjM1MDQ0Y2QwODNlMDMwYjk5ODljY2ZmMjI2YTBjZjBjYjQzMWEwZDk4NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDlhNjg4MGU1NTQ3Y2FmMjFkZDRkNGU4OWI3MjIxZWY1OTMwMTM5MGI3OGZjNTQ1NTZjMmQzMmZhYWQwMjhiOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmI1ODBlOTY0ZjgzYTQ3M2Y0M2Q0NDM4NDYyOTQ5ZDY4YjU2MDBmZGE3ODdmMTYzNzQ1ZDAwZGU4OWNiZjM2YSJ9"
         }
       ]
@@ -421,7 +421,7 @@
       "statement": "yarn_declarations checks a dependency's declarations and the hand-written ones of srcs even under skipLibCheck, but those of a workspace no other depends on are never checked.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1787-L1797",
+          "resource": "repo://README.md#L1825-L1835",
           "version": "repo-lines-v1:sha256:6f99d745085bc0b627861c7a8a2c1437ae19ac98de9d64402d45a137b4367b21:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU1N2EzOWFjZDJlZjU2ZThmYjcyNTU1NWZjNGEyNTUzN2QyZGY2YWQ2ZmVhODcwNDlkNDY3MTI1MjU4MmU1NDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE0NDcwMzY3NWU1OGY1NTAzMDdjZjhkNmM4ZmQwZmI3N2QxN2UxMzE4YTY1YmY5YzU3MTI2MTYyYjE3NWNhNjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhiODI0NmI2M2M2Y2RkYmJmYmY4ZDcwYzI2MzAyZmY0YmUyZTIxMTEwZmRjZjc4OTc4M2MwMGU1N2NhMTc1MDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU0M2U1ZDdiMmM3ZmQ2YzBkYjcyOWQwZDAzNDI0ZjUwMTUwNDYzMDk0ZGZmYTliY2JiNmZiYTM5Njg5Mjc0M2MifQ"
         },
         {
@@ -435,7 +435,7 @@
       "statement": "With reached_workspaces_only = True, a run's project has the package.json of the workspaces its own reaches, and a lockfile holding only what those resolve to.",
       "evidence": [
         {
-          "resource": "repo://tests/integration/run_inputs_test.sh#L206-L226",
+          "resource": "repo://tests/integration/run_inputs_test.sh#L232-L252",
           "version": "repo-lines-v1:sha256:17ed53c54c6e43271747fffd04638bd1131642b20aefbdf7d6fd15f8867e3c7e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRmNmIzOGVkZGI3YTliY2QwZWVmMmZjYjdmOTEwOGIxNWRhNTUyYTFhYmIwYjY5NDE3YzI3MGU3M2M2ZWZjMGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI5NjAzMDM2MmVlMjQ3MmNkODY2MmQ1ZWU5NzlkZjc1YmYxMDExNDcwNzY1YTRiNzdiMTE4M2VhMzUzMjYwZWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdhMWFkYzcxMzVjYTdlYWU2ZDlhMjk3MDYwNmZkZGE2MGZmMzI4NzI1YmQyZTJlZmM0Yjg5NWE3ZWVjYzIyYzAifQ"
         },
         {
@@ -453,19 +453,19 @@
       "statement": "By default a run has every workspace's package.json and the project's whole yarn.lock, and a run of a workspace whose directory holds another's, the root included, has them whatever its rule asks.",
       "evidence": [
         {
-          "resource": "repo://tests/integration/run_inputs_test.sh#L206-L226",
+          "resource": "repo://tests/integration/run_inputs_test.sh#L232-L252",
           "version": "repo-lines-v1:sha256:17ed53c54c6e43271747fffd04638bd1131642b20aefbdf7d6fd15f8867e3c7e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRmNmIzOGVkZGI3YTliY2QwZWVmMmZjYjdmOTEwOGIxNWRhNTUyYTFhYmIwYjY5NDE3YzI3MGU3M2M2ZWZjMGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI5NjAzMDM2MmVlMjQ3MmNkODY2MmQ1ZWU5NzlkZjc1YmYxMDExNDcwNzY1YTRiNzdiMTE4M2VhMzUzMjYwZWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdhMWFkYzcxMzVjYTdlYWU2ZDlhMjk3MDYwNmZkZGE2MGZmMzI4NzI1YmQyZTJlZmM0Yjg5NWE3ZWVjYzIyYzAifQ"
         },
         {
-          "resource": "repo://tests/integration/run_inputs_test.sh#L258-L263",
-          "version": "repo-lines-v1:sha256:654e2f7bb3e7d763f08b854441ef84a725547896e65d3936770d8d0abc823b99:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmZjMmVlYjM2MThjMDkyZGM5NmJjZThiZDZlZjAzOTVhMGZmOWEwZTgyY2Y1ZjVmYTYyMDZlMzZjNDVmMGRkMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGFlNDA4MTFhYTIzNTM0NGFhZDM1OTEwMGE4MTUzMDdlMDY5ZjdiZDQ3ZjY2ZTE4NmNkNzg5M2ExYzhjY2RlOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjljYzYxNDgwYjNkMDUyNzNhYjFkYTAwMTg4YTA3NTRmZDYxYWM4ZmU5OGU4NTgyZjQ2ZTJhZGZiMjRkMjdmOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGI3NDBmNmZiOTJiMmRlYjlmNzJmODJhZTk4MmEyYjdhMTE4YzA5YzBjODk1OGQ3M2IxNTAxNTMxMmQxMWU0YiJ9"
+          "resource": "repo://tests/integration/run_inputs_test.sh#L284-L289",
+          "version": "repo-lines-v1:sha256:654e2f7bb3e7d763f08b854441ef84a725547896e65d3936770d8d0abc823b99:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmZjMmVlYjM2MThjMDkyZGM5NmJjZThiZDZlZjAzOTVhMGZmOWEwZTgyY2Y1ZjVmYTYyMDZlMzZjNDVmMGRkMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGFlNDA4MTFhYTIzNTM0NGFhZDM1OTEwMGE4MTUzMDdlMDY5ZjdiZDQ3ZjY2ZTE4NmNkNzg5M2ExYzhjY2RlOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjljYzYxNDgwYjNkMDUyNzNhYjFkYTAwMTg4YTA3NTRmZDYxYWM4ZmU5OGU4NTgyZjQ2ZTJhZGZiMjRkMjdmOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWE2YzgzN2FiODgzNzhmNzFhYjllMzU3NTAyODFjMzk5ZjhlNDI2OTcxMjlhZTYwNDIzMTVlOTVjZDNhMDQxNSJ9"
         },
         {
           "resource": "repo://yarn/private/run/run.bzl#L170-L186",
           "version": "repo-lines-v1:sha256:4b24c82f063e733ae41ddb3c9c336cdd4107f719783a1320b7fd46ad776c1bec:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJjOTljYzhmYmRmMWYwM2NhOWQ1ZjZjZDRiNGZlNWI3YmI3NWEwYjFhZWQxZDU1NDMwZmRhNmM4YzE2NTNlYzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJiNzgwMGM2MjU1N2ExMjIzY2Q5OGE1MzljNjcxN2E1YmEzZGFhODVhMTEyNmUwMGU5ZGI1MjM5ZTBmZDAzN2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjliNTg2NzQ4NjU3NWY0NzhkZGY0OTk4OTljZjZlNWVlNTc2N2I4NTE3MjgyODliZDM2NzljOWNiNTZhYTM5NTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImEyYzc0MGE4ODg0ODhlZDA3NzJlYTEzZjUzMzFiN2M1YmE2OWY1MWVlMzUzMzUzZTBjNTE3ZWMzYTQ1NzFjZTgifQ"
         },
         {
-          "resource": "repo://yarn/private/run/run.bzl#L597-L599",
+          "resource": "repo://yarn/private/run/run.bzl#L602-L604",
           "version": "repo-lines-v1:sha256:d427455a9cce250765804393b17f991ca82b2505d7725139f72f2f09eb4f1bea:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTdjYTk2M2ZjYjIzMDhmYTMzZTZhOTVlOTFiMmMxYWI3NzAyOGEyNjE2YTg1NTM1N2NkN2M3MTBlODUyNmM2OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzAyYzQxNGI1NGNmODZkZmI0ZjkwZGZlN2Q3YmRiZmE2NjZiN2RkZGQzMmYxMjg2ZjIzMGE1YjUzMjQxODE4YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGFkMjU3N2JmMTY2MjkyYTExZWU5MWMyMTE1YjAwY2IwZWZjN2YxYmYxYTg4NzVlOTYyMmU1M2Y3ZTc5YTc5NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmU4MmZlMDcwMzYyZTkyMjcxNmExY2YwZGFmNjA3MTRjNDFkZTRjMzQ4MDEyZTM1OWUyMjU0MjViNjUxYmNkZiJ9"
         }
       ]
@@ -475,7 +475,7 @@
       "statement": "In a run of the reached workspaces alone, Yarn refuses the commands the README lists, which look for workspaces through the whole project, in the run's own project or a copy with its root package.json or yarn.lock, naming the attribute, and the run fails even if the script exits 0.",
       "evidence": [
         {
-          "resource": "repo://tests/integration/run_inputs_test.sh#L230-L248",
+          "resource": "repo://tests/integration/run_inputs_test.sh#L256-L274",
           "version": "repo-lines-v1:sha256:2a84687ba6a7976d23426209161fa25559467cc8712e1f60d43986343076c376:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAwM2U4OTdiZjE4MTEzZWM1NTFhMGRhZjMwNmVlNzEzODU3NjJmMTNlZWYxNzZjNjJlN2VlOWVhNzc5M2YyZWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdhMWFkYzcxMzVjYTdlYWU2ZDlhMjk3MDYwNmZkZGE2MGZmMzI4NzI1YmQyZTJlZmM0Yjg5NWE3ZWVjYzIyYzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVjMmZhODlmNjgzMjdlMDRiNGJiZDQ0NDUzZmI3Yjg1MWY2ZDBjOGQwNmE0NjJlZjQ2NjZmMmY4NGQ5NGFkY2QifQ"
         },
         {
@@ -483,7 +483,7 @@
           "version": "repo-lines-v1:sha256:b50fe45bc57c5daf5c848c9e29949e6c831498fcd86a2acbd14f9e7434f2b40a:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkwODJkNDZhYzU2MjExMTgzNTU3MjUwMDA1OWI0MDkxMzQ0MzViMzI5OWQ0NDNmOTM1MzBmYjc0MTE0YzY5ZjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkMDVhNzk1MDZkNGRmMGU4OWJmNWZhNWM5NjljNzJlYTcwZTEzMDA5ODM4Y2ExYTQxMjM0NDg4YjM2YmU3YTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU2MDc0YTQ2MjQyMzk4MGVkNzg3NDg0MGFjYTBkYmI1NTY2ZDM3NWU4YzFhOTZjYWI1YzE3MTU0Y2ZmM2Y3YTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI3YjcyNGM5YTk0OWRlNmRkYzQ0YjBlN2I4YmQ1NjMxNGIzMmFhYzVkOWY5NjYwYWIwZTkxNjM4MzhkZTM4MGIifQ"
         },
         {
-          "resource": "repo://yarn/private/run/driver.js#L559-L563",
+          "resource": "repo://yarn/private/run/driver.js#L580-L584",
           "version": "repo-lines-v1:sha256:5d8e35b128bc5704d746948f916d44e77c44ac5eb871ee226b4bde76c9dde387:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmY4Mjc5NTBmNGQ5YTY3MGM5MGE4ODYyMGQ2ZWEyODNlODA1NTA4ZjZjNGNlNTQwMTIxMWQwZGY0OGUwNGU5YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2MwMmUwMWVhMGU2ZGE3YmU3YWQzNjEyNTk4NmM5ODE3MDhmM2Q5ZjQwMzRmNmViNmRmYTI3YWM4MzI4M2JlZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTQyNzNiNTQyMjBjNGRkZTI3ZGFkNTE3Zjk2ZmE4M2Y4NzA1ODQ1M2Y4ZGExNmU1YTlkZjE5OWNkMjhmZGIyMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWQ0ZjIzZDRhNmQ0YzAwMzQwMWNkMjM1MWFkOTVhYjQ3YzUzMTc0MjFlMDU5MWI4YmNkMzM3YzRiMjdlODYwMCJ9"
         },
         {
@@ -497,11 +497,11 @@
       "statement": "Nothing refuses a script or tool that finds the workspaces itself; with reached_workspaces_only it can pass having checked less.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1671-L1727",
-          "version": "repo-lines-v1:sha256:d3d795207a4bf0d8b3c03ba9c268bc9ebb68d23856cc94d96fdcb598d7303934:eyJzZWxlY3RlZExpbmVDb3VudCI6NTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3ZjVhNzFlNjNjYmVkOWJhZjhmZDA4MDA1ZGI2OWEyNmIzNjAwODBmODU3Yzc2MTdjNzNiNWU2ZTI2ZDY1ZDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyOGIyNDZiMzU3YmEzYWU0Y2IyZmI2MWE1MzA5MWE0NDdjMTMxZWE5YjMxZTZlNmYyMTFmZjM5N2QwOTNkY2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg5YjI3YTUyZTQ2OTc1MDFkOWZkMGFkN2E5ZDU4OTM2ODY0YzBmZDNjNTdjNzI2ZmJiMDA2MGU2MDA5MWFlNzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM3ZjdkNjA4ZjA4OGY3MDJlNjgyMjk1M2IyOTY1YWFlMWU1M2YzZGRlMGQwNzE1MTUxZTIyZjBjZDFhYzJlNmIifQ"
+          "resource": "repo://README.md#L1709-L1765",
+          "version": "repo-lines-v1:sha256:d3d795207a4bf0d8b3c03ba9c268bc9ebb68d23856cc94d96fdcb598d7303934:eyJzZWxlY3RlZExpbmVDb3VudCI6NTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3ZjVhNzFlNjNjYmVkOWJhZjhmZDA4MDA1ZGI2OWEyNmIzNjAwODBmODU3Yzc2MTdjNzNiNWU2ZTI2ZDY1ZDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyOGIyNDZiMzU3YmEzYWU0Y2IyZmI2MWE1MzA5MWE0NDdjMTMxZWE5YjMxZTZlNmYyMTFmZjM5N2QwOTNkY2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJmMWVmYzVhZGZiZjA2YjVjYzdhYjU3ZjJmOWZiMjc3NGVlMmM0M2I5YjE2MjYzZDhjNzk3ZjAyMjEwZDcxZGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM3ZjdkNjA4ZjA4OGY3MDJlNjgyMjk1M2IyOTY1YWFlMWU1M2YzZGRlMGQwNzE1MTUxZTIyZjBjZDFhYzJlNmIifQ"
         },
         {
-          "resource": "repo://yarn/private/run/run.bzl#L597-L599",
+          "resource": "repo://yarn/private/run/run.bzl#L602-L604",
           "version": "repo-lines-v1:sha256:d427455a9cce250765804393b17f991ca82b2505d7725139f72f2f09eb4f1bea:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTdjYTk2M2ZjYjIzMDhmYTMzZTZhOTVlOTFiMmMxYWI3NzAyOGEyNjE2YTg1NTM1N2NkN2M3MTBlODUyNmM2OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzAyYzQxNGI1NGNmODZkZmI0ZjkwZGZlN2Q3YmRiZmE2NjZiN2RkZGQzMmYxMjg2ZjIzMGE1YjUzMjQxODE4YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGFkMjU3N2JmMTY2MjkyYTExZWU5MWMyMTE1YjAwY2IwZWZjN2YxYmYxYTg4NzVlOTYyMmU1M2Y3ZTc5YTc5NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmU4MmZlMDcwMzYyZTkyMjcxNmExY2YwZGFmNjA3MTRjNDFkZTRjMzQ4MDEyZTM1OWUyMjU0MjViNjUxYmNkZiJ9"
         }
       ]
@@ -511,16 +511,16 @@
       "statement": "A change to a workspace a run does not reach, or to a package only such workspaces depend on, does not execute a run of the reached workspaces alone again, but where Yarn renames a package's store directory or, for a test, on Bazel 8.3.0; a new version in a reached workspace does.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1736-L1740",
+          "resource": "repo://README.md#L1774-L1778",
           "version": "repo-lines-v1:sha256:99a6a0fadfb0da992ffb59535ab7ea2bfdb8353decc0d3b88828490125b0df54:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmU0NzhmNzdhODZmYTkxMTczYjQzZTlmNmQyNDI5ZWMzMTBiYmExOTcwZmU5OTQ1ZWVkYjM2OGJkNDViZmM0MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDRlMWE3MWY0YmE0NjJjY2Y1MjY0ZTA1NTg3MTliZjRlNTcxYmU3MTk2NGMzMDJmYjhiNDljYWJkYmY1NzhmYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWQ0N2FlZThmYWZhN2ExNzUzNjNjNTk3MTJiZDk5MDUyZDM5OTBmNTVhNzQyMDVjYzMzMGE1NTIxYzhmYTkwZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzNjMzA5YWI3ZGJiYjU4OWMxMTlkNGQ4Yjk2YmVlZjQyOTM2ZDg5MGZhODdmZDcyYWEzODk5MDk4NmRhYTM3ZCJ9"
         },
         {
-          "resource": "repo://README.md#L1741-L1744",
+          "resource": "repo://README.md#L1779-L1782",
           "version": "repo-lines-v1:sha256:c188b1c487c573653e7958fcf6d0a53b179fdaaf10f1a1c9e33a1d7c5f5332c1:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjhjZGRlYmViMmE1MjdiMTcxMjIwMGJhNzM5YjMwMmVmNGQ0NWU0OTc1NWZmMzQ5M2Q4NjUyMDIwYjExN2UxYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODk0MzkyNDg5OTNiODYxZTFiMjRhZTdhMWUxMzhlZTI3YzVjYjQxYTQzOWJjMGRiZjY4MWI4NjRjOTliY2FiNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDkyYmY5NzYzMWNjOTc1MTc0ZDdkMzFmNTU0MzQ5OTk4ODk2OWVkMmEzMzkxOTRlN2FkZGEwYzk1ZmU1YjgwMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGM1NjZlNjk5MzNjNTVhOGZkZGJiMjhkMjcwMmEzZDZjNDQ0YmE3OGI1NjU0NzUxZmM2ZmFmZjQ5ZjM3NjVjNiJ9"
         },
         {
-          "resource": "repo://tests/integration/run_inputs_test.sh#L265-L298",
-          "version": "repo-lines-v1:sha256:147f8302e015711642164cdda302be8cbd41ab9914dc46f8c04a0ef26a8a41c5:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2MTVlZjEzYTA5NzM5YjI5MDc5NzI2YWE0NWQwZjI0NDlkOGQ0YzE2YTNjN2ExNDY2YzRlMzFkZWQ5MzE3MjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ4ODgxYmJhNDI5NDI4NDA0ZGU3YTI4NjQ4Njc2ZjhhYzY1NGZkMmViMTZhNmEzNjc1NWUwZmE3MzIwZTBmZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRlNmQzZGE4OGUxODY0M2E0NDFjN2MzZGFmMmQwZWUzODNiODgzZmVkZTBmODUyM2Y0MzU2MTY5OTEwNDdkMDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk2MjNjY2QzMzk2ZmRkYjIxMmRlMGZhZjU0MTUzOWU2MzU2Mzg0ODRjNDRkNTIxMTljNGIzZGJmYTkyMTcxYzIifQ"
+          "resource": "repo://tests/integration/run_inputs_test.sh#L325-L358",
+          "version": "repo-lines-v1:sha256:147f8302e015711642164cdda302be8cbd41ab9914dc46f8c04a0ef26a8a41c5:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2MTVlZjEzYTA5NzM5YjI5MDc5NzI2YWE0NWQwZjI0NDlkOGQ0YzE2YTNjN2ExNDY2YzRlMzFkZWQ5MzE3MjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ4ODgxYmJhNDI5NDI4NDA0ZGU3YTI4NjQ4Njc2ZjhhYzY1NGZkMmViMTZhNmEzNjc1NWUwZmE3MzIwZTBmZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNmNmY2YTk1ZmQ2MGEwN2I5MTk2YTk3Mzg2Y2Q2MGRlZTBmMGZjNDY0ZmRhMmViOGQ5YzVjYjA2OTgxY2E0YTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk2MjNjY2QzMzk2ZmRkYjIxMmRlMGZhZjU0MTUzOWU2MzU2Mzg0ODRjNDRkNTIxMTljNGIzZGJmYTkyMTcxYzIifQ"
         }
       ]
     },
@@ -529,7 +529,7 @@
       "statement": "The root's package.json and every other file of sources that belongs to the root is an input of every run, as are the .yarnrc.yml settings the install carries other than pnpmInstallConcurrency and taskPoolConcurrency.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1731-L1735",
+          "resource": "repo://README.md#L1769-L1773",
           "version": "repo-lines-v1:sha256:cc696d59842236379f7b8468bdd70bef4756856cfd9f039b620811ec02d18c5b:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGVmNDA4OWY3MTk3OGZiMDIyZGU4ODhhNzkwMWVkYzJmZmY2MTljNGE4ZDcxYTllNGU4NjQzNGU4ODY0NzEwYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2M0NDAyOTExNjQyOTZiNzE2MTUyODQ0NDYzN2Y0ODkzNDQzNzI4MjUxYzEzNGE3OWQwOTk1OTcxYzNmNjVhOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzdmN2Q2MDhmMDg4ZjcwMmU2ODIyOTUzYjI5NjVhYWUxZTUzZjNkZGUwZDA3MTUxNTFlMjJmMGNkMWFjMmU2YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmU3ZDU4MTNjMjdjZTJhYmY4MWQ0MTU0YjVkYzI3ZmJmMGJhYTUyZDMzODczYjBkNzZiMTViYmE1MjQxMGQ5YSJ9"
         }
       ]
@@ -539,15 +539,15 @@
       "statement": "Two known limits run scripts again needlessly: a package with peer dependencies that workspaces share can move to a directory named after another of them, and Bazel 8.3.0 runs every yarn_run_test again when any package's version changes.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1736-L1740",
+          "resource": "repo://README.md#L1774-L1778",
           "version": "repo-lines-v1:sha256:99a6a0fadfb0da992ffb59535ab7ea2bfdb8353decc0d3b88828490125b0df54:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmU0NzhmNzdhODZmYTkxMTczYjQzZTlmNmQyNDI5ZWMzMTBiYmExOTcwZmU5OTQ1ZWVkYjM2OGJkNDViZmM0MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDRlMWE3MWY0YmE0NjJjY2Y1MjY0ZTA1NTg3MTliZjRlNTcxYmU3MTk2NGMzMDJmYjhiNDljYWJkYmY1NzhmYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWQ0N2FlZThmYWZhN2ExNzUzNjNjNTk3MTJiZDk5MDUyZDM5OTBmNTVhNzQyMDVjYzMzMGE1NTIxYzhmYTkwZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzNjMzA5YWI3ZGJiYjU4OWMxMTlkNGQ4Yjk2YmVlZjQyOTM2ZDg5MGZhODdmZDcyYWEzODk5MDk4NmRhYTM3ZCJ9"
         },
         {
-          "resource": "repo://README.md#L1741-L1744",
+          "resource": "repo://README.md#L1779-L1782",
           "version": "repo-lines-v1:sha256:c188b1c487c573653e7958fcf6d0a53b179fdaaf10f1a1c9e33a1d7c5f5332c1:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjhjZGRlYmViMmE1MjdiMTcxMjIwMGJhNzM5YjMwMmVmNGQ0NWU0OTc1NWZmMzQ5M2Q4NjUyMDIwYjExN2UxYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODk0MzkyNDg5OTNiODYxZTFiMjRhZTdhMWUxMzhlZTI3YzVjYjQxYTQzOWJjMGRiZjY4MWI4NjRjOTliY2FiNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDkyYmY5NzYzMWNjOTc1MTc0ZDdkMzFmNTU0MzQ5OTk4ODk2OWVkMmEzMzkxOTRlN2FkZGEwYzk1ZmU1YjgwMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGM1NjZlNjk5MzNjNTVhOGZkZGJiMjhkMjcwMmEzZDZjNDQ0YmE3OGI1NjU0NzUxZmM2ZmFmZjQ5ZjM3NjVjNiJ9"
         },
         {
-          "resource": "repo://tests/integration/run_inputs_test.sh#L192-L202",
+          "resource": "repo://tests/integration/run_inputs_test.sh#L218-L228",
           "version": "repo-lines-v1:sha256:26ea3bc165163c9f77a6586eb2ecb3b369ba4d06a2ac033f32d2251744e73247:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3YjgzMDJkYmZiOWM2OGI4MjgxYzg2NWFiZjQ1ZDRiN2U3NTA4M2EzNjUwOWI3M2FiMjIxNWJlNzk5MzE5MTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYxNTI1YzY3OGI2MTEwNGZlZDAyMzFlZGUwNTk1MjEzYjFhM2I5MDI4MmI3NjlmYmNiNGZlYjRlMGYzMWI5OGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU1MGZkZjI2MjFiZmIwZTk0ODQwMmU4NWNjOGQwY2U5ZmQ2MWYxZjdjODc1Y2ViNWE1ZWRiMmM4OGUzNjY4MGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI5NjAzMDM2MmVlMjQ3MmNkODY2MmQ1ZWU5NzlkZjc1YmYxMDExNDcwNzY1YTRiNzdiMTE4M2VhMzUzMjYwZWMifQ"
         }
       ]
@@ -571,18 +571,40 @@
       "statement": "The rule's listing gives the driver the relative target of each link of the workspace, and the driver makes the link from that instead of reading the one Bazel wrote; on Windows a link to a directory is a junction and one to a package's command is a symbolic link, and where the account may not make those the run fails naming Developer Mode.",
       "evidence": [
         {
-          "resource": "repo://yarn/private/run/driver.js#L221-L234",
+          "resource": "repo://yarn/private/run/driver.js#L222-L235",
           "version": "repo-lines-v1:sha256:711800ee9ed049254de2a098daeff6e665e7594a6da9e465e0077d20deafab90:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE1MDJmNmUyOWFiNzBlNjQwYTc0OTc0NTQ4NGQyMzVjZmQwMTYxOThiZDljODY2YzJlOGVhNjNlZjRmZTU4MTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI1OWVhZjI1MDIzN2FhYTgzMzA2Yzg1OWMzMjUyYjJlYmFmYzI1OTg3MjY0ZTFhNWZjODkwOGNkYzczN2ZlMGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIxNDViODM5ZDhhMzY4Y2QxYTJkMWZhODYwM2VlZGM0M2I5MjNmZTdjMTg2YWJkOWRiOWJjYzU3MjI3ZjQ1YTEifQ"
         },
         {
-          "resource": "repo://yarn/private/run/driver.js#L93-L117",
+          "resource": "repo://yarn/private/run/driver.js#L94-L118",
           "version": "repo-lines-v1:sha256:e8e579850e96e7db1c58eaa1a537068cd9a5d542fad811994bed2abb92faee5d:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxYWVhZWEzYjVmZDYxNmFmMDEwOTJlZjFlNTdmODU0MTM0Yjg3Y2JhMmI2NDk1ZGU2N2VjOWZiN2VhYmY0ZjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU3NzlhYjk5YTc1NDQ2M2Q2MWYyYTY3YjIzYTNiN2ZiMjYyYWZjYTk1ZDNiMjY3OWU0Yjk2NTQxNGM4NDE4N2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMzNTk3ZTdiOWFmNjhlMGQ1MDVlNGExM2M4MTgyN2RhNzRhMzYwMjgwYTg1N2Y4NDVjNTUxMTI4Yjc1MGJkYmUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_bd6e88c1c6644f698b3865e3f2f50949",
+      "statement": "yarn_run_test's shard_args are given to the script, after the test's other arguments and with {shard} counted from 1 and {total} filled in, only when Bazel shards the test; the driver then creates TEST_SHARD_STATUS_FILE; analysis refuses shard_args that lack either placeholder.",
+      "evidence": [
+        {
+          "resource": "repo://tests/integration/run_inputs_test.sh#L291-L323",
+          "version": "repo-lines-v1:sha256:36573a84e9bf11969dca1c66e682aa07fd1616196e678ee03a2efa524a899412:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ2NTlmNjNlZGFkYjQxNDE0MWY4MmYwZGQyMDQwNDc3NWE2N2M5MDQxYTA5ZTQ5MzRlMzdmYjU5YTU5OTc2NzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVhY2U4YWEwODg0NWZlNDM4NWQwMTFkMTk4ZDAzN2M1ZGRiMTM1YzY2ZThiNjNkOGNiOGZiM2I0NDJmYTc0ODYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRlNmQzZGE4OGUxODY0M2E0NDFjN2MzZGFmMmQwZWUzODNiODgzZmVkZTBmODUyM2Y0MzU2MTY5OTEwNDdkMDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRiNzQwZjZmYjkyYjJkZWI5ZjcyZjgyYWU5ODJhMmI3YTExOGMwOWMwYzg5NThkNzNiMTUwMTUzMTJkMTFlNGIifQ"
+        },
+        {
+          "resource": "repo://tests/run/driver_test.js#L394-L429",
+          "version": "repo-lines-v1:sha256:65d72d552fff1089d1f57021e2be3e9cae3f9d26116730d3548d3677762b004c:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhjOWM2MmYxMGMyZjU3MDQ0MTgyNzQwMTU0OGUxZjlmZGU2OTdjZTAzYzYwYjI5NWQzZTM3YTkwNTk2ZDQ0ZjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBlZGU5NGUzNGYxOWYyYjU3ZjVmZmQxOTg5NWVmMjMwOWVmZjc2NzU2Y2MzYjA3N2YzOWM4NzQ4M2UwYWZkNzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJiODc2N2U2OTQ2MGVkZTkxYjJlZGE2MTA3YjQ0YmZhMDFjMWZlMmI3MTAzZDBmZTY3MDAzMmMyODBlMTdhYWMifQ"
+        },
+        {
+          "resource": "repo://yarn/private/run/driver.js#L405-L420",
+          "version": "repo-lines-v1:sha256:b625b92c472388debbab21c95699f0cff9d30aa1f470267bfcabd7345962d219:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU4NzQzNDQwZTg3MWRiOTAyMWE3MWQ3YjZmMDVjZDVlMjMxMDM4YTYzMTkxOWMzM2QxNzBjMzIxYjIyYmEyZjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNkYzRiMWY1M2Y0OTc2OWQyN2FkODMxMDJlMTMxYzU2MjIyMmQ5MjVlYjg0Yzk5ZjAzMzVkMGNiNjhhMTdiYjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRjNDA3YzQ2ZGU0MzM1ZjFiNDk5M2MwMmEwZDNlMTlmMzdkNGExOGFiYTNjZWVmZDEwNDVmNDE0ZjQzZjI2NjYifQ"
+        },
+        {
+          "resource": "repo://yarn/private/run/run.bzl#L561-L564",
+          "version": "repo-lines-v1:sha256:f5b94bbadbcc7f65944ae3779aa9b5b507f1cf4248fff0d438666c5b5602362c:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzY3NzM1Nzk4YzMzYTQxZDUwY2RmMzlkMTEwNWRkOGUyM2RjYjJhZGI2Njg0ZjVhMzRmOTI0ZWE3NTAwZTQ4NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTZmODlmMjMwN2Q4ZDc1N2Y1M2Q1YWIzZTFiMTg2NmZlMWEyN2VhYTVmZGEyMzZkZmU3N2FlYmY2MWEwMDY3ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzdmNTRhMWVmNjhlZDJjMDczNzNjNDk4ZGI1NmQ3ZWQzNmM3NzBiMDgzNTdjZjI3YjExMmNmOWZmNWY0ZmViYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMGM0ZmIyZjNlZTRjYjYzMzNhYTVmOTM0YjJkZjM2NGYzZjYwZDhiN2UwNzczYjU1OTc4YjQ0NmQ0Y2E0YWJiZSJ9"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-28T11:28:40.717Z"
+    "at": "2026-12-28T13:15:26.154Z"
   }
 }
