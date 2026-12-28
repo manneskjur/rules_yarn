@@ -15,9 +15,9 @@ Each installed package that is not a workspace or a `link:` directory SHALL be a
 - **WHEN** a package requires itself by its name, through its `exports` or by a plain path
 - **THEN** it gets its own files
 
-#### Scenario: A package that depends on another version of itself
-- **WHEN** such a package requires its own name, and its own files by path
-- **THEN** it gets the other version by the name and its own files by path, and its dependent reaches its files by path too
+#### Scenario: A package that depends on another by its own name
+- **WHEN** a package that depends on another version of itself, or on a different package by an alias that is its own name, requires its own name, and its own files by path
+- **THEN** it gets the other package by the name and its own files by path, and its dependent reaches its files by path too
 
 #### Scenario: Peers and patches
 - **WHEN** two dependents give a package different peers, and another package is patched

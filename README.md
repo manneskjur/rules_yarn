@@ -205,8 +205,7 @@ For a project pinned to a commit of this fork, whose rules 0.2.0 does not have:
   anything that names the old path, such as a patch of a tool or a pattern in its
   configuration. `YarnNodeModulesInfo.layout_version` is now 2. Every package is
   extracted once more, and every script, test and declarations target that uses
-  one runs once more. Paths are longer, which matters to a Windows program that
-  takes none over 260 characters.
+  one runs once more. Paths are longer, which matters on [Windows](#windows).
 
 ### Differences from upstream
 
@@ -877,8 +876,9 @@ declares is still not found.
 
 One kind of package stays at `<store>/<key>/package`: one that depends on another
 package under its own name, such as another version of itself. That one's link has
-the name, and so the place, that the package would have. `yarn.lock` alone decides which packages these are, and no
-option changes it. A tool that reads names from paths does not see their files.
+the name, and so the place, that the package would have. `yarn.lock` alone
+decides which packages these are, and no option changes it. A tool that reads
+names from paths does not see their files.
 
 ### Link check
 
@@ -2130,6 +2130,20 @@ startup --windows_enable_symlinks
 
 Bazel and `yarn_run` then make symbolic links, which the account must be allowed
 to: Developer Mode gives that right.
+
+On Windows, any program that a package or a script starts needs
+[`LongPathsEnabled`](https://learn.microsoft.com/en-us/windows/win32/fileio/maximum-file-path-limitation),
+since paths of installed files pass the limit of 260 characters. The rules' own
+file access does not depend on it: Node.js and Bazel use `\\?\` paths, which have no
+such limit. The setting does not lift the limit on the directory a program is
+started in: with one over 260 characters `CreateProcess` fails on any host. Node.js
+and Bazel then give it the directory's short (8.3) name, where the volume has one.
+In one project of 3,193 packages, with Bazel's default output directory,
+65,054 of 196,028 files are over the limit, and the longest path has 378 characters;
+in the layout before [store paths](#store-paths) had the package's name, it was
+16,038 files and 334 characters. A short `--output_user_root` makes such paths
+fewer, but does not remove them. GitHub's Windows images have the setting on, so
+this repository's CI does not test a build without it.
 
 For hosts to share a remote cache, and for a test sent from Windows to a Linux
 executor, some things must not be left to the host:

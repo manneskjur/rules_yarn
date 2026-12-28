@@ -79,6 +79,8 @@ const PACKAGES = [
   // A package whose second version depends on its first, by their one name.
   {name: "own-older", version: "1.0.0", files: {"index.js": "module.exports = 'own-older 1';\n", "lib/file.js": "module.exports = 'file 1';\n"}},
   {name: "own-older", version: "2.0.0", dependencies: {"own-older": "1.0.0"}, files: {"index.js": "module.exports = ['own-older 2', require('./lib/file.js'), require('own-older'), require('own-older/lib/file.js')].join(', ');\n", "lib/file.js": "module.exports = 'file 2';\n"}},
+  // A package that depends on a different one by its own name, an alias.
+  {name: "own-alias", version: "1.0.0", dependencies: {"own-alias": "npm:right@2.0.0"}, files: {"index.js": "module.exports = ['own-alias', require('./lib/file.js'), require('own-alias')].join(', ');\n", "lib/file.js": "module.exports = 'its file';\n"}},
   // A package whose `latest` tag is not its highest version, so that what
   // `yarn npm info` falls back to can be told apart.
   {name: "tagged", version: "1.0.0", files: {"index.js": "module.exports = 1;\n"}},

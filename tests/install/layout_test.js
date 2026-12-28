@@ -306,6 +306,12 @@ test("a package that depends on another version of itself stays beside node_modu
   ]));
 });
 
+test("a package that depends on a different package by its own name, an alias, stays too", () => {
+  const {packages, links} = deriveLayout(namePackages(reported({"own-1": "own", "other-1": "other"}, [". own own-1", "own-1 own other-1"])));
+  assert.deepEqual(packages, ["node_modules/.store/other-1/node_modules/other", "node_modules/.store/own-1/package"]);
+  assert.ok(links.some((l) => l.path === "node_modules/.store/own-1/node_modules/own" && l.target === "../../other-1/node_modules/other"));
+});
+
 test("a dependency under another name, though it is the package's own by an alias, moves nothing", () => {
   // `own` depends on `npm:own@1` as `older`: its own name is free.
   const {packages} = deriveLayout(namePackages(reported({"own-1": "own", "own-2": "own"}, [". own own-2", "own-2 older own-1"])));

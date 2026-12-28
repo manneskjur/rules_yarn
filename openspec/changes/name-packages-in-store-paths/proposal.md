@@ -21,7 +21,7 @@ Tools read a package's name from its path, as what follows the last `node_module
 
 - Anything that names `.store/<key>/package` breaks.
 - Every package is extracted, and every script, test and declarations target that uses one runs, once more.
-- Paths are longer by the package's name and six characters. A Windows program that takes no path over 260 characters may refuse one.
+- Paths are longer by the package's name and six characters. On Windows more of them pass 260 characters. Bazel and Node.js, through which the rules' own actions read and write packages, use the form without that limit; another program that a script starts may refuse one.
 - What it cannot do: a tool that reads names from paths reads the wrong name for a package that stays at `<key>/package`.
 
 ## Sources

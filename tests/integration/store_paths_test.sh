@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Where an install keeps each package: at a path that ends in
 # `node_modules/<name>`, from which a tool that patches packages as they load
-# reads the name, but for one that depends on another version of itself; and
+# reads the name, but for one that depends on another by its own name; and
 # that what each package finds from there is what Yarn gives it. Each case is a
 # scenario of the yarn-dependencies spec's "Package names in store paths".
 #
@@ -40,7 +40,7 @@ JSON
 }
 consumer_setup "$@"
 
-project '"require-in-the-middle": "8.0.1", "inner": "1.0.0", "@fx/inner": "1.0.0", "self-exports": "1.0.0", "self-named": "1.0.0", "undeclaring": "1.0.0", "own-older": "2.0.0", "pb-one": "1.0.0", "pb-two": "1.0.0", "cyc-a": "patch:cyc-a@npm%3A1.0.0#~/cyc-a.patch"'
+project '"require-in-the-middle": "8.0.1", "inner": "1.0.0", "@fx/inner": "1.0.0", "self-exports": "1.0.0", "self-named": "1.0.0", "undeclaring": "1.0.0", "own-older": "2.0.0", "own-alias": "1.0.0", "pb-one": "1.0.0", "pb-two": "1.0.0", "cyc-a": "patch:cyc-a@npm%3A1.0.0#~/cyc-a.patch"'
 edit "$ws/package.json" "(s) => JSON.stringify({...JSON.parse(s), scripts: Object.fromEntries(['hook', 'own', 'older', 'given', 'undeclared', 'undeclared-by-package'].map((n) => [n, 'node ' + n + '.js']))}, null, 2) + '\\n'"
 printf -- '--- a/index.js\n+++ b/index.js\n@@ -1 +1 @@\n-exports.name = %s; exports.other = () => require(%s).name;\n+exports.name = %s; exports.other = () => require(%s).name;\n' "'a'" "'cyc-b'" "'patched'" "'cyc-b'" >"$ws/cyc-a.patch"
 # As OpenTelemetry's instrumentation does: a hook on a package by its name,
@@ -65,6 +65,8 @@ JS
 cat >"$ws/older.js" <<'JS'
 console.log(require("own-older"));
 console.log(require("own-older/lib/file.js"));
+console.log(require("own-alias"));
+console.log(require("own-alias/lib/file.js"));
 JS
 cat >"$ws/given.js" <<'JS'
 console.log(require("pb-one"));
@@ -124,6 +126,7 @@ debug-npm-4.4.3 node_modules/debug
 inner-npm-1.0.0 node_modules/inner
 module-details-from-path-npm-1.0.4 node_modules/module-details-from-path
 ms-npm-2.1.3 node_modules/ms
+own-alias-npm-1.0.0 package
 own-older-npm-1.0.0 node_modules/own-older
 own-older-npm-2.0.0 package
 pb-one-npm-1.0.0 node_modules/pb-one
@@ -136,7 +139,7 @@ self-exports-npm-1.0.0 node_modules/self-exports
 self-named-npm-1.0.0 node_modules/self-named
 undeclaring-npm-1.0.0 node_modules/undeclaring
 PATHS
-record $? "Package names: each package is at node_modules/<name> in its store directory, but the one that depends on another version of itself"
+record $? "Package names: each package is at node_modules/<name> in its store directory, but those that depend on another package by their own name"
 
 [ -z "$(find "$(built)/.store" -type l -lname '*../package')" ]
 record $? "No link leads a package to itself"
@@ -150,8 +153,8 @@ record $? "A tool that patches packages by name: require-in-the-middle sees a pa
 says own "part by exports true" "part by name"
 record $? "Package that asks for itself: by a name its \`exports\` has, and by a plain path"
 
-says older "own-older 2, file 2, own-older 1, file 1" "file 2"
-record $? "Package that depends on another version of itself: it gets that version by its name, and its own files by path, from within and from its dependent"
+says older "own-older 2, file 2, own-older 1, file 1" "file 2" "own-alias, its file, right 2" "its file"
+record $? "Package that depends on another by its own name, another version of itself or an alias of a different package: it gets that one by the name, and its own files by path, from within and from its dependent"
 
 says given "peerbin right 1" "peerbin right 2" "patched b"
 record $? "Peers and patches: each instance of a package has the peer its dependent gives it, and a patched one its patch and its dependencies"
