@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:91e6148a80cca0b930335c813b68ed1dc12ea29366d96337ca5e8e5189227c29",
+  "pageVersion": "sha256:a233c74433038f6a5e50a631f392fcc116c3a3b78046ddb700df397af62d0060",
   "claims": [
     {
       "id": "claim_982785d0fd074cf9afca2ef0e4673dd2",
@@ -457,7 +457,7 @@
       "statement": "yarn.install takes project_manifests, off by default, by which an install that loads the project's Yarn plugins reads only some fields of each package.json, and manifest_fields, further fields to keep, which needs it.",
       "evidence": [
         {
-          "resource": "repo://README.md#L1863-L1864",
+          "resource": "repo://README.md#L1874-L1875",
           "version": "repo-lines-v1:sha256:9dfb789bcaf40c6ac9c2bbcb6bf466fd8b259a0887b1db64959d8f7f6b7ecd7b:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTBiZWE1OGM4ODBmODc1ZDZiOTdmYmQxNzdkMmQ0Y2ViMzRjNzg0NWUxMGRjMmRlZjUyNmYwNzQyOGQ5NDMyNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTYyNDBiNWE2YzBhYmRjNGRkOTEyNDM5ZjUyY2RiMTNmZmJkYzU0MDBkOGY2ZjI5YjcxNzQ2OTMyZGRmNjQ2OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2Q4MzA2YTI4MzM2ZjYwZTUxNTRkZjgzZWUzOTA0MTc4ZDVkMDZkOWQ4ZDY5MmQyOTQ2YzM5NDNiNzI1MWMwMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWY1ZjVmMWNlMjIyNDFkMzQ4MjE3Mjg5YTkzMDE3YWIxNGJiZTJiZTU0YmNlY2YxN2RhYWE0ODRhOTM3MWVlNiJ9"
         },
         {
@@ -489,6 +489,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-28T08:22:51.806Z"
+    "at": "2026-12-28T11:28:40.717Z"
   }
 }

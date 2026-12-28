@@ -398,7 +398,7 @@ test("a request that cannot be pinned fails the pin, naming why: a body, headers
       [{url: `${s.origin}/a`, headers: {"x-token": "1"}, optional: true}, /it sends headers of its own \(x-token\)/],
       [{url: `${s.origin}/a`, method: "POST", optional: true}, /it is a POST request/],
       [{url: s.origin.replace("http://", "http://user:secret@") + "/a", optional: true}, /^a request to http:\/\/redacted:redacted@127\.0\.0\.1:\d+\/a was made while Yarn resolved the project, and cannot be pinned: it carries a user name or password.*credential helper/],
-      [{url: `${s.origin}/a?access_token=1`, optional: true}, /^a request to http:\/\/127\.0\.0\.1:\d+\/a\?access_token=<redacted> was made while Yarn resolved the project, and cannot be pinned: its query or fragment has a parameter whose name holds "token", which may carry a credential.*credential helper/],
+      [{url: `${s.origin}/a?access_token=1`, optional: true}, /^a request to http:\/\/127\.0\.0\.1:\d+\/a\?<redacted> was made while Yarn resolved the project, and cannot be pinned: its query or fragment has a parameter whose name holds "token", which may carry a credential.*credential helper/],
     ]) {
       const recorded = recordIn(recordingProject([entry]));
       assert.equal(recorded.errors.length, 1, JSON.stringify(recorded));
@@ -457,17 +457,129 @@ test("a URL may carry a credential when it has a user name or password, a query 
   }
 });
 
-test("a URL in a message is redacted: a user name and password, every credential-named parameter's value, and every secret value, as written, escaped or decoded", () => {
+// Values a URL must escape, or that hold what looks like an escape; each with
+// the ways a URL may write it.
+const AWKWARD = ["sek+ret", "c2VrcmV0==", "a/b/c-secret", "100%secret", "sek%2Bret", "p+q/r=s%t", "two words", "caf\u00e9+"];
+const escapedAll = (text) => [...Buffer.from(text)].map((b) => `%${b.toString(16).padStart(2, "0")}`).join("");
+const writings = (value) => {
+  const once = encodeURIComponent(value);
+  const twice = encodeURIComponent(once);
+  return [once, once.replace(/%../g, (escape) => escape.toLowerCase()), once.replaceAll("%20", "+"), encodeURI(value).replaceAll("%2B", "+"), escapedAll(value), twice, encodeURIComponent(encodeURIComponent(twice))];
+};
+
+test("a secret value is seen however a URL writes it: +, =, /, % and more, in the query, the path, the fragment and the user name and password", () => {
+  for (const value of AWKWARD) {
+    const secrets = [{name: "npmAuthToken", value}];
+    for (const written of writings(value)) {
+      for (const url of [`https://data.example/x?v=${written}`, `https://data.example/x?v=1&w=a${written}b`, `https://data.example/${written}/x`, `https://data.example/x#${written}`, `https://data.example/%zz/%ff/x?bad=%&v=${written}`, `https://data.example/x?v=%FF${written}`]) {
+        assert.match(credentialsIn(url, secrets) ?? "", /it holds the value of your Yarn setting npmAuthToken, a secret/, `${value} in ${url}`);
+      }
+      // Refused whatever they hold, so only what a message shows can fail here.
+      for (const user of [`u:${written.replaceAll("/", "%2F")}`, written.replaceAll("/", "%2F")]) {
+        const url = `https://${user}@data.example/x`;
+        assert.match(credentialsIn(url, secrets) ?? "", /it carries a user name or password/, `${value} in ${url}`);
+        assert.equal(redacted(url), `https://redacted${user.includes(":") ? ":redacted" : ""}@data.example/x`);
+      }
+    }
+    assert.equal(credentialsIn("https://data.example/a+b/x?v=100%25&w=c%2Bd", secrets), null, value);
+  }
+});
+
+test("a secret value is shown in no message, however it is written there, nor any part of it", () => {
+  for (const value of AWKWARD) {
+    // One within another and one that overlaps it, listed either way round.
+    const secrets = [{name: "npmAuthToken", value}, {name: "short", value: value.slice(0, 3)}, {name: "overlaps", value: `: ${value.slice(0, 2)}`}];
+    for (const written of [value, ...writings(value)]) {
+      for (const listed of [secrets, secrets.toReversed()]) {
+        assert.equal(redactSecrets(`failed %zz: ${written}, then`, listed), "failed %zz<redacted>, then", written);
+        assert.equal(redactMessage(`GET https://data.example/x?v=${written} failed`, listed), "GET https://data.example/x?v=<redacted> failed", written);
+        assert.equal(redacted(`https://data.example/${written}/x`, listed), "https://data.example/<redacted>/x", written);
+      }
+    }
+  }
+  assert.equal(redactSecrets("a red e", [{name: "a", value: "e"}, {name: "b", value: "red"}]), "a <redacted> <redacted>");
+});
+
+test("a secret that looks escaped, or escaped unevenly, or that a URL parser would mend, is seen", () => {
+  for (const [value, written] of [
+    ["a/b%2Bc", "x?v=a%252Fb%252Bc"],
+    ["sek%2Bret", "x?v=sek%2bret"],
+    ["\u00e9secret", "x?v=%25C3%A9secret"],
+    ["sek+ret", "x?v=%2573%65k%25252Bret"],
+    ["100%", "x?v=100%252520"],
+    ["hunter2", "hun\tter2/x"],
+    ["ab/cd", "ab\\cd"],
+    ["ab/cd", "ab/q/%2e%2e/cd"],
+    ["hunter2&sigma9", "x?v=hunter2&sigma9"],
+    ["hunter2#monkey9", "x?v=hunter2#monkey9"],
+    ["hunter2?keyring", "hunter2?keyring"],
+  ]) {
+    assert.match(credentialsIn(`https://data.example/${written}`, [{name: "npmAuthToken", value}]) ?? "", /it holds the value/, written);
+  }
+  for (const secret of ["hunter2&sigma9", "hunter2#monkey9", "hunter2?keyring"]) {
+    assert.equal(redacted(`https://data.example/x/${secret}`, [{name: "npmAuthToken", value: secret}]), "https://data.example/x/<redacted>");
+  }
+});
+
+test("a secret does not keep another credential from being seen, nor is one shown that only a URL parser sees", () => {
+  for (const [value, url, shown] of [
+    ["secret", "https://data.example/x?client_secret=OTHER", "https://data.example/x?<redacted>"],
+    ["pass", "https://data.example/x?password=OTHER", "https://data.example/x?<redacted>"],
+    ["hunter2?a", "https://data.example/hunter2?a=1&token=OTHER", "https://data.example/<redacted>"],
+    ["user", "https://user:OTHER@data.example/user", "https://redacted:redacted@data.example/<redacted>"],
+    ["SeKret", "https://SeKret.example/x", "https://<redacted>.example/x"],
+    ["ab/cd", "https://data.example/ab\\cd/x", "https://data.example/<redacted>/x"],
+    ["ab/cd", "https://data.example/ab/./cd", "https://data.example/<redacted>"],
+    ["ab/cd", "https://data.example/ab/cd/x/ab\\cd", "https://data.example/<redacted>/x/<redacted>"],
+    ["ab/cd", "https://data.example/ab/q/../cd?v=ab/cd", "https://data.example/<redacted>?v=<redacted>"],
+    ["ab/cd", "https://data.example/ab/q/%2e%2e/cd", "https://data.example/<redacted>"],
+  ]) {
+    const secrets = [{name: "npmAuthToken", value}];
+    assert.notEqual(credentialsIn(url, secrets), null, url);
+    assert.equal(redacted(url, secrets), shown);
+    assert.equal(redactMessage(`GET ${url}, then (${url}).`, secrets), `GET ${shown}, then (${shown}).`);
+  }
+});
+
+test("a URL escaped thousands of times over is refused, and shown, in little time", () => {
+  const secrets = [{name: "npmAuthToken", value: "sek+ret"}];
+  const url = (times, end) => `https://data.example/x?v=%${"25".repeat(times)}${end}`;
+  assert.equal(credentialsIn(url(15, "2525"), [])?.includes("more than 16 times"), true);
+  assert.equal(credentialsIn(url(14, "41"), []), null);
+  const start = process.cpuUsage();
+  assert.match(credentialsIn(url(100000, "41"), secrets), /percent-escaped more than 16 times over/);
+  assert.match(credentialsIn(`https://data.example/x?v=sek%${"25".repeat(100000)}2Bret`, secrets), /it holds the value/);
+  assert.equal(redacted(`https://data.example/x?v=sek%${"25".repeat(100000)}2Bret`, secrets), "https://data.example/x?v=<redacted>");
+  const brackets = `GET https://data.example/x${")".repeat(100000)} failed`;
+  assert.equal(redactMessage(brackets, secrets), brackets);
+  const {user, system} = process.cpuUsage(start);
+  assert.ok(user + system < 20e6, `${(user + system) / 1e6} s`);
+});
+
+test("a URL whose query or fragment may carry a credential is shown without them", () => {
+  for (const suffix of ["?a=1&token=HUNT", "?a=1&token%3DHUNT", "?a=1&token:HUNT=x", "?a=1&token=b&HUNT", "?a=1&token=b;HUNT=2", "?a=1&token=b#HUNT", "?a=1&npm_token_HUNT", "?HUNT#token=b"]) {
+    const url = `https://data.example/x${suffix}`;
+    assert.notEqual(credentialsIn(url), null, suffix);
+    assert.equal(redacted(url), "https://data.example/x?<redacted>", suffix);
+    assert.equal(redactMessage(`GET "${url}(HUNT'HUNT", then (${url}).`), 'GET "https://data.example/x?<redacted>", then (https://data.example/x?<redacted>).', suffix);
+  }
+  assert.equal(redacted("https://data.example/x#token:HUNT"), "https://data.example/x#<redacted>");
+  // What follows a URL is no part of it.
+  for (const text of ['{"registry":"https://r.example","mail":"me@x.example"}', "<https://r.example>, me@x.example", "at https://r.example/x?a=1. A token: none"]) assert.equal(redactMessage(text), text);
+  assert.equal(redactMessage('["https://a.example/x?a=1","https://u:p(HUNT@b.example/x"]'), '["https://a.example/x?a=1","https://redacted:redacted@b.example/x"]');
+});
+
+test("a URL in a message is redacted: a user name and password, a query and fragment with a credential-named parameter, and every secret value, as written, escaped or decoded", () => {
   const secrets = [{name: "npmAuthToken", value: "abc-123"}];
   assert.equal(redacted("https://u:p@data.example/x", secrets), "https://redacted:redacted@data.example/x");
-  assert.equal(redacted("https://data.example/x?token=v&a=1#jwt=w", secrets), "https://data.example/x?token=<redacted>&a=1#jwt=<redacted>");
-  assert.equal(redacted("https://data.example/x?x=1%26token%3Dv&text=author:x", secrets), "https://data.example/x?x=<redacted>&text=author:x");
+  assert.equal(redacted("https://data.example/x?token=v&a=1#jwt=w", secrets), "https://data.example/x?<redacted>");
+  assert.equal(redacted("https://data.example/x?x=1%26token%3Dv&text=author:x", secrets), "https://data.example/x?<redacted>");
   assert.equal(redacted("https://data.example/abc-123/x?v=abc%2D123", secrets), "https://data.example/<redacted>/x?v=<redacted>");
   assert.equal(redacted("https://data.example/x?v=abc%252D123", secrets), "https://data.example/x?v=<redacted>");
   assert.equal(redactSecrets("failed: abc-123 and %61bc-123", secrets), "failed: <redacted> and <redacted>");
   assert.equal(redactSecrets("failed: abc%252d123", secrets), "failed: <redacted>");
   assert.equal(redactSecrets("failed: ABC-123", secrets), "failed: ABC-123");
-  assert.equal(redactMessage("GET https://u:p@data.example/x?token=v, then (https://data.example/abc-123). Done", secrets), "GET https://redacted:redacted@data.example/x?token=<redacted>, then (https://data.example/<redacted>). Done");
+  assert.equal(redactMessage("GET https://u:p@data.example/x?token=v, then (https://data.example/abc-123). Done", secrets), "GET https://redacted:redacted@data.example/x?<redacted>, then (https://data.example/<redacted>). Done");
 });
 
 test("a request made after the recording ended, which Yarn does not wait for, is refused and fails the pin", async () => {
@@ -703,6 +815,9 @@ test("a URL holding the value of one of the developer's secret settings is refus
   const record2 = () => ({errors: [], requests: {"https://data.example/plugin-secret": {sha256: sha256("a")}}, failed: []});
   const late = pinWith([localEntry(dir, "local")], {localPlugins: true, externalPlugins: false}, {record: record2, developerSecrets: (yarn, plugin, project, loaded) => (loaded.length === 1 ? [{name: "pluginSecret", value: "plugin-secret"}] : [])}, true);
   assert.equal(late.error.message.startsWith("a request to https://data.example/<redacted> was made while Yarn resolved the project, and cannot be pinned: it holds the value of your Yarn setting pluginSecret, a secret"), true, late.error.message);
+  const url = "https://plugins.example/plugin%2Bsecret/x.cjs";
+  const own = pinWith([externalEntry(url)], {localPlugins: false, externalPlugins: true}, {downloads: served({[url]: "external"}), record: () => assert.fail("the plugins ran"), developerSecrets: () => [{name: "pluginSecret", value: "plugin+secret"}]}, true);
+  assert.equal(own.error.message.startsWith(".yarnrc.yml lists the Yarn plugin external.cjs with the spec https://plugins.example/<redacted>/x.cjs, which the pin file cannot record: it holds the value of your Yarn setting pluginSecret, a secret"), true, own.error.message);
   const failing = () => ({errors: ["Yarn could not resolve: s3cr3t-t0ken leaked"], requests: {}, failed: []});
   assert.equal(pinWith([localEntry(dir, "local")], {localPlugins: true, externalPlugins: false}, {secrets, record: failing}, true).error.message, "Yarn could not resolve: <redacted> leaked");
 });
@@ -726,7 +841,7 @@ test("the pin target stages exactly the list the pin repository wrote with the i
 
 test("a tarball URL the registry gives that may carry a credential is refused, naming the package", () => {
   assert.doesNotThrow(() => tarballCredentials({"a@npm:1.0.0": {url: "https://registry.example/a/-/a-1.0.0.tgz"}}, []));
-  assert.throws(() => tarballCredentials({"a@npm:1.0.0": {url: "https://registry.example/a/-/a-1.0.0.tgz?X-Amz-Signature=v"}}, []), /^Error: the registry gives https:\/\/registry\.example\/a\/-\/a-1\.0\.0\.tgz\?X-Amz-Signature=<redacted> as the tarball of a@npm:1\.0\.0, which the pin file cannot record: its query or fragment has a parameter whose name holds "sig"/);
+  assert.throws(() => tarballCredentials({"a@npm:1.0.0": {url: "https://registry.example/a/-/a-1.0.0.tgz?X-Amz-Signature=v"}}, []), /^Error: the registry gives https:\/\/registry\.example\/a\/-\/a-1\.0\.0\.tgz\?<redacted> as the tarball of a@npm:1\.0\.0, which the pin file cannot record: its query or fragment has a parameter whose name holds "sig"/);
   assert.throws(() => tarballCredentials({"a@npm:1.0.0": {url: "https://registry.example/t0ps3cret/a.tgz"}}, [{name: "npmAuthToken", value: "t0ps3cret"}]), /^Error: the registry gives https:\/\/registry\.example\/<redacted>\/a\.tgz as the tarball of a@npm:1\.0\.0, which the pin file cannot record: it holds the value of your Yarn setting npmAuthToken/);
 });
 
@@ -849,6 +964,24 @@ test("the developer's credential settings are read for the checkout, at the top 
   assert.equal(byName['npmScopes["corp"].npmAuthToken'], "scope-token");
   assert.equal(byName['npmRegistries["//registry.example"].npmAuthIdent (its password)'], "reg-pass");
   assert.equal(fs.existsSync(c.marker), false);
+});
+
+test("an npmAuthIdent is seen in a URL as base64 with and without padding, in the standard and the URL-safe alphabet, whichever of them the setting holds", async () => {
+  const ident = "user:?>~~>";
+  const written = {standard: "dXNlcjo/Pn5+Pg==", unpadded: "dXNlcjo/Pn5+Pg", "URL-safe": "dXNlcjo_Pn5-Pg==", "URL-safe, unpadded": "dXNlcjo_Pn5-Pg"};
+  assert.equal(Buffer.from(ident).toString("base64"), written.standard);
+  for (const setting of [ident, ...Object.values(written)]) {
+    const c = developerCheckout("http://127.0.0.1:9", `npmAuthIdent: "${setting}"\n`);
+    const secrets = await asDeveloper(path.join(c.dir, "home"), () => developerSecrets(YARN, PLUGIN, c.checkout));
+    assert.equal(secrets.find(({name}) => name === "npmAuthIdent (its password)")?.value, "?>~~>", setting);
+    for (const [form, value] of Object.entries(written)) {
+      for (const text of [value, encodeURIComponent(value)]) {
+        const why = credentialsIn(`https://data.example/x?v=${text}`, secrets);
+        assert.match(why ?? "", /it holds the value of your Yarn setting npmAuthIdent/, `${form}, set as ${setting}`);
+        assert.equal(redacted(`https://data.example/${text}/x`, secrets), "https://data.example/<redacted>/x", `${form}, set as ${setting}`);
+      }
+    }
+  }
 });
 
 test("the secrets file is written so only the user can read it", () => {
