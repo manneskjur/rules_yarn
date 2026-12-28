@@ -15,5 +15,6 @@ The pin file is committed, so the pin target refuses a URL that holds one of the
 `yarn/private/install/plugin.cjs`, whose `credentialsIn` is the one check for package tarballs, kept pins, plugin `spec`s and plugin requests; README; tests.
 
 - A URL that holds a secret with a space where the secret has a `+`, or the other way round, is refused too. The check fails closed.
-- What it cannot see: a secret encoded in another way than by percent-escapes, apart from the base64 of an `npmAuthIdent`, which it looks for already; one in the host's name, which a URL parser writes in lower case or as punycode; and, in a message Yarn's process writes without knowing the secrets, part of one in a path.
+- The base64 of an `npmAuthIdent` is looked for with and without padding, in the standard and the URL-safe alphabet; only the padded standard form was.
+- What it cannot see: a secret encoded in another way than by percent-escapes, apart from that base64; one in another case or Unicode normal form; one in the host's name, which a URL parser writes in lower case or as punycode; and, in a message Yarn's process writes without knowing the secrets, part of one in a path.
 - A pin file already holding such a URL: the pin target now drops that pin, and says to rotate the credential.

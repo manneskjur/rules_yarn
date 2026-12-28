@@ -20,9 +20,9 @@
 // pinned integrity when the install fetches. A URL that may carry a
 // credential is refused (plugin.cjs, `credentialsIn`), the values of the
 // developer's secret settings (`rules-yarn-secrets`) included: the pin file
-// is committed. Every URL a message or warning shows is redacted of those
-// values, and of its query and fragment when they may carry a credential
-// (`redacted`).
+// is committed. Every URL a message or warning shows is without those values, a
+// user name and password, and its whole query and fragment when a parameter's
+// name there may name a credential (`redacted`).
 //
 // The lockfile's npm: entries are read by the pinned Yarn itself, through
 // rules_yarn's plugin (`rules-yarn-lockfile`), on a copy of the lockfile and

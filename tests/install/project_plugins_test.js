@@ -527,6 +527,7 @@ test("a secret does not keep another credential from being seen, nor is one show
     ["pass", "https://data.example/x?password=OTHER", "https://data.example/x?<redacted>"],
     ["hunter2?a", "https://data.example/hunter2?a=1&token=OTHER", "https://data.example/<redacted>"],
     ["user", "https://user:OTHER@data.example/user", "https://redacted:redacted@data.example/<redacted>"],
+    ["SeKret", "https://SeKret.example/x", "https://<redacted>.example/x"],
     ["ab/cd", "https://data.example/ab\\cd/x", "https://data.example/<redacted>/x"],
     ["ab/cd", "https://data.example/ab/./cd", "https://data.example/<redacted>"],
     ["ab/cd", "https://data.example/ab/cd/x/ab\\cd", "https://data.example/<redacted>/x/<redacted>"],
@@ -963,6 +964,24 @@ test("the developer's credential settings are read for the checkout, at the top 
   assert.equal(byName['npmScopes["corp"].npmAuthToken'], "scope-token");
   assert.equal(byName['npmRegistries["//registry.example"].npmAuthIdent (its password)'], "reg-pass");
   assert.equal(fs.existsSync(c.marker), false);
+});
+
+test("an npmAuthIdent is seen in a URL as base64 with and without padding, in the standard and the URL-safe alphabet, whichever of them the setting holds", async () => {
+  const ident = "user:?>~~>";
+  const written = {standard: "dXNlcjo/Pn5+Pg==", unpadded: "dXNlcjo/Pn5+Pg", "URL-safe": "dXNlcjo_Pn5-Pg==", "URL-safe, unpadded": "dXNlcjo_Pn5-Pg"};
+  assert.equal(Buffer.from(ident).toString("base64"), written.standard);
+  for (const setting of [ident, ...Object.values(written)]) {
+    const c = developerCheckout("http://127.0.0.1:9", `npmAuthIdent: "${setting}"\n`);
+    const secrets = await asDeveloper(path.join(c.dir, "home"), () => developerSecrets(YARN, PLUGIN, c.checkout));
+    assert.equal(secrets.find(({name}) => name === "npmAuthIdent (its password)")?.value, "?>~~>", setting);
+    for (const [form, value] of Object.entries(written)) {
+      for (const text of [value, encodeURIComponent(value)]) {
+        const why = credentialsIn(`https://data.example/x?v=${text}`, secrets);
+        assert.match(why ?? "", /it holds the value of your Yarn setting npmAuthIdent/, `${form}, set as ${setting}`);
+        assert.equal(redacted(`https://data.example/${text}/x`, secrets), "https://data.example/<redacted>/x", `${form}, set as ${setting}`);
+      }
+    }
+  }
 });
 
 test("the secrets file is written so only the user can read it", () => {

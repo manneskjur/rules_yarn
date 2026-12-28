@@ -350,8 +350,9 @@ function redacted(url, secrets = []) {
   const text = String(url).trim().replace(/[\t\n\r]/g, "");
   const shown = hidden(text);
   if (secrets.length === 0 || !URL.canParse(text)) return shown;
-  const left = URL.canParse(shown) ? secretParts(new URL(shown).href, secrets).length > 0 : true;
-  return left ? hidden(new URL(text).href) : shown;
+  // With a word a host's name may hold, unlike REDACTED.
+  const rest = shown.replaceAll(REDACTED, "redacted");
+  return !URL.canParse(rest) || secretParts(new URL(rest).href, secrets).length > 0 ? hidden(new URL(text).href) : shown;
 }
 
 // `text`, a message that may quote URLs it did not write itself (an error
@@ -632,7 +633,8 @@ module.exports = {
     // `npmAuthIdent` so), found by walking `configuration.settings` into
     // each MAP and SHAPE definition (`npmScopes`, `npmRegistries`), each as
     // {name, value}; an `npmAuthIdent`-like value of the form
-    // `user:password`, or its base64, adds the password and the base64. The
+    // `user:password`, or its base64, adds the password and the base64, padded
+    // and not, in the standard and the URL-safe alphabet. The
     // pin target refuses a URL holding any of the values (`credentialsIn`),
     // and redacts them from every message (`redacted`). Written only to a
     // file only the user can read.
@@ -656,11 +658,14 @@ module.exports = {
           let decoded = value;
           if (!value.includes(":")) {
             const fromBase64 = Buffer.from(value, "base64").toString("utf8");
-            if (Buffer.from(fromBase64, "utf8").toString("base64").replace(/=+$/, "") === value.replace(/=+$/, "")) decoded = fromBase64;
+            if (Buffer.from(fromBase64, "utf8").toString("base64url") === value.replace(/=+$/, "").replaceAll("+", "-").replaceAll("/", "_")) decoded = fromBase64;
           }
           if (decoded.includes(":")) {
             secrets.push({name: `${name} (its password)`, value: decoded.slice(decoded.indexOf(":") + 1)});
-            secrets.push({name: `${name} (base64)`, value: Buffer.from(decoded).toString("base64")});
+            const padded = Buffer.from(decoded).toString("base64");
+            for (const written of [padded, padded.replaceAll("+", "-").replaceAll("/", "_")]) {
+              for (const form of [written, written.replace(/=+$/, "")]) secrets.push({name: `${name} (base64)`, value: form});
+            }
           }
         };
         const walk = (name, definition, value) => {
