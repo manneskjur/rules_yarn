@@ -5,6 +5,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const cp = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -229,11 +230,59 @@ test("a yarn.lock among the workspace target's files is refused: the lockfile is
   assert.throws(() => build(tree), /yarn\.lock is among the workspace target's files/);
 });
 
-test("the store is where the listing's installed packages are, which must be there, and in one", () => {
+// Every synchronous call of `node:fs` that `work` makes, by name.
+function fileCalls(t, work) {
+  const calls = [];
+  const mocks = Object.keys(fs).filter((name) => name.endsWith("Sync")).map((name) => {
+    const original = fs[name];
+    const counted = (call) => function (...args) {
+      calls.push(name);
+      return call.apply(this, args);
+    };
+    const mock = t.mock.method(fs, name, counted(original));
+    // `fs.realpathSync.native` is a function of its own.
+    if (original.native) fs[name].native = counted(original.native);
+    return mock;
+  });
+  try {
+    work();
+  } finally {
+    for (const {mock} of mocks) mock.restore();
+  }
+  return calls;
+}
+
+test("the work of building the project does not grow with the number of installed packages and the links between them", (t) => {
+  const calls = (packages) => {
+    const tree = installTree();
+    for (let i = 0; i < packages; i++) {
+      const relative = `node_modules/.store/more-npm-${i}.0.0-abc/package`;
+      const link = `node_modules/.store/more-npm-${i}.0.0-abc/node_modules/dep`;
+      write(path.join(tree.root, relative, "index.js"), "");
+      fs.mkdirSync(path.dirname(path.join(tree.root, link)), {recursive: true});
+      fs.symlinkSync("../../dep-npm-1.0.0-abc/package", path.join(tree.root, link));
+      for (const entry of [relative, link]) tree.listing += JSON.stringify(["store", tree.prefix + entry, path.join(tree.root, entry)]) + "\n";
+    }
+    return fileCalls(t, () => build(tree)).sort();
+  };
+  const few = calls(1);
+  assert.ok(few.includes("symlinkSync"), "the calls are seen");
+  assert.deepEqual(calls(100), few);
+});
+
+test("a listed package that is not there fails the script that loads it", () => {
+  const tree = installTree();
+  fs.rmSync(path.join(tree.root, "node_modules/.store/dep-npm-1.0.0-abc"), {recursive: true});
+  const project = build(tree);
+  const {status, stderr} = cp.spawnSync(process.execPath, ["-e", 'require("dep")'], {cwd: path.join(project, "packages/a"), encoding: "utf8"});
+  assert.notEqual(status, 0);
+  assert.match(stderr, /Cannot find module 'dep'/);
+});
+
+test("the store is where the listing's installed packages are, which must be in one", () => {
   const tree = installTree();
   const listed = (...entry) => ({...tree, listing: tree.listing + JSON.stringify(["store", ...entry]) + "\n"});
   const x = tree.prefix + "node_modules/.store/x/package";
-  assert.throws(() => build(listed(x, path.join(tree.root, "node_modules/.store/x/package"))), /node_modules\/\.store\/x\/package is not in the store: there is no .*x\/package/);
   assert.throws(() => build(listed(x, path.join(tree.root, "manifests"))), /node_modules\/\.store\/x\/package is at .*manifests, which is not its place in a store/);
   write(path.join(tree.root, "other/x/package/index.js"), "");
   assert.throws(() => build(listed(x, path.join(tree.root, "other/x/package"))), /is in the store at .*other, and others are in .*node_modules\/\.store/);

@@ -149,7 +149,7 @@ def _listing_entry(file):
 
     An installed package under `node_modules/.store`, and a link there, is of
     kind `store`: the run reaches the store through one link to it, and checks
-    that each is in it.
+    by their paths that all are in it.
     """
     if "/node_modules/.store/" in file.short_path:
         return json.encode(["store", file.short_path, file.path])

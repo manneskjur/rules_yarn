@@ -237,11 +237,12 @@ function makeLink(target, to, relative, platform = process.platform) {
 const STORE = "node_modules/.store/";
 
 // The store an installed package at `at` is in: what is left of its path
-// without its own place there.
+// without its own place there. Told from its path alone: what is listed is among
+// the inputs (`driver_arguments` in run.bzl, and its callers), so Bazel puts it
+// there, and a run may have thousands to look for.
 function storeOf({relative}, at) {
   const within = path.normalize(`/${relative.slice(STORE.length)}`);
   if (!at.endsWith(within)) throw new RunError(`${relative} is at ${at}, which is not its place in a store`);
-  if (fs.lstatSync(at, {throwIfNoEntry: false}) === undefined) throw new RunError(`${relative} is not in the store: there is no ${at}`);
   return at.slice(0, -within.length);
 }
 
@@ -249,7 +250,7 @@ function storeOf({relative}, at) {
 // listing, `manifests` the package.json of each workspace the project is to
 // have and `extras` the rule's extra inputs, each by its project path. The store, the install's directory of
 // installed packages, is linked when the listing names one, and is where the
-// listing's are; each must be in it. `lockfile` is null for a tool that is not
+// listing's are; each must have its place there. `lockfile` is null for a tool that is not
 // Yarn (../declarations/declarations.js).
 function buildProject({project, entries, manifests, lockfile, extras, locate, mode, workspaceName}) {
   const placeOf = (entry) => (mode === "action" ? locate(entry.execPath) : locate(rlocation(entry.shortPath, workspaceName)));
