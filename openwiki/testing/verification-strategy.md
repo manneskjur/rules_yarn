@@ -94,8 +94,6 @@ sources:
     resource: repo://tests/integration/fixtures/cycle_probe.js
   - id: openwiki-source-bfe00a88896432bdfb87d372
     resource: repo://tests/integration/install_consumer/MODULE.bazel
-  - id: openwiki-source-bbb5bcd1f33855c01068e6e3
-    resource: repo://tests/integration/install_refusals_test.sh
   - id: openwiki-source-0ecae0a713b810a3bd4ff8b3
     resource: repo://tests/integration/install_tarballs_test.sh
   - id: openwiki-source-24cd100d0b69e38c82893ab4
@@ -130,10 +128,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-27T22:50:32.924Z" }
+generated: { by: "claude-code", at: "2026-12-28T04:42:01.255Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T22:50:32.924Z
+    at: 2026-12-28T04:42:01.255Z
 ---
 
 # Verification strategy
@@ -267,6 +265,9 @@ what it reports for the files the driver writes. A failing Yarn run never
 counts as agreement, and each case states what Yarn should make of it. For
 the documents Yarn fails on, it requires Yarn to fail on the carried part read
 alone, which is the check the driver makes at every install.
+
+`refusal_test`, in Starlark, checks what a refused install's message holds,
+leaves out and points to, and the reason taken from a driver that failed.
 
 `tests/run/` does the same for package scripts. `driver_test` covers the scratch
 project, the environment and the outputs. `plugin_test` runs scripts through the
@@ -428,7 +429,7 @@ Every test ends with the case that the marker was never left.
 
 The tests ask Bazel for the install repository's canonical name with
 `bazel mod dump_repo_mapping ''`, because the format is not an API, and use
-it to find the installed tree and to match Bazel's "no such target". Every
+it to find the installed tree. Every
 Bazel command whose failure stops a test keeps its output in a log that
 `fail_with` prints in full; locking, pinning and building record which log
 they wrote, so when a chain of them stops, the failing step's log is printed.
@@ -440,7 +441,7 @@ they wrote, so when a chain of them stops, the failing step's log is printed.
 | `install_standins_test` | the same install repository, file for file, from stand-ins and from every package's own files; what each install downloads, and why one downloads everything |
 | `install_tarballs_test` | plain packages unpacked at build time with no archive kept; eight tarballs shaped the way some registry tarballs are — directories without an execute bit, a mode-0000 file, a hard link, a contiguous file, an absolute path, a `./package/` prefix, a `..` entry, a FIFO — each giving Yarn's tree; names differing only by case refused on every file system, and a patch that deletes one; what the install downloaded and the time it took, in the log and in no file |
 | `install_targets_test` | building one dependency's target builds only its package's directory; a cycle held whole by one package's target; a scope's target holding both its packages; a dependency cycle and a file named `col:on.js` used from an action in the host's own sandbox; a target that holds a package left out for its target platform failing, for a platform not named, one named without a libc, one with no `os` or no `cpu`, and one a package is left out of with another, and what holds none building |
-| `install_refusals_test` | integrity, checksum, unreadable-configuration, out-of-date-lockfile and link refusals; a limit on Yarn's work from an environment variable left out, and said so; no dependency's target after a failed install; `packageExtensions` and the immutable install; a changed checksum on a patched entry; a patch outside the project |
+| `install_refusals_test` | integrity, checksum, unreadable-configuration, out-of-date-lockfile and link refusals; a limit on Yarn's work from an environment variable left out, and said so; stale pins, by one target and by several: the message short, the whole of it printed once, no "no such target", `bazel query`, the pin target and a target that does not need the install still working, and the command it gives mending them; `packageExtensions` and the immutable install; a changed checksum on a patched entry; a patch outside the project |
 | `install_pin_file_test` | a malformed and a missing pin file repaired through `:pin`; the lockfile's checksum being the digest of Yarn's cache archive, not of the tarball the pin records; the pin target run from a copy of its runfiles; a temporary directory inside the checkout, or below another configuration file, refused |
 | `install_host_test` | a poisoned `node`, `yarn` and `corepack` first on the `PATH` repository rules see; the host home, its Yarn global folder included, unchanged in content and metadata; a plugin outside the project refused and not loaded, and a project proxy seeing nothing |
 | `install_downloader_test` | a cold fetch from the repository cache with the registry blocked; credentials from a credential helper and from `.netrc` |

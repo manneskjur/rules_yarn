@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:5707e86128b4834fbf199dfff96e940c3ea6ac571ac04f555bd32edc9143dda4",
+  "pageVersion": "sha256:a7f10e8a1b7143c5fe72cecc8120db62d4d1b5cb4f51a73aadccea1281fc0403",
   "claims": [
     {
       "id": "claim_f94f369481c3466db1302dc475650602",
@@ -176,15 +176,15 @@
     },
     {
       "id": "claim_9cbde3c02c6842578d64c1bffe0a6a0c",
-      "statement": "The nested-Bazel tests run the 9.2.0 binary, and ten of them the 8.3.0 binary too, each fetched with http_file per platform by SHA-256 and selected for the host by a manual alias; bazel_binary_test holds the first to .bazelversion and bazel_8_binary_test the second to bazel_8.version.",
+      "statement": "The nested-Bazel tests run the 9.2.0 binary, and eleven of them the 8.3.0 binary too, each fetched with http_file per platform by SHA-256 and selected for the host by a manual alias; bazel_binary_test holds the first to .bazelversion and bazel_8_binary_test the second to bazel_8.version.",
       "evidence": [
         {
           "resource": "repo://MODULE.bazel#L121-L263",
           "version": "repo-lines-v1:sha256:fc57f8dc0d8b14912154ec0e415adfb030533b42077b4e3c3a1ed767b733df2b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwYzAwOTk5MDU2ZmQ4MjNlYTY5NTYyNGU1NzNjMTc0ZjEzMjBkY2VmNGQxNzY1MWE1MDYwMWE3ZTI0ODRiYmQyIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIxY2IzNGViMmJjNmM0NGQzNGM5NTY5MmE2NWU4ZDc1YWE5ZWFjNGJlOGFjNzVmODBkNjc3YmU4MTVhY2U5ZTU1IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlMGI1NzQ1Yjc3YjJiZWM0MWU0ODA2YzA3MTM2NDliZjUyMjUyYzM4ZjRiNmZjNjRjMTUzMWZkZDcyNmI4ZjE2IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJiNDhmMTZlZTQ3ODc4OWYzMzdkNDE3YTA5ZDRjYzY4ZmViYWFmYTY3MTQ2MTU1MmU0MmFiODU3NGJhYWE2NDUxIn0"
         },
         {
-          "resource": "repo://tests/integration/BUILD.bazel#L259-L361",
-          "version": "repo-lines-v1:sha256:fcca4b18785081243fe0ea225b4bb588b421d3a37f6cff324b32d0b309716569:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI4OGRhNzRhNzQ0NGE2ZmMwODAxZjlhMmFjYzc4NjY2NzBlMjhjOWY3YjZmY2IwYTQ1ZmQ1OTQyNGE3ZjBmMDg0IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJjY2I2ZDBlZGFkOTg3MWUzMzFjNGIzNjRkYzFlNTYyY2MyMGYzOWM4OWI5NDNiN2MyOThmZmZhOWE2OTgzYTk4IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIzMjQ0YWFkNDg3M2Y2MmI1M2NkZmZhZDE3MjdjOWY5MzRiNDIzODVjN2Y0NmZkZmM1Mjk4MDE4NmNhMzRhNDgzIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlYWFhNmNhNGRhZGJiNDYxM2QwYWY4YTNmMzAwYjJiNmVjYTYzZGIyMWZiNWFiZjBiZTk4ODRhMWM2Y2ViYTQyIn0"
+          "resource": "repo://tests/integration/BUILD.bazel#L259-L363",
+          "version": "repo-lines-v1:sha256:e077b93319fa45086fdfc2a1d5f74a3a527e0a0fd85610d0f0d9490c2d0b0689:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA1LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI4OGRhNzRhNzQ0NGE2ZmMwODAxZjlhMmFjYzc4NjY2NzBlMjhjOWY3YjZmY2IwYTQ1ZmQ1OTQyNGE3ZjBmMDg0IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJjY2I2ZDBlZGFkOTg3MWUzMzFjNGIzNjRkYzFlNTYyY2MyMGYzOWM4OWI5NDNiN2MyOThmZmZhOWE2OTgzYTk4IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIzMjQ0YWFkNDg3M2Y2MmI1M2NkZmZhZDE3MjdjOWY5MzRiNDIzODVjN2Y0NmZkZmM1Mjk4MDE4NmNhMzRhNDgzIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlYWFhNmNhNGRhZGJiNDYxM2QwYWY4YTNmMzAwYjJiNmVjYTYzZGIyMWZiNWFiZjBiZTk4ODRhMWM2Y2ViYTQyIn0"
         },
         {
           "resource": "repo://tests/integration/BUILD.bazel#L40-L104",
@@ -279,6 +279,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-27T22:50:32.924Z"
+    "at": "2026-12-28T04:42:01.255Z"
   }
 }

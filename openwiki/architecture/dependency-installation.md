@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts â
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T22:50:32.924Z
+    at: 2026-12-28T04:42:01.255Z
 sources:
   - id: openwiki-source-164e2da859b5277df81c7d94
     resource: repo://.github/workflows/ci.yml
@@ -47,6 +47,8 @@ sources:
     resource: repo://tests/install/production_test.js
   - id: openwiki-source-eaed2efce41053a555a6b9ea
     resource: repo://tests/install/project_plugins_test.js
+  - id: openwiki-source-e5d186e5fdb504f338ac5685
+    resource: repo://tests/install/refusal_test.bzl
   - id: openwiki-source-98c4bda972869144ad90424d
     resource: repo://tests/install/refused_dependencies_test.bzl
   - id: openwiki-source-415bb2e0a111fe407ae288aa
@@ -165,7 +167,7 @@ sources:
     resource: repo://yarn/private/posix/posix.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-27T22:50:32.924Z" }
+generated: { by: "claude-code", at: "2026-12-28T04:42:01.255Z" }
 ---
 
 # Installing a project's dependencies
@@ -341,10 +343,10 @@ refused as well. So is a pattern that is absolute, on a Windows drive (`C:/`)
 too, leaves the project, or goes up (`..`) after a glob. The cost falls on `**`
 patterns, which watch every file below them.
 
-A refused workspace or patch fails the fetch itself rather than becoming an
-error target. So does a manifest or a lockfile Yarn cannot read, since finding
-the workspaces reads both; but when only `yarn.lock` has changed since they were found,
-the install reads it first and reports it as an error target. Bazel keeps no failed fetch, so the next build stages again.
+A refused workspace or patch fails the fetch, as every refusal does. So does a
+manifest or a lockfile Yarn cannot read: finding the workspaces reads both, and
+when only `yarn.lock` has changed since they were found, the install reads it.
+Bazel keeps no failed fetch, so the next build stages again.
 
 ### Plan
 
@@ -688,10 +690,19 @@ The unpacker refuses an archive whose entries are not relative, repeat a path,
 or would collide on a case-folding filesystem, and writes into an empty
 directory only.
 
-When a check fails, the same file instead instantiates `yarn_install_error`
-for `:node_modules` and for each production, archive-input and hoisted target
-asked for. Each fails analysis with every error found, so whatever depends on
-the install says why.
+When the install is refused, whatever the reason, its fetch fails (`refuse` in
+`stage.bzl`), so each of its labels gives the reason and none is reported as a
+missing target. Bazel gives that message again for each target that needs the
+install, so it is short: the first line of the first refusal and of at most two
+more, a long one cut in its middle, how many there are besides, and the pin
+target's command once. A pin file that does not match `yarn.lock` is one refusal,
+naming three packages with their locked and pinned versions and counting the
+rest. Bazel deletes a failed fetch's directory, so what the message leaves out,
+such as the rest of Yarn's output, is printed once in the same command, as a
+`DEBUG` line. The pin target is in another repository and stays available, and
+targets that do not need the install are built. `yarn_install_error` stands in
+only for `:production_inputs` of an install without `production_cache`, and says
+to set it.
 
 `node_modules.bzl` is private to `parkrevil_rules_yarn`'s own repository, yet a
 generated repository has to load it. Each install repository holds a copy
@@ -820,9 +831,8 @@ The install refuses `production` when:
 - the focus asks the registry for something the install did not fetch, as when
   a dev dependency gives the same package another range.
 
-These do not fail the fetch. Like the plan's refusals they become error
-targets, so building `:node_modules` or a production target fails analysis with
-the reasons. Loading `production.bzl` fails with them too.
+These fail the fetch, as every refusal does, so each label of the install gives
+the reason, and so does loading `production.bzl`.
 
 ## Offline production archives
 
@@ -1038,10 +1048,7 @@ package once took 44.8 s rather than 26.9 s. A package holding two names that
 differ only by case or Unicode normalisation has to be patched to be installed.
 A dependency's target cuts what is extracted, staged and hashed, not what is
 fetched: analysing it analyses `:node_modules`, which names every pinned
-tarball, so every tarball is downloaded. When the install fails, no
-dependency's target exists, so a consumer depending
-on one sees Bazel's "no such target", as `install_refusals_test` shows;
-`:node_modules` reports why. On the 717-entry
+tarball, so every tarball is downloaded. On the 717-entry
 project, building `:node_modules/react` wrote 3 store packages (339 KB) in
 0.36 s, against 732 (425 MB) in 2.54 s for `:node_modules`; the generated
 `BUILD` file grew from 403 KB to 476 KB, and analysis time did not change.
