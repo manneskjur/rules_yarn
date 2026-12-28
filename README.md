@@ -1695,7 +1695,9 @@ above are Jest's. A run that Bazel does not shard, as under
   whose inputs differ.
 - **Nothing checks that the script shards.** `shard_args` has the run tell Bazel
   that it does. A script that ignores the arguments runs the whole test in every
-  shard, and passes.
+  shard, and passes. So does `"test": "jest && node report.js"`: Yarn appends the
+  arguments to the script's last command, so `report.js` gets them and Jest does
+  not. Name a script that runs the test runner alone.
 - **Keep `shard_count` at or below the number of test files,** or give Jest
   `--passWithNoTests`: it fails a shard that has none. With that option a run
   that finds no test files at all passes too. What counts is the files the run
