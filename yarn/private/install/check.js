@@ -31,6 +31,9 @@ const path = native.posix;
 
 const SHA512 = /^sha512-[A-Za-z0-9+/]{86}==$/;
 
+// How many packages a refusal of the pins names in its first line.
+const EXAMPLES = 3;
+
 const byString = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 // A project-relative path that stays inside the project, or null.
@@ -179,14 +182,24 @@ class Checker {
       this.errors.push(`the pin file is not a version 1 pin file; run \`${this.pinCommand}\``);
       return;
     }
+    // One refusal for all of them, since one command mends them all: each
+    // package that differs, by its name, with why.
+    const differ = new Map();
+    const at = (resolution) => {
+      const split = resolution.lastIndexOf("@npm:");
+      const [name, version] = split === -1 ? [resolution, "?"] : [resolution.slice(0, split), resolution.slice(split + "@npm:".length)];
+      if (!differ.has(name)) differ.set(name, {locked: [], pinned: [], bad: []});
+      return {of: differ.get(name), version};
+    };
     for (const resolution of npm) {
-      if (!Object.prototype.hasOwnProperty.call(pins.packages, resolution)) {
-        this.errors.push(`yarn.lock entry ${resolution} is not in the pin file; run \`${this.pinCommand}\``);
-      }
+      if (Object.prototype.hasOwnProperty.call(pins.packages, resolution)) continue;
+      const {of, version} = at(resolution);
+      of.locked.push(version);
     }
     for (const [resolution, pin] of Object.entries(pins.packages)) {
       if (!npm.has(resolution)) {
-        this.errors.push(`the pin file records ${resolution}, which is not in yarn.lock; run \`${this.pinCommand}\``);
+        const {of, version} = at(resolution);
+        of.pinned.push(version);
         continue;
       }
       let url = null;
@@ -196,11 +209,27 @@ class Checker {
         url = null;
       }
       if (!url || (url.protocol !== "https:" && url.protocol !== "http:")) {
-        this.errors.push(`the pin file records ${resolution} without an http or https URL; run \`${this.pinCommand}\``);
+        const {of, version} = at(resolution);
+        of.bad.push(`pinned ${version} without an http or https URL`);
       } else if (typeof pin.integrity !== "string" || !SHA512.test(pin.integrity)) {
-        this.errors.push(`the pin file records ${resolution} without a SHA-512 integrity; run \`${this.pinCommand}\``);
+        const {of, version} = at(resolution);
+        of.bad.push(`pinned ${version} without a SHA-512 integrity`);
       }
     }
+    if (differ.size === 0) return;
+    const all = [...differ].sort(([a], [b]) => byString(a, b)).map(([name, {locked, pinned, bad}]) => {
+      const why = [...bad];
+      if (locked.length > 0) why.push(`locked ${locked.sort(byString).join(" and ")}`);
+      if (pinned.length > 0) why.push(`pinned ${pinned.sort(byString).join(" and ")}`);
+      if (locked.length > 0 && pinned.length === 0) why.push("not pinned");
+      if (pinned.length > 0 && locked.length === 0) why.push("not in yarn.lock");
+      return `${name} (${why.join(", ")})`;
+    });
+    // The first line stands alone: a failed fetch shows no more than that
+    // (stage.bzl, `refusal_message`), and prints the rest once.
+    const more = all.length > EXAMPLES ? ` and ${all.length - EXAMPLES} more` : "";
+    const list = more ? `\n${all.map((one) => `      ${one}`).join("\n")}` : "";
+    this.errors.push(`${this.input.pinsFile} does not match yarn.lock. Run \`${this.pinCommand}\`. ${all.length} ${all.length === 1 ? "package differs" : "packages differ"}: ${all.slice(0, EXAMPLES).join(", ")}${more}${list}`);
   }
 
   run() {
@@ -327,7 +356,7 @@ function workspaces(api, project) {
 // The refusals of the project as Yarn read it (`Project.find`, before any
 // resolution), as `errors`, and as `patches` the patch files its lockfile
 // applies, other than Yarn's built-in ones: each path in the project to an entry
-// that applies it. input: {workspaces, pins, build, installName, yarnVersion};
+// that applies it. input: {workspaces, pins, pinsFile, build, installName, yarnVersion};
 // metadata: the lockfile's `__metadata`.
 function refusals(api, {configuration, project, metadata, input}) {
   const checker = new Checker(api, {configuration, project, metadata, input});

@@ -31,7 +31,7 @@ DISCOVERY_PROGRAMS = [
 ]
 
 def refusal(install_name, errors):
-    """The message of an install that cannot be made.
+    """The full text of why an install cannot be made.
 
     Args:
         install_name: the install's name.
@@ -41,6 +41,79 @@ def refusal(install_name, errors):
         The message.
     """
     return "yarn.install(name = \"{}\") cannot install the project:\n  - {}".format(install_name, "\n  - ".join(errors))
+
+# How many of an install's refusals its failed fetch names, and how long each
+# may be: Bazel gives the message again for each target that needs the
+# repository.
+_SHOWN = 3
+_LONGEST = 400
+
+def _headline(error, command):
+    """The first line of `error`, cut in its middle if it is long, but for `command`."""
+    line = error.partition("\n")[0]
+    if len(line) <= _LONGEST:
+        return line
+    start, end = line[:_LONGEST // 2], line[-_LONGEST // 2:]
+    kept = [command] if command in line and command not in start and command not in end else []
+    return " ... ".join([start] + kept + [end])
+
+def refusal_message(install_name, errors):
+    """What the failed fetch of an install that cannot be made says.
+
+    Args:
+        install_name: the install's name.
+        errors: why, one string each, the first line of each standing alone.
+
+    Returns:
+        The message: the first refusal, at most two more, and how many there are
+        besides, with the pin target's command once.
+    """
+    pin = "bazel run @{}_pin//:pin".format(install_name)
+    message = "yarn.install(name = \"{}\") cannot install the project: ".format(install_name)
+    shown = 0
+    for error in errors:
+        line = _headline(error, pin)
+        if shown == _SHOWN or (pin in line and pin in message):
+            continue
+        message += ("\n  - " if shown else "") + line
+        shown += 1
+    if shown < len(errors):
+        message += "\n  ... and {} more".format(len(errors) - shown)
+    if shown < len(errors) or [error for error in errors if _headline(error, pin) != error]:
+        message += "\n  The DEBUG message printed once, before the first error, has the full text."
+    return message
+
+def refuse(install_name, errors):
+    """Fails the fetch of an install that cannot be made, or of its project.
+
+    Bazel keeps no failed fetch, so the next command tries again whatever was
+    mended, and no label of the repository is taken for a missing target. It
+    deletes the repository's directory, so what the message leaves out is
+    printed, which is done once for each fetch.
+
+    Args:
+        install_name: the install's name.
+        errors: why, one string each.
+    """
+    message = refusal_message(install_name, errors)
+    if message != "yarn.install(name = \"{}\") cannot install the project: {}".format(install_name, "\n  - ".join(errors)):
+        # buildifier: disable=print
+        print(refusal(install_name, errors))
+    fail(message)
+
+def driver_failure(status, output):
+    """Why the driver failed, which no refusal of its own says.
+
+    Args:
+        status: the status it ended with; Bazel's own for one it stopped.
+        output: what it printed.
+
+    Returns:
+        The refusal: the error Node.js names, which it does after the file and
+        line it is of, or else the status; then the output.
+    """
+    why = [line for line in output.split("\n") if line.partition(":")[0].partition(" ")[0].endswith("Error")]
+    return "rules_yarn's driver failed: {}\n{}".format(why[0] if why else "it ended with the status {}".format(status), output)
 
 def platform_of(os_name, os_arch):
     """A host's system and CPU, as the Node.js repositories name them.
@@ -117,7 +190,7 @@ def project_path(label, root, attribute):
     return (full[len(root.package) + 1:] if root.package else full), None
 
 def run(repository_ctx, node, arguments, timeout):
-    """Runs Node.js with `arguments`, failing with its output if it fails.
+    """Runs Node.js with `arguments`, refusing the install if it fails.
 
     Nothing from Bazel's environment reaches the driver; it gives Yarn an
     environment of its own. Its temporary directory is inside the
@@ -146,7 +219,7 @@ def run(repository_ctx, node, arguments, timeout):
     )
     repository_ctx.delete(tmp)
     if result.return_code != 0:
-        fail("yarn.install driver failed:\n{}{}".format(result.stdout, result.stderr))
+        refuse(repository_ctx.attr.install_name, [driver_failure(result.return_code, result.stderr + result.stdout)])
 
 # Starlark has no unbounded loop, so each loop below runs to a bound no
 # project reaches, and fails the fetch, rather than return a partial answer,

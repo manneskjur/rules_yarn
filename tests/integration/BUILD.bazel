@@ -265,6 +265,7 @@ NEEDS = {
 # platforms by their optional toolchains, which it does not document, so this one
 # stays whatever the other version is,
 # install_checksums_test, since nothing else checks most packages,
+# install_refusals_test, since what a failed fetch leaves of the rest is Bazel's,
 # install_standins_test, since what is downloaded rests on when Bazel fetches a
 # repository a rule names,
 # nested_downloads_test, since each version downloads in its own way,
@@ -314,6 +315,7 @@ NEEDS = {
         "install_defaults",
         "install_discovery",
         "install_projection",
+        "install_refusals",
         "install_reproducible",
         "install_standins",
         "nested_downloads",
@@ -382,6 +384,7 @@ test_suite(
         ":install_plugins_test",
         ":install_projection_bazel_8_test",
         ":install_projection_test",
+        ":install_refusals_bazel_8_test",
         ":install_refusals_test",
         ":install_reproducible_bazel_8_test",
         ":install_reproducible_test",

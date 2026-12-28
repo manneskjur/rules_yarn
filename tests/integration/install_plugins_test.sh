@@ -235,7 +235,7 @@ status=$?
 [ "$status" -eq 0 ] || sed 's/^/    /' "$last_log"
 record "$status" "The pin target pins the manifest, which resolving again requested, as required; an optional answer Bazel cannot fetch, which nothing requests, fails nothing, and the install succeeds"
 edit "$ws/pins.json" "(s) => { const p = JSON.parse(s); p.requests['$MANIFEST_URL'] = {sha256: '0'.repeat(64), optional: true}; return JSON.stringify(p, null, 2) + '\\n'; }"
-! dist_build && log_has "requested $MANIFEST_URL, whose answer the pin file records as optional" && log_has "it now serves bytes with the SHA-256 $(sha256 "$manifest"), so the pin is stale" && log_has "run \`bazel fetch --force --repo=@@"
+! dist_build && log_has "requested $MANIFEST_URL, whose answer the pin file records as optional" && log_has "it now serves bytes with the SHA-256 $(sha256 "$manifest"), so the pin is stale" && log_has "run \`bazel fetch --force --repo=@@" && grep "^Error in fail: " "$work/build.log" | grep -qF "run \`bazel run @npm_pin//:pin\`"
 status=$?
 [ "$status" -eq 0 ] || sed 's/^/    /' "$last_log"
 record "$status" "... and a request for an optional answer Bazel could not fetch is refused, naming the URL, why, and how to fetch it again"
