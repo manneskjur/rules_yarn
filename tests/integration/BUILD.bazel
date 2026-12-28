@@ -188,6 +188,32 @@ NEEDS = {
 # run_inputs_test and run_scripts_test are also no-sandbox: their cases run actions in the nested Bazel's own
 # sandbox, and on macOS a sandbox does not nest: inside the outer darwin-sandbox
 # the nested Bazel registers no such strategy (CI run 44596357423).
+TESTS = [
+    "hoisted_test",
+    "install_builds_test",
+    "install_checksums_test",
+    "install_defaults_test",
+    "install_discovery_test",
+    "install_downloader_test",
+    "install_fetching_test",
+    "install_host_test",
+    "install_pin_file_test",
+    "install_plugins_test",
+    "install_projection_test",
+    "install_refusals_test",
+    "install_reproducible_test",
+    "install_standins_test",
+    "install_tarballs_test",
+    "install_targets_test",
+    "install_workspaces_test",
+    "nested_downloads_test",
+    "production_archive_test",
+    "production_refusals_test",
+    "production_test",
+    "run_inputs_test",
+    "run_scripts_test",
+]
+
 [
     sh_test(
         name = name,
@@ -229,31 +255,7 @@ NEEDS = {
             "@rules_shell//shell/runfiles",
         ],
     )
-    for name in [
-        "hoisted_test",
-        "install_builds_test",
-        "install_checksums_test",
-        "install_defaults_test",
-        "install_discovery_test",
-        "install_downloader_test",
-        "install_fetching_test",
-        "install_host_test",
-        "install_pin_file_test",
-        "install_plugins_test",
-        "install_projection_test",
-        "install_refusals_test",
-        "install_reproducible_test",
-        "install_standins_test",
-        "install_tarballs_test",
-        "install_targets_test",
-        "install_workspaces_test",
-        "nested_downloads_test",
-        "production_archive_test",
-        "production_refusals_test",
-        "production_test",
-        "run_inputs_test",
-        "run_scripts_test",
-    ]
+    for name in TESTS
 ]
 
 # Tests again under Bazel 8.3.0, the oldest version the module supports:
@@ -265,12 +267,27 @@ NEEDS = {
 # platforms by their optional toolchains, which it does not document, so this one
 # stays whatever the other version is,
 # install_checksums_test, since nothing else checks most packages,
+# install_refusals_test, since what a failed fetch leaves of the rest is Bazel's,
 # install_standins_test, since what is downloaded rests on when Bazel fetches a
 # repository a rule names,
 # nested_downloads_test, since each version downloads in its own way,
 # production_archive_test, since what configurations share rests on path
 # mapping, which is experimental, and run_inputs_test, since what runs again
 # rests on Bazel's action cache.
+BAZEL_8_TESTS = [
+    "install_builds",
+    "install_checksums",
+    "install_defaults",
+    "install_discovery",
+    "install_projection",
+    "install_refusals",
+    "install_reproducible",
+    "install_standins",
+    "nested_downloads",
+    "production_archive",
+    "run_inputs",
+]
+
 [
     sh_test(
         name = name + "_bazel_8_test",
@@ -308,18 +325,7 @@ NEEDS = {
             "@rules_shell//shell/runfiles",
         ],
     )
-    for name in [
-        "install_builds",
-        "install_checksums",
-        "install_defaults",
-        "install_discovery",
-        "install_projection",
-        "install_reproducible",
-        "install_standins",
-        "nested_downloads",
-        "production_archive",
-        "run_inputs",
-    ]
+    for name in BAZEL_8_TESTS
 ]
 
 # yarn_declarations, with the published TypeScript. no-sandbox as above.
@@ -368,36 +374,5 @@ test_suite(
         ":bazel_8_binary_test",
         ":bazel_binary_test",
         ":declarations_test",
-        ":hoisted_test",
-        ":install_builds_bazel_8_test",
-        ":install_builds_test",
-        ":install_checksums_bazel_8_test",
-        ":install_checksums_test",
-        ":install_discovery_bazel_8_test",
-        ":install_discovery_test",
-        ":install_downloader_test",
-        ":install_fetching_test",
-        ":install_host_test",
-        ":install_pin_file_test",
-        ":install_plugins_test",
-        ":install_projection_bazel_8_test",
-        ":install_projection_test",
-        ":install_refusals_test",
-        ":install_reproducible_bazel_8_test",
-        ":install_reproducible_test",
-        ":install_standins_bazel_8_test",
-        ":install_standins_test",
-        ":install_tarballs_test",
-        ":install_targets_test",
-        ":install_workspaces_test",
-        ":nested_downloads_bazel_8_test",
-        ":nested_downloads_test",
-        ":production_archive_bazel_8_test",
-        ":production_archive_test",
-        ":production_refusals_test",
-        ":production_test",
-        ":run_inputs_bazel_8_test",
-        ":run_inputs_test",
-        ":run_scripts_test",
-    ],
+    ] + TESTS + [name + "_bazel_8_test" for name in BAZEL_8_TESTS],
 )

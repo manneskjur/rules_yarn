@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# What yarn.install refuses, and how it says so: a changed integrity or
+# What yarn.install refuses, and how it says so: whatever is refused, by every
+# label of the install, briefly, and by nothing else; a changed integrity or
 # checksum, configuration Yarn cannot read, a lockfile out of date, a link
 # inside a package, a lockfile that lost a package extension's entry, and a
 # changed checksum on a patched entry.
@@ -26,6 +27,40 @@ consumer_setup "$@"
 project '"left": "1.0.0", "@fx/scoped": "1.0.0", "tool": "1.0.0", "right": "2.0.0"'
 lock && pin || fail_with "$last_log" "locking and pinning the project failed"
 
+# The message of the last failed fetch, and that it is short, in the last build.
+said() { awk '/^Error in fail: /{p=1} /^(DEBUG|ERROR|INFO|WARNING): /{if (p) exit} p' "$work/build.log"; }
+brief() {
+  local lines longest
+  lines=$(said | wc -l) longest=$(said | awk '{ if (length($0) > n) n = length($0) } END { print n + 0 }')
+  [ "$lines" -ge 1 ] && [ "$lines" -le 5 ] && [ "$longest" -le 600 ] || { echo "$lines lines, the longest of $longest:"; said; return 1; }
+}
+# Whether the install's full refusal was printed once.
+full_once() { [ "$(grep -c '^DEBUG: .*yarn\.install(name = "npm") cannot install the project:$' "$work/build.log")" = 1 ]; }
+
+echo "# a refused install"
+
+# One target that needs the install, and one that does not.
+mkdir -p "$ws/needs" "$ws/free" || die "creating the packages failed"
+printf '[filegroup(\n    name = name,\n    srcs = ["@npm//:node_modules/left"],\n) for name in ["needs", "too"]]\n' >"$ws/needs/BUILD.bazel"
+printf 'genrule(\n    name = "free",\n    outs = ["free.txt"],\n    cmd = "echo free > $@",\n)\n' >"$ws/free/BUILD.bazel"
+cp "$ws/pins.json" "$work/pins.good"
+# left at another version, @fx/scoped and right not pinned, gone and lost pinned alone.
+edit "$ws/pins.json" "(s) => { const p = JSON.parse(s), k = p.packages; k['left@npm:0.9.0'] = k['gone@npm:1.0.0'] = k['lost@npm:1.0.0'] = k['left@npm:1.0.0']; delete k['left@npm:1.0.0']; delete k['@fx/scoped@npm:1.0.0']; delete k['right@npm:2.0.0']; return JSON.stringify(p); }"
+stale='yarn.install(name = "npm") cannot install the project: pins.json does not match yarn.lock. Run `bazel run @npm_pin//:pin`. 5 packages differ: @fx/scoped (locked 1.0.0, not pinned), gone (pinned 1.0.0, not in yarn.lock), left (locked 1.0.0, pinned 0.9.0) and 2 more'
+! b build @npm//:node_modules/left >"$work/build.log" 2>&1 && ! log_has "no such target" && said | grep -qxF "Error in fail: $stale" && brief && full_once \
+  && [ "$(said | grep -c 'bazel run @npm_pin//:pin')" = 1 ] && log_has "right (locked 2.0.0, not pinned)"
+record $? "Stale pins, by a dependency's target: the cause, the command and three packages in one line, and all of them once"
+! b build -k //needs:all //free >"$work/build.log" 2>&1 && ! log_has "no such target" && brief && full_once && [ "$(grep -cF "$stale" "$work/build.log")" -ge 3 ] \
+  && [ "$(cat "$bazel_bin/free/free.txt")" = free ]
+record $? "Stale pins, by two targets that need the install: the same, each time in one line, and all of them once; a target that does not need it is built"
+b query //... >"$work/query.log" 2>"$work/build.log" && grep -qx //needs:needs "$work/query.log" \
+  && b query 'deps(//free)' >"$work/query.log" 2>"$work/build.log" && grep -qx //free:free "$work/query.log" \
+  && b build --nobuild @npm_pin//:pin >"$work/build.log" 2>&1
+record $? "Stale pins: bazel query answers for the project's packages and the target that does not need the install, and the pin target is analysed"
+pin && "$node" -e 'const [a, b] = process.argv.slice(1).map((f) => JSON.stringify(JSON.parse(require("fs").readFileSync(f, "utf8")))); process.exit(a === b ? 0 : 1)' "$ws/pins.json" "$work/pins.good" && b build //needs >"$work/build.log" 2>&1
+record $? "Stale pins: the command the message gives mends them"
+rm -r "$ws/needs" "$ws/free"
+
 echo "# refusals"
 
 cp "$ws/pins.json" "$work/pins.good"
@@ -48,9 +83,10 @@ printf 'onConflict: reset\nvalue:\n' >"$ws/.yarnrc.yml"
 touch_pins
 ! build && log_has "Yarn does not accept the settings this install carries from .yarnrc.yml"
 record $? "Configuration Yarn cannot read: fetching fails, saying Yarn does not accept it"
-# A failed install has no layout to name its dependencies' targets after.
-! b build @npm//:node_modules/left >"$work/build.log" 2>&1 && log_has "no such target '@@$npm_repo//:node_modules/left'"
-record $? "a failed install declares no dependency's target: Bazel reports no such target, and :node_modules says why"
+! build && said | grep -qE "^Error in fail: yarn\.install\(name = \"npm\"\) cannot install the project: Yarn does not accept the settings this install carries from \.yarnrc\.yml: [^ ]" && brief && full_once
+record $? "Yarn's own refusal: one line with Yarn's reason, and its whole output once"
+! b build @npm//:node_modules/left >"$work/build.log" 2>&1 && ! log_has "no such target" && log_has "Yarn does not accept the settings this install carries from .yarnrc.yml"
+record $? "A dependency's target of a refused install: the build says why, and not that there is no such target"
 yarnrc
 touch_pins
 
@@ -103,7 +139,7 @@ project '"left": "patch:left@npm%3A1.0.0#~/patches/left.patch", "@fx/scoped": "1
 lock && pin && build && [ "$(cat "$(built)/left/index.js")" = "module.exports = 'patched';" ]
 patched=$?
 edit "$ws/yarn.lock" "(s) => s.replace(/(\"left@patch:[^\\n]*\":[\\s\\S]*?checksum: 10c0\\/)(.)/, (m, a, c) => a + (c === '0' ? '1' : '0'))"
-! build && log_has "YN0018" && log_has "left@patch:"
+! build && said | grep -q '^Error in fail: .* cannot install the project: Yarn could not lay out the project: YN0018: left@patch:' && brief && full_once
 refused=$?
 [ "$patched" = 0 ] && [ "$refused" = 0 ]
 record $? "Checksum mismatch on a patched entry: the patch applies, and a changed checksum for it is refused with YN0018"

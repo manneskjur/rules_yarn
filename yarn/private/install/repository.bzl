@@ -2,7 +2,7 @@
 
 load(":pin_repository.bzl", "pin_label")
 load(":platforms.bzl", "PLATFORMS")
-load(":stage.bzl", "project_settings", "project_stage", "refusal", "run", "workspace_path", host_node = "node")
+load(":stage.bzl", "project_settings", "project_stage", "refuse", "run", "workspace_path", host_node = "node")
 
 visibility(["//yarn/..."])
 
@@ -204,10 +204,6 @@ def _yarn_install_repository_impl(repository_ctx):
     # workspace's manifest, as the project repository wrote it, projected or
     # whole: that one watches the checkout's, and this one only the copies it
     # takes, so that an edit of a field those leave out installs nothing again.
-    # A refusal of the lockfile or the settings fails the fetch itself rather
-    # than becoming the repository's error targets: a failed fetch is never
-    # kept, so the next build stages again whatever was fixed, wherever it was,
-    # with no recorded input to have missed it.
     project = "stage/project"
     source = repository_ctx.path(root).dirname
     listed = repository_ctx.path(attr.workspaces)
@@ -224,7 +220,7 @@ def _yarn_install_repository_impl(repository_ctx):
     )
     settings, settings_refusals = project_settings(repository_ctx, root = root, yarnrc = attr.yarnrc)
     if staged.refusals or settings_refusals:
-        fail(refusal(attr.install_name, staged.refusals + settings_refusals))
+        refuse(attr.install_name, staged.refusals + settings_refusals)
     for file in staged.files:
         _copy_path(repository_ctx, file.source, project + "/" + file.project)
     whole_manifests = [file.project for file in staged.files if not file.manifest]
@@ -288,6 +284,7 @@ def _yarn_install_repository_impl(repository_ctx):
             [str(yarn), "<Yarn bundle>"],
         ],
         "pins": str(pins),
+        "pinsFile": workspace_path(attr.pins),
         "plugin": str(plugin),
         "production": attr.production,
         "productionCache": attr.production_cache,
@@ -374,27 +371,7 @@ def _yarn_install_repository_impl(repository_ctx):
         repository_ctx.delete(name)
 
     if errors:
-        message = refusal(attr.install_name, errors)
-
-        # A consumer loading production.bzl gets the install's own message,
-        # not a missing file that hides it.
-        repository_ctx.file("production.bzl", _GENERATED + "fail({})\n".format(repr(message)))
-        _build_file(repository_ctx, """\
-[
-    yarn_install_error(
-        name = name,
-        message = {message},
-        visibility = ["//visibility:public"],
-    )
-    for name in {names}
-]""".format(
-            message = repr(message),
-            # Each production target too, and the hoisted one, so that
-            # building one reports why. An entry given twice is one of the
-            # refusals, so each is named once.
-            names = repr(["node_modules", "production_inputs"] + (["hoisted"] if attr.hoisted else []) + sorted({"production" if w == "." else w + "/production": True for w in attr.production}.keys())),
-        ))
-        return None
+        refuse(attr.install_name, errors)
 
     layout = json.decode(repository_ctx.read("layout.json"))
     production = json.decode(repository_ctx.read("production.json"))
@@ -645,7 +622,7 @@ yarn_install_error(
     # the same. They name no path of the output base or the project, and depend
     # on the host only through `host`, an attribute; the driver decides
     # whether `host` is the host it ran on and settles everything `current`
-    # resolves to (`reproducibility` in driver.js). A failed install returns
+    # resolves to (`reproducibility` in driver.js). A refused install fails
     # above, and is not kept.
     if reproducible["reproducible"]:
         return repository_ctx.repo_metadata(reproducible = True)

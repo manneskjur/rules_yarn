@@ -1,6 +1,7 @@
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("//yarn:defs.bzl", "yarn_binary")
 load("//yarn/private:versions.bzl", "YARN_VERSIONS")
+load(":refusal_test.bzl", "refusal_test_suite")
 load(":refused_dependencies_test.bzl", "refused_dependencies_test_suite")
 
 # The Node test runner, which tests/docs uses too.
@@ -8,6 +9,8 @@ exports_files(
     ["node_test.sh"],
     visibility = ["//tests:__subpackages__"],
 )
+
+refusal_test_suite(name = "refusal_test")
 
 refused_dependencies_test_suite(name = "refused_dependencies_test")
 

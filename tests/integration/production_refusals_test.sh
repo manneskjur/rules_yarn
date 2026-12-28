@@ -94,7 +94,7 @@ production_entries '["packages/c"]'
 ! production packages/c && log_has '`production` names packages/c, which is not one of the install'"'"'s workspaces'
 record $? "Not a workspace: building the entry's target fails naming the directory"
 ! b build //loader:entries >"$work/build.log" 2>&1 && log_has 'cannot install the project' && log_has '`production` names packages/c'
-record $? "Generated file when the install fails: loading production.bzl fails with the install's message"
+record $? "Generated file when the install is refused: loading production.bzl fails with the install's message"
 restore
 
 printf '{"version": "1.0.0"}\n' >"$p/packages/b/package.json"
@@ -115,7 +115,7 @@ restore
 
 production_entries '["packages/a", "packages/a"]'
 ! production && log_has '`production` names packages/a more than once'
-record $? "Entry given twice: fetching fails naming it, and the install's error targets still load"
+record $? "Entry given twice: fetching fails naming it"
 restore
 
 echo
@@ -151,8 +151,8 @@ record $? "Dependency range overridden by a dev dependency: the install's Yarn r
 restore
 
 printf '{"name": "a", "version": "1.0.0", "dependencies": {"b": "workspace:^", "left": "1.0.0", "tagged": "1.0.0"}}\n' >"$p/packages/a/package.json"
-! production && log_has 'GET /tagged' && log_has 'lockfile would have to be modified' && piped=$(b query '@npm//:packages/a/production' --output=build 2>/dev/null) && ! grep -q '^yarn_production(' <<<"$piped"
-record $? "Unlocked dependency: fetching fails with the lockfile's error, and no production target is created"
+! production && log_has 'GET /tagged' && log_has 'lockfile would have to be modified' && ! b query '@npm//:packages/a/production' >"$work/build.log" 2>&1 && log_has 'GET /tagged'
+record $? "Unlocked dependency: fetching fails with the lockfile's error, and so does a query of the production target"
 restore
 
 printf '{"name": "a", "version": "1.0.0", "dependencies": {"b": "workspace:^", "nm-root-shipper": "1.0.0"}}\n' >"$p/packages/a/package.json"

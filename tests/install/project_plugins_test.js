@@ -487,7 +487,7 @@ test("a request made after the recording ended, which Yarn does not wait for, is
 test("the install's refusal of an unpinned request says how it can come about, and to run the pin target", () => {
   assert.equal(
     refusedRequests(["https://a.example/x"], {installName: "npm"}),
-    "Yarn, or a Yarn plugin of the project, requested https://a.example/x, which the pin file records no answer for, and the install refused it. The install answers only the requests `bazel run @npm_pin//:pin` recorded, under the install's own settings and environment, while Yarn resolved the project from its lockfile, checked by resolving it again with only those answers. If the project, its plugins or what they read changed since the pin file was written, run the pin target. Otherwise it is made only while Yarn fetches or links, or with a URL that differs from run to run, which the pin target does not record and the install cannot answer.",
+    "Yarn, or a Yarn plugin of the project, requested https://a.example/x, which the pin file records no answer for, and the install refused it. If the project, its plugins or what they read changed since the pin file was written, run `bazel run @npm_pin//:pin`.\nOtherwise it is made only while Yarn fetches or links, or with a URL that differs from run to run, which the pin target does not record and the install cannot answer. The install answers only the requests the pin target recorded, under the install's own settings and environment, while Yarn resolved the project from its lockfile, checked by resolving it again with only those answers.",
   );
 });
 
@@ -556,7 +556,7 @@ test("an optional answer Bazel could not fetch is not served; a request for it i
   assert.deepEqual(planWith([], {}, "", unfetched).errors, []);
   const {errors} = planWith(["https://data.example/fallback"], {}, "", unfetched);
   assert.equal(errors.length, 1, errors.join("\n"));
-  assert.equal(errors[0], "Yarn, or a Yarn plugin of the project, requested https://data.example/fallback, whose answer the pin file records as optional, since resolving again while pinning did not request it, and Bazel could not fetch it (it cannot be downloaded at all), so the install refused it. Bazel keeps that outcome: once the URL can be fetched, run `bazel fetch --force --repo=@@rules_yarn++yarn+npm_request_1` and build again, or run `bazel run @npm_pin//:pin`, which pins it as required if resolving requests it.");
+  assert.equal(errors[0], "Yarn, or a Yarn plugin of the project, requested https://data.example/fallback, whose answer the pin file records as optional, and Bazel could not fetch it (it cannot be downloaded at all), so the install refused it. Once the URL serves what is pinned, run `bazel fetch --force --repo=@@rules_yarn++yarn+npm_request_1` and build again; if it now serves another file, run `bazel run @npm_pin//:pin`.\nBazel keeps that outcome of https://data.example/fallback. It is optional since resolving again while pinning did not request it; the pin target pins it as required if resolving requests it.");
   assert.match(planWith([], {}, "", {"https://data.example/fallback": "why"}).errors.join("\n"), /gives `unfetchedRequests` as no mapping of URLs to \{why, repository\}/);
 });
 
@@ -761,10 +761,10 @@ test("a Yarn ended by a signal is reported with the signal, by the pin target's 
   fs.writeFileSync(ended, 'process.kill(process.pid, "SIGKILL");');
   const c = developerCheckout("http://127.0.0.1:9", "");
   await assert.rejects(asDeveloper(path.join(c.dir, "home"), async () => transportSettings(ended, PLUGIN, c.checkout)), /Yarn could not read the developer's network settings:\nYarn was ended by SIGKILL$/);
-  assert.match(recordIn(recordingProject([]), {}, null, ended).errors.join("\n"), /pin target:\nYarn was ended by SIGKILL$/);
+  assert.match(recordIn(recordingProject([]), {}, null, ended).errors.join("\n"), /pin target: Yarn was ended by SIGKILL$/);
   const yarnrc = path.join(dir, "limits.yml");
   fs.writeFileSync(yarnrc, "taskPoolConcurrency: ${TASKS:-2}\n");
-  assert.match(recordIn(recordingProject([]), {}, yarnrc, ended).errors.join("\n"), /pin target:\nYarn was ended by SIGKILL\n\.yarnrc\.yml sets taskPoolConcurrency from an environment variable, /);
+  assert.match(recordIn(recordingProject([]), {}, yarnrc, ended).errors.join("\n"), /pin target: Yarn was ended by SIGKILL\n\.yarnrc\.yml sets taskPoolConcurrency from an environment variable, /);
 });
 
 test("the developer's transport settings are read for the checkout, from a Yarn run elsewhere, loading and downloading none of its plugins and writing nothing to it", async () => {

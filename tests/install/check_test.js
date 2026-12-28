@@ -141,6 +141,7 @@ function planOf(input) {
       yarn: YARN,
       plugin: PLUGIN,
       installName: "npm",
+      pinsFile: "yarn_pins.json",
       workspaces: input.workspaces,
       build: input.build,
       hoisted: input.hoisted ?? false,
@@ -191,13 +192,22 @@ test("a workspace the lockfile resolves that is not one of the project's is name
   ]);
 });
 
-test("an npm entry the pins do not record, and a pin the lockfile does not hold, are both named", () => {
+test("pins that do not match the lockfile are one refusal: the command once, how many packages differ, and three of them", () => {
   const input = base("esbuild_typescript.lock");
-  delete input.pins.packages["is-number@npm:7.0.0"];
-  input.pins.packages["left-pad@npm:1.3.0"] = pin("left-pad");
+  const {packages} = input.pins;
+  packages["is-number@npm:6.0.0"] = packages["is-number@npm:7.0.0"];
+  delete packages["is-number@npm:7.0.0"];
+  packages["left-pad@npm:1.3.0"] = pin("left-pad");
+  assert.deepEqual(errorsOf(input), ["yarn_pins.json does not match yarn.lock. Run `bazel run @npm_pin//:pin`. 2 packages differ: is-number (locked 7.0.0, pinned 6.0.0), left-pad (pinned 1.3.0, not in yarn.lock)"]);
+
+  const typescript = Object.keys(packages).find((r) => r.startsWith("typescript@npm:"));
+  delete packages[typescript];
+  packages["zzz@npm:1.0.0"] = pin("zzz");
   const errors = errorsOf(input);
-  assert.ok(errors.some((e) => /is-number@npm:7\.0\.0.*not in the pin file.*bazel run @npm_pin\/\/:pin/.test(e)), errors.join("\n"));
-  assert.ok(errors.some((e) => /left-pad@npm:1\.3\.0.*not in yarn\.lock.*bazel run/.test(e)), errors.join("\n"));
+  assert.equal(errors.length, 1);
+  const [headline, ...list] = errors[0].split("\n");
+  assert.equal(headline, `yarn_pins.json does not match yarn.lock. Run \`bazel run @npm_pin//:pin\`. 4 packages differ: is-number (locked 7.0.0, pinned 6.0.0), left-pad (pinned 1.3.0, not in yarn.lock), typescript (locked ${typescript.split("@npm:")[1]}, not pinned) and 1 more`);
+  assert.deepEqual(list.map((l) => l.trim().split(" ")[0]), ["is-number", "left-pad", "typescript", "zzz"]);
 });
 
 for (const [why, mutate] of [
@@ -209,14 +219,14 @@ for (const [why, mutate] of [
   test(`a pin ${why} is refused`, () => {
     const input = base("esbuild_typescript.lock");
     mutate(input.pins.packages["is-number@npm:7.0.0"]);
-    assert.match(errorsOf(input).join("\n"), /is-number@npm:7\.0\.0/);
+    assert.match(errorsOf(input).join("\n"), /1 package differs: is-number \(pinned 7\.0\.0 without /);
   });
 }
 
 test("a pin that is not an object is refused, not thrown", () => {
   const input = base("esbuild_typescript.lock");
   input.pins.packages["is-number@npm:7.0.0"] = null;
-  assert.match(errorsOf(input).join("\n"), /is-number@npm:7\.0\.0/);
+  assert.match(errorsOf(input).join("\n"), /1 package differs: is-number \(pinned 7\.0\.0 without /);
 });
 
 test("a pin file of an unknown version is refused", () => {

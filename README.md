@@ -186,6 +186,10 @@ For a project pinned to a commit of this fork, whose rules 0.2.0 does not have:
 - Every package a build needs is extracted once more after the upgrade, with or
   without `production_cache`, because the action that extracts it changed. The
   installed files are the same, so what depends on them does not run again.
+- A refused install, by a stale pin file for one, now fails its fetch, where some of
+  its targets failed when built and the others were missing. `bazel query` of the
+  `deps()` of a target that reaches it fails with it; see
+  [When an install is refused](#when-an-install-is-refused).
 - This module no longer brings in the `make` module and `rules_cc_autoconf`. If
   yours used either through it, add your own `bazel_dep`. Each package named in
   `build` is built once more, with the pinned GNU make.
@@ -298,7 +302,7 @@ What it guarantees:
   as `http_archive` does.
 - **The installed versions are exactly the lockfile's.** A lockfile that would
   have to change, or a pin file that does not match it, fails the fetch with
-  what to do. A package that does not match the checksum `yarn.lock` records
+  what to do (see [When an install is refused](#when-an-install-is-refused)). A package that does not match the checksum `yarn.lock` records
   fails the action that builds it, and an archive that holds it, naming the
   package and both checksums; a patched one, its source, one named in
   `build`, or any in an install that reads every package (see below) fails the
@@ -432,6 +436,31 @@ uses locally, so a project that relies on Plug'n'Play's resolution gets a
 `node_modules` tree instead. A workspace's own `package.json` scripts run as
 Bazel actions and tests through `yarn_run` and `yarn_run_test`; see
 [Running package scripts](#running-package-scripts).
+
+### When an install is refused
+
+Whatever the reason, fetching the install fails, and each of its labels gives it. A
+pin file that is out of date says:
+
+```text
+yarn.install(name = "npm") cannot install the project: yarn_pins.json does not match yarn.lock. Run `bazel run @npm_pin//:pin`. 5 packages differ: @fx/scoped (locked 1.0.0, not pinned), gone (pinned 1.0.0, not in yarn.lock), left (locked 1.0.0, pinned 0.9.0) and 2 more
+```
+
+Bazel gives the message again for each target that needs the install, so it is kept
+short. What it leaves out, such as the rest of Yarn's output, is printed once in the
+same command, as a `DEBUG` line before the first error. An
+`--ui_event_filters` that leaves out `debug` leaves it out too.
+
+Nothing else is affected: other targets build, and the pin target works. So does
+`bazel query //...`, but not for a package whose `BUILD` file loads
+`@npm//:production.bzl`. `bazel query` for the `deps()` of a target that reaches the
+install fails; `--keep_going` gives the rest.
+
+Bazel keeps no failed fetch, so each command that needs the install tries again until
+it is mended, repeating what comes before the refusal. Stale pins are found before Yarn
+installs. A refusal found at the end of an install, such as Yarn failing on a
+`production` closure, repeats the whole install each time, which is slow for a
+large project. Downloads stay in Bazel's repository cache.
 
 ### Workspaces
 
@@ -1162,8 +1191,7 @@ symlinks = {"/app/" + path: target for path, target in backend.links.items()}
 
 Its labels are written `Label("//:store/…")`, which names this repository
 whatever the consumer calls it, and its bytes do not depend on the output
-base. It is always there: `PRODUCTION = {}` without `production`, and, when
-the install failed, a `fail()` with the install's message.
+base. It is always there: `PRODUCTION = {}` without `production`.
 
 A production target is for the platforms the install names, which it must, and
 builds whatever the target platform, so that a tree for Linux can go into an image
@@ -1829,9 +1857,8 @@ or that is a `yarn.lock`: the project's (a package-script run's lockfile is
 the one the install read, from which it laid the tree out) or
 one below it (Yarn would take its directory as the project root); and
 naming the link for a `link:` directory holding no file among
-`sources`. A source that is a directory fails its copy action, naming it. When the install fails,
-only `:node_modules`, each production target and `:hoisted`, which report
-why, and `production.bzl` exist.
+`sources`. A source that is a directory fails its copy action, naming it. When an install
+is refused, [its fetch fails](#when-an-install-is-refused), and no target exists.
 
 ### `yarn_run` (rule)
 

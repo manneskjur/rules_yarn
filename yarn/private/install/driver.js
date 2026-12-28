@@ -144,11 +144,15 @@ function reproducibility({host, actual, architectures}) {
   return {reproducible: true, reason: null};
 }
 
+// A message that may quote a file, a line break of it included, as one line:
+// the first line of a refusal stands alone (stage.bzl, `refusal_message`).
+const oneLine = (text) => text.replace(/\s*\n\s*/g, " ");
+
 function readJson(file, what, read = (f) => JSON.parse(fs.readFileSync(f, "utf8"))) {
   try {
     return read(file);
   } catch (e) {
-    throw new Error(`${what} cannot be read as JSON: ${e.message}`);
+    throw new Error(`${what} cannot be read as JSON: ${oneLine(e.message)}`);
   }
 }
 
@@ -163,8 +167,8 @@ function load(config) {
   if (typeof config.plugin !== "string" || !fs.existsSync(config.plugin)) {
     return {errors: [`rules_yarn's Yarn plugin is not at ${config.plugin}, so Yarn cannot read the project for the install`]};
   }
-  // Anything unreadable is reported, not thrown: a thrown error would fail the
-  // repository fetch, and with it the pin target that repairs a bad pin file.
+  // Anything unreadable is reported, not thrown, for the repository rule to say
+  // it as it says every refusal (stage.bzl, `refuse`).
   let packageJson;
   try {
     packageJson = readJson(path.join(project, "package.json"), "package.json", readManifest);
@@ -194,16 +198,12 @@ function load(config) {
     if (e.code === "ENOENT") return {errors: [`the pin file does not exist; run \`bazel run @${config.installName}_pin//:pin\``]};
     return {errors: [`the pin file cannot be read (${e.message})`]};
   }
-  let pins = {version: 1, packages: {}};
-  if (pinsText.trim() !== "") {
-    try {
-      pins = JSON.parse(pinsText);
-    } catch (e) {
-      return {errors: [`the pin file cannot be read as JSON (${e.message}); run \`bazel run @${config.installName}_pin//:pin\``]};
-    }
-  }
-  if (pinsText.trim() === "") {
-    errors.unshift(`the pin file is empty; run \`bazel run @${config.installName}_pin//:pin\``);
+  if (pinsText.trim() === "") return {errors: [`the pin file is empty; run \`bazel run @${config.installName}_pin//:pin\``]};
+  let pins;
+  try {
+    pins = JSON.parse(pinsText);
+  } catch (e) {
+    return {errors: [`the pin file cannot be read as JSON (${oneLine(e.message)}); run \`bazel run @${config.installName}_pin//:pin\``]};
   }
   // The workspaces named in `production`, by the name Yarn knows each by.
   // Refused here, before any Yarn run, are what a production focus or the
@@ -268,7 +268,7 @@ function load(config) {
 // another version of the plugin.
 function pluginOutput(file, what, yarnOutput) {
   if (!fs.existsSync(file)) {
-    throw new Error(`rules_yarn's Yarn plugin wrote no ${what}, so Yarn did not run it${yarnOutput ? `:\n${yarnOutput}` : ""}`);
+    throw new Error(withOutput(`rules_yarn's Yarn plugin wrote no ${what}, so Yarn did not run it`, yarnOutput));
   }
   const output = readJson(file, `the ${what} rules_yarn's Yarn plugin wrote`);
   if (output === null || typeof output !== "object" || output.version !== OUTPUT_VERSION) {
@@ -309,6 +309,7 @@ function plan(config) {
   fs.writeFileSync(input, JSON.stringify({
     workspaces: config.workspaces,
     pins: loaded.pins,
+    pinsFile: config.pinsFile,
     build: config.build,
     production: config.production,
     hoisted: config.hoisted,
@@ -328,7 +329,7 @@ function plan(config) {
   try {
     const refused = requests && requests.refused();
     if (refused && refused.length > 0) throw new Error(refusedRequests(refused, config));
-    if (result.status !== 0) throw new Error(`Yarn could not read the project for the install's checks:\n${yarnOutput}`);
+    if (result.status !== 0) throw new Error(withOutput("Yarn could not read the project for the install's checks", yarnOutput));
     planned = pluginOutput(output, "plan", yarnOutput);
   } catch (e) {
     return {errors: [...loaded.errors, e.message]};
@@ -362,7 +363,7 @@ function workspaces(config) {
   });
   const yarnOutput = outputOf(result, null);
   try {
-    if (result.status !== 0) throw new Error(`Yarn could not read the project's workspaces:\n${yarnOutput}`);
+    if (result.status !== 0) throw new Error(withOutput("Yarn could not read the project's workspaces", yarnOutput));
     const discovered = pluginOutput(output, "list of workspaces", yarnOutput);
     if (discovered.errors.length > 0) return {errors: discovered.errors};
     if (config.fields !== undefined) writeManifests(config, discovered.workspaces);
@@ -416,7 +417,7 @@ function plugins(config) {
   });
   const yarnOutput = outputOf(result, null);
   try {
-    if (result.status !== 0) throw new Error(`Yarn could not read the project's plugins:\n${yarnOutput}`);
+    if (result.status !== 0) throw new Error(withOutput("Yarn could not read the project's plugins", yarnOutput));
     const read = pluginOutput(output, "list of plugins", yarnOutput);
     if (read.errors.length > 0) return {errors: read.errors};
     return {errors: [], plugins: read.plugins};
@@ -457,15 +458,20 @@ function refusedRequests(urls, config) {
   const unfetched = config.unfetchedRequests ?? {};
   const missing = urls.filter((url) => Object.hasOwn(unfetched, url));
   const unpinned = urls.filter((url) => !Object.hasOwn(unfetched, url));
-  const parts = [];
+  const pin = `bazel run @${config.installName}_pin//:pin`;
+  // What was refused and what to run, on one line; then the rest.
+  const said = [];
+  const more = [];
   if (unpinned.length > 0) {
     const [them, they, are] = unpinned.length > 1 ? ["them", "they", "are"] : ["it", "it", "is"];
-    parts.push(`Yarn, or a Yarn plugin of the project, requested ${unpinned.map((u) => redacted(u)).join(", ")}, which the pin file records no answer for, and the install refused ${them}. The install answers only the requests \`bazel run @${config.installName}_pin//:pin\` recorded, under the install's own settings and environment, while Yarn resolved the project from its lockfile, checked by resolving it again with only those answers. If the project, its plugins or what they read changed since the pin file was written, run the pin target. Otherwise ${they} ${are} made only while Yarn fetches or links, or with a URL that differs from run to run, which the pin target does not record and the install cannot answer.`);
+    said.push(`Yarn, or a Yarn plugin of the project, requested ${unpinned.map((u) => redacted(u)).join(", ")}, which the pin file records no answer for, and the install refused ${them}. If the project, its plugins or what they read changed since the pin file was written, run \`${pin}\`.`);
+    more.push(`Otherwise ${they} ${are} made only while Yarn fetches or links, or with a URL that differs from run to run, which the pin target does not record and the install cannot answer. The install answers only the requests the pin target recorded, under the install's own settings and environment, while Yarn resolved the project from its lockfile, checked by resolving it again with only those answers.`);
   }
   for (const url of missing) {
-    parts.push(`Yarn, or a Yarn plugin of the project, requested ${redacted(url)}, whose answer the pin file records as optional, since resolving again while pinning did not request it, and Bazel could not fetch it (${redactMessage(unfetched[url].why)}), so the install refused it. Bazel keeps that outcome: once the URL can be fetched, run \`bazel fetch --force --repo=${unfetched[url].repository}\` and build again, or run \`bazel run @${config.installName}_pin//:pin\`, which pins it as required if resolving requests it.`);
+    said.push(`Yarn, or a Yarn plugin of the project, requested ${redacted(url)}, whose answer the pin file records as optional, and Bazel could not fetch it (${redactMessage(unfetched[url].why)}), so the install refused it. Once the URL serves what is pinned, run \`bazel fetch --force --repo=${unfetched[url].repository}\` and build again; if it now serves another file, run \`${pin}\`.`);
+    more.push(`Bazel keeps that outcome of ${redacted(url)}. It is optional since resolving again while pinning did not request it; the pin target pins it as required if resolving requests it.`);
   }
-  return parts.join(" ");
+  return [said.join(" "), ...more].join("\n");
 }
 
 // The requests the project's plugins make while Yarn resolves the project
@@ -543,7 +549,7 @@ function record(config) {
       }
       const result = cp.spawnSync(process.execPath, args, {cwd: project, env: yarnEnvironment(dir, rcName), encoding: "utf8", maxBuffer: 1 << 30});
       const yarnOutput = outputOf(result, carried);
-      if (result.status !== 0) throw new Error(`Yarn could not resolve the project from its lockfile for the pin target:\n${yarnOutput}`);
+      if (result.status !== 0) throw new Error(withOutput("Yarn could not resolve the project from its lockfile for the pin target", yarnOutput));
       return pluginOutput(output, `${command} output`, yarnOutput);
     };
 
@@ -702,6 +708,50 @@ function outputOf({stdout, stderr, error, signal}, carried) {
   return `${printed}${printed === "" || printed.endsWith("\n") ? "" : "\n"}${[`Yarn was ended by ${signal}`, ...(carried?.notices ?? [])].join("\n")}`;
 }
 
+// What `yarn install --json` printed, as it prints it without `--json`, and the
+// last error it reported: Yarn gives each message its type there, which its text
+// does not (StreamReport.ts, `reportJson`). `Failed with errors` closes a failed
+// run and says nothing (`finalize`). Anything else, such as an exception, or what
+// a plugin wrote before a message with no line break, stays.
+function yarnMessages(stdout) {
+  const errors = [];
+  const lines = stdout.split("\n").map((line) => {
+    const [, before, json] = /^(.*?)(\{"type":.*\})$/.exec(line) ?? [];
+    let message;
+    try {
+      message = JSON.parse(json);
+    } catch {
+      return line;
+    }
+    if (typeof message?.type !== "string" || typeof message.data !== "string" || typeof message.displayName !== "string") return line;
+    const named = message.displayName === "" ? "" : `${message.displayName}: `;
+    if (message.type === "error" && !(message.name === 0 && message.data.startsWith("Failed with errors"))) errors.push(`${named}${message.data.split("\n")[0]}`);
+    return `${before}➤ ${named}${message.indent ?? ""}${message.data}`;
+  });
+  return {output: lines.join("\n"), error: errors.at(-1) ?? null};
+}
+
+// The line of a failed Yarn run's output (`outputOf`) that says why it failed:
+// what ended it, the last error it reported (`error`, of `yarnMessages`), one it
+// did not report, or else the first line that is no heading.
+function reasonIn(output, error = null) {
+  const lines = output.split("\n").map((line) => line.trim()).filter((line) => line !== "");
+  return lines.find((line) => line.startsWith("Yarn was ended by "))
+    ?? error
+    ?? lines.find((line) => /^(?:[A-Z]\w* )?\w*Error(?: \[\w+\])?: /.test(line))
+    ?? lines.find((line) => !/\bYN0000: /.test(line)) ?? lines[0];
+}
+
+// `message`, with the reason a failed run of Yarn gives on its line, and the
+// whole output after it where that is more. The reason is not given again where
+// the output starts with it.
+function withOutput(message, output, error = null) {
+  if (!output || output.trim() === "") return message;
+  const reason = reasonIn(output, error);
+  const whole = output.trim();
+  return `${message}: ${whole === reason || whole.startsWith(`${reason}\n`) ? whole : `${reason}\n${output}`}`;
+}
+
 // Windows' names for the places HOME and TMPDIR are elsewhere, and the
 // directory of the system itself, without which Windows starts no program that
 // opens a socket.
@@ -815,13 +865,21 @@ async function install(config) {
     // The requests the project's plugins made that the install refused.
     const refusedByHook = () => (requests === null ? [] : requests.refused());
     writeSettings(work, project, rcName, loaded.carried, settings(project, layoutFile));
+    // Where `args` has `--json`, `error` is the last error Yarn reported, and
+    // `output` what it prints without.
     const run = (cwd, env, args) => new Promise((resolve) => {
       const child = cp.spawn(process.execPath, [config.yarn, ...args], {cwd, env, stdio: ["ignore", "pipe", "pipe"]});
-      let stdout = "", output = "";
-      child.stdout.on("data", (d) => { stdout += d; output += d; });
-      child.stderr.on("data", (d) => (output += d));
-      child.on("error", (e) => resolve({code: -1, stdout, output: `${output}\n${e.message}`}));
-      child.on("close", (code, signal) => resolve({code, stdout, output: outputOf({stdout: output, signal}, loaded.carried)}));
+      child.stdout.setEncoding("utf8");
+      child.stderr.setEncoding("utf8");
+      let stdout = "", stderr = "";
+      child.stdout.on("data", (d) => (stdout += d));
+      child.stderr.on("data", (d) => (stderr += d));
+      const ended = (code, rest) => {
+        const {output, error} = args.includes("--json") ? yarnMessages(stdout) : {output: stdout, error: null};
+        resolve({code, signal: rest.signal, error, output: outputOf({stdout: output, stderr, ...rest}, loaded.carried)});
+      };
+      child.on("error", (error) => ended(-1, {error}));
+      child.on("close", (code, signal) => ended(code, {signal}));
     });
     const env = yarnEnvironment(work, rcName);
     const yarn = (args) => run(project, env, args);
@@ -843,7 +901,7 @@ async function install(config) {
     // the same from the files this install reads.
     const installed = await prepare(project, env, config.standIns);
     if (installed.failure) {
-      return {errors: [`Yarn could not read the install's configuration and fill its cache:\n${installed.failure}`]};
+      return {errors: [withOutput("Yarn could not read the install's configuration and fill its cache", installed.failure)]};
     }
     if (loaded.carried) {
       const alone = path.join(config.out, "check");
@@ -859,7 +917,7 @@ async function install(config) {
       const own = await prepare(path.join(alone, "project"), {...yarnEnvironment(alone, rcName), YARN_PLUGINS: "../plugin.cjs"}, {});
       fs.rmSync(alone, {recursive: true, force: true});
       if (own.failure) {
-        return {errors: [`Yarn does not accept the settings this install carries from .yarnrc.yml:\n${own.failure}`]};
+        return {errors: [withOutput("Yarn does not accept the settings this install carries from .yarnrc.yml", own.failure)]};
       }
       for (const key of CARRIED) {
         if (own.settings[key] !== installed.settings[key]) {
@@ -883,10 +941,10 @@ async function install(config) {
 
     fs.rmSync(layoutFile, {force: true});
     phases.end("configuration", `${Object.keys(config.standIns).length} stand-ins`);
-    const result = await yarn(["install", "--immutable", "--mode=skip-build"]);
+    const result = await yarn(["install", "--json", "--immutable", "--mode=skip-build"]);
     phases.end("Yarn's install", yarnSteps(result.output));
     installOutput = result.output;
-    if (refusedByHook().length > 0) return {errors: [refusedRequests(refusedByHook(), config), result.output]};
+    if (refusedByHook().length > 0) return {errors: [`${refusedRequests(refusedByHook(), config)}\n${result.output}`]};
     if (refused.length > 0) {
       // A locked install asks only for tarballs. A request for anything else
       // is Yarn resolving a dependency the lockfile does not record.
@@ -894,15 +952,15 @@ async function install(config) {
       if (metadata.length > 0) {
         return {errors: [`yarn.lock does not resolve every dependency of the project, so the lockfile would have to be modified: Yarn asked for registry metadata (${metadata.join(", ")}), which a locked install never needs. Run \`yarn install\` in the project, then \`bazel run @${config.installName}_pin//:pin\`.`]};
       }
-      return {errors: [`Yarn asked for a tarball no fetched package provides — ${refused.join(", ")}. If it is a platform package, name its platform in the install's \`supported_architectures\`.`, result.output]};
+      return {errors: [`Yarn asked for a tarball no fetched package provides — ${refused.join(", ")}. If it is a platform package, name its platform in the install's \`supported_architectures\`.\n${result.output}`]};
     }
     if (result.code !== 0) {
-      return {errors: [...colliding(result.output, path.join(work, "cache")), `Yarn could not lay out the project:\n${result.output}`]};
+      return {errors: [...colliding(result.output, path.join(work, "cache")), withOutput("Yarn could not lay out the project", result.output, result.error)]};
     }
     // The errors of an install in `dir` that changed the yarn.lock it was given.
     const relocked = (dir, given, output) => {
       const changed = lockfileChange(given, fs.readFileSync(path.join(dir, "yarn.lock"), "utf8"), parse);
-      return changed === null ? [] : [`Yarn changed yarn.lock, which a locked install must not: ${changed}. Run \`yarn install\` in the project, then \`bazel run @${config.installName}_pin//:pin\`.`, output];
+      return changed === null ? [] : [`Yarn changed yarn.lock, which a locked install must not: ${changed}. Run \`yarn install\` in the project, then \`bazel run @${config.installName}_pin//:pin\`.\n${output}`];
     };
     const errors = relocked(project, locked, result.output);
     if (errors.length > 0) return {errors};
@@ -921,14 +979,17 @@ async function install(config) {
       fs.writeFileSync(path.join(dir, rcName), JSON.stringify(settings(dir, null), null, 1));
       const before = refused.length;
       const focus = await run(dir, {...env, YARN_NODE_LINKER: "node-modules"}, ["workspaces", "focus", loaded.focusNames[entry], "--production"]);
-      if (refusedByHook().length > 0) return {errors: [`\`production\` entry ${entry}: ${refusedRequests(refusedByHook(), config)}`, focus.output]};
+      if (refusedByHook().length > 0) return {errors: [`\`production\` entry ${entry}: ${refusedRequests(refusedByHook(), config)}\n${focus.output}`]};
       const asked = refused.slice(before);
       if (asked.length > 0) {
         const metadata = asked.filter((r) => !r.includes("/-/"));
-        return {errors: [`\`production\` entry ${entry}: Yarn's production focus of ${loaded.focusNames[entry]} asked the registry for what the install did not fetch (${asked.join(", ")}), which the install's loopback registry refused. ${metadata.length > 0 ? "A request for registry metadata means the focus resolved a range yarn.lock does not hold: most likely a dependency's range that a dev dependency of the same package overrides in yarn.lock, since a production focus drops devDependencies before resolving. Give the dependency and the dev dependency the same range." : "A request for a tarball means the focus chose a package the install did not; if it is a platform package, name its platform in \`supported_architectures\`."}`, focus.output]};
+        return {errors: [`\`production\` entry ${entry}: Yarn's production focus of ${loaded.focusNames[entry]} asked the registry for what the install did not fetch (${asked.join(", ")}), which the install's loopback registry refused. ${metadata.length > 0 ? "A request for registry metadata means the focus resolved a range yarn.lock does not hold: most likely a dependency's range that a dev dependency of the same package overrides in yarn.lock, since a production focus drops devDependencies before resolving. Give the dependency and the dev dependency the same range." : "A request for a tarball means the focus chose a package the install did not; if it is a platform package, name its platform in \`supported_architectures\`."}\n${focus.output}`]};
       }
       if (focus.code !== 0) {
-        return {errors: [`\`production\` entry ${entry}: Yarn could not focus ${loaded.focusNames[entry]} for production:\n${focus.output}`]};
+        // With `--json` a focus prints its errors alone (Project.ts,
+        // `installWithNewReport`), so it is run so only to tell which they are.
+        const {error} = focus.signal ? focus : await run(dir, {...env, YARN_NODE_LINKER: "node-modules"}, ["workspaces", "focus", loaded.focusNames[entry], "--json", "--production"]);
+        return {errors: [withOutput(`\`production\` entry ${entry}: Yarn could not focus ${loaded.focusNames[entry]} for production`, focus.output, error)]};
       }
     }
     if (config.production?.length > 0) phases.end("Yarn's production installs");
@@ -944,14 +1005,14 @@ async function install(config) {
       copyProject(config.project, dir);
       fs.writeFileSync(path.join(dir, rcName), JSON.stringify(settings(dir, null), null, 1));
       const before = refused.length;
-      const hoisted = await run(dir, {...env, YARN_NODE_LINKER: "node-modules"}, ["install", "--immutable", "--mode=skip-build"]);
-      if (refusedByHook().length > 0) return {errors: [`\`hoisted\`: ${refusedRequests(refusedByHook(), config)}`, hoisted.output]};
+      const hoisted = await run(dir, {...env, YARN_NODE_LINKER: "node-modules"}, ["install", "--json", "--immutable", "--mode=skip-build"]);
+      if (refusedByHook().length > 0) return {errors: [`\`hoisted\`: ${refusedRequests(refusedByHook(), config)}\n${hoisted.output}`]};
       const asked = refused.slice(before);
       if (asked.length > 0) {
-        return {errors: [`\`hoisted\`: Yarn's install with the node-modules linker asked the registry for what the install did not fetch (${asked.join(", ")}), which the install's loopback registry refused.`, hoisted.output]};
+        return {errors: [`\`hoisted\`: Yarn's install with the node-modules linker asked the registry for what the install did not fetch (${asked.join(", ")}), which the install's loopback registry refused.\n${hoisted.output}`]};
       }
       if (hoisted.code !== 0) {
-        return {errors: [`\`hoisted\`: Yarn could not lay the project out with the node-modules linker:\n${hoisted.output}`]};
+        return {errors: [withOutput("`hoisted`: Yarn could not lay the project out with the node-modules linker", hoisted.output, hoisted.error)]};
       }
       const relockedHere = relocked(dir, fs.readFileSync(path.join(config.project, "yarn.lock"), "utf8"), hoisted.output);
       if (relockedHere.length > 0) return {errors: relockedHere};
@@ -1323,9 +1384,8 @@ async function main() {
   // `/tmp`, a path of the host the install could carry into its tree.
   const misplaced = temporaryDirectoryError(config.out, process.env);
   if (misplaced !== null) throw new Error(misplaced);
-  // Whatever either step throws is reported like any other error. A driver
-  // that exits with an exception fails the repository fetch, and with it the
-  // pin target and the error message the repository would otherwise build.
+  // Whatever a step throws is reported like any other error, with its host
+  // paths taken out.
   const unexpected = (e) => ({errors: [`the install failed unexpectedly: ${e && e.stack ? e.stack : String(e)}`]});
   if (mode === "workspaces") {
     let result;
@@ -1382,4 +1442,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = {archiveOf, colliding, recorded, workspaces, plugins, outputOf, plan, record, install, yarnSteps, phaseClock, servedRequests, refusedRequests, pluginOutput, hostOf, caseSensitive, reproducibility, withoutPaths, executablesOf, installSettings, temporaryDirectoryError, yarnEnvironment};
+module.exports = {yarnMessages, reasonIn, withOutput, archiveOf, colliding, recorded, workspaces, plugins, outputOf, plan, record, install, yarnSteps, phaseClock, servedRequests, refusedRequests, pluginOutput, hostOf, caseSensitive, reproducibility, withoutPaths, executablesOf, installSettings, temporaryDirectoryError, yarnEnvironment};

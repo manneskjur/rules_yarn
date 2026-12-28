@@ -12,7 +12,7 @@ const os = require("node:os");
 const path = require("node:path");
 const zlib = require("node:zlib");
 
-const {plan, plugins, pluginOutput, workspaces} = require("../../yarn/private/install/driver.js");
+const {plan, plugins, pluginOutput, reasonIn, withOutput, workspaces, yarnMessages} = require("../../yarn/private/install/driver.js");
 const {OUTPUT_VERSION} = require("../../yarn/private/install/plugin.cjs");
 const {Converter, checksumOf} = require("../../yarn/private/install/unpack.js");
 const {tar} = require("./tarballs.js");
@@ -21,7 +21,7 @@ const PLUGIN = path.join(__dirname, "../../yarn/private/install/plugin.cjs");
 
 const LOCK = "__metadata:\n  version: 10\n  cacheKey: 10c0\n\n\"root@workspace:.\":\n  version: 0.0.0-use.local\n  resolution: \"root@workspace:.\"\n  languageName: unknown\n  linkType: soft\n";
 
-function configFor({packageJson = '{"name": "root"}', pins = "", lock = LOCK, writePins = true} = {}) {
+function configFor({packageJson = '{"name": "root"}', pins = '{"version": 1, "packages": {}}', lock = LOCK, writePins = true} = {}) {
   const dir = fs.mkdtempSync(path.join(process.env.TEST_TMPDIR || os.tmpdir(), "driver-"));
   const project = path.join(dir, "project");
   fs.mkdirSync(project);
@@ -35,6 +35,7 @@ function configFor({packageJson = '{"name": "root"}', pins = "", lock = LOCK, wr
     yarn: process.env.YARN_JS,
     plugin: PLUGIN,
     installName: "npm",
+    pinsFile: "yarn_pins.json",
     workspaces: [],
     build: [],
     production: [],
@@ -53,6 +54,8 @@ function configFor({packageJson = '{"name": "root"}', pins = "", lock = LOCK, wr
 
 for (const [what, options, message] of [
   ["a pin file that is not JSON", {pins: "{"}, /the pin file cannot be read as JSON.*bazel run @npm_pin\/\/:pin/],
+  ["a pin file with a merge's marks, of which the message quotes a line break", {pins: '{"version": 1, "packages":\n<<<<<<< HEAD\n{}}'}, /^the pin file cannot be read as JSON \(.*\); run `bazel run @npm_pin\/\/:pin`$/],
+  ["an empty pin file", {pins: "\n"}, /^the pin file is empty; run `bazel run @npm_pin\/\/:pin`$/],
   ["a missing pin file", {writePins: false}, /the pin file does not exist; run `bazel run @npm_pin\/\/:pin`/],
   ["a package.json that is not an object", {packageJson: "null"}, /package\.json is not a JSON object/],
   ["a package.json that is not JSON", {packageJson: "{"}, /package\.json cannot be read as JSON/],
@@ -97,7 +100,7 @@ test("a plugin Yarn cannot load fails the plan, with Yarn's reason", () => {
   fs.writeFileSync(plugin, 'throw new Error("this plugin is broken");\n');
   const result = plan({...config, plugin});
   assert.equal(result.errors.length, 1, result.errors.join("\n"));
-  assert.match(result.errors[0], /^Yarn could not read the project for the install's checks:\n[\s\S]*this plugin is broken/);
+  assert.match(result.errors[0], /^Yarn could not read the project for the install's checks: .*this plugin is broken.*\n/);
 });
 
 test("a plugin that writes no plan fails the plan", () => {
@@ -124,7 +127,7 @@ test("a plugin that writes no plan fails the plan", () => {
 test("the plugin's output is taken only when it is there and of this plugin's version", () => {
   const dir = fs.mkdtempSync(path.join(process.env.TEST_TMPDIR || os.tmpdir(), "output-"));
   const file = path.join(dir, "layout.json");
-  assert.throws(() => pluginOutput(file, "layout", "Yarn's output"), /^Error: rules_yarn's Yarn plugin wrote no layout, so Yarn did not run it:\nYarn's output$/);
+  assert.throws(() => pluginOutput(file, "layout", "Yarn's output"), /^Error: rules_yarn's Yarn plugin wrote no layout, so Yarn did not run it: Yarn's output$/);
   fs.writeFileSync(file, JSON.stringify({version: OUTPUT_VERSION + 1, packages: [], links: []}));
   assert.throws(() => pluginOutput(file, "layout", ""), /is not of version/);
   fs.writeFileSync(file, "{");
@@ -376,23 +379,47 @@ else require(${JSON.stringify(config.yarn)});
 
 test("a Yarn ended by a signal is reported with the signal, in the checks and in the install", () => {
   const checks = configFor({pins: JSON.stringify({version: 1, packages: {}})});
-  assert.match(plan({...checks, yarn: endedYarn(checks, "rules-yarn-plan")}).errors.join("\n"), /^Yarn could not read the project for the install's checks:\nYarn was ended by SIGKILL$/);
+  assert.match(plan({...checks, yarn: endedYarn(checks, "rules-yarn-plan")}).errors.join("\n"), /^Yarn could not read the project for the install's checks: Yarn was ended by SIGKILL$/);
   const reads = {...checks, yarnrc: null, downloads: {}};
-  assert.match(workspaces({...reads, yarn: endedYarn(checks, "rules-yarn-workspaces")}).errors.join("\n"), /^Yarn could not read the project's workspaces:\nYarn was ended by SIGKILL$/);
-  assert.match(plugins({...reads, yarn: endedYarn(checks, "rules-yarn-plugins")}).errors.join("\n"), /^Yarn could not read the project's plugins:\nYarn was ended by SIGKILL$/);
+  assert.match(workspaces({...reads, yarn: endedYarn(checks, "rules-yarn-workspaces")}).errors.join("\n"), /^Yarn could not read the project's workspaces: Yarn was ended by SIGKILL$/);
+  assert.match(plugins({...reads, yarn: endedYarn(checks, "rules-yarn-plugins")}).errors.join("\n"), /^Yarn could not read the project's plugins: Yarn was ended by SIGKILL$/);
   const install = configFor({pins: JSON.stringify({version: 1, packages: {}}), lock: `# This file is generated by running "yarn install" inside your project.\n# Manual changes might be lost - proceed with caution!\n\n${LOCK}`});
   const errors = installErrors({...install, yarn: endedYarn(install, "install"), ...NO_PACKAGES});
   assert.match(errors.join("\n"), /Yarn was ended by SIGKILL$/);
 });
 
 test("a Yarn ended by a signal is reported with the limit on its work that was left out", () => {
-  const told = /\nYarn was ended by SIGKILL\n\.yarnrc\.yml sets taskPoolConcurrency from an environment variable, .*; to limit it, write the value there$/;
+  const told = /[:\n] ?Yarn was ended by SIGKILL\n\.yarnrc\.yml sets taskPoolConcurrency from an environment variable, .*; to limit it, write the value there$/;
   const config = configFor({pins: JSON.stringify({version: 1, packages: {}}), lock: `# This file is generated by running "yarn install" inside your project.\n# Manual changes might be lost - proceed with caution!\n\n${LOCK}`});
   const yarnrc = path.join(config.out, "limits.yml");
   fs.writeFileSync(yarnrc, "taskPoolConcurrency: ${TASKS:-2}\n");
   assert.match(plan({...config, yarnrc, yarn: endedYarn(config, "rules-yarn-plan")}).errors.join("\n"), told);
   assert.match(installErrors({...config, yarnrc, yarn: endedYarn(config, "install"), ...NO_PACKAGES}).join("\n"), told);
 });
+
+// Yarn itself, whose install in the directory `where` a plugin fails.
+for (const [what, where, options, message] of [
+  ["install", "project", {}, "Yarn could not lay out the project"],
+  ["production focus", "production-0", {production: ["."]}, "`production` entry .: Yarn could not focus root for production"],
+  ["hoisted install", "hoisted", {hoisted: true}, "`hoisted`: Yarn could not lay the project out with the node-modules linker"],
+]) {
+  test(`a failed ${what} is refused with the error Yarn reported, and all it printed`, () => {
+    const config = {...configFor({pins: JSON.stringify({version: 1, packages: {}}), lock: `# This file is generated by running "yarn install" inside your project.\n# Manual changes might be lost - proceed with caution!\n\n${LOCK}`}), ...NO_PACKAGES, architectures: {os: ["linux"], cpu: ["x64"], libc: ["glibc"]}, ...options};
+    const failing = path.join(config.out, "failing.cjs");
+    fs.writeFileSync(failing, `module.exports = {name: "failing", factory: () => ({hooks: {validateProjectAfterInstall(project, report) {
+      report.reportError(0, "the reason");
+      report.reportWarning(13, "a warning after it");
+    }}})};`);
+    const yarn = path.join(config.out, "yarn.cjs");
+    fs.writeFileSync(yarn, `if (["install", "workspaces"].includes(process.argv[2]) && require("node:path").basename(process.cwd()) === ${JSON.stringify(where)}) process.env.YARN_PLUGINS = ${JSON.stringify(failing)};
+require(${JSON.stringify(config.yarn)});
+`);
+    const errors = installErrors({...config, yarn});
+    assert.equal(errors.length, 1, errors.join("\n"));
+    assert.equal(errors[0].split("\n")[0], `${message}: YN0000: the reason`);
+    for (const printed of [/ Yarn 4\.18\.0\n/, /┌ Resolution step\n/, /YN0013: .*a warning after it\n/]) assert.match(errors[0], printed);
+  });
+}
 
 test("whatever the install step throws is written as an error, and the driver exits normally", () => {
   // No tarballs in the configuration makes the install step throw before it
@@ -578,4 +605,46 @@ test("on Windows Yarn's folders are all in its scratch directory, and nothing of
 
 test("where files have modes nothing is read from Yarn's zips", () => {
   assert.equal(executablesOf({packages: [{ident: "x", location: "x", cached: "/nowhere"}]}, "linux"), null);
+});
+
+test("what Yarn prints with --json is told as without it, and its last error by the type Yarn gives it", () => {
+  const says = (type, name, data, indent = "│ ") => JSON.stringify({type, name, displayName: `YN${String(name ?? 0).padStart(4, "0")}`, indent, data});
+  const {output, error} = yarnMessages([
+    says("info", 0, "Yarn 4.18.0", "· "),
+    says("info", null, "┌ Resolution step", ""),
+    says("warning", 66, "left@patch:x: Cannot apply hunk #1 (optional)"),
+    `no line break${says("error", 9999, "a code of a later Yarn\nand more")}`,
+    says("warning", 9998, "a warning after it"),
+    says("info", 13, "3 packages were added"),
+    '{"a": "line of a plugin"}',
+    says("error", 0, "Failed with errors in 0s 9ms", "· "),
+    "",
+  ].join("\n"));
+  assert.equal(output, "➤ YN0000: · Yarn 4.18.0\n➤ YN0000: ┌ Resolution step\n➤ YN0066: │ left@patch:x: Cannot apply hunk #1 (optional)\nno line break➤ YN9999: │ a code of a later Yarn\nand more\n➤ YN9998: │ a warning after it\n➤ YN0013: │ 3 packages were added\n{\"a\": \"line of a plugin\"}\n➤ YN0000: · Failed with errors in 0s 9ms\n");
+  assert.equal(error, "YN9999: a code of a later Yarn");
+  assert.equal(yarnMessages("Internal Error: no\n").error, null);
+  assert.equal(yarnMessages(`${says("error", 0, "an error without a code")}\n${says("error", 0, "Failed with errors in 0s 9ms", "· ")}`).error, "YN0000: an error without a code");
+});
+
+for (const [what, output, error, reason] of [
+  ["the last error it reported", "➤ YN0000: ┌ Resolution step\n➤ YN0002: │ root doesn't provide x\n➤ YN0028: │ The lockfile would have been modified\n", "YN0028: The lockfile would have been modified", "YN0028: The lockfile would have been modified"],
+  ["no heading, where it reported no error", "➤ YN0000: · Yarn 4.18.0\n➤ YN0013: │ 3 packages were added\n", null, "➤ YN0013: │ 3 packages were added"],
+  ["the signal that ended it, whatever it printed", "➤ YN0085: │ + left@npm:1.0.0\nYarn was ended by SIGKILL\na setting was left out", "YN0001: x", "Yarn was ended by SIGKILL"],
+  ["the last error it reported, not one named in another message", "➤ YN0000: │ tried x:\nTypeError: harmless\n➤ YN0001: │ no\n", "YN0001: no", "YN0001: no"],
+  ["an error it did not report", "➤ YN0013: │ 3 packages were added\nInternal Error: root@workspace:.: no such entry\n    at x (y.js:1:2)", null, "Internal Error: root@workspace:.: no such entry"],
+]) {
+  test(`why Yarn failed is ${what}`, () => {
+    assert.equal(reasonIn(output, error), reason);
+    assert.equal(withOutput("Yarn failed", output, error), `Yarn failed: ${reason}\n${output}`);
+  });
+}
+
+test("a reason that the output starts with is given once", () => {
+  assert.equal(withOutput("Yarn failed", "\nUsage Error: The setting is unknown\n\n$ yarn install\n"), "Yarn failed: Usage Error: The setting is unknown\n\n$ yarn install");
+  assert.equal(withOutput("Yarn failed", "\nsomething\nelse"), "Yarn failed: something\nelse");
+});
+
+test("a run of Yarn that printed nothing, or one line, adds no output", () => {
+  assert.equal(withOutput("Yarn failed", "\n"), "Yarn failed");
+  assert.equal(withOutput("Yarn failed", "\nno\n"), "Yarn failed: no");
 });
