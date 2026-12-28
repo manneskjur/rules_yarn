@@ -796,7 +796,9 @@ is, passes through `rules_yarn`'s plugin by Yarn's published
     query is.
   - The pin target refuses to write a URL that may carry a credential. If you
     write one into the pin file by hand, Bazel's own messages about downloading
-    it show it whole.
+    it show it whole. That includes a pin the build no longer uses, where one it
+    does use has the same SHA-256 and a URL that differs only in what messages
+    hide: Bazel may try both. Running the pin target drops it.
 - The install fetches each through Bazel's downloader by that SHA-256, and the
   hook answers exactly those URLs with those bytes, an optional one only
   when Bazel could fetch it. Any other request is

@@ -15,7 +15,7 @@ A `.yarnrc.yml` that is not YAML had the same fault, in the install and in the p
 
 ## Impact
 
-`yarn/private/install/`: `check.js`, `plugin.cjs`, `pin.cjs`, `pinned_file.bzl`, `offline_production.bzl`, `repository.bzl` and `syml.js`; and `yarn/private/extensions.bzl`. No attribute changes, and no file the install or the pin target writes for a project.
+`yarn/private/install/`: `check.js`, `plugin.cjs`, `pin.cjs`, `pinned_file.bzl`, `offline_production.bzl`, `repository.bzl` and `syml.js`; and `yarn/private/extensions.bzl`. No public attribute changes: `yarn_pinned_file`'s `url` became `urls`, and four private dictionaries of URLs and labels are now keyed by the URL. Nor does any file the pin target writes for a project.
 
 What the approach cannot do, which the README says:
 

@@ -270,6 +270,9 @@ TESTS = [
 # install_checksums_test, since nothing else checks most packages,
 # install_pin_file_test, since what a kept pin leaves unchecked rests on Bazel's
 # downloader,
+# install_plugins_test, since it alone gives a repository rule a
+# `string_keyed_label_dict` with entries, and what is tried when one URL of
+# several fails is the downloader's,
 # install_refusals_test, since what a failed fetch leaves of the rest is Bazel's,
 # install_standins_test, since what is downloaded rests on when Bazel fetches a
 # repository a rule names,
@@ -283,6 +286,7 @@ BAZEL_8_TESTS = [
     "install_defaults",
     "install_discovery",
     "install_pin_file",
+    "install_plugins",
     "install_projection",
     "install_refusals",
     "install_reproducible",

@@ -3,7 +3,7 @@
 - [x] 1.1 `project_plugins_test`: an entry's `spec` hides a credential and its `downloadUrl` keeps it; an entry Yarn cannot load; a file Yarn cannot parse. Seen to fail first.
 - [x] 1.2 `yarnrc_test`: a file js-yaml cannot parse. It failed first with the message quoting `https://hidden-user:h ...`, cut before the `@`, and on an alias and a tag quoted in the parser's reason.
 - [x] 1.3 `install_plugins_test`: the four messages of `repository.bzl`, each for a `spec` with a user name, a password and a token, none of which may be anywhere in what the build prints. They failed first, and fail again with the messages naming `downloadUrl`.
-- [x] 1.4 `install_plugins_test`: a pin written by hand for a `spec` with a token. It fails with the pin looked up by the shown `spec`. And that its failed download shows no token in the install's message.
+- [x] 1.4 `install_plugins_test`: a pin written by hand for a `spec` with a token. It fails with the pin looked up by the shown `spec`. And that its failed download shows no token in the install's message. The test runs on Bazel 8.3.0 too.
 - [x] 1.5 `extensions_tests`: a pinned URL as a message shows it, and a repository's name that is the same for two passwords.
 
 ## 2. Code
