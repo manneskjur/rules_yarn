@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts â
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-28T16:53:52.984Z
+    at: 2026-12-28T21:34:44.891Z
 sources:
   - id: openwiki-source-164e2da859b5277df81c7d94
     resource: repo://.github/workflows/ci.yml
@@ -171,7 +171,7 @@ sources:
     resource: repo://yarn/private/posix/posix.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-28T15:46:38.704Z" }
+generated: { by: "claude-code", at: "2026-12-28T21:34:44.891Z" }
 ---
 
 # Installing a project's dependencies
@@ -243,6 +243,12 @@ parser reads it and after each decoding of its escapes; a URL escaped more than
 16 times over is refused. A secret in a host's name, or encoded in another way
 than by percent-escapes, is not seen, but for the base64 of an `npmAuthIdent`, padded
 or not, in the standard or the URL-safe alphabet; the README lists the rest.
+
+The install's messages show a plugin's `spec`, and the URL of a pinned download,
+without a credential too, though it does not read those settings, so a token in a
+URL's path is shown. The real `spec` is only for finding the download. An error
+about a `.yarnrc.yml` that is not YAML says what is wrong and where, and gives none
+of the file.
 
 That is trust on first download: the digest is whatever the registry
 published when the developer pinned, recorded and reviewed in version control,

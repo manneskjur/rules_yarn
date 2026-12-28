@@ -19,7 +19,7 @@ sources:
 generated: { by: "claude-code", at: "2026-12-23T21:29:07.771Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-27T16:43:11.447Z
+    at: 2026-12-28T21:34:44.891Z
 ---
 
 # Yarn distribution pipeline
