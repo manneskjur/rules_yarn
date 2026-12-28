@@ -230,10 +230,11 @@ test("a yarn.lock among the workspace target's files is refused: the lockfile is
   assert.throws(() => build(tree), /yarn\.lock is among the workspace target's files/);
 });
 
-// Every synchronous call of `node:fs` that `work` makes, by name.
+// Every synchronous call of `node:fs` that `work` makes, by name. One the host
+// has not, as `lchmodSync` outside macOS, is there with no function.
 function fileCalls(t, work) {
   const calls = [];
-  const mocks = Object.keys(fs).filter((name) => name.endsWith("Sync")).map((name) => {
+  const mocks = Object.keys(fs).filter((name) => name.endsWith("Sync") && typeof fs[name] === "function").map((name) => {
     const original = fs[name];
     const counted = (call) => function (...args) {
       calls.push(name);
