@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts â
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-28T06:54:53.432Z
+    at: 2026-12-28T08:22:51.806Z
 sources:
   - id: openwiki-source-164e2da859b5277df81c7d94
     resource: repo://.github/workflows/ci.yml
@@ -169,7 +169,7 @@ sources:
     resource: repo://yarn/private/posix/posix.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-28T06:54:53.432Z" }
+generated: { by: "claude-code", at: "2026-12-28T08:22:51.806Z" }
 ---
 
 # Installing a project's dependencies
@@ -212,7 +212,8 @@ the lockfile, a tarball URL and a SHA-512 integrity.
 entries. The pins the file already has of them are kept, each only under exactly
 the resolution Yarn writes in the lockfile, so one of a patched package, a URL or
 git is never taken for the registry's package of that name and version. A
-malformed pin, or one whose URL may carry a credential, is not kept. `-- --all`
+malformed pin, or one whose URL may carry a credential, is not kept, and the target
+says which and why, without the URL. `-- --all`
 keeps none, and any other argument is refused. The file written does not show
 which pins were kept.
 
@@ -231,7 +232,7 @@ the plugins the checkout lists only when the install admits every one of them;
 see [Project plugins](#project-plugins). A scratch directory inside the
 checkout, or below any configuration file but the home one, is refused, since
 that file's plugins would run too. The target writes nothing to the checkout
-but the pin file.
+but the pin file, which it replaces by renaming a whole file over it.
 
 The pin file is committed, so a URL that may carry a credential is refused
 rather than written, and URLs in messages are redacted.

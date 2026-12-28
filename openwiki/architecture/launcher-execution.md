@@ -55,7 +55,7 @@ sources:
 generated: { by: "claude-code", at: "2026-12-27T11:10:20.410Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-28T06:54:53.432Z
+    at: 2026-12-28T08:22:51.806Z
 ---
 
 # Launcher and execution model

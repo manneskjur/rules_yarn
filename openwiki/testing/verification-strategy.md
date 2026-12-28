@@ -128,10 +128,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-28T06:54:53.432Z" }
+generated: { by: "claude-code", at: "2026-12-28T08:22:51.806Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-28T06:54:53.432Z
+    at: 2026-12-28T08:22:51.806Z
 ---
 
 # Verification strategy
@@ -235,7 +235,7 @@ Yarn, its converter, or the host's bsdtar from `tar.bzl`.
 | `plugin_test` | what rules_yarn's Yarn plugin reports of an install — packages, links, platforms, builds — and the link check, on and off; the workspaces each workspace reaches, and the lockfile written for its runs, which is the one Yarn writes and Yarn takes unchanged; the settings Yarn reports, and the stand-ins in its cache |
 | `workspaces_test` | the workspaces Yarn finds in a checkout, read without its configuration, and the refusals |
 | `project_test` | the fields an install keeps of a `package.json`, and the same bytes after an edit of any other |
-| `pin_test` | which pins the pin target keeps: those of exactly one resolution, never between a registry package and an alias, a patched package or one of a URL or git; none that is malformed or may carry a credential |
+| `pin_test` | which pins the pin target keeps: those of exactly one resolution, never between a registry package and an alias, a patched package or one of a URL or git; none that is malformed or may carry a credential, each named with why and never the credential; the pin file replaced whole or left as it was |
 | `project_plugins_test` | which project plugins are loaded or refused, requests answered only from pinned files, and what the pin target records and redacts |
 | `build_start_test` | `build.sh` handing Node.js its arguments and status, and, where Node.js does not start, naming musl as the likely cause and its constraint; `build.js` naming them for the pinned make that does not run, and not for a consumer's |
 | `builds_test` | which packages node-gyp may build, and each refusal; a build run on another platform than the one it is for refused before node-gyp runs |
