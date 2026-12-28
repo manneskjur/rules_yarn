@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts �
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-28T11:28:40.717Z
+    at: 2026-12-28T15:56:05.658Z
 sources:
   - id: openwiki-source-164e2da859b5277df81c7d94
     resource: repo://.github/workflows/ci.yml
@@ -103,6 +103,8 @@ sources:
     resource: repo://tests/integration/production_test.sh
   - id: openwiki-source-9a6b944b8db33142d18aee3f
     resource: repo://tests/integration/run_inputs_test.sh
+  - id: openwiki-source-42981ea0954eb383eb145853
+    resource: repo://tests/integration/store_paths_test.sh
   - id: openwiki-source-e695292453eba6cc722e291e
     resource: repo://yarn/native/BUILD.bazel
   - id: openwiki-source-7d7229657c986494ef010b00
@@ -169,7 +171,7 @@ sources:
     resource: repo://yarn/private/posix/posix.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-28T11:28:40.717Z" }
+generated: { by: "claude-code", at: "2026-12-28T15:46:38.704Z" }
 ---
 
 # Installing a project's dependencies
@@ -605,6 +607,17 @@ dependencies provide one command, the first by name keeps it. A bin outside
 its package is refused, and so is a package containing a symbolic link, naming
 it.
 
+The driver changes one thing in that report before it derives the layout. Yarn's
+linker puts a package at `node_modules/.store/<key>/package`, and `namePackages`
+puts it at `node_modules/.store/<key>/node_modules/<name>`, beside the links to its
+dependencies, as pnpm and rules_js do: tools such as `require-in-the-middle` read a
+package's name from its path, as what follows the last `node_modules`. The link
+Yarn writes from a package to itself has that place, so it is left out. A package
+that depends on another under its own name, such as another version of itself, has
+that one's link there, so it stays
+at `<key>/package`. The lockfile alone decides which packages do, and there is no
+option for it. The tree Yarn wrote during the fetch does not change.
+
 The hook also holds each link to the one Yarn's resolved project gives. A
 link that is missing, leads elsewhere, is not a link, or is not Yarn's fails
 the install. Yarn does not publish where the `pnpm` linker puts links, so this
@@ -613,9 +626,8 @@ False` turns it off, for a Yarn release that changes one of them.
 
 The driver also walks Yarn's links from each direct dependency of the root and of each
 workspace that is a store package: its link, the store package it points at,
-the links in that package's own `node_modules`, and so on, each store package
-once, so a cycle — every store package even links to itself — ends where it
-closes. Each such dependency is recorded with the store packages it reaches
+the links beside that package, in its store directory's `node_modules`, and so on,
+each store package once, so a cycle ends where it closes. Each such dependency is recorded with the store packages it reaches
 and the `.bin` entries it was given, and each scope among them with its
 dependencies. A link holding a character a Bazel target name cannot is
 refused, naming it, because the dependency's target is named after its link;
@@ -1043,7 +1055,7 @@ A dependency's or scope's target carries the same provider for its part:
 `files` holds only that part, and `root` is the `node_modules` directory its
 link or scope is in — a workspace's for a workspace's dependency — so the same
 consumer, taking `files` as inputs and resolving from `root`, works on every
-target; the layout version stays 1. Another `e2e/install` test resolves
+target; the layout version is the install's, 2. Another `e2e/install` test resolves
 `packages/lib`'s `is-number` that way. A workspace's target carries it too,
 with that workspace's `node_modules` as `root`.
 

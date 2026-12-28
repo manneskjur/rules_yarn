@@ -88,7 +88,16 @@ mapped() { # <mnemonic> <build arguments>
   ' "$work/spawns.json" "$mnemonic"
 }
 layout_time() { "$node" -p 'require("fs").statSync(process.argv[1]).mtimeMs' "$output_base/external/$npm_repo/layout.json" 2>/dev/null; }
-store() { ls -d "$(built)"/.store/"$1"*/package 2>/dev/null | head -1; }
+# The directory of the first package whose store directory's name starts so.
+store() {
+  local at
+  for at in "$(built)"/.store/"$1"*/package "$(built)"/.store/"$1"*/node_modules/*; do
+    # A scope is a real directory too, whatever is in it.
+    case "$at" in */@*) for at in "$at"/*; do [ -d "$at" ] && [ ! -L "$at" ] && { echo "$at"; return; }; done ;; esac
+    [ -d "$at" ] && [ ! -L "$at" ] && [[ "${at##*/}" != @* ]] && { echo "$at"; return; }
+  done
+  return 0
+}
 # Yarn's immutable check compares the lockfile's text, so no edit to it leaves
 # an install valid; the pin file can be re-indented without changing what it
 # says, which makes the install repository fetch again.

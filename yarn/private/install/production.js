@@ -290,7 +290,8 @@ function deriveHoisted(args) {
 
 // root: the project Yarn's node-modules linker ran in. installRoot: the
 // project the install laid out. installLocators: each of the install's store
-// package directories, relative to installRoot, to its locator. workspaces:
+// package directories, relative to installRoot, to its locator. installedAt:
+// each of those to where its files are, relative to installRoot. workspaces:
 // every workspace's directory, `.` for the root. linkDirectories: every
 // `link:` directory of the project. build: the names of the packages the
 // install builds. kind: one of KINDS. focus: for `production`, the focused
@@ -298,7 +299,7 @@ function deriveHoisted(args) {
 // Windows gives them none, and there it is each of the install's store package
 // directories to the files Yarn's zip of the package has executable; Yarn's
 // linker makes the targets of `.bin` entries so too.
-function deriveTree({root, installRoot, installLocators, workspaces, linkDirectories, focus, build, yaml, kind, executables}) {
+function deriveTree({root, installRoot, installLocators, installedAt, workspaces, linkDirectories, focus, build, yaml, kind, executables}) {
   if (executables === undefined) throw new Error("deriving a tree needs `executables`, null where its files have modes");
   if (!KINDS.includes(kind)) throw new Error(`deriveTree needs kind, one of ${KINDS.join(", ")}; it was given ${kind}`);
   if (kind === "production" && typeof focus !== "string") throw new Error("a production tree needs the focused workspace's directory");
@@ -475,7 +476,7 @@ function deriveTree({root, installRoot, installLocators, workspaces, linkDirecto
     // directories that only hold them are not the package's files.
     const nested = (r) => locations.has(`${location}/${r}`) || (/(^|\/)node_modules\/\.bin$/.test(r) && [...locations].some((l) => l.startsWith(`${location}/${r.slice(0, -".bin".length)}`)));
     const mine = listing(full, nested);
-    const theirs = listing(path.join(installRoot, install.dir), () => false);
+    const theirs = listing(path.join(installRoot, installedAt[install.dir]), () => false);
     if (executables !== null) {
       const zipped = executables[install.dir];
       if (zipped === undefined) throw new Error(`the install does not say which files of ${install.dir} are executable`);
@@ -503,7 +504,7 @@ function deriveTree({root, installRoot, installLocators, workspaces, linkDirecto
       continue;
     }
     stores[target] = install.dir;
-    if (kind === "hoisted") contents[target] = contentDigest(path.join(installRoot, install.dir));
+    if (kind === "hoisted") contents[target] = contentDigest(path.join(installRoot, installedAt[install.dir]));
     packages.push({
       path: location,
       target,
