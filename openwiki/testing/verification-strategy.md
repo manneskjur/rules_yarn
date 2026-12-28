@@ -128,10 +128,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-28T04:42:01.255Z" }
+generated: { by: "claude-code", at: "2026-12-28T05:33:53.704Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-28T04:42:01.255Z
+    at: 2026-12-28T05:33:53.704Z
 ---
 
 # Verification strategy
@@ -385,7 +385,7 @@ pattern without that module as a dependency:
   so Bazel runs as many at once as the host has room for, and `consumer.sh`
   holds the test's own Bazel to the same amounts;
 - the tests are `manual`, and the
-  `integration_tests` suite that lists them is `manual` too, so neither the
+  `integration_tests` suite, made from the lists the tests are made from, is `manual` too, so neither the
   root's `//...` nor the release workflow runs them. CI runs the suite;
 - nine of them — `declarations_test`, `hoisted_test`, `install_checksums_test`, `install_projection_test`, `install_targets_test`,
   `production_archive_test`, `production_test`, `run_inputs_test` and

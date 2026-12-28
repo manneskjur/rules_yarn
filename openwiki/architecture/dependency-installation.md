@@ -5,7 +5,7 @@ description: How yarn.install turns a project's yarn.lock into Bazel artifacts â
 tags: [yarn-install, repository-rule, module-extension, integrity, isolation, node-modules]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-28T04:42:01.255Z
+    at: 2026-12-28T05:33:53.704Z
 sources:
   - id: openwiki-source-164e2da859b5277df81c7d94
     resource: repo://.github/workflows/ci.yml
@@ -167,7 +167,7 @@ sources:
     resource: repo://yarn/private/posix/posix.bzl
   - id: openwiki-source-60f4d0e18953b7fc477fc496
     resource: repo://yarn/providers.bzl
-generated: { by: "claude-code", at: "2026-12-28T04:42:01.255Z" }
+generated: { by: "claude-code", at: "2026-12-28T05:33:53.704Z" }
 ---
 
 # Installing a project's dependencies
@@ -402,7 +402,7 @@ Yarn, for the ruleset's plugin command `rules-yarn-prepare`, then reports the
 carried settings and writes a stand-in for each package the install does not
 download into Yarn's cache. Another reports the settings from the project's own
 file alone, and any difference fails the install. Then Yarn runs on the
-Bazel-managed Node.js with `install --immutable --mode=skip-build`. A request for anything not served fails the install naming it:
+Bazel-managed Node.js with `install --json --immutable --mode=skip-build`. A request for anything not served fails the install naming it:
 a metadata request means the lockfile does not resolve the project, a tarball
 request means a package was not selected for installing.
 
@@ -699,7 +699,13 @@ target's command once. A pin file that does not match `yarn.lock` is one refusal
 naming three packages with their locked and pinned versions and counting the
 rest. Bazel deletes a failed fetch's directory, so what the message leaves out,
 such as the rest of Yarn's output, is printed once in the same command, as a
-`DEBUG` line. The pin target is in another repository and stays available, and
+`DEBUG` line, which `--ui_event_filters` can hide. The driver runs Yarn's
+installs with `--json`, where Yarn gives each message its type, and takes the
+last error as the reason; it shows the messages as Yarn prints them without. A
+production focus prints its errors alone with `--json`, so it runs without, and
+again with it only once it failed. A
+refusal found once Yarn installs repeats that install in each command until it is
+mended. The pin target is in another repository and stays available, and
 targets that do not need the install are built. `yarn_install_error` stands in
 only for `:production_inputs` of an install without `production_cache`, and says
 to set it.
