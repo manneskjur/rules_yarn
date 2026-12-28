@@ -74,8 +74,17 @@ repin && pinned '!bintool' && repinned "" && cmp -s "$ws/pins.json" "$work/pins.
 record $? "A package removed: its pin is gone, nothing is asked for, and the pin file is what asking for every package writes"
 
 edit "$ws/pins.json" "(s) => { const p = JSON.parse(s); p.packages['left@npm:1.0.0'].integrity = 'sha512-none'; p.packages['right@npm:2.0.0'] = {integrity: p.packages['right@npm:2.0.0'].integrity, url: 'right.tgz'}; return JSON.stringify(p); }"
-repin && repinned "left right" && cmp -s "$ws/pins.json" "$work/pins.good"
-record $? "Pins without a SHA-512 or an http URL: those packages alone are asked for, and the pin file is what asking for every package writes"
+repin && grep -qF "left@npm:1.0.0 is pinned without a SHA-512 integrity, so" "$last_log" && grep -qF "right@npm:2.0.0 is pinned without an http or https URL, so" "$last_log" \
+  && repinned "left right" && cmp -s "$ws/pins.json" "$work/pins.good"
+record $? "Pins without a SHA-512 or an http URL: named, those packages alone are asked for, and the pin file is what asking for every package writes"
+
+edit "$ws/pins.json" "(s) => s.replace(/(left@npm:1.0.0\": {\\s*\"url\": \"http:..)/, (m) => m + 'someone:hunter2@')"
+grep -q 'someone:hunter2@' "$ws/pins.json" || die "putting a credential in the pin file failed"
+cp "$ws/pins.json" "$work/pins.credential"
+repin && grep -qF "the pin file's URL of left@npm:1.0.0 may carry a credential" "$last_log" && grep -qF "rotate the credential" "$last_log" && ! grep -qF hunter2 "$last_log" \
+  && repinned left && cmp -s "$ws/pins.json" "$work/pins.good" \
+  && cp "$work/pins.credential" "$ws/pins.json" && repin --all && grep -qF "rotate the credential" "$last_log" && ! grep -qF hunter2 "$last_log" && cmp -s "$ws/pins.json" "$work/pins.good"
+record $? "A pinned URL with a credential: named without it, with the advice to rotate it, with --all too, and that package alone is asked for"
 
 # Well formed, in another order and form: what is kept is written as any pin is.
 edit "$ws/pins.json" "(s) => { const p = JSON.parse(s); return JSON.stringify({packages: Object.fromEntries(Object.entries(p.packages).reverse().map(([r, {url, integrity}]) => [r, {integrity, url, note: 'x'}])), version: 1}, null, 4); }"

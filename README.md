@@ -444,7 +444,8 @@ Bazel actions and tests through `yarn_run` and `yarn_run_test`; see
 ### Updating the pin file
 
 `bazel run @npm_pin//:pin` keeps the pin of each package `yarn.lock` still has at that
-version, and asks the registry only for the others. It says how many of each. What a
+version, and asks the registry only for the others. It says how many of each, and names
+each pin it does not keep because it is malformed or its URL may carry a credential. What a
 project's Yarn plugins need is pinned afresh every time.
 
 ```shell
@@ -464,7 +465,7 @@ if it is wrong. Use it:
   the build of what uses it, since its files do not match.
 
 **After a merge conflict** in `yarn.lock` and the pin file, resolve `yarn.lock` first,
-with `yarn install`. Then take either side's pin file whole and update it:
+with `yarn install --mode=update-lockfile`; a plain `yarn install` works too. Then take either side's pin file whole and update it:
 
 ```shell
 git checkout --ours yarn_pins.json
@@ -478,6 +479,14 @@ git add yarn_pins.json
 bazel run @npm_pin//:pin
 git add yarn_pins.json
 git diff --cached --quiet || git commit -m "Update the pin file"
+```
+
+Now and then, it can also check the pins that were kept: this fails if the registry's
+answer for any package, or anything a Yarn plugin needs, differs from its pin.
+
+```shell
+bazel run @npm_pin//:pin -- --all
+git diff --exit-code HEAD -- yarn_pins.json
 ```
 
 CI needs no check of its own that the pin file is current: a stale one fails the

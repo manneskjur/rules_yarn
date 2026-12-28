@@ -331,27 +331,77 @@ function stage(from, to) {
 const sha256 = (bytes) => crypto.createHash("sha256").update(bytes).digest("hex");
 const sorted = (object) => Object.fromEntries(Object.entries(object).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 
-// The pins of `text`, what the pin file holds or null where there is none, that
-// are of the entries `wanted` (`npmEntries`): those under exactly an entry's
-// resolution, as Yarn writes it in the lockfile, that the install would accept,
-// whose URL and digest are plain, with nothing that reading them would drop or
-// mend, and whose URL may carry no credential, `secrets` among them.
+// The pins to keep of `text`, what the pin file holds or null where there is
+// none: {packages, notices}. `packages` are those of the entries `wanted`
+// (`npmEntries`) under exactly an entry's resolution, as Yarn writes it in the
+// lockfile, that the install would accept, whose URL and digest are plain, with
+// nothing that reading them would drop or mend, and whose URL may carry no
+// credential, `secrets` among them.
 // So a pin of anything but an npm: entry is never taken, nor one of an npm:
 // entry for a patched, renamed or otherwise fetched package of its name and
-// version. None of a file that is no version 1 pin file.
+// version. None of a file that is no version 1 pin file. `notices` say why a
+// pin of `wanted` is not kept, and name each pin of the file, wanted or not,
+// whose URL may carry a credential, without the URL: `credentialsIn` finds more
+// than `redacted` hides.
 function kept(text, wanted, secrets) {
-  let pins;
+  const packages = {};
+  const notices = [];
+  if (text === null || text.trim() === "") return {packages, notices};
+  let held = null;
   try {
-    pins = JSON.parse(text);
+    const pins = JSON.parse(text);
+    held = pins?.version === 1 && typeof pins.packages === "object" ? pins.packages : null;
   } catch {
-    return {};
+    // Not JSON, as with a merge conflict's markers in it.
   }
-  const packages = pins?.version === 1 ? pins.packages : null;
-  if (packages === null || typeof packages !== "object") return {};
-  const plain = ({url, integrity}) => /^https?:\/\/[^\s\\]+$/i.test(url) && `sha512-${Buffer.from(integrity.slice("sha512-".length), "base64").toString("base64")}` === integrity;
-  return Object.fromEntries(wanted.map(({resolution}) => resolution)
-    .filter((resolution) => pinFault(packages[resolution]) === null && plain(packages[resolution]) && credentialsIn(packages[resolution].url, secrets) === null)
-    .map((resolution) => [resolution, {url: packages[resolution].url, integrity: packages[resolution].integrity}]));
+  if (held === null) {
+    if (wanted.length > 0) notices.push("the pin file is not one of version 1 that can be read, so the registry is asked for every package");
+    return {packages, notices};
+  }
+  const resolutions = new Set(wanted.map(({resolution}) => resolution));
+  for (const [resolution, pin] of Object.entries(held)) {
+    if (mayCarryCredential(pin?.url, secrets)) {
+      notices.push(`the pin file's URL of ${resolutions.has(resolution) || NPM_RESOLUTION.test(resolution) ? resolution : "an entry that is not an npm package's"} may carry a credential, so the pin is not kept. If the file was ever committed with it, rotate the credential: it stays in the repository's history`);
+    } else if (resolutions.has(resolution)) {
+      const fault = pinFault(pin) ?? (plain(pin) ? null : "with a URL or digest that holds stray characters");
+      if (fault === null) packages[resolution] = {url: pin.url, integrity: pin.integrity};
+      else notices.push(`${resolution} is pinned ${fault}, so the registry is asked for it again`);
+    }
+  }
+  return {packages, notices};
+}
+
+// What Yarn writes for a registry package. Any other name in the pin file may
+// hold what a message should not show.
+const NPM_RESOLUTION = /^(@[\w.~-]+\/)?[\w.~-]+@npm:[\w.+-]+$/;
+
+const plain = ({url, integrity}) => /^https?:\/\/[^\s\\]+$/i.test(url) && `sha512-${Buffer.from(integrity.slice("sha512-".length), "base64").toString("base64")}` === integrity;
+
+// Whether `url`, whatever a pin gives as one, is a URL that may carry a credential.
+function mayCarryCredential(url, secrets) {
+  return typeof url === "string" && URL.canParse(url) && credentialsIn(url, secrets) !== null;
+}
+
+// Writes `text` to `file`, or to what it links to, there or not, by renaming a
+// whole file beside it over it: a run that is stopped, or another at the same
+// time, leaves one run's file and never part of one. A file that may not be
+// written is refused, as writing to it would be.
+function replaceFile(file, text) {
+  let target = file;
+  for (let links = 0; fs.lstatSync(target, {throwIfNoEntry: false})?.isSymbolicLink(); links++) {
+    if (links === 40) throw new Error(`${file} is a link that leads to too many others`);
+    target = path.resolve(fs.realpathSync(path.dirname(target)), fs.readlinkSync(target));
+  }
+  if (fs.existsSync(target)) fs.accessSync(target, fs.constants.W_OK);
+  const beside = path.join(path.dirname(target), `.${path.basename(target)}.${crypto.randomBytes(8).toString("hex")}.tmp`);
+  try {
+    fs.writeFileSync(beside, text, {flag: "wx"});
+    if (fs.existsSync(target)) fs.chmodSync(beside, fs.statSync(target).mode & 0o777);
+    fs.renameSync(beside, target);
+  } catch (e) {
+    fs.rmSync(beside, {force: true});
+    throw e;
+  }
 }
 
 // files: {config, yarn, plugin, jsYaml}, the paths of the install's
@@ -398,7 +448,8 @@ async function main(files, args) {
     const listed = projectPlugins(yarn, files.plugin, rc, project, {});
     if (listed.length > 0) ({requests, loaded, secrets} = pinProjectPlugins({config, files, yarn, workspace, project, rc, listed, plugins, secrets, scratch}));
 
-    const packages = args.includes("--all") || !fs.existsSync(out) ? {} : kept(fs.readFileSync(out, "utf8"), wanted, secrets);
+    const {packages, notices} = kept(fs.existsSync(out) ? fs.readFileSync(out, "utf8") : null, args.includes("--all") ? [] : wanted, secrets);
+    for (const notice of notices) console.error(`pin: ${redactMessage(notice, secrets)}`);
     const missing = wanted.filter(({resolution}) => !Object.hasOwn(packages, resolution));
     asked = missing.length;
     if (asked > 0) {
@@ -415,7 +466,7 @@ async function main(files, args) {
     fail(redactMessage(e.message, secrets));
   }
   fs.rmSync(scratch, {recursive: true, force: true});
-  fs.writeFileSync(out, JSON.stringify(pinned, null, 2) + "\n");
+  replaceFile(out, JSON.stringify(pinned, null, 2) + "\n");
   console.log(`pin: wrote ${Object.keys(pinned.packages).length} pins to ${path.relative(workspace, out)}: kept ${Object.keys(pinned.packages).length - asked}, asked the registry for ${asked}`);
   for (const url of Object.keys(pinned.plugins || {})) console.log(`pin: pinned the Yarn plugin from ${url}`);
   for (const [url, pin] of Object.entries(pinned.requests || {})) console.log(`pin: pinned the request to ${url}${pin.optional ? ", as optional: resolving again did not request it" : ""}`);
@@ -570,6 +621,7 @@ module.exports = {
   npmEntries,
   pinProjectPlugins,
   registryAnswers,
+  replaceFile,
   tarballCredentials,
   transportSettings,
   unsafeScratch,

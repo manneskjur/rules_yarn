@@ -9,7 +9,10 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const {kept, npmEntries} = require("../../yarn/private/install/pin.cjs");
+const pinTarget = require("../../yarn/private/install/pin.cjs");
+const {npmEntries, replaceFile} = pinTarget;
+const kept = (...args) => pinTarget.kept(...args).packages;
+const notices = (...args) => pinTarget.kept(...args).notices;
 
 const PLUGIN = path.join(__dirname, "../../yarn/private/install/plugin.cjs");
 const pin = (n) => ({url: `https://registry.example/${n}.tgz`, integrity: `sha512-${Buffer.alloc(64, n).toString("base64")}`});
@@ -66,4 +69,63 @@ test("nothing is kept of a file that is no version 1 pin file, nor what every ob
     assert.deepEqual(kept(file, LIB, []), {}, file);
   }
   assert.deepEqual(kept(text({}), [{resolution: "constructor"}], []), {});
+});
+
+test("a pin not kept is named with why, and never its credential", () => {
+  assert.deepEqual(notices(text({"lib@npm:1.0.0": pin(1), "gone@npm:1.0.0": {}}), LIB, []), []);
+  for (const [bad, why] of [[{url: "lib.tgz"}, "without an http or https URL"], [{...pin(1), integrity: "sha1-x"}, "without a SHA-512 integrity"], [{...pin(1), url: `${pin(1).url}\n`}, "with a URL or digest that holds stray characters"]]) {
+    assert.deepEqual(notices(text({"lib@npm:1.0.0": bad}), LIB, []), [`lib@npm:1.0.0 is pinned ${why}, so the registry is asked for it again`]);
+  }
+  // Whether the lockfile still has the package or not, as with --all, which wants none kept.
+  const secrets = [{name: "npmAuthToken", value: "hunter2"}];
+  for (const wanted of [LIB, []]) {
+    for (const url of ["https://user:hunter3@registry.example/lib.tgz", " https://user:hunter3@registry.example/lib.tgz", "https://registry.example/lib.tgz?token=hunter3", "https://registry.example/hunter2/lib.tgz", "https://registry.example/lib.tgz?token%3Dhunter3", "https://registry.example/lib.tgz#token:hunter3", "https://registry.example/lib.tgz?token=a&hunter3"]) {
+      const said = notices(text({"lib@npm:1.0.0": {...pin(1), url}}), wanted, secrets);
+      assert.equal(said.length, 1, url);
+      assert.match(said[0], /^the pin file's URL of lib@npm:1\.0\.0 may carry a credential, so the pin is not kept\. .* rotate the credential/);
+      assert.doesNotMatch(said[0], /hunter/);
+    }
+  }
+  const [unnamed] = notices(text({"lib@git+ssh://u:hunter3@h/x\u001b[2J\n": {...pin(1), url: "https://u:hunter3@registry.example/lib.tgz"}}), LIB, []);
+  assert.match(unnamed, /^the pin file's URL of an entry that is not an npm package's may/);
+  assert.doesNotMatch(unnamed, /hunter|\u001b|\n/);
+  assert.deepEqual(notices(text({"lib@npm:1.0.0": {}}), [], []), []);
+  assert.match(notices("<<<<<<< HEAD", LIB, []).join(), /^the pin file is not one of version 1/);
+  for (const [file, wanted] of [["", LIB], ["\n", LIB], ["{", []]]) assert.deepEqual(notices(file, wanted, []), []);
+});
+
+test("the pin file is replaced whole, or left as it was", () => {
+  const dir = fs.mkdtempSync(path.join(process.env.TEST_TMPDIR || os.tmpdir(), "pin-"));
+  const file = path.join(dir, "pins.json");
+  replaceFile(file, "one");
+  assert.equal(fs.readFileSync(file, "utf8"), "one");
+  fs.chmodSync(file, 0o640);
+  // What a reader that opened the file before has is never cut short.
+  const before = fs.openSync(file, "r");
+  replaceFile(file, "two");
+  assert.equal(fs.readFileSync(before, "utf8"), "one");
+  fs.closeSync(before);
+  assert.equal(fs.readFileSync(file, "utf8"), "two");
+  assert.equal(fs.statSync(file).mode & 0o777, 0o640);
+  const link = path.join(dir, "link.json");
+  fs.symlinkSync("pins.json", link);
+  replaceFile(link, "three");
+  assert.ok(fs.lstatSync(link).isSymbolicLink());
+  assert.equal(fs.readFileSync(file, "utf8"), "three");
+  // A link to a file that is not there yet, and a file that may not be written.
+  fs.symlinkSync("later.json", path.join(dir, "ahead.json"));
+  replaceFile(path.join(dir, "ahead.json"), "ahead");
+  assert.equal(fs.readFileSync(path.join(dir, "later.json"), "utf8"), "ahead");
+  assert.ok(fs.lstatSync(path.join(dir, "ahead.json")).isSymbolicLink());
+  if (process.getuid() !== 0) {
+    fs.chmodSync(file, 0o444);
+    assert.throws(() => replaceFile(file, "five"), {code: "EACCES"});
+    assert.equal(fs.readFileSync(file, "utf8"), "three");
+  }
+  fs.symlinkSync("loop.json", path.join(dir, "loop.json"));
+  assert.throws(() => replaceFile(path.join(dir, "loop.json"), "six"), /too many/);
+  // A rename that fails: the target is a directory.
+  fs.mkdirSync(path.join(dir, "taken"));
+  assert.throws(() => replaceFile(path.join(dir, "taken"), "four"));
+  assert.deepEqual(fs.readdirSync(dir).sort(), ["ahead.json", "later.json", "link.json", "loop.json", "pins.json", "taken"]);
 });
