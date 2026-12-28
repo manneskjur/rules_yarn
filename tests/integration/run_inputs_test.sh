@@ -4,8 +4,10 @@
 # `reached_workspaces_only` it has those of the workspaces it reaches, so a
 # change to another, or to what only others depend on, runs nothing in it, and
 # Yarn refuses what looks through the whole project; but a workspace that
-# holds others still has everything. Each case is
-# a scenario of the yarn-execution spec's "Package scripts" requirement or the
+# holds others still has everything. And how a test's script is given its shard,
+# here since it runs on every Bazel tested. Those are scenarios of the
+# yarn-execution spec's "Shards of a script's test". Each other
+# case is one of its "Package scripts" requirement or of the
 # yarn-dependencies spec's "Actions named by what they make".
 #
 # Usage: run_inputs_test.sh <rlocation of the Bazel binary> <of Node.js>
@@ -81,13 +83,24 @@ module.exports = {async constraints({Yarn}) {
   for (const w of Yarn.workspaces()) if (!w.manifest.license) w.error(`${w.ident} has no license`);
 }};
 JS
+# A test runner that shards as Jest does: `--shard=<i>/<n>` runs the i-th of n
+# parts of its test files, and one with none fails unless `--passWithNoTests`.
+# It fails for the test file named by `--bad=`.
+cat >"$p/runner.cjs" <<'JS'
+const args = process.argv.slice(2);
+const value = (name) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+const [shard, total] = (value("shard") ?? "1/1").split("/").map(Number);
+const files = ["one", "two", "three", "four", "five"].filter((_, i) => i % total === shard - 1);
+for (const file of files) console.log(`${file === value("bad") ? "failed" : "ran"} ${file}`);
+process.exit(files.includes(value("bad")) || (files.length === 0 && !args.includes("--passWithNoTests")) ? 1 : 0);
+JS
 # What Yarn has for the whole project, a script each: a run of the reached
 # workspaces alone refuses it, and any other sees every workspace. `foreach`
 # and `colon` run in `declares`, which has no packages: a run has those of the
 # workspaces it reaches alone.
 whole_project="constraints dedupe foreach info yarn-list"
 scripts='"list": "node $PROJECT_CWD/list.cjs && node index.js", "lock": "cat $PROJECT_CWD/yarn.lock", "act": "node index.js > act.txt",
-  "constraints": "yarn constraints", "dedupe": "yarn dedupe --check", "foreach": "yarn workspaces foreach -A --include declares exec pwd", "info": "yarn info -A", "yarn-list": "yarn workspaces list --json", "piped": "yarn workspaces list --json | cat", "colon": "yarn run only:declares", "made": "node $PROJECT_CWD/made.cjs"'
+  "constraints": "yarn constraints", "dedupe": "yarn dedupe --check", "foreach": "yarn workspaces foreach -A --include declares exec pwd", "info": "yarn info -A", "yarn-list": "yarn workspaces list --json", "piped": "yarn workspaces list --json | cat", "colon": "yarn run only:declares", "made": "node $PROJECT_CWD/made.cjs", "shards": "node $PROJECT_CWD/runner.cjs"'
 # manifest <workspace> <its dependencies, as JSON members> [more members]
 manifest() {
   local license='"license": "MIT", ' own=
@@ -142,6 +155,19 @@ yarn_run_test(name = "made_test", reached_workspaces_only = True, script = "made
 
 yarn_run_test(name = "piped_test", reached_workspaces_only = True, script = "piped", tags = ["manual"], workspace = "@npm//:packages/$1/workspace")
 
+[
+    yarn_run_test(name = name, args = args, script = "shards", shard_args = shard_args, shard_count = count, tags = ["manual"], workspace = "@npm//:packages/$1/workspace")
+    for name, count, args, shard_args in [
+        ("sharded_test", 3, [], ["--shard={shard}/{total}"]),
+        ("bad_shard_test", 3, ["--bad=two"], ["--shard={shard}/{total}"]),
+        ("empty_shard_test", 6, [], ["--shard={shard}/{total}"]),
+        ("allowed_empty_shard_test", 6, ["--passWithNoTests"], ["--shard={shard}/{total}"]),
+        ("unmapped_test", 3, [], []),
+        ("no_shard_test", 3, [], ["--shard=1/{total}"]),
+        ("no_total_test", 3, [], ["--shard={shard}/3"]),
+    ]
+]
+
 yarn_run_test(name = "whole_test", script = "list", tags = ["manual"], workspace = "@npm//:packages/$1/workspace")
 
 yarn_run_test(name = "whole_lock_test", script = "lock", tags = ["manual"], workspace = "@npm//:packages/$1/workspace")
@@ -160,7 +186,7 @@ sources() {
   { echo 'load("@parkrevil_rules_yarn//yarn:defs.bzl", "yarn_run_test")'
     for script in list lock yarn-list; do echo "yarn_run_test(name = \"${script}_test\", script = \"$script\", workspace = \"@npm//:workspace\")"; done
     echo 'exports_files(["package.json", ".yarnrc.yml", "pins.json", "yarn.lock"])'
-    echo 'filegroup(name = "sources", visibility = ["//visibility:public"], srcs = ["package.json", "list.cjs", "made.cjs", "yarn.config.cjs", "//proj/elsewhere/far:files"] + ['
+    echo 'filegroup(name = "sources", visibility = ["//visibility:public"], srcs = ["package.json", "list.cjs", "made.cjs", "runner.cjs", "yarn.config.cjs", "//proj/elsewhere/far:files"] + ['
     for w in "$@"; do echo "    \"//proj/packages/$w:files\","; done
     echo '])'; } >"$p/BUILD.bazel"
 }
@@ -261,6 +287,40 @@ b test //proj:list_test //proj:lock_test //proj:yarn-list_test //proj/packages/d
   && diff <(sed -n '/^# This file is generated by/,$p' <(log_of ../lock_test)) "$p/yarn.lock" >>"$work/build.log" \
   && diff <(sed -n '/^# This file is generated by/,$p' <(log_of d/lock_test)) "$p/yarn.lock" >>"$work/build.log"
 record $? "Workspace that holds others: a script of the root, and of a workspace whose directory holds another's, has every workspace and the project's yarn.lock, also with reached_workspaces_only"
+
+echo "# a test's shards"
+
+all_files="five four one three two "
+# The test files each run of a test's shards ran, in the logs of this run of it.
+shard_logs() { find "$testlogs/proj/packages/a/$1" -name test.log; }
+ran_files() { shard_logs "$1" | while read -r log; do sed -n 's/^ran //p' "$log"; done | LC_ALL=C sort | tr '\n' ' '; }
+
+b test //proj/packages/a:sharded_test >"$work/build.log" 2>&1 && [ "$(shard_logs sharded_test | wc -l)" -eq 3 ] && [ "$(ran_files sharded_test)" = "$all_files" ]
+record $? "Sharded test: three shards run, and each test file in exactly one of them"
+
+rm -rf "${testlogs:?}/proj/packages/a/sharded_test"
+b test --test_sharding_strategy=disabled //proj/packages/a:sharded_test >"$work/build.log" 2>&1 && [ "$(shard_logs sharded_test | wc -l)" -eq 1 ] && [ "$(ran_files sharded_test)" = "$all_files" ]
+record $? "Sharded test with --test_sharding_strategy=disabled: one run has every test file"
+
+rm -rf "${testlogs:?}/proj/packages/a/sharded_test"
+b test --test_sharding_strategy=forced=2 //proj/packages/a:sharded_test >"$work/build.log" 2>&1 && [ "$(shard_logs sharded_test | wc -l)" -eq 2 ] && [ "$(ran_files sharded_test)" = "$all_files" ]
+record $? "Sharded test with --test_sharding_strategy=forced=2: two shards run, and each test file in exactly one of them"
+
+! b test //proj/packages/a:bad_shard_test >"$work/build.log" 2>&1 \
+  && log_has "FAIL: //proj/packages/a:bad_shard_test (shard 2 of 3)" && [ "$(grep -c '^FAIL: ' "$work/build.log")" -eq 1 ] \
+  && piped=$(log_of a/bad_shard_test/shard_2_of_3) && grep -qx "failed two" <<<"$piped" && [ "$(ran_files bad_shard_test)" = "five four one three " ]
+record $? "Failure in one shard: the test fails, and Bazel names that shard and its log"
+
+! b test //proj/packages/a:empty_shard_test >"$work/build.log" 2>&1 && log_has "FAIL: //proj/packages/a:empty_shard_test (shard 6 of 6)" && [ "$(grep -c '^FAIL: ' "$work/build.log")" -eq 1 ] \
+  && b test //proj/packages/a:allowed_empty_shard_test >"$work/build.log" 2>&1 && [ "$(ran_files allowed_empty_shard_test)" = "$all_files" ]
+record $? "More shards than test files: the runner's own answer stands, a failure unless it is told to pass"
+
+! b test //proj/packages/a:unmapped_test >"$work/build.log" 2>&1 && log_has "did not advertise support for it"
+record $? "shard_count without shard_args: Bazel fails the test, as for any that does not say it shards"
+
+! b build //proj/packages/a:no_shard_test >"$work/build.log" 2>&1 && log_has '`shard_args` has no {shard}' \
+  && ! b build //proj/packages/a:no_total_test >"$work/build.log" 2>&1 && log_has '`shard_args` has no {total}'
+record $? "shard_args that leave out the shard or their number: refused, naming what is missing"
 
 echo "# what a change reruns"
 

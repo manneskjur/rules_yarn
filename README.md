@@ -1668,6 +1668,44 @@ What it does not isolate, and known limits:
   `TMPDIR`; an output that embeds one of these (a source map's absolute
   path, a build tool's cache key) differs on every run too.
 
+### Splitting a test into shards
+
+Bazel's `shard_count` runs a test as several at once. `shard_args` tells the
+script which part of the test each one is:
+
+```starlark
+yarn_run_test(
+    name = "test",
+    script = "test",
+    shard_args = ["--shard={shard}/{total}"],
+    shard_count = 4,
+    workspace = "@npm//:packages/app/workspace",
+)
+```
+
+`{shard}` is the shard, counted from 1, and `{total}` their number; both must be
+there. The arguments follow the test's `args` and any `--test_arg`. The ones
+above are Jest's. A run that Bazel does not shard, as under
+`--test_sharding_strategy=disabled`, has none of them and runs the whole test. Bazel names the shard that failed,
+`FAIL: //packages/app:test (shard 2 of 4)`, and keeps a log for each.
+
+- **Shards can make a test finish sooner, never cheaper.** Each is a run of its own,
+  which builds the project root and starts the runner again, and an edit runs
+  all of them again. To run less after an edit, split the test into targets
+  whose inputs differ.
+- **Nothing checks that the script shards.** `shard_args` has the run tell Bazel
+  that it does. A script that ignores the arguments runs the whole test in every
+  shard, and passes.
+- **Keep `shard_count` at or below the number of test files,** or give Jest
+  `--passWithNoTests`: it fails a shard that has none. With that option a run
+  that finds no test files at all passes too. What counts is the files the run
+  selects: to run a few of them with `--test_arg`, add
+  `--test_sharding_strategy=disabled`.
+- **Jest's `coverageThreshold` is checked in each shard,** which covers only a
+  part of the code, so a threshold the whole test meets can fail.
+- `shard_count` without `shard_args` fails the test, unless the script creates
+  the file `TEST_SHARD_STATUS_FILE` names.
+
 ### Running again only when something it reaches changes
 
 A run has every workspace's `package.json` and the whole `yarn.lock`, so a
@@ -1947,6 +1985,9 @@ The attributes of `yarn_run` but `outs`, `out_dirs` and `srcs`, with `data`
 for further inputs. Its `args` are the ones every test has: Bazel expands
 `$(location)` and Make variables in them and splits them as a shell would,
 and adds `--test_arg`s after them. The test's status is the script's.
+`shard_args` (`[]`) are the arguments that have the script run one shard of the
+test, with `{shard}` and `{total}` filled in; see
+[Splitting a test into shards](#splitting-a-test-into-shards).
 
 ### `yarn_declarations` (rule)
 

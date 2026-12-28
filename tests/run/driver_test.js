@@ -391,6 +391,43 @@ test("Yarn runs the plugin's command in the workspace's directory, naming the wo
   assert.equal(path.dirname(seen.env.YARN_INSTALL_STATE_PATH), path.dirname(path.dirname(path.dirname(seen.cwd))));
 });
 
+test("a test's shard arguments come last, name the shard from 1, and say that it supports sharding only when Bazel shards it", () => {
+  const status = path.join(tmp("shard"), "test.shard");
+  const names = ["TEST_SHARD_INDEX", "TEST_TOTAL_SHARDS", "TEST_SHARD_STATUS_FILE", "RUNFILES_DIR"];
+  const saved = names.map((name) => [name, process.env[name]]);
+  const shard = (index, total, file, shardArgs = ["--shard={shard}/{total}", "{total}{shard}", "{other}"], mode = "test") => {
+    const values = {TEST_SHARD_INDEX: index, TEST_TOTAL_SHARDS: total, TEST_SHARD_STATUS_FILE: file, RUNFILES_DIR: "/"};
+    for (const [name, value] of Object.entries(values)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+    return fakeRun(mode, {shardArgs}, ["--from-test"]).argv.slice(3);
+  };
+  try {
+    assert.deepEqual(shard("0", "4", status), ["x", "y z", "--from-test", "--shard=1/4", "41", "{other}"]);
+    assert.ok(fs.existsSync(status));
+    fs.unlinkSync(status);
+    assert.deepEqual(shard("3", "4", status), ["x", "y z", "--from-test", "--shard=4/4", "44", "{other}"]);
+    // Without the attribute it is for the script to say that it shards.
+    fs.unlinkSync(status);
+    assert.deepEqual(shard("3", "4", status, []), ["x", "y z", "--from-test"]);
+    assert.ok(!fs.existsSync(status));
+    // What Bazel sets for a test it does not shard, and nothing at all.
+    assert.deepEqual(shard("0", "0"), ["x", "y z", "--from-test"]);
+    assert.deepEqual(shard(undefined, undefined), ["x", "y z", "--from-test"]);
+    for (const [index, total] of [["4", "4"], ["", "4"], ["x", "4"], ["0", "x"], [undefined, "4"], ["0", ""], ["-1", "4"]]) {
+      assert.throws(() => shard(index, total, status), /cannot tell the test's shard/, `${index} of ${total}`);
+    }
+    assert.throws(() => shard("0", "4", undefined), /TEST_SHARD_STATUS_FILE is not set/);
+    assert.throws(() => shard("0", "4", status, undefined, "action"), /shard arguments are for a test/);
+  } finally {
+    for (const [name, value] of saved) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+});
+
 test("a run whose plugin is not there is refused before Yarn starts", () => {
   assert.throws(() => fakeRun("action", {plugin: path.join(tmp("none"), "plugin.cjs")}), /rules_yarn's run plugin is not at .*plugin\.cjs/);
 });

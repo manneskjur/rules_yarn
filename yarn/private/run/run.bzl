@@ -558,6 +558,10 @@ def _yarn_run_impl(ctx):
 
 def _yarn_run_test_impl(ctx):
     info = ctx.attr.workspace[YarnRunWorkspaceInfo]
+    shard_args = ctx.attr.shard_args
+    missing = [name for name in ["{shard}", "{total}"] if not any([name in arg for arg in shard_args])]
+    if shard_args and missing:
+        fail("{}: `shard_args` has no {}, so the script could not tell which part of the test to run".format(ctx.label, " and no ".join(missing)))
     extras = _check(ctx, info, ctx.files.data, [], in_runfiles = True)
     listing = ctx.actions.declare_file("_rules_yarn_run/{}/listing.jsonl".format(ctx.label.name))
     ctx.actions.write(listing, _listing(ctx, info.files, info.links))
@@ -567,6 +571,7 @@ def _yarn_run_test_impl(ctx):
         "listing": to_rlocation_path(ctx, listing),
         "manifests": [[relative, to_rlocation_path(ctx, file)] for relative, file in sorted(_manifests(ctx, info).items())],
         "outputs": [],
+        "shardArgs": shard_args,
     } | {key: to_rlocation_path(ctx, file) for key, file in _files(ctx, info).items()}))
 
     executable = ctx.actions.declare_file(ctx.label.name)
@@ -647,6 +652,9 @@ yarn_run_test = rule(
         "data": attr.label_list(
             allow_files = True,
             doc = "Further inputs, placed at their paths in the project: generated files and files the workspace's target does not hold.",
+        ),
+        "shard_args": attr.string_list(
+            doc = "The arguments that have the script run one shard of the test, such as `[\"--shard={shard}/{total}\"]` for Jest, used with Bazel's `shard_count`: `{shard}` is the shard, from 1, and `{total}` their number, and both must be there. They follow the test's `args` and any `--test_arg`; no location or variable is expanded in them. A run that Bazel does not shard has none of them, and runs the whole test. With them the run tells Bazel that the script shards, which nothing checks: a script that ignores them runs the whole test in every shard. Without them a test with a `shard_count` fails, unless its script creates the file `TEST_SHARD_STATUS_FILE` names.",
         ),
     },
     test = True,
