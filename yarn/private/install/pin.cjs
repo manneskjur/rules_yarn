@@ -524,11 +524,11 @@ function pinProjectPlugins({config, files, yarn, workspace, project, rc, listed,
   }
   // A plugin download only `external_plugins` uses: an external plugin
   // loads from it, and a local one is compared with it.
-  const specs = externalPlugins ? [...new Set(listed.map((e) => e.spec).filter(isHttp))] : [];
+  const specs = externalPlugins ? [...new Set(listed.map((e) => e.downloadUrl).filter(isHttp))] : [];
   const checkSpecs = () => {
     for (const entry of listed) {
-      const why = externalPlugins && isHttp(entry.spec) ? credentialsIn(entry.spec, secrets) : null;
-      if (why !== null) throw new Error(`.yarnrc.yml lists the Yarn plugin ${entry.given} with the spec ${shown(entry.spec)}, which the pin file cannot record: ${why}`);
+      const why = externalPlugins && isHttp(entry.downloadUrl) ? credentialsIn(entry.downloadUrl, secrets) : null;
+      if (why !== null) throw new Error(`.yarnrc.yml lists the Yarn plugin ${entry.given} with the spec ${shown(entry.downloadUrl)}, which the pin file cannot record: ${why}`);
     }
   };
   checkSpecs();
@@ -540,7 +540,7 @@ function pinProjectPlugins({config, files, yarn, workspace, project, rc, listed,
   // failing leaves it unpinned, which only the install's comparison of the
   // file under `external_plugins` alone needs, and refuses naming this.
   for (const entry of listed) {
-    if (externalPlugins && entry.kind === "external" && !Object.hasOwn(fetched.files, entry.spec)) throw new Error(`downloading the Yarn plugin ${entry.given} from ${shown(entry.spec)} failed: ${fetched.failed[entry.spec]}`);
+    if (externalPlugins && entry.kind === "external" && !Object.hasOwn(fetched.files, entry.downloadUrl)) throw new Error(`downloading the Yarn plugin ${entry.given} from ${shown(entry.downloadUrl)} failed: ${fetched.failed[entry.downloadUrl]}`);
   }
   for (const [spec, why] of Object.entries(fetched.failed)) {
     say(`pin: warning: downloading ${shown(spec)} failed (${why}), so it is not pinned; with \`local_plugins\` off, the install cannot compare the local plugin with what it serves, and refuses it`);
@@ -551,11 +551,11 @@ function pinProjectPlugins({config, files, yarn, workspace, project, rc, listed,
   // What the install loads each plugin from, as repository.bzl decides it,
   // or null when it refuses it.
   const sources = listed.map((entry) => {
-    if (entry.kind === "external") return externalPlugins ? fetched.files[entry.spec] : null;
-    const download = Object.hasOwn(fetched.files, entry.spec) ? fetched.files[entry.spec] : null;
+    if (entry.kind === "external") return externalPlugins ? fetched.files[entry.downloadUrl] : null;
+    const download = Object.hasOwn(fetched.files, entry.downloadUrl) ? fetched.files[entry.downloadUrl] : null;
     const same = download !== null && fs.readFileSync(entry.source).equals(fs.readFileSync(download));
     if (download !== null && !same) {
-      say(`pin: warning: the Yarn plugin ${entry.given} in the checkout is not what ${shown(entry.spec)} serves now; the install loads it only with \`local_plugins = True\`, and a clean checkout's Yarn would download the other`);
+      say(`pin: warning: the Yarn plugin ${entry.given} in the checkout is not what ${shown(entry.downloadUrl)} serves now; the install loads it only with \`local_plugins = True\`, and a clean checkout's Yarn would download the other`);
     }
     return localPlugins ? entry.source : same ? download : null;
   });

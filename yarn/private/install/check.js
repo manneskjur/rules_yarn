@@ -512,6 +512,19 @@ function npmEntries(api, project) {
   return out.sort((a, b) => byString(a.resolution, b.resolution));
 }
 
+// What is wrong with a file, and where, from the error `e` of a YAML parser,
+// with none of the file, which may hold a credential. js-yaml quotes the lines
+// around the fault after its `reason`, and in it whatever a reason names, always
+// after a `"`, a `!<` or a `: ` (its lib/loader.js). Yarn's parser of the
+// Yarn 1 format gives the text it found, and a `location`. Any other error is
+// Yarn's or ours about the document as a whole, and quotes nothing.
+function yamlFault(e) {
+  const at = e.mark ? {line: e.mark.line + 1, column: e.mark.column + 1} : e.location ? e.location.start : null;
+  const where = at === null ? "" : ` (${at.line}:${at.column})`;
+  if (typeof e.reason === "string") return e.reason.split(/ ?(?:"|!<|: )/)[0] + where;
+  return at === null ? e.message : `it does not follow the Yarn 1 format it starts as${where}`;
+}
+
 // The plugins the project's `.yarnrc.yml` has Yarn load, each entry of its
 // top-level `plugins` taken as `Configuration.find` takes it in Yarn 4.18.0:
 // the document as Yarn's `parseSyml` reads it, its `plugins` used only when
@@ -551,38 +564,49 @@ function npmEntries(api, project) {
 // input: {text, rcDir, project, exists, directory, read, downloads}: the
 // file's text, its directory and the project's, both absolute, whether a
 // path exists, whether it is a directory, its bytes, and the pinned download of each external plugin's URL there is one
-// for. Returns {errors, plugins: [{path, given, kind, spec, checksum,
-// source}]}, in the file's order: `path` relative to the project, `given` as
-// the entry says it, `source` absolute.
+// for. Returns {errors, plugins: [{path, given, kind, spec, downloadUrl,
+// checksum, source}]}, in the file's order: `path` relative to the project,
+// `source` absolute. `given` and `spec` are for messages: the entry's path,
+// or its number when that is a URL, and its `spec` without the credential it
+// may carry. `downloadUrl` is the
+// entry's `spec` as it is, for downloading it and comparing it with a pinned
+// URL, and never for a message. It and `spec` are "" when the entry has no
+// http(s) URL.
 function projectPlugins(api, {text, rcDir, project, exists, directory, read, downloads}) {
   let document;
   try {
     document = api.parseSyml(text);
   } catch (e) {
-    return {errors: [`.yarnrc.yml cannot be read by Yarn: ${e.message}`]};
+    return {errors: [`.yarnrc.yml cannot be read by Yarn: ${yamlFault(e)}`]};
   }
   const listed = document !== null && typeof document === "object" && Array.isArray(document.plugins) ? document.plugins : [];
   const errors = [];
   const plugins = [];
-  for (const entry of listed) {
+  for (const [index, entry] of listed.entries()) {
     const mapping = entry !== null && typeof entry === "object" && !Array.isArray(entry);
-    const given = typeof entry === "string" ? entry : mapping ? entry.path : undefined;
+    const named = typeof entry === "string" ? entry : mapping ? entry.path : undefined;
     const spec = mapping ? (entry.spec ?? "") : "";
     const checksum = mapping ? (entry.checksum ?? "") : "";
     if (api.LEGACY_PLUGINS.has(spec)) continue;
-    if (typeof given !== "string" || given === "") {
-      errors.push(`.yarnrc.yml lists a plugin with no path (${JSON.stringify(entry)}), which Yarn cannot load`);
+    // Neither the entry nor a `spec` that is no http(s) URL is shown: either
+    // may hold a credential in a form redaction does not know.
+    if (typeof named !== "string" || named === "") {
+      errors.push(`.yarnrc.yml lists a plugin with no path (number ${index + 1} of its \`plugins\`), which Yarn cannot load`);
       continue;
     }
+    // Nor is a path that is a URL, as in `- spec:https://...`, which is one
+    // string, the space after `spec:` forgotten.
+    const given = /^\/\/|:\/\//.test(named) ? `number ${index + 1} of its \`plugins\` (its path is a URL)` : named;
     // The host's own paths: these are its files, and Yarn reads them.
-    const source = native.resolve(rcDir, given);
+    const source = native.resolve(rcDir, named);
     const relative = native.relative(project, source).split(native.sep).join("/");
     if (relative === "" || relative === ".." || relative.startsWith("../") || native.isAbsolute(relative)) {
       errors.push(`.yarnrc.yml lists the Yarn plugin ${given}, which is outside the project; Yarn would load it from a file the install cannot declare as an input. Keep the plugin inside the project, as \`yarn plugin import\` does under .yarn/plugins`);
       continue;
     }
     const sum = (file) => api.hashUtils.makeHash(read(file));
-    const known = typeof spec === "string" ? spec : "";
+    const downloadUrl = typeof spec === "string" && /^https?:/.test(spec) ? spec : "";
+    const hidden = api.redacted(downloadUrl);
     if (exists(source) && directory(source)) {
       errors.push(`.yarnrc.yml lists the Yarn plugin ${given}, which is a directory; the install loads a plugin only from a file`);
       continue;
@@ -592,7 +616,7 @@ function projectPlugins(api, {text, rcDir, project, exists, directory, read, dow
         errors.push(`the Yarn plugin ${given} does not have the checksum .yarnrc.yml records for it; it changed after it was imported. Import it again, or correct its checksum`);
         continue;
       }
-      plugins.push({path: relative, given, kind: "local", spec: known, checksum: String(checksum), source});
+      plugins.push({path: relative, given, kind: "local", spec: hidden, downloadUrl, checksum: String(checksum), source});
       continue;
     }
     if (spec === "") {
@@ -600,21 +624,21 @@ function projectPlugins(api, {text, rcDir, project, exists, directory, read, dow
       continue;
     }
     if (typeof spec !== "string") {
-      errors.push(`the Yarn plugin ${given} that .yarnrc.yml lists is not in the project, and its \`spec\` is ${JSON.stringify(spec)}, not a URL, so Yarn cannot load it`);
+      errors.push(`the Yarn plugin ${given} that .yarnrc.yml lists is not in the project, and its \`spec\` is not a URL, so Yarn cannot load it`);
       continue;
     }
-    if (!/^https?:/.test(spec)) {
-      errors.push(`the Yarn plugin ${given} that .yarnrc.yml lists is not in the project, and its \`spec\` ${spec} is not an http(s) URL Yarn downloads it from`);
+    if (downloadUrl === "") {
+      errors.push(`the Yarn plugin ${given} that .yarnrc.yml lists is not in the project, and its \`spec\` is not an http(s) URL Yarn downloads it from`);
       continue;
     }
     const download = Object.hasOwn(downloads, spec) ? downloads[spec] : null;
     if (download !== null && checksum !== "" && sum(download) !== checksum) {
-      errors.push(`the Yarn plugin ${given} pinned from ${spec} does not have the checksum .yarnrc.yml records for it`);
+      errors.push(`the Yarn plugin ${given} pinned from ${hidden} does not have the checksum .yarnrc.yml records for it`);
       continue;
     }
-    plugins.push({path: relative, given, kind: "external", spec, checksum: String(checksum), source});
+    plugins.push({path: relative, given, kind: "external", spec: hidden, downloadUrl, checksum: String(checksum), source});
   }
   return {errors, plugins};
 }
 
-module.exports = {checksumErrors, npmEntries, patchPathKind, pinFault, projectPlugins, refusals, sources, tarballs, unresolvable, wholeReason, workspaces};
+module.exports = {checksumErrors, npmEntries, patchPathKind, pinFault, projectPlugins, refusals, sources, tarballs, unresolvable, wholeReason, workspaces, yamlFault};

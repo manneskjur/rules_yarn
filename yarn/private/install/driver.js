@@ -16,7 +16,9 @@
 //     `rules-yarn-plugins`), run in a scratch directory with no plugin of the
 //     project loaded, and writes <out>/plugins.json: {"errors": [...]} or
 //     {"errors": [], "plugins": [{"path", "given", "kind", "spec",
-//     "checksum", "source"}, ...]}, in the file's order.
+//     "downloadUrl", "checksum", "source"}, ...]}, in the file's order. `given`
+//     and `spec` are for messages, without the credential a URL there may
+//     carry; `downloadUrl` is the real `spec`.
 //
 //   node driver.js plan <config.json>
 //     Reads and checks the project, and writes <out>/plan.json:

@@ -3,17 +3,46 @@
 load("@bazel_tools//tools/build_defs/repo:utils.bzl", "get_auth")
 load(":pin_repository.bzl", "pin_label")
 
-visibility(["//yarn/..."])
+visibility(["//tests/extensions/...", "//yarn/..."])
+
+def shown_url(url):
+    """A pinned URL as a message or a repository's name may show it.
+
+    The pin target writes no URL that may carry a credential, but the pin file
+    may be edited by hand. Which parameters may carry one the pin target
+    decides (plugin.cjs); here the whole query and fragment go.
+
+    Args:
+        url: The URL.
+
+    Returns:
+        The URL without its user name and password, its query and its fragment.
+    """
+    scheme, separator, rest = url.partition("://")
+    if not separator:
+        return "<redacted>"
+    ends = [i for i in range(len(rest)) if rest[i] in "/\\?#"]
+    end = ends[0] if ends else len(rest)
+    _, at, host = rest[:end].rpartition("@")
+    port = host.rpartition("]")[2].partition(":")[2]
+    if port and not port.isdigit() and "@" in rest[end:]:
+        # No URL has such a port: it is a password with an unescaped `/`.
+        return scheme + "://<redacted>"
+    path = rest[end:]
+    query = [i for i in range(len(path)) if path[i] in "?#"]
+    if query:
+        path = path[:query[0] + 1] + "<redacted>"
+    return "{}://{}{}{}".format(scheme, "redacted@" if at else "", host, path)
 
 def _diagnosis(repository_ctx, auth):
     """Why the download by the pinned digest failed, for the message only.
 
-    The URL is downloaded again without the digest into a scratch file, which
+    The file is downloaded again without the digest into a scratch file, which
     is hashed and deleted: its bytes are never used, and nothing about it is
     kept, so it changes no caching.
     """
     attr = repository_ctx.attr
-    probe = repository_ctx.download(url = [attr.url], output = "_diagnosis", auth = auth, allow_fail = True)
+    probe = repository_ctx.download(url = attr.urls, output = "_diagnosis", auth = auth, allow_fail = True)
     if repository_ctx.path("_diagnosis").exists:
         repository_ctx.delete("_diagnosis")
     if probe.success:
@@ -24,10 +53,10 @@ def _yarn_pinned_file_impl(repository_ctx):
     attr = repository_ctx.attr
 
     # Fetched only when the install uses the file, with the credentials
-    # `.netrc` gives the URL's host.
-    auth = get_auth(repository_ctx, [attr.url])
+    # `.netrc` gives the URLs' host.
+    auth = get_auth(repository_ctx, attr.urls)
     result = repository_ctx.download(
-        url = [attr.url],
+        url = attr.urls,
         output = "file",
         sha256 = attr.sha256,
         auth = auth,
@@ -42,7 +71,7 @@ def _yarn_pinned_file_impl(repository_ctx):
         # pin is repaired by running it.
         fail("yarn.install(name = \"{name}\") needs {url} with the SHA-256 the pin file records for it, {sha256}, and Bazel could not fetch it so: {why}. `bazel run {pin}` pins what it serves now; the next build tries again.".format(
             name = attr.install_name,
-            url = attr.url,
+            url = shown_url(attr.urls[0]),
             sha256 = attr.sha256,
             why = why,
             pin = pin_label(attr.install_name),
@@ -68,6 +97,6 @@ yarn_pinned_file = repository_rule(
         "install_name": attr.string(mandatory = True, doc = "The install's repository name, which the pin target is named by."),
         "optional": attr.bool(doc = "Whether the pin file marks the answer optional: recorded, but not requested when the pin target resolved again."),
         "sha256": attr.string(mandatory = True),
-        "url": attr.string(mandatory = True),
+        "urls": attr.string_list(allow_empty = False, mandatory = True, doc = "The URLs the file is pinned for, alike in all a message may show. Bazel tries each in turn, and any that serves the digest will do."),
     },
 )

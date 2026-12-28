@@ -11,6 +11,8 @@
 // grammar instead. Nothing the ruleset reads may be in that format, so such a
 // file is refused here, by Yarn's own test for it.
 
+const {yamlFault} = require("./check.js");
+
 const LEGACY = /^(#.*(\r?\n))*?#\s+yarn\s+lockfile\s+v1\r?\n/i;
 
 function parseSyml(text, yaml, what) {
@@ -21,7 +23,7 @@ function parseSyml(text, yaml, what) {
   try {
     value = yaml.load(text, {schema: yaml.FAILSAFE_SCHEMA, json: true});
   } catch (e) {
-    throw new Error(`${what} cannot be read as YAML: ${e.message}`);
+    throw new Error(`${what} cannot be read as YAML: ${yamlFault(e)}`);
   }
   // Yarn's handling of an empty document and of one that is not a mapping.
   if (value === undefined || value === null) return {};

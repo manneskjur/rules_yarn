@@ -113,7 +113,7 @@ test("a plugin missing from the project with an http(s) spec is external, its pi
   const c = checkout(`plugins:\n  - path: .yarn/plugins/r.cjs\n    spec: "${SPEC}"\n    checksum: ${sha512(remote)}\n`, {"good.cjs": remote, "bad.cjs": "tampered"});
   const listed = pluginsOf(c);
   assert.deepEqual(listed.errors, []);
-  assert.deepEqual(listed.plugins.map((p) => [p.path, p.kind, p.spec]), [[".yarn/plugins/r.cjs", "external", SPEC]]);
+  assert.deepEqual(listed.plugins.map((p) => [p.path, p.kind, p.spec, p.downloadUrl]), [[".yarn/plugins/r.cjs", "external", SPEC, SPEC]]);
   assert.deepEqual(pluginsOf(c, {[SPEC]: path.join(c.dir, "good.cjs")}).errors, []);
   assert.deepEqual(pluginsOf(c, {[SPEC]: path.join(c.dir, "bad.cjs")}).errors, [`the Yarn plugin .yarn/plugins/r.cjs pinned from ${SPEC} does not have the checksum .yarnrc.yml records for it`]);
 });
@@ -138,8 +138,8 @@ test("a plugin outside the project, or one Yarn could not load, is refused whate
   assert.deepEqual(pluginsOf(c).errors, [
     ".yarnrc.yml lists the Yarn plugin ../outside.cjs, which is outside the project; Yarn would load it from a file the install cannot declare as an input. Keep the plugin inside the project, as `yarn plugin import` does under .yarn/plugins",
     "the Yarn plugin .yarn/plugins/gone.cjs that .yarnrc.yml lists is not in the project, and its entry has no `spec` to download it from, so Yarn cannot load it",
-    "the Yarn plugin .yarn/plugins/odd.cjs that .yarnrc.yml lists is not in the project, and its `spec` file:/somewhere.cjs is not an http(s) URL Yarn downloads it from",
-    `.yarnrc.yml lists a plugin with no path (${JSON.stringify({spec: SPEC})}), which Yarn cannot load`,
+    "the Yarn plugin .yarn/plugins/odd.cjs that .yarnrc.yml lists is not in the project, and its `spec` is not an http(s) URL Yarn downloads it from",
+    `.yarnrc.yml lists a plugin with no path (number 4 of its \`plugins\`), which Yarn cannot load`,
   ]);
 });
 
@@ -147,12 +147,77 @@ test("a plugin whose path is a directory is refused, and a `spec` or `checksum` 
   const c = checkout(`plugins:\n  - .yarn/plugins/dir\n  - path: .yarn/plugins/gone.cjs\n    spec:\n      - ${SPEC}\n  - path: b.cjs\n    checksum:\n      - x\n`, {"project/.yarn/plugins/dir/index.js": LOCAL, "project/b.cjs": LOCAL});
   assert.deepEqual(pluginsOf(c).errors, [
     ".yarnrc.yml lists the Yarn plugin .yarn/plugins/dir, which is a directory; the install loads a plugin only from a file",
-    `the Yarn plugin .yarn/plugins/gone.cjs that .yarnrc.yml lists is not in the project, and its \`spec\` is ${JSON.stringify([SPEC])}, not a URL, so Yarn cannot load it`,
+    `the Yarn plugin .yarn/plugins/gone.cjs that .yarnrc.yml lists is not in the project, and its \`spec\` is not a URL, so Yarn cannot load it`,
     "the Yarn plugin b.cjs does not have the checksum .yarnrc.yml records for it; it changed after it was imported. Import it again, or correct its checksum",
   ]);
   // A file that is there is loaded whatever its `spec` says, as Yarn loads it.
   const local = checkout("plugins:\n  - path: a.cjs\n    spec:\n      url: x\n", {"project/a.cjs": LOCAL});
-  assert.deepEqual(pluginsOf(local).plugins.map((p) => [p.path, p.kind, p.spec]), [["a.cjs", "local", ""]]);
+  assert.deepEqual(pluginsOf(local).plugins.map((p) => [p.path, p.kind, p.spec, p.downloadUrl]), [["a.cjs", "local", "", ""]]);
+});
+
+test("a plugin's `spec` hides a credential, and the URL it is downloaded from keeps it", () => {
+  const entry = (name, spec, rest = "") => `plugins:\n  - path: ${name}\n    spec: ${JSON.stringify(spec)}\n${rest}`;
+  for (const [spec, shown] of [
+    ["https://user:hidden-1@plugins.example/x.cjs", "https://redacted:redacted@plugins.example/x.cjs"],
+    ["https://plugins.example/x.cjs?token=hidden-1", "https://plugins.example/x.cjs?<redacted>"],
+    ["https://user:hidden-1@plugins.example/@scope/x.cjs", "https://redacted:redacted@plugins.example/@scope/x.cjs"],
+    // No URL parser reads these, whose password should have been escaped.
+    ["https://user:hidden/1@plugins.example/x.cjs", "https://<redacted>"],
+    ["https://user:hidden#1@plugins.example/x.cjs", "https://<redacted>"],
+    ["https://me@corp.example:hidden/1@plugins.example/x.cjs", "https://<redacted>"],
+    ["https:/user:hidden/1@plugins.example/x.cjs", "https:/<redacted>"],
+  ]) {
+    const local = pluginsOf(checkout(entry("a.cjs", spec), {"project/a.cjs": LOCAL}));
+    assert.deepEqual(local.plugins.map((p) => [p.kind, p.spec, p.downloadUrl]), [["local", shown, spec]]);
+    const c = checkout(entry("r.cjs", spec, `    checksum: ${sha512("x")}\n`), {"bad.cjs": "tampered"});
+    assert.deepEqual(pluginsOf(c).plugins.map((p) => [p.kind, p.spec, p.downloadUrl]), [["external", shown, spec]]);
+    assert.deepEqual(pluginsOf(c, {[spec]: path.join(c.dir, "bad.cjs")}).errors, [`the Yarn plugin r.cjs pinned from ${shown} does not have the checksum .yarnrc.yml records for it`]);
+  }
+  for (const url of ["https://plugins.example:8443/a:b/@scope/x.cjs", "http://[::1]:80/x", "http://[::1]/x:y", "https://plugins.example"]) assert.equal(redacted(url), url);
+  for (const text of ["`https://plugins.example:8443` failed", "(https://plugins.example:8443),x"]) assert.equal(redactMessage(text), text);
+});
+
+test("an entry Yarn cannot load is refused without what its values hold, naming the plugin or its number", () => {
+  const url = "https://user:hidden-1@plugins.example/x.cjs";
+  const refused = (entry) => {
+    const {errors} = pluginsOf(checkout(`plugins:\n  - path: a.cjs\n  - ${entry}\n`, {"project/a.cjs": LOCAL}));
+    assert.equal(errors.length, 1);
+    return errors[0];
+  };
+  for (const entry of [`spec: "${url}"`, `"${url}": x`, `["${url}"]`]) assert.equal(refused(entry), ".yarnrc.yml lists a plugin with no path (number 2 of its `plugins`), which Yarn cannot load");
+  for (const spec of [`["${url}"]`, `{"${url}": x}`]) assert.equal(refused(`{path: b.cjs, spec: ${spec}}`), "the Yarn plugin b.cjs that .yarnrc.yml lists is not in the project, and its `spec` is not a URL, so Yarn cannot load it");
+  for (const spec of [`<${url}>`, `'${url}'`, "//user:hidden-1@plugins.example/x.cjs", "ftp://user:hidden-1@plugins.example/x.cjs"]) {
+    assert.equal(refused(`{path: b.cjs, spec: "${spec}"}`), "the Yarn plugin b.cjs that .yarnrc.yml lists is not in the project, and its `spec` is not an http(s) URL Yarn downloads it from");
+    const local = pluginsOf(checkout(`plugins:\n  - path: a.cjs\n    spec: "${spec}"\n`, {"project/a.cjs": LOCAL}));
+    assert.deepEqual(local.plugins.map((p) => [p.spec, p.downloadUrl]), [["", ""]]);
+  }
+  // The space after `spec:` forgotten, and a URL in the place of a path.
+  for (const entry of [`spec:${url}`, url, `path: ${url}`, "spec:ftp://user:hidden@plugins.example/x.cjs", "//user:hidden@plugins.example/x.cjs", "spec:https://user:hid den@plugins.example/x.cjs"]) {
+    const said = refused(entry);
+    assert.match(said, /the Yarn plugin number 2 of its `plugins` \(its path is a URL\)/);
+    assert.doesNotMatch(said, /hid|den@|example/);
+  }
+});
+
+test("a .yarnrc.yml Yarn cannot parse is refused with the fault and where it is, and none of the file", () => {
+  const url = "https://user:hidden-1@plugins.example/x.cjs";
+  for (const [text, said] of [
+    [`a: b\nspec: "${url}\n`, "unexpected end of the stream within a double quoted scalar (3:1)"],
+    [`a: b\nspec: "${url}" x\n`, null],
+    [`a: b\nspec: ${url} : x: y\n`, null],
+    [`a: b\nspec: *${url}\n`, "unidentified alias (2:"],
+    ["npmAuthToken: *hidden-token\n", "unidentified alias (1:"],
+    ["npmAuthToken: !hidden-token abc\n", "unknown tag (1:"],
+    ["npmAuthToken: !hidden!token abc\n", "undeclared tag handle (1:"],
+    ["npmAuthToken: !!%zzhidden abc\n", "tag name is malformed (1:"],
+    ["# yarn lockfile v1\nnpmAuthToken hidden token hidden\n", "it does not follow the Yarn 1 format it starts as (2:"],
+    ["hidden\n", null],
+  ]) {
+    const {errors} = pluginsOf(checkout(text));
+    assert.equal(errors.length, 1, text);
+    assert.ok(errors[0].startsWith(`.yarnrc.yml cannot be read by Yarn: ${said ?? ""}`), errors[0]);
+    assert.doesNotMatch(errors[0], /hidden|\n/);
+  }
 });
 
 // ---- The hook: answered, refused, passed on.
@@ -727,8 +792,8 @@ function pinWith(listed, gate, seams = {}, catching = false, config = {}, manife
   }
 }
 
-const localEntry = (dir, bytes, spec = "https://plugins.example/local.cjs") => ({path: "local.cjs", given: "local.cjs", kind: "local", spec, source: path.join(dir, "local.cjs"), bytes});
-const externalEntry = (spec = "https://plugins.example/external.cjs") => ({path: "external.cjs", given: "external.cjs", kind: "external", spec, source: "/nowhere/external.cjs"});
+const localEntry = (dir, bytes, spec = "https://plugins.example/local.cjs") => ({path: "local.cjs", given: "local.cjs", kind: "local", spec: redacted(spec), downloadUrl: spec, source: path.join(dir, "local.cjs"), bytes});
+const externalEntry = (spec = "https://plugins.example/external.cjs") => ({path: "external.cjs", given: "external.cjs", kind: "external", spec: redacted(spec), downloadUrl: spec, source: "/nowhere/external.cjs"});
 // What the stand-in recording records, as served.
 const DATA = {"https://data.example/a": "a"};
 // A `downloads` seam serving `served`, {<url>: <bytes>}, failing any other.

@@ -128,10 +128,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-28T16:53:52.984Z" }
+generated: { by: "claude-code", at: "2026-12-28T21:59:14.152Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-28T20:32:55.628Z
+    at: 2026-12-28T21:59:14.152Z
 ---
 
 # Verification strategy
@@ -368,8 +368,8 @@ from inside a module that has already fetched. The tests in
 `tests/integration/` each run a Bazel of their own, inside the test, on a
 fresh copy of a consumer, the child workspace `install_consumer/`. That
 Bazel is the 9.2.0 binary `MODULE.bazel` pins by digest, not one found on the
-host (see Version pinning). Thirteen tests — `install_builds`, `install_checksums`, `install_defaults`,
-`install_discovery`, `install_pin_file`, `install_projection`, `install_refusals`,
+host (see Version pinning). Fourteen tests — `install_builds`, `install_checksums`, `install_defaults`,
+`install_discovery`, `install_pin_file`, `install_plugins`, `install_projection`, `install_refusals`,
 `install_reproducible`, `install_standins`, `nested_downloads`, `production_archive`,
 `run_inputs` and `store_paths` — run again under Bazel 8.3.0,
 because what they show rests on Bazel behavior that differs between versions,
