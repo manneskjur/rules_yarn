@@ -128,10 +128,10 @@ sources:
     resource: repo://tools/hooks/protect_generated_test.sh
   - id: openwiki-source-e8d8326f8a04a478f4895424
     resource: repo://yarn/private/extensions.bzl
-generated: { by: "claude-code", at: "2026-12-28T13:15:26.154Z" }
+generated: { by: "claude-code", at: "2026-12-28T15:46:38.704Z" }
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-28T15:49:39.043Z
+    at: 2026-12-28T15:46:38.704Z
 ---
 
 # Verification strategy
@@ -368,10 +368,10 @@ from inside a module that has already fetched. The tests in
 `tests/integration/` each run a Bazel of their own, inside the test, on a
 fresh copy of a consumer, the child workspace `install_consumer/`. That
 Bazel is the 9.2.0 binary `MODULE.bazel` pins by digest, not one found on the
-host (see Version pinning). Nine tests — `install_builds`, `install_checksums`,
-`install_discovery`, `install_projection`, `install_reproducible`, `install_standins`,
-`nested_downloads`, `production_archive` and
-`run_inputs` — run again under Bazel 8.3.0,
+host (see Version pinning). Thirteen tests — `install_builds`, `install_checksums`, `install_defaults`,
+`install_discovery`, `install_pin_file`, `install_projection`, `install_refusals`,
+`install_reproducible`, `install_standins`, `nested_downloads`, `production_archive`,
+`run_inputs` and `store_paths` — run again under Bazel 8.3.0,
 because what they show rests on Bazel behavior that differs between versions,
 is experimental, or, for `install_builds`, is not documented, and because nothing
 but what `install_checksums` tests checks most packages. The layout follows `rules_bazel_integration_test`'s
@@ -388,14 +388,14 @@ pattern without that module as a dependency:
 - the tests are `manual`, and the
   `integration_tests` suite, made from the lists the tests are made from, is `manual` too, so neither the
   root's `//...` nor the release workflow runs them. CI runs the suite;
-- nine of them — `declarations_test`, `hoisted_test`, `install_checksums_test`, `install_projection_test`, `install_targets_test`,
-  `production_archive_test`, `production_test`, `run_inputs_test` and
-  `run_scripts_test` — are
+- ten of them — `declarations_test`, `hoisted_test`, `install_checksums_test`, `install_projection_test`, `install_targets_test`,
+  `production_archive_test`, `production_test`, `run_inputs_test`,
+  `run_scripts_test` and `store_paths_test` — are
   also `no-sandbox`, because their cases run actions in the nested Bazel's own
   sandbox, and on macOS a sandbox does not nest: inside the outer
   `darwin-sandbox`, the nested Bazel registered no `darwin-sandbox` strategy at
   all (CI run 44596357423). `install_checksums_bazel_8_test`, `install_projection_bazel_8_test`,
-  `production_archive_bazel_8_test` and `run_inputs_bazel_8_test`, the same tests under Bazel 8.3.0, are `no-sandbox`
+  `production_archive_bazel_8_test`, `run_inputs_bazel_8_test` and `store_paths_bazel_8_test`, the same tests under Bazel 8.3.0, are `no-sandbox`
   too. The others keep the outer sandbox. None is `block-network`: under it, the
   macOS 26 runner refused the nested Bazel's downloads from `127.0.0.1`.
 
@@ -458,7 +458,8 @@ they wrote, so when a chain of them stops, the failing step's log is printed.
 | `production_archive_test` | one target built for three platforms; no source or tarball among its inputs; a patched package's original made as `yarn.lock` records it; no package extracted again after the tree; the same bytes in a second output base; the refusals |
 | `hoisted_test` | the hoisted layout compared with Yarn's own install; the same listing from two fetches; the refusals |
 | `run_scripts_test` | scripts run as actions and as tests: their environment, what they resolve, inputs at the paths `placed` names, the test protocol, results taken from the cache in another compilation mode, and the refusals |
-| `run_inputs_test` | which workspaces and lockfile entries a run's project holds, with and without `reached_workspaces_only` and for a workspace that holds others; that Yarn's whole-project commands see every workspace by default and are refused with it; which actions a change to another workspace, to a dependency or to the set of workspaces executes again; the refusal of an input at the `package.json` of a workspace the run leaves out; a test's shards, each with its part of the test files, and the whole test when Bazel does not shard it |
+| `run_inputs_test` | which workspaces and lockfile entries a run's project holds, with and without `reached_workspaces_only` and for a workspace that holds others; that Yarn's whole-project commands see every workspace by default and are refused with it; which actions a change to another workspace, to a dependency or to the set of workspaces executes again; the refusal of an input at the `package.json` of a workspace the run leaves out |
+| `store_paths_test` | where each package is, and which one stays at `<key>/package`; `require-in-the-middle` patching a file inside a package; a package that asks for itself, or for another version of itself; peers and patches; an undeclared dependency not found |
 | `declarations_test` | a chain of workspaces compiled each from its dependencies' declarations; which edits compile a dependent again; the same bytes in another output base and compilation mode; imports that must not resolve — a workspace `deps` leaves out, an npm package only another workspace names, and a workspace the importer's `package.json` does not name, in `deps` or not — and one the root names, which does; the refusals |
 
 The cycle case names the host's sandbox —

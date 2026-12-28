@@ -63,6 +63,7 @@ function project({state, files, install = {}}) {
 // packages/backend/node_modules/app -> ../../app).
 const derive = (p, extra = {}) => deriveHoisted({
   root: p.root, installRoot: p.installRoot, installLocators: p.installLocators,
+  installedAt: Object.fromEntries(Object.keys(p.installLocators).map((dir) => [dir, dir])),
   workspaces: [".", "packages/app", "packages/backend"], linkDirectories: [], build: [], yaml, executables: null, ...extra,
 });
 const pkg = (name, version, extra = {}) => ({"package.json": JSON.stringify({name, version, ...extra}), "index.js": `module.exports = "${name} ${version}";\n`});
@@ -183,7 +184,7 @@ test("a package shipping files in its own root node_modules, which Yarn's node-m
 
 test("the tree's kind is required, and the hoisted tree takes no focus", () => {
   const p = project({state: WORKSPACE_STATE, files: WORKSPACES});
-  const args = {root: p.root, installRoot: p.installRoot, installLocators: {}, workspaces: ["."], linkDirectories: [], build: [], yaml, executables: null};
+  const args = {root: p.root, installRoot: p.installRoot, installLocators: {}, installedAt: {}, workspaces: ["."], linkDirectories: [], build: [], yaml, executables: null};
   assert.throws(() => deriveTree({...args, kind: "hoisted", executables: undefined}), /needs `executables`/);
   assert.throws(() => deriveTree(args), /deriveTree needs kind/);
   assert.throws(() => deriveHoisted({...args, focus: "."}), /takes no focus/);

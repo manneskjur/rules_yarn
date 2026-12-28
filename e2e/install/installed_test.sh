@@ -90,7 +90,9 @@ const fs = require("fs"), path = require("path");
 const store = path.join(process.argv[1], ".store");
 const host = `@esbuild-${process.platform}-${process.arch}-npm-0.25.0-`;
 const other = process.platform === "linux" ? "@esbuild-win32-x64-npm-0.25.0-" : "@esbuild-linux-x64-npm-0.25.0-";
-const dir = (prefix) => path.join(store, fs.readdirSync(store).find((d) => d.startsWith(prefix)), "package");
+// Each is at node_modules/<name> in its store directory, whose own name starts
+// with that one, `/` written `-`.
+const dir = (prefix) => path.join(store, fs.readdirSync(store).find((d) => d.startsWith(prefix)), "node_modules", prefix.replace(/^(@[^-]+)-(.*)-npm-.*$/, "$1/$2"));
 if (!fs.readdirSync(dir(host)).includes("bin")) { console.error("the host package has no binary"); process.exit(1); }
 if (JSON.stringify(fs.readdirSync(dir(other))) !== JSON.stringify(["package.json"])) { console.error("another platform package holds more than a stub"); process.exit(1); }
 const stub = JSON.parse(fs.readFileSync(path.join(dir(other), "package.json"), "utf8"));

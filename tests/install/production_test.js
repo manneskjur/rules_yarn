@@ -61,6 +61,7 @@ function project({state, files, install = {}, map, header = STATE_HEADER}) {
 
 const derive = (p, extra = {}) => deriveProduction({
   root: p.root, installRoot: p.installRoot, installLocators: p.installLocators,
+  installedAt: Object.fromEntries(Object.keys(p.installLocators).map((dir) => [dir, dir])),
   workspaces: [".", "packages/a", "packages/b"], linkDirectories: ["vendor/v"], focus: "packages/a", build: [], yaml, executables: null, ...extra,
 });
 

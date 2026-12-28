@@ -132,6 +132,26 @@ http_file(
     urls = ["https://registry.npmjs.org/typescript/-/typescript-5.6.3.tgz"],
 )
 
+# What //tests/integration:store_paths_test hooks a package's internal file with,
+# served by its registry: require-in-the-middle, as OpenTelemetry's Node.js
+# instrumentation uses it, and its dependencies.
+# https://registry.npmjs.org/<name>/<version> publishes each integrity.
+[
+    http_file(
+        name = name.replace("-", "_") + "_tarball",
+        dev_dependency = True,
+        downloaded_file_path = name + ".tgz",
+        integrity = integrity,
+        urls = ["https://registry.npmjs.org/{0}/-/{0}-{1}.tgz".format(name, version)],
+    )
+    for name, version, integrity in [
+        ("debug", "4.4.3", "sha512-RGwwWnwQvkVfavKVt22FGLw+xYSdzARwm0ru6DhTVA3umU5hZc28V3kO4stgYryrTlLpuvgI9GiijltAjNbcqA=="),
+        ("module-details-from-path", "1.0.4", "sha512-EGWKgxALGMgzvxYF1UyGTy0HXX/2vHLkw6+NvDKW2jypWbHpjQuj4UMcqQWXHERJhVGKikolT06G3bcKe4fi7w=="),
+        ("ms", "2.1.3", "sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA=="),
+        ("require-in-the-middle", "8.0.1", "sha512-QT7FVMXfWOYFbeRBF6nu+I6tr2Tf3u0q8RIEjNob/heKY/nh7drD/k7eeMFmSQgnTtCzLDcCu/XEnpW2wk4xCQ=="),
+    ]
+]
+
 # The TypeScript //tests/declarations/... compiles with, a version for each time
 # its command line's account of imports, its module modes or its implementation
 # changed, up to npm's latest. https://registry.npmjs.org/typescript/<version>

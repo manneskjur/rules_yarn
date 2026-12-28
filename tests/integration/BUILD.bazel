@@ -168,6 +168,7 @@ NEEDS = {
     "production_refusals": (1, 2000),
     "run_inputs": (1, 2500),
     "run_scripts": (1, 2500),
+    "store_paths": (1, 1500),
 }
 
 # Each test runs a Bazel inside the test, on its own fresh copy of
@@ -367,6 +368,55 @@ sh_test(
     ],
 )
 
+# Where packages are and what finds them, with the published
+# require-in-the-middle, under Bazel 8.3.0 too, since Bazel makes the links
+# between them. no-sandbox as above.
+STORE_PATHS_TARBALLS = ["@{}_tarball//file".format(name) for name in [
+    "debug",
+    "module_details_from_path",
+    "ms",
+    "require_in_the_middle",
+]]
+
+[
+    sh_test(
+        name = name,
+        timeout = "long",
+        srcs = ["store_paths_test.sh"],
+        args = [
+            "$(rlocationpath {})".format(bazel),
+            "$(rlocationpath @nodejs//:node_bin)",
+            "$(rlocationpath install_consumer/MODULE.bazel)",
+        ] + ["$(rlocationpath {})".format(tarball) for tarball in STORE_PATHS_TARBALLS],
+        data = [
+            bazel,
+            "//:local_repository_files",
+            "@nodejs//:node_bin",
+        ] + STORE_PATHS_TARBALLS + glob(["fixtures/*"]) + glob(
+            ["install_consumer/**"],
+            exclude = ["install_consumer/bazel-*/**"],
+        ),
+        env = {
+            "NEEDS_CPU": str(NEEDS["store_paths"][0]),
+            "NEEDS_MEMORY": str(NEEDS["store_paths"][1]),
+        },
+        tags = [
+            "manual",
+            "no-sandbox",
+            "resources:cpu:%d" % NEEDS["store_paths"][0],
+            "resources:memory:%d" % NEEDS["store_paths"][1],
+        ],
+        deps = [
+            ":consumer",
+            "@rules_shell//shell/runfiles",
+        ],
+    )
+    for name, bazel in [
+        ("store_paths_test", ":bazel"),
+        ("store_paths_bazel_8_test", ":bazel_8"),
+    ]
+]
+
 # Every test here. The suite is `manual` itself, because `manual` keeps out of
 # `//...` only the tests no suite lists by name. A suite's tags also select
 # among the tests it lists, so it carries no tag that a test here lacks.
@@ -377,5 +427,7 @@ test_suite(
         ":bazel_8_binary_test",
         ":bazel_binary_test",
         ":declarations_test",
+        ":store_paths_bazel_8_test",
+        ":store_paths_test",
     ] + TESTS + [name + "_bazel_8_test" for name in BAZEL_8_TESTS],
 )

@@ -390,8 +390,8 @@ b build @npm//:packages/app/production >"$work/build.log" 2>&1 \
   && "$node" -e '
     const fs = require("fs");
     const d = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
-    const held = new Set(d.packages.map((p) => p.files.split("/node_modules/.store/")[1]));
-    const built = fs.readdirSync(process.argv[2]).map((s) => `${s}/package`);
+    const held = new Set(d.packages.map((p) => p.files.split("/node_modules/.store/")[1].split("/")[0]));
+    const built = fs.readdirSync(process.argv[2]);
     const extra = built.filter((s) => !held.has(s));
     if (extra.length > 0 || [...held].some((s) => !built.includes(s))) { console.log(extra, [...held]); process.exit(1); }' \
     "$work/main.json" "$(built)/.store"

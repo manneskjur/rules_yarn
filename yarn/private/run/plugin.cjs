@@ -137,8 +137,10 @@ module.exports = {
     // package at `location` its dependencies, or null for a package it gives
     // none: a workspace's own `node_modules`, which a peer instance of the
     // workspace shares; `<store>/<slug>/node_modules` for a store package,
-    // which the linker puts at `<store>/<slug>/package`; and none for a
-    // `link:` directory (PnpmLinker.ts, `installPackageSoft` and
+    // which the install puts there too, by its name, or, one whose name is
+    // another package's there, where the linker puts them all, at
+    // `<store>/<slug>/package` (../install/layout.js, `namePackages`); and
+    // none for a `link:` directory (PnpmLinker.ts, `installPackageSoft` and
     // `getPackagePaths`, Yarn 4.18.0). Nothing above that directory is
     // looked at: a package that does not find a dependency where its links
     // are does not get the one some other package links, which in a run's
@@ -146,8 +148,10 @@ module.exports = {
     // would be another package's copy.
     function linksOf(project, pkg, location) {
       if (project.tryWorkspaceByLocator(pkg) !== null) return ppath.join(location, Filename.nodeModules);
-      if (pkg.linkType === LinkType.HARD) return ppath.join(ppath.dirname(location), Filename.nodeModules);
-      return null;
+      if (pkg.linkType !== LinkType.HARD) return null;
+      const named = `/${Filename.nodeModules}/${structUtils.stringifyIdent(pkg)}`;
+      const directory = location.endsWith(named) ? location.slice(0, -named.length) : ppath.dirname(location);
+      return ppath.join(directory, Filename.nodeModules);
     }
 
     // A location in the project's store by its path in the project, as every other
@@ -163,7 +167,7 @@ module.exports = {
 
     // Where the link named `name` in `modules` leads: its target, resolved
     // once and not followed further, which is the location Yarn records for
-    // the package (the pnpm linker's links lead to `<store>/<slug>/package`,
+    // the package (the tree's links lead to a package's place in the store,
     // a workspace's directory or a `link:` directory, none of them real
     // paths). An entry that is not a link is not one the pnpm linker writes,
     // and a link whose target is not on disk leads nowhere: both, and no
@@ -244,13 +248,14 @@ module.exports = {
       // walk reached in place of its record of the ones it installed: the
       // one at the location or the nearest directory above it. (The pnpm
       // linker first tries the `node_modules/<name>` the location is
-      // inside, which never holds one of its store packages, all at
-      // `<store>/<slug>/package`; so that step is left out.) Workspaces and
+      // inside, which in this tree is the package at that directory, found
+      // so too, or a link, which leads to its own location; so that step is
+      // left out.) Workspaces and
       // `link:` directories are
       // not among them, so a location they own gives null, as do a store
       // directory the walk did not reach and a package's own directory asked
       // with the trailing slash Yarn asks with (Project.find,
-      // `${packageCwd}/`), whose parent is the store directory.
+      // `${packageCwd}/`), whose parent holds the package.
       locatorAt(location) {
         if (this.byLocation === null) {
           while (this.next < this.queue.length) this.step();
